@@ -5,23 +5,22 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import Alert from '@mui/material/Alert';
-import Avatar from '@mui/material/Avatar';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { useTheme } from '@mui/material/styles';
+import { useColorScheme, useTheme } from '@mui/material/styles';
 
+import { BRAND } from '@/brand/tokens';
 import { AuthCardWrapper } from '@/components/auth/AuthCardWrapper';
 import { AuthWrapper1 } from '@/components/auth/AuthWrapper1';
+import { BrandLogo } from '@/components/brand/brand-logo';
 import { useTranslations } from '@/hooks/useTranslations';
 import { ApiError, apiFetch } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/AuthProvider';
-import { getRuntimeConfig } from '@/lib/runtime-config';
 import { HOME_ROUTE, LOGIN_ROUTE } from '@/lib/routes';
-import { softAccentSx } from '@/theme/berry/soft-accent';
 
 type RegisterResponse = {
   message: string;
@@ -74,15 +73,8 @@ export default function RegisterPage() {
 
   const theme = useTheme();
   const downMD = useMediaQuery(theme.breakpoints.down('md'));
-  const { APP_NAME } = getRuntimeConfig();
-
-  const initials = (APP_NAME || 'Grieta')
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((x) => x[0]?.toUpperCase() ?? '')
-    .join('')
-    .slice(0, 2);
+  const { colorScheme } = useColorScheme();
+  const logoTone = colorScheme === 'dark' ? 'blanco' : 'color';
 
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
@@ -140,29 +132,38 @@ export default function RegisterPage() {
             <AuthCardWrapper>
               <Stack sx={{ alignItems: 'center', justifyContent: 'center', gap: 2 }}>
                 <Box sx={{ mb: 3 }}>
-                  <Avatar
-                    variant="rounded"
-                    sx={{
-                      ...theme.typography.commonAvatar,
-                      ...theme.typography.largeAvatar,
-                      overflow: 'hidden',
-                      ...softAccentSx(theme, 'secondary', false),
-                    }}
-                    aria-label={t('title')}
-                  >
-                    {initials}
-                  </Avatar>
+                  <BrandLogo variant="stacked" tone={logoTone} size={160} priority />
                 </Box>
 
                 <Stack sx={{ alignItems: 'center', justifyContent: 'center', gap: 1 }}>
-                  <Typography variant={downMD ? 'h3' : 'h2'} sx={{ color: 'secondary.main' }}>
+                  <Typography
+                    component="h1"
+                    variant={downMD ? 'h3' : 'h2'}
+                    sx={{ color: 'secondary.main' }}
+                  >
                     {t('registerTitle')}
                   </Typography>
                   <Typography
                     variant="caption"
-                    sx={{ fontSize: '16px', textAlign: { xs: 'center', md: 'inherit' } }}
+                    sx={{
+                      fontSize: '16px',
+                      color: 'text.secondary',
+                      textAlign: { xs: 'center', md: 'inherit' },
+                    }}
                   >
                     {t('registerSubtitle')}
+                  </Typography>
+                  <Typography
+                    variant="overline"
+                    sx={{
+                      mt: 0.5,
+                      fontSize: '0.75rem',
+                      letterSpacing: '0.08em',
+                      textTransform: 'none',
+                      color: 'text.secondary',
+                    }}
+                  >
+                    {BRAND.tagline}
                   </Typography>
                 </Stack>
 
@@ -211,7 +212,18 @@ export default function RegisterPage() {
                           component={Link as unknown as ElementType}
                           href={LOGIN_ROUTE}
                           variant="body2"
-                          sx={{ textDecoration: 'none', color: 'primary.main' }}
+                          sx={{
+                            color: 'secondary.main',
+                            fontWeight: 600,
+                            textDecoration: 'none',
+                            '&:hover': { color: 'primary.main', textDecoration: 'underline' },
+                            '&:focus-visible': {
+                              outline: '2px solid',
+                              outlineColor: 'primary.main',
+                              outlineOffset: 2,
+                              borderRadius: 0.5,
+                            },
+                          }}
                         >
                           {t('backToLogin')}
                         </Typography>
