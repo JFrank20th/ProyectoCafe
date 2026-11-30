@@ -131,9 +131,22 @@ export default function RegisterPage() {
           >
             <AuthCardWrapper>
               <Stack sx={{ alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-                <Box sx={{ mb: 3 }}>
+                <Stack sx={{ alignItems: 'center', justifyContent: 'center', gap: 0 }}>
                   <BrandLogo variant="stacked" tone={logoTone} size={160} priority />
-                </Box>
+                  <Typography
+                    variant="overline"
+                    sx={{
+                      mt: -2,
+                      fontSize: '0.75rem',
+                      letterSpacing: '0.08em',
+                      textTransform: 'none',
+                      color: 'text.secondary',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {BRAND.tagline}
+                  </Typography>
+                </Stack>
 
                 <Stack sx={{ alignItems: 'center', justifyContent: 'center', gap: 1 }}>
                   <Typography
@@ -152,18 +165,6 @@ export default function RegisterPage() {
                     }}
                   >
                     {t('registerSubtitle')}
-                  </Typography>
-                  <Typography
-                    variant="overline"
-                    sx={{
-                      mt: 0.5,
-                      fontSize: '0.75rem',
-                      letterSpacing: '0.08em',
-                      textTransform: 'none',
-                      color: 'text.secondary',
-                    }}
-                  >
-                    {BRAND.tagline}
                   </Typography>
                 </Stack>
 

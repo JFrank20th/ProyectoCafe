@@ -9,9 +9,8 @@ import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import Alert from '@mui/material/Alert';
-import { useColorScheme, useTheme } from '@mui/material/styles';
+import { useColorScheme } from '@mui/material/styles';
 
 import { BRAND } from '@/brand/tokens';
 import { AuthCardWrapper } from '@/components/auth/AuthCardWrapper';
@@ -72,8 +71,6 @@ export default function LoginPage() {
   const { signInWithPassword, isAuthenticated } = useAuth();
   const t = useTranslations('auth');
 
-  const theme = useTheme();
-  const downMD = useMediaQuery(theme.breakpoints.down('md'));
   const { colorScheme } = useColorScheme();
   const logoTone = colorScheme === 'dark' ? 'blanco' : 'color';
 
@@ -120,41 +117,34 @@ export default function LoginPage() {
           >
             <AuthCardWrapper>
               <Stack sx={{ alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-                <Box sx={{ mb: 3 }}>
+                <Stack sx={{ alignItems: 'center', justifyContent: 'center', gap: 0 }}>
                   <BrandLogo variant="stacked" tone={logoTone} size={160} priority />
-                </Box>
-
-                <Stack sx={{ alignItems: 'center', justifyContent: 'center', gap: 1 }}>
-                  <Typography
-                    component="h1"
-                    variant={downMD ? 'h3' : 'h2'}
-                    sx={{ color: 'secondary.main' }}
-                  >
-                    {t('title')}
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      fontSize: '16px',
-                      color: 'text.secondary',
-                      textAlign: { xs: 'center', md: 'inherit' },
-                    }}
-                  >
-                    {t('subtitle')}
-                  </Typography>
                   <Typography
                     variant="overline"
                     sx={{
-                      mt: 0.5,
+                      mt: -2,
                       fontSize: '0.75rem',
                       letterSpacing: '0.08em',
                       textTransform: 'none',
                       color: 'text.secondary',
+                      textAlign: 'center',
                     }}
                   >
                     {BRAND.tagline}
                   </Typography>
                 </Stack>
+
+                <Typography
+                  component="h1"
+                  variant="caption"
+                  sx={{
+                    fontSize: '16px',
+                    color: 'text.secondary',
+                    textAlign: 'center',
+                  }}
+                >
+                  {t('subtitle')}
+                </Typography>
 
                 <Box sx={{ width: 1 }}>
                   <Box component="form" onSubmit={onSubmit} sx={{ mt: 1 }}>

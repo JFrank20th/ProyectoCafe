@@ -11,7 +11,6 @@ import { useAuth } from '@/lib/auth/AuthProvider';
 import { getRuntimeConfig } from '@/lib/runtime-config';
 import { useTranslations } from '@/hooks/useTranslations';
 import { useUiConfig } from '@/hooks/useUiConfig';
-import { BrandLogo } from '@/components/brand/brand-logo';
 import { berryDrawerWidth, berryHeaderHeight } from '@/theme/berry/constants';
 
 import Box from '@mui/material/Box';
@@ -30,7 +29,7 @@ import Popper from '@mui/material/Popper';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { styled, useColorScheme, useTheme, type CSSObject } from '@mui/material/styles';
+import { styled, useTheme, type CSSObject } from '@mui/material/styles';
 
 import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
 
@@ -46,10 +45,6 @@ import {
 } from '@tabler/icons-react';
 
 export type AppSidebarProps = {
-  user?: {
-    name: string;
-    email: string;
-  };
   open: boolean;
   onClose: () => void;
 };
@@ -112,7 +107,7 @@ const navIconByKey: Record<string, ComponentType<{ size?: number; stroke?: numbe
   seguridad: IconShield,
 };
 
-export function AppSidebar({ user, open, onClose }: AppSidebarProps) {
+export function AppSidebar({ open, onClose }: AppSidebarProps) {
   const pathname = usePathname();
   const theme = useTheme();
   const downMD = useMediaQuery(theme.breakpoints.down('md'));
@@ -124,65 +119,6 @@ export function AppSidebar({ user, open, onClose }: AppSidebarProps) {
   const { roles, permissions } = useAuth();
   const t = useTranslations('navigation');
   const { APP_VERSION } = getRuntimeConfig();
-  const { mode, systemMode } = useColorScheme();
-  const resolvedMode = mode === 'system' ? systemMode : mode;
-  const logoTone = resolvedMode === 'dark' ? 'blanco' : 'color';
-
-  const logo = (
-    <Box
-      sx={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: open ? 'flex-start' : 'center',
-        justifyContent: 'center',
-        p: open ? 2 : 1,
-        pb: 1,
-        gap: open ? 0.75 : 0,
-        minWidth: 0,
-        flexShrink: 0,
-      }}
-    >
-      {open ? (
-        <BrandLogo variant="horizontal" tone={logoTone} size={160} priority />
-      ) : (
-        <BrandLogo variant="isotipo" tone={logoTone} size={30} priority />
-      )}
-      {open && user ? (
-        <Box sx={{ minWidth: 0, width: '100%' }}>
-          <Box
-            component="span"
-            title={user.name}
-            sx={{
-              display: 'block',
-              fontSize: '0.8125rem',
-              fontWeight: 600,
-              lineHeight: 1.35,
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-          >
-            {user.name}
-          </Box>
-          <Box
-            component="span"
-            title={user.email}
-            sx={{
-              display: 'block',
-              fontSize: '0.75rem',
-              lineHeight: 1.35,
-              color: 'text.secondary',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-          >
-            {user.email}
-          </Box>
-        </Box>
-      ) : null}
-    </Box>
-  );
 
   const visibleSections = useMemo(
     () =>
@@ -365,9 +301,8 @@ export function AppSidebar({ user, open, onClose }: AppSidebarProps) {
   const navList = (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <Box sx={{ height: berryHeaderHeight, flexShrink: 0 }} />
-      {logo}
 
-      <Box sx={{ flex: 1, overflow: 'auto', px: open ? 2 : 0, pb: 2, mt: open ? 0 : 2.5 }}>
+      <Box sx={{ flex: 1, overflow: 'auto', px: open ? 2 : 0, pt: 1, pb: 2 }}>
         {visibleSections.map(({ section, items }, sectionIndex) => {
           return (
             <Box key={section.labelKey}>

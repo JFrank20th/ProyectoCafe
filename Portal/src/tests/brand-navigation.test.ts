@@ -32,23 +32,24 @@ test('todos los logotipos referenciados por los tokens existen en public', () =>
   }
 });
 
-test('el sidebar usa horizontal al abrirse, isotipo al colapsarse y conserva usuario y versión', () => {
-  assert.match(sidebarSource, /BrandLogo/);
-  assert.match(sidebarSource, /variant="horizontal"/);
-  assert.match(sidebarSource, /variant="isotipo"/);
-  assert.match(sidebarSource, /user\.name/);
-  assert.match(sidebarSource, /user\.email/);
+test('el sidebar no duplica el logotipo y conserva la versión', () => {
+  assert.doesNotMatch(sidebarSource, /BrandLogo/);
+  assert.doesNotMatch(sidebarSource, /variant="horizontal"/);
+  assert.doesNotMatch(sidebarSource, /variant="isotipo"/);
+  assert.doesNotMatch(sidebarSource, /user\.name/);
+  assert.doesNotMatch(sidebarSource, /user\.email/);
   assert.match(sidebarSource, /APP_VERSION/);
   assert.doesNotMatch(sidebarSource, /initials/);
   assert.doesNotMatch(sidebarSource, /<Avatar/);
 });
 
-test('el header usa el logo o el nombre en Fraunces sin duplicar el sidebar abierto', () => {
+test('el header muestra el logotipo horizontal en la barra superior sin depender del sidebar', () => {
   assert.match(headerSource, /BrandLogo/);
-  assert.match(headerSource, /drawerOpen/);
   assert.match(headerSource, /variant="horizontal"/);
   assert.match(headerSource, /variant="isotipo"/);
   assert.match(headerSource, /variant="h4"/);
+  assert.doesNotMatch(headerSource, /drawerOpen/);
+  assert.doesNotMatch(headerSource, /!drawerOpen/);
 });
 
 test('el footer muestra copyright y tagline de marca', () => {

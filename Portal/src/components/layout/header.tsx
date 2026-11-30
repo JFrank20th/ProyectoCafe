@@ -51,11 +51,10 @@ export type HeaderProps = {
     email: string;
   };
   onLogout?: () => void;
-  drawerOpen: boolean;
   onToggleDrawer: () => void;
 };
 
-export function Header({ user, onLogout, drawerOpen, onToggleDrawer }: HeaderProps) {
+export function Header({ user, onLogout, onToggleDrawer }: HeaderProps) {
   const t = useTranslations('common');
   const theme = useTheme();
   const downMD = useMediaQuery(theme.breakpoints.down('md'));
@@ -128,11 +127,11 @@ export function Header({ user, onLogout, drawerOpen, onToggleDrawer }: HeaderPro
               {APP_NAME}
             </Typography>
           </Box>
-        ) : !drawerOpen ? (
+        ) : (
           <Box sx={{ ml: 1.5, minWidth: 0 }}>
             <BrandLogo variant="horizontal" tone={logoTone} size={160} priority />
           </Box>
-        ) : null}
+        )}
       </Box>
 
       <SearchSection />

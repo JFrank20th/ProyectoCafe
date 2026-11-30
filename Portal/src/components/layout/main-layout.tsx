@@ -58,11 +58,11 @@ export function MainLayout({ children, user, onLogout }: MainLayoutProps) {
         sx={{ bgcolor: 'background.paper', zIndex: (t) => t.zIndex.drawer + 1 }}
       >
         <Toolbar sx={{ p: 2 }}>
-          <Header user={user} onLogout={onLogout} drawerOpen={drawerOpen} onToggleDrawer={toggleDrawer} />
+          <Header user={user} onLogout={onLogout} onToggleDrawer={toggleDrawer} />
         </Toolbar>
       </AppBar>
 
-      <AppSidebar user={user} open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      <AppSidebar open={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
       <MainContentStyled open={drawerOpen} borderRadius={borderRadius}>
         <Box
