@@ -2,6 +2,8 @@
 
 **Uso:** ejecutar un prompt por sesión, en orden. Cada prompt asume que las etapas anteriores ya están cerradas y que el repositorio compila. Antes de empezar, la IA debe leer los documentos indicados y respetar los límites de alcance.
 
+> **Estado:** las etapas 0–6 ya fueron ejecutadas y cerradas. Este documento se conserva como registro del procedimiento; los prompts no deben reejecutarse sobre `main` sin abrir una nueva etapa.
+
 **Contexto común para todas las sesiones:**
 
 - Repositorio: `C:\ProyectoCafe`.

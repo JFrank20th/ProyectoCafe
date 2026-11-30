@@ -58,7 +58,7 @@ export function AppBreadcrumbs() {
             <Typography
               component={Link as unknown as ElementType}
               href="/dashboard"
-              variant="h6"
+              variant="caption"
               sx={{
                 display: 'flex',
                 alignContent: 'center',
@@ -74,12 +74,12 @@ export function AppBreadcrumbs() {
             </Typography>
 
             {match.sectionLabelKey && match.sectionLabelKey !== 'main' ? (
-              <Typography variant="h6" sx={{ color: 'text.secondary' }}>
+              <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}>
                 {t(match.sectionLabelKey)}
               </Typography>
             ) : null}
 
-            <Typography variant="h6" sx={{ color: 'text.secondary' }}>
+            <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}>
               {pageTitle}
             </Typography>
           </MuiBreadcrumbs>

@@ -16,9 +16,9 @@ import { useColorScheme, useTheme } from '@mui/material/styles';
 import { IconPlus, IconSettings } from '@tabler/icons-react';
 
 import { BorderRadius } from '@/components/layout/customization/BorderRadius';
-import { FontFamily } from '@/components/layout/customization/FontFamily';
 import { useUiConfig } from '@/hooks/useUiConfig';
 import { useTranslations } from '@/hooks/useTranslations';
+import { berryHeaderHeight } from '@/theme/berry/constants';
 
 export function Customization() {
   const theme = useTheme();
@@ -66,7 +66,21 @@ export function Customization() {
         </Fab>
       </Tooltip>
 
-      <Drawer anchor="right" onClose={handleToggle} open={open} slotProps={{ paper: { sx: { width: 375 } } }}>
+      <Drawer
+        anchor="right"
+        onClose={handleToggle}
+        open={open}
+        slotProps={{
+          paper: {
+            sx: {
+              width: 375,
+              // Evita que la AppBar fija oculte el título y el botón de cierre.
+              top: berryHeaderHeight,
+              height: `calc(100% - ${berryHeaderHeight}px)`,
+            },
+          },
+        }}
+      >
         <Box sx={{ height: '100%', overflow: 'auto' }}>
           <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', p: 2.5, gap: 1.5 }}>
             <Typography variant="h5">{t('title')}</Typography>
@@ -81,10 +95,7 @@ export function Customization() {
           </Stack>
           <Divider />
 
-          <FontFamily />
-          <Divider />
           <BorderRadius />
-          <Divider />
         </Box>
       </Drawer>
     </>

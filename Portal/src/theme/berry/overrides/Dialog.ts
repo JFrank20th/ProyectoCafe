@@ -31,8 +31,9 @@ export default function Dialog(theme: Theme) {
       styleOverrides: {
         root: {
           padding: '20px 24px 24px',
-          color: vars.palette.text.secondary,
-          backgroundColor: vars.palette.background.paper
+          color: vars.palette.text.primary,
+          backgroundColor: vars.palette.background.paper,
+          backgroundImage: 'none'
         }
       }
     },
@@ -42,7 +43,7 @@ export default function Dialog(theme: Theme) {
           gap: theme.spacing(1.5),
           padding: '16px 24px 24px',
           borderTop: `1px solid ${withAlpha(vars.palette.divider, 0.8)}`,
-          backgroundColor: withAlpha(vars.palette.grey[50], 0.72)
+          backgroundColor: withAlpha(vars.palette.grey[100], 0.72)
         }
       }
     }

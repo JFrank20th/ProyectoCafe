@@ -43,7 +43,9 @@ export function AuthWrapper1({ children }: { children: ReactNode }) {
           ...theme.applyStyles('dark', { opacity: 0.08 }),
         })}
       />
-      <Box sx={{ position: 'relative', zIndex: 1 }}>{children}</Box>
+      <Box component="main" sx={{ position: 'relative', zIndex: 1 }}>
+        {children}
+      </Box>
     </AuthRoot>
   );
 }

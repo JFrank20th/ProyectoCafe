@@ -50,12 +50,12 @@ metadatos, env)     header, footer)
 | Etapa | Objetivo | Archivos principales | Tamaño | Riesgo |
 | --- | --- | --- | --- | --- |
 | 0 | Analizar, inventariar y preparar recursos. | `DOCS/MARCA`, `Portal/public/brand`, `Portal/src/assets/fonts`, `Portal/src/brand` | M | Bajo (solo recursos). |
-| 1 | Fundación visual: tokens, fuentes, paleta, tipografía y tema. | `default-colors.ts`, `palette.ts`, `typography.ts`, `layout.tsx`, `globals.css`, `ui-config/*` | L | Alto (impacto global). |
-| 2 | Nombre Grieta, metadatos, favicon, OG y configuración de entornos. | `layout.tsx`, `runtime-config.ts`, `messages/*.json`, `compose.yaml`, `infra/main.bicep`, `Portal/Dockerfile` | M | Medio (entornos). |
-| 3 | Logotipo y navegación: componente de marca, sidebar, header, footer. | `components/brand/*`, `app-sidebar.tsx`, `header.tsx`, `footer.tsx` | M | Medio. |
-| 4 | Autenticación y superficies de marca: login, registro, patrones, iconos. | `AuthWrapper1`, `AuthCardWrapper`, `login/page.tsx`, `register/page.tsx` | M | Bajo. |
-| 5 | Pulido de componentes, modo oscuro, accesibilidad y limpieza tipográfica. | `theme/berry/overrides/*`, `Customization`, `FontFamily`, `package.json` | L | Medio. |
-| 6 | QA visual, contraste, responsive, documentación y cierre. | `DOCS/*`, capturas, checklist | S | Bajo. |
+| 1 ✅ | Fundación visual: tokens, fuentes, paleta, tipografía y tema. | `default-colors.ts`, `palette.ts`, `typography.ts`, `layout.tsx`, `globals.css`, `ui-config/*` | L | Alto (impacto global). |
+| 2 ✅ | Nombre Grieta, metadatos, favicon, OG y configuración de entornos. | `layout.tsx`, `runtime-config.ts`, `messages/*.json`, `compose.yaml`, `infra/main.bicep`, `Portal/Dockerfile` | M | Medio (entornos). |
+| 3 ✅ | Logotipo y navegación: componente de marca, sidebar, header, footer. | `components/brand/*`, `app-sidebar.tsx`, `header.tsx`, `footer.tsx` | M | Medio. |
+| 4 ✅ | Autenticación y superficies de marca: login, registro, patrones, iconos. | `AuthWrapper1`, `AuthCardWrapper`, `login/page.tsx`, `register/page.tsx` | M | Bajo. |
+| 5 ✅ | Pulido de componentes, modo oscuro, accesibilidad y limpieza tipográfica. | `theme/berry/overrides/*`, `Customization`, `FontFamily`, `package.json` | L | Medio. |
+| 6 ✅ | QA visual, contraste, responsive, documentación y cierre. | `DOCS/*`, capturas, checklist | S | Bajo. |
 
 **Estimación orientativa:** 1 sesión por etapa (2–4 horas de trabajo asistido), salvo la Etapa 1 y la 5, que pueden requerir 2 sesiones si aparecen ajustes de contraste o regresiones visuales.
 
@@ -296,7 +296,21 @@ Convertir login y registro en la expresión más clara de la marca, sin alterar 
 
 ---
 
-## 8. Etapa 5 — Pulido de componentes y modo oscuro
+## 8. Etapa 5 — Pulido de componentes y modo oscuro ✅
+
+**Estado:** completada. Se validaron login, dashboard, administración, inventario, ventas y compras en claro/oscuro.
+
+### Cambios realizados
+
+- `Button`: foco Oliva visible, hover accesible en oscuro y sin sombras.
+- `Chip`: variante `light` tintada, `default` adaptado a oscuro y anillo de foco.
+- `Alert`: mensajes heredan el color de la severidad y mantienen la paleta.
+- `DataGrid`, `TableCell` y `TableRow`: encabezado neutro cálido, hover/selección con Oliva y borde Arena/Divider según el modo.
+- `Dialog`, `DialogTitle` y `Paper`: superficies Paper, títulos Fraunces y bordes Arena sin fondos pastel en oscuro.
+- `InputBase` y `OutlinedInput`: borde Arena, foco Oliva y placeholder legible.
+- `Tabs`: se eliminó el borde duplicado, indicador y foco en Oliva.
+- Personalización: se retiró el selector tipográfico; solo queda el radio de borde. El drawer ya no queda oculto bajo la AppBar.
+- `package.json` no contiene `@fontsource/inter`, `poppins` ni `roboto`; `localStorage` heredado cae en Montserrat.
 
 ### Objetivo
 
@@ -343,7 +357,12 @@ Revisar los componentes que no se cubren solo con tokens y garantizar coherencia
 
 ---
 
-## 9. Etapa 6 — QA, documentación y cierre
+## 9. Etapa 6 — QA, documentación y cierre ✅
+
+**Estado:** completada. Evidencia en
+[`06-QA-CIERRE.md`](06-QA-CIERRE.md), capturas en
+[`capturas/etapa-6/`](capturas/etapa-6/) y validación de CI/Docker registrada
+en ese informe.
 
 ### Objetivo
 
@@ -375,6 +394,16 @@ Verificar que la identidad está completa, documentada y lista para producción.
 - No queda `ProyectoCafe` visible en la UI.
 - Documentación actualizada y prompts/etapas cerradas.
 
+### Resultado
+
+- 42 capturas finales (7 pantallas × claro/oscuro × 320/768/1440) en producción.
+- Contraste de texto AA verificado en DOM; sin fallos reales (solo botones deshabilitados, exentos).
+- Foco, teclado, `alt`, `aria-hidden`, `prefers-reduced-motion` y responsive revisados y corregidos.
+- Título, favicon, manifest, Open Graph y `robots.txt` verificados en runtime.
+- Fuentes locales con `swap` y preload solo de Montserrat; CLS máximo medido por debajo de 0,1 y sin overflow horizontal.
+- Limpieza de log temporal y revisión de assets/imports/dependencias.
+- CI (lint, type-check, 166 pruebas y build) y `docker build` del Portal verificados.
+
 ---
 
 ## 10. Matriz de impactos
@@ -403,23 +432,34 @@ Verificar que la identidad está completa, documentada y lista para producción.
 
 ## 12. Definición de terminado (DoD)
 
-- [ ] La UI muestra **Grieta** y la tagline donde corresponde.
-- [ ] Paleta oficial aplicada en claro y oscuro, con AA.
-- [ ] Fraunces, Montserrat y Bricolage cargan localmente y se usan según su rol.
-- [ ] Logotipo oficial en sidebar, header, auth, favicon y OG; sin iniciales `PC`.
-- [ ] Patrones e iconos usados con moderación y sin afectar legibilidad.
-- [ ] Metadatos, favicon, manifest y Open Graph completos.
-- [ ] `ProyectoCafe` solo aparece en contextos técnicos/internos.
-- [ ] `npm run ci` y build Docker pasan.
-- [ ] Documentación y capturas actualizadas.
-- [ ] No se modificó lógica de negocio, API, auth ni base de datos.
+- [x] La UI muestra **Grieta** y la tagline donde corresponde.
+- [x] Paleta oficial aplicada en claro y oscuro, con AA.
+- [x] Fraunces, Montserrat y Bricolage cargan localmente y se usan según su rol.
+- [x] Logotipo oficial en sidebar, header, auth, favicon y OG; sin iniciales `PC`.
+- [x] Patrones e iconos usados con moderación y sin afectar legibilidad.
+- [x] Metadatos, favicon, manifest y Open Graph completos.
+- [x] `ProyectoCafe` solo aparece en contextos técnicos/internos.
+- [x] `npm run ci` y build Docker pasan.
+- [x] Documentación y capturas actualizadas.
+- [x] No se modificó lógica de negocio, API, auth ni base de datos.
 
 ---
 
-## 13. Pendientes de decisión
+## 13. Decisiones y pendientes
 
-1. **Nombre comercial:** confirmar si la UI debe mostrar `Grieta` o mantener `ProyectoCafe` como marca visible. El plan asume `Grieta`.
-2. **Selector de tipografía:** confirmar si se elimina del drawer de personalización o se reemplaza por presets de marca. Se recomienda eliminarlo.
-3. **PWA/manifest:** confirmar si se implementa manifest completo o solo favicon/iconos.
-4. **Alcance de empty states:** confirmar si se rediseñan en la Etapa 4 o se dejan para una etapa funcional posterior.
-5. **Correo/plantillas externas:** si existen correos transaccionales, aplicar la misma identidad en una etapa separada.
+### Decisiones cerradas
+
+1. **Nombre comercial:** la UI muestra **Grieta**; `ProyectoCafe` queda como nombre interno/técnico y variable de infraestructura.
+2. **Selector de tipografía:** se retiró. La personalización conserva solo el radio de borde.
+3. **PWA/manifest:** se implementó el manifest mínimo (iconos 192/512, standalone, colores de marca); no hay service worker ni modo offline.
+4. **Empty states:** no se rediseñaron en esta fase. El Dashboard sigue vacío por decisión funcional.
+5. **Bordes de input:** se usa `grey.400` en lugar de Arena para cumplir 3:1 sobre Paper; los divisores decorativos conservan Arena.
+6. **Foco y controles:** los iconos del header pasaron de `Avatar` clicable a `IconButton` para foco y teclado.
+
+### Pendientes (no bloquean el cierre)
+
+1. **Optimización de fuentes:** evaluar WOFF2/subsetting para reducir la transferencia (Montserrat ~277 KB gzip precargada).
+2. **PWA completa:** service worker, caché offline y estrategia de actualización, si el negocio lo requiere.
+3. **Correo/plantillas externas:** aplicar la identidad Grieta si existen correos transaccionales.
+4. **Empty states de módulos:** rediseñar con los iconos ilustrados del manual en una etapa funcional posterior.
+5. **Automatización de capturas:** el script de QA es local y no se versionó para no añadir dependencias; puede incorporarse a CI visual más adelante.

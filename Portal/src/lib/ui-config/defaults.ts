@@ -16,19 +16,9 @@ export const UI_CONFIG_DEFAULTS: UiConfigState = {
 };
 
 /**
- * Solo se ofrecen familias de marca. Montserrat es la base de lectura; Fraunces
- * y Bricolage tienen roles reservados (títulos y etiquetas) y no se usan como
- * fuente general desde el personalizador.
- */
-export const UI_FONT_FAMILIES: Array<{ id: string; value: string; label: string }> = [
-  { id: 'montserrat', value: BRAND_BODY_FONT_FAMILY, label: 'Montserrat' },
-];
-
-export const UI_FONT_FAMILY_VALUES = UI_FONT_FAMILIES.map((item) => item.value);
-
-/**
- * Normaliza el valor guardado en `localStorage`. Cualquier fuente heredada
- * (Roboto, Inter, Poppins u otro valor libre) cae en Montserrat.
+ * Montserrat es la única familia general de la marca; Fraunces y Bricolage
+ * tienen roles reservados (títulos y etiquetas) y no se ofrecen como preset de
+ * lectura. El personalizador ya no expone un selector tipográfico.
  */
 export function sanitizeFontFamily(value: unknown): string {
   if (typeof value !== 'string') return UI_CONFIG_DEFAULTS.fontFamily;
@@ -36,9 +26,7 @@ export function sanitizeFontFamily(value: unknown): string {
   const trimmed = value.trim();
   if (!trimmed) return UI_CONFIG_DEFAULTS.fontFamily;
 
-  if (UI_FONT_FAMILY_VALUES.includes(trimmed)) return trimmed;
-
   // Cualquier fuente heredada (Roboto, Inter, Poppins, Montserrat textual, etc.)
   // cae en la familia base de marca.
-  return UI_CONFIG_DEFAULTS.fontFamily;
+  return trimmed === UI_CONFIG_DEFAULTS.fontFamily ? trimmed : UI_CONFIG_DEFAULTS.fontFamily;
 }

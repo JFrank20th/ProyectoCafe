@@ -90,7 +90,10 @@ export default function Chip(theme: Theme) {
                   // translúcido, no una superficie pastel.
                   ...theme.applyStyles('dark', {
                     color: paletteColor.light ?? paletteColor.main,
-                    backgroundColor: withAlpha(paletteColor.main, Math.min(0.36, surfaceOpacity + 0.12)),
+                    // Un tinte adicional grande baja el contraste del chip
+                    // cuando la fila está seleccionada (fondo Oliva). El borde
+                    // mantiene la definición sin sacrificar AA.
+                    backgroundColor: withAlpha(paletteColor.main, Math.min(0.3, surfaceOpacity + 0.02)),
                     border: `1px solid ${withAlpha(paletteColor.main, 0.4)}`,
 
                     '&.MuiChip-clickable:hover': {
@@ -105,10 +108,17 @@ export default function Chip(theme: Theme) {
             {
               props: { variant: 'light', color: 'default' },
               style: {
-                color: vars.palette.grey[700],
+                color: vars.palette.text.primary,
                 backgroundColor: vars.palette.grey[200],
                 border: `1px solid ${vars.palette.grey[300]}`,
-                fontWeight: 600
+                fontWeight: 600,
+                // En oscuro se usa el nivel 1 (más claro que Paper) y un borde
+                // Arena oscurecido para que el chip se lea como etiqueta.
+                ...theme.applyStyles('dark', {
+                  color: vars.palette.text.primary,
+                  backgroundColor: vars.palette.grey[100],
+                  borderColor: vars.palette.divider
+                })
               }
             },
             {
@@ -158,6 +168,10 @@ export default function Chip(theme: Theme) {
           ],
           '&.MuiChip-deletable .MuiChip-deleteIcon': {
             color: 'inherit'
+          },
+          '&.MuiChip-clickable.Mui-focusVisible': {
+            outline: `2px solid ${vars.palette.primary.main}`,
+            outlineOffset: 2
           }
         }
       }

@@ -8,11 +8,22 @@ export default function InputBase(theme: Theme) {
   return {
     MuiInputBase: {
       styleOverrides: {
+        root: {
+          color: vars.palette.text.primary,
+
+          '&.Mui-disabled': {
+            color: vars.palette.text.disabled
+          }
+        },
         input: {
-          color: vars.palette.text.dark ?? vars.palette.text.primary,
+          color: 'inherit',
           '&::placeholder': {
             color: vars.palette.text.secondary,
+            opacity: 1,
             fontSize: '0.875rem'
+          },
+          '&.Mui-disabled': {
+            WebkitTextFillColor: vars.palette.text.disabled
           }
         }
       }

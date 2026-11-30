@@ -1,0 +1,2527 @@
+[
+  {
+    "page": "login",
+    "theme": "light",
+    "audit": {
+      "textFailures": [],
+      "inputBorders": [],
+      "noName": [
+        "input#_R_dblal9bsnmllb_",
+        "input#_R_lblal9bsnmllb_"
+      ],
+      "clickableNonFocusable": [],
+      "motion": 4,
+      "title": "Grieta — Gestión cafetalera",
+      "lang": "es"
+    },
+    "reducedMotion": {
+      "motion": 0
+    },
+    "focus": [
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Ingresar",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(104, 99, 62)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Crear cuenta",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      null,
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Ingresar",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(104, 99, 62)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Crear cuenta",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Ingresar",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(104, 99, 62)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Crear cuenta",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      null,
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Ingresar",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(104, 99, 62)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Crear cuenta",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      null,
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "page": "login",
+    "theme": "dark",
+    "audit": {
+      "textFailures": [],
+      "inputBorders": [],
+      "noName": [
+        "input#_R_dblal9bsnmllb_",
+        "input#_R_lblal9bsnmllb_"
+      ],
+      "clickableNonFocusable": [],
+      "motion": 4,
+      "title": "Grieta — Gestión cafetalera",
+      "lang": "es"
+    },
+    "reducedMotion": {
+      "motion": 0
+    },
+    "focus": [
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Ingresar",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgb(185, 182, 138)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Crear cuenta",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      null,
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Ingresar",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgb(185, 182, 138)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Crear cuenta",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      null,
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Ingresar",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgb(185, 182, 138)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Crear cuenta",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Ingresar",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgb(185, 182, 138)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Crear cuenta",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      null,
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "page": "registro",
+    "theme": "light",
+    "audit": {
+      "textFailures": [],
+      "inputBorders": [],
+      "noName": [
+        "input#_R_dblal9bsnmllb_",
+        "input#_R_lblal9bsnmllb_",
+        "input#_R_tblal9bsnmllb_"
+      ],
+      "clickableNonFocusable": [],
+      "motion": 5,
+      "title": "Grieta — Gestión cafetalera",
+      "lang": "es"
+    },
+    "reducedMotion": {
+      "motion": 0
+    },
+    "focus": [
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Registrarse",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(104, 99, 62)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Volver a iniciar sesión",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      null,
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Registrarse",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(104, 99, 62)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Volver a iniciar sesión",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      null,
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Registrarse",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(104, 99, 62)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Volver a iniciar sesión",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      null,
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "page": "registro",
+    "theme": "dark",
+    "audit": {
+      "textFailures": [],
+      "inputBorders": [],
+      "noName": [
+        "input#_R_dblal9bsnmllb_",
+        "input#_R_lblal9bsnmllb_",
+        "input#_R_tblal9bsnmllb_"
+      ],
+      "clickableNonFocusable": [],
+      "motion": 5,
+      "title": "Grieta — Gestión cafetalera",
+      "lang": "es"
+    },
+    "reducedMotion": {
+      "motion": 0
+    },
+    "focus": [
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Registrarse",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgb(185, 182, 138)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Volver a iniciar sesión",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Registrarse",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgb(185, 182, 138)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Volver a iniciar sesión",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      null,
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Registrarse",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgb(185, 182, 138)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Volver a iniciar sesión",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      null,
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "page": "dashboard",
+    "theme": "light",
+    "audit": {
+      "textFailures": [],
+      "inputBorders": [],
+      "noName": [],
+      "clickableNonFocusable": [],
+      "motion": 20,
+      "title": "Grieta — Gestión cafetalera",
+      "lang": "es"
+    },
+    "reducedMotion": {
+      "motion": 0
+    },
+    "focus": [
+      {
+        "tag": "button",
+        "name": "Alternar barra lateral",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(239, 235, 221)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "Buscar",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Notificaciones",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(246, 231, 209)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar tema",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar idioma",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Menú de usuario",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(79, 75, 46)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Dashboard",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(104, 99, 62, 0.2)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Café Tostado",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Compras de café",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Ventas",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Seguridad",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Dashboard",
+        "outline": "auto 1px rgb(16, 16, 16)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Personalización en vivo",
+        "outline": "none 0px rgb(255, 255, 255)",
+        "boxShadow": "rgba(0, 0, 0, 0.2) 0px 3px 5px -1px, rgba(0, 0, 0, 0.14) 0px 6px 10px 0px, rgba(0, 0, 0, 0.12) 0px 1px 18px 0px",
+        "bg": "rgb(83, 60, 47)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Personalización en vivo",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      null,
+      {
+        "tag": "button",
+        "name": "Alternar barra lateral",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(239, 235, 221)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "Buscar",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Notificaciones",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(246, 231, 209)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar tema",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar idioma",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "page": "dashboard",
+    "theme": "dark",
+    "audit": {
+      "textFailures": [],
+      "inputBorders": [],
+      "noName": [],
+      "clickableNonFocusable": [],
+      "motion": 20,
+      "title": "Grieta — Gestión cafetalera",
+      "lang": "es"
+    },
+    "reducedMotion": {
+      "motion": 0
+    },
+    "focus": [
+      {
+        "tag": "button",
+        "name": "Alternar barra lateral",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(185, 182, 138, 0.22)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "Buscar",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Notificaciones",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(224, 164, 92, 0.22)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar tema",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar idioma",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Menú de usuario",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgb(142, 139, 98)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Dashboard",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(185, 182, 138, 0.28)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Café Tostado",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Compras de café",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Ventas",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Seguridad",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Dashboard",
+        "outline": "auto 1px rgb(238, 238, 238)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Personalización en vivo",
+        "outline": "none 0px rgb(36, 30, 26)",
+        "boxShadow": "rgba(0, 0, 0, 0.2) 0px 3px 5px -1px, rgba(0, 0, 0, 0.14) 0px 6px 10px 0px, rgba(0, 0, 0, 0.12) 0px 1px 18px 0px",
+        "bg": "rgb(194, 162, 142)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Personalización en vivo",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      null,
+      {
+        "tag": "button",
+        "name": "Alternar barra lateral",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(185, 182, 138, 0.22)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "Buscar",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Notificaciones",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(224, 164, 92, 0.22)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar tema",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar idioma",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "page": "administracion",
+    "theme": "light",
+    "audit": {
+      "textFailures": [],
+      "inputBorders": [],
+      "noName": [],
+      "clickableNonFocusable": [],
+      "motion": 51,
+      "title": "Grieta — Gestión cafetalera",
+      "lang": "es"
+    },
+    "reducedMotion": {
+      "motion": 0
+    },
+    "focus": [
+      {
+        "tag": "button",
+        "name": "Alternar barra lateral",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(239, 235, 221)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "Buscar",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Notificaciones",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(246, 231, 209)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar tema",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar idioma",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Menú de usuario",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(79, 75, 46)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Dashboard",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Café Tostado",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Compras de café",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Ventas",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Seguridad",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(104, 99, 62, 0.2)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Usuarios",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(104, 99, 62, 0.2)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Roles",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Actualizar",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Editar Roles",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Desactivar",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(204, 139, 63)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Eliminar",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Editar Roles",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Desactivar",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(204, 139, 63)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Eliminar",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "page": "administracion",
+    "theme": "dark",
+    "audit": {
+      "textFailures": [],
+      "inputBorders": [],
+      "noName": [],
+      "clickableNonFocusable": [],
+      "motion": 51,
+      "title": "Grieta — Gestión cafetalera",
+      "lang": "es"
+    },
+    "reducedMotion": {
+      "motion": 0
+    },
+    "focus": [
+      {
+        "tag": "button",
+        "name": "Alternar barra lateral",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(185, 182, 138, 0.22)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "Buscar",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Notificaciones",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(224, 164, 92, 0.22)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar tema",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar idioma",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Menú de usuario",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgb(142, 139, 98)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Dashboard",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Café Tostado",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Compras de café",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Ventas",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Seguridad",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(185, 182, 138, 0.28)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Usuarios",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(185, 182, 138, 0.28)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Roles",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Actualizar",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Editar Roles",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Desactivar",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgb(224, 164, 92)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Eliminar",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Editar Roles",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Desactivar",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgb(224, 164, 92)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Eliminar",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "page": "inventario",
+    "theme": "light",
+    "audit": {
+      "textFailures": [
+        {
+          "text": "Limpiar filtros",
+          "path": "div.MuiPaper-root.MuiPaper-outlined > div.MuiCardContent-root.css-1sswj8c > div.MuiStack-root.css-vw3ynk > button.MuiButtonBase-root.MuiButton-root",
+          "fg": "rgba(0, 0, 0, 0.26)",
+          "bg": "251,248,241",
+          "ratio": 1.87,
+          "need": 4.5,
+          "size": 14,
+          "weight": 600,
+          "disabled": true
+        }
+      ],
+      "inputBorders": [],
+      "noName": [
+        "input#_r_9_",
+        "input#_r_b_",
+        "input#_r_c_"
+      ],
+      "clickableNonFocusable": [],
+      "motion": 73,
+      "title": "Grieta — Gestión cafetalera",
+      "lang": "es"
+    },
+    "reducedMotion": {
+      "motion": 0
+    },
+    "focus": [
+      {
+        "tag": "button",
+        "name": "Alternar barra lateral",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(239, 235, 221)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "Buscar",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Notificaciones",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(246, 231, 209)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar tema",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar idioma",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Menú de usuario",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(79, 75, 46)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Dashboard",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Café Tostado",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(104, 99, 62, 0.2)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Compras de café",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Ventas",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Seguridad",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Dashboard",
+        "outline": "auto 1px rgb(16, 16, 16)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Actualizar",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Nuevo Lote",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(104, 99, 62)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Lotes",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Todos los estados",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "page": "inventario",
+    "theme": "dark",
+    "audit": {
+      "textFailures": [
+        {
+          "text": "Limpiar filtros",
+          "path": "div.MuiPaper-root.MuiPaper-outlined > div.MuiCardContent-root.css-1sswj8c > div.MuiStack-root.css-vw3ynk > button.MuiButtonBase-root.MuiButton-root",
+          "fg": "rgba(255, 255, 255, 0.3)",
+          "bg": "47,38,33",
+          "ratio": 2.66,
+          "need": 4.5,
+          "size": 14,
+          "weight": 600,
+          "disabled": true
+        }
+      ],
+      "inputBorders": [],
+      "noName": [
+        "input#_r_9_",
+        "input#_r_b_",
+        "input#_r_c_"
+      ],
+      "clickableNonFocusable": [],
+      "motion": 73,
+      "title": "Grieta — Gestión cafetalera",
+      "lang": "es"
+    },
+    "reducedMotion": {
+      "motion": 0
+    },
+    "focus": [
+      {
+        "tag": "button",
+        "name": "Alternar barra lateral",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(185, 182, 138, 0.22)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "Buscar",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Notificaciones",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(224, 164, 92, 0.22)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar tema",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar idioma",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Menú de usuario",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgb(142, 139, 98)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Dashboard",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Café Tostado",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(185, 182, 138, 0.28)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Compras de café",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Ventas",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Seguridad",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Dashboard",
+        "outline": "auto 1px rgb(238, 238, 238)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Actualizar",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Nuevo Lote",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgb(185, 182, 138)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Lotes",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Todos los estados",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "page": "ventas",
+    "theme": "light",
+    "audit": {
+      "textFailures": [
+        {
+          "text": "Actualizar",
+          "path": "div.MuiStack-root.css-lbeum6 > div.MuiStack-root.css-576k6w > div.MuiStack-root.css-p65cm5 > button.MuiButtonBase-root.MuiButton-root",
+          "fg": "rgba(0, 0, 0, 0.26)",
+          "bg": "233,230,220",
+          "ratio": 1.86,
+          "need": 4.5,
+          "size": 14,
+          "weight": 600,
+          "disabled": true
+        },
+        {
+          "text": "Limpiar filtros",
+          "path": "div.MuiCardContent-root.css-1sswj8c > div.MuiStack-root.css-lbeum6 > div.MuiStack-root.css-vw3ynk > button.MuiButtonBase-root.MuiButton-root",
+          "fg": "rgba(0, 0, 0, 0.26)",
+          "bg": "251,248,241",
+          "ratio": 1.87,
+          "need": 4.5,
+          "size": 14,
+          "weight": 600,
+          "disabled": true
+        }
+      ],
+      "inputBorders": [],
+      "noName": [],
+      "clickableNonFocusable": [],
+      "motion": 46,
+      "title": "Grieta — Gestión cafetalera",
+      "lang": "es"
+    },
+    "reducedMotion": {
+      "motion": 0
+    },
+    "focus": [
+      {
+        "tag": "button",
+        "name": "Alternar barra lateral",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(239, 235, 221)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "Buscar",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Notificaciones",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(246, 231, 209)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar tema",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar idioma",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Menú de usuario",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(79, 75, 46)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Dashboard",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Café Tostado",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Compras de café",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Ventas",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(104, 99, 62, 0.2)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Seguridad",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Dashboard",
+        "outline": "auto 1px rgb(16, 16, 16)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Nueva Venta",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(104, 99, 62)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Ventas",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Actualizar",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Todos los lotes",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Todos los gramajes",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Todas las presentaciones",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Personalización en vivo",
+        "outline": "none 0px rgb(255, 255, 255)",
+        "boxShadow": "rgba(0, 0, 0, 0.2) 0px 3px 5px -1px, rgba(0, 0, 0, 0.14) 0px 6px 10px 0px, rgba(0, 0, 0, 0.12) 0px 1px 18px 0px",
+        "bg": "rgb(83, 60, 47)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Personalización en vivo",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "page": "ventas",
+    "theme": "dark",
+    "audit": {
+      "textFailures": [
+        {
+          "text": "Actualizar",
+          "path": "div.MuiStack-root.css-lbeum6 > div.MuiStack-root.css-576k6w > div.MuiStack-root.css-p65cm5 > button.MuiButtonBase-root.MuiButton-root",
+          "fg": "rgba(255, 255, 255, 0.3)",
+          "bg": "36,30,26",
+          "ratio": 2.73,
+          "need": 4.5,
+          "size": 14,
+          "weight": 600,
+          "disabled": true
+        },
+        {
+          "text": "Limpiar filtros",
+          "path": "div.MuiCardContent-root.css-1sswj8c > div.MuiStack-root.css-lbeum6 > div.MuiStack-root.css-vw3ynk > button.MuiButtonBase-root.MuiButton-root",
+          "fg": "rgba(255, 255, 255, 0.3)",
+          "bg": "47,38,33",
+          "ratio": 2.66,
+          "need": 4.5,
+          "size": 14,
+          "weight": 600,
+          "disabled": true
+        }
+      ],
+      "inputBorders": [],
+      "noName": [],
+      "clickableNonFocusable": [],
+      "motion": 46,
+      "title": "Grieta — Gestión cafetalera",
+      "lang": "es"
+    },
+    "reducedMotion": {
+      "motion": 0
+    },
+    "focus": [
+      {
+        "tag": "button",
+        "name": "Alternar barra lateral",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(185, 182, 138, 0.22)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "Buscar",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Notificaciones",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(224, 164, 92, 0.22)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar tema",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar idioma",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Menú de usuario",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgb(142, 139, 98)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Dashboard",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Café Tostado",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Compras de café",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Ventas",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(185, 182, 138, 0.28)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Seguridad",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Dashboard",
+        "outline": "auto 1px rgb(238, 238, 238)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Nueva Venta",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgb(185, 182, 138)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Ventas",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Actualizar",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Todos los lotes",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Todos los gramajes",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Todas las presentaciones",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Personalización en vivo",
+        "outline": "none 0px rgb(36, 30, 26)",
+        "boxShadow": "rgba(0, 0, 0, 0.2) 0px 3px 5px -1px, rgba(0, 0, 0, 0.14) 0px 6px 10px 0px, rgba(0, 0, 0, 0.12) 0px 1px 18px 0px",
+        "bg": "rgb(194, 162, 142)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Personalización en vivo",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "page": "compras",
+    "theme": "light",
+    "audit": {
+      "textFailures": [
+        {
+          "text": "Limpiar filtros",
+          "path": "div.MuiPaper-root.MuiPaper-outlined > div.MuiCardContent-root.css-1sswj8c > div.MuiStack-root.css-vw3ynk > button.MuiButtonBase-root.MuiButton-root",
+          "fg": "rgba(0, 0, 0, 0.26)",
+          "bg": "251,248,241",
+          "ratio": 1.87,
+          "need": 4.5,
+          "size": 14,
+          "weight": 600,
+          "disabled": true
+        }
+      ],
+      "inputBorders": [],
+      "noName": [
+        "input#_r_9_",
+        "input#_r_d_",
+        "input#_r_e_"
+      ],
+      "clickableNonFocusable": [],
+      "motion": 48,
+      "title": "Grieta — Gestión cafetalera",
+      "lang": "es"
+    },
+    "reducedMotion": {
+      "motion": 0
+    },
+    "focus": [
+      {
+        "tag": "button",
+        "name": "Alternar barra lateral",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(239, 235, 221)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "Buscar",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Notificaciones",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(246, 231, 209)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar tema",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar idioma",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Menú de usuario",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(79, 75, 46)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Dashboard",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Café Tostado",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Compras de café",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(104, 99, 62, 0.2)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Ventas",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Seguridad",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Dashboard",
+        "outline": "auto 1px rgb(16, 16, 16)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Actualizar",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Nueva Compra",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgb(104, 99, 62)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Compras",
+        "outline": "solid 2px rgb(104, 99, 62)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Todos los caficultores",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Todos los tipos",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Todos los estados",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(46, 49, 17)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      }
+    ]
+  },
+  {
+    "page": "compras",
+    "theme": "dark",
+    "audit": {
+      "textFailures": [
+        {
+          "text": "Limpiar filtros",
+          "path": "div.MuiPaper-root.MuiPaper-outlined > div.MuiCardContent-root.css-1sswj8c > div.MuiStack-root.css-vw3ynk > button.MuiButtonBase-root.MuiButton-root",
+          "fg": "rgba(255, 255, 255, 0.3)",
+          "bg": "47,38,33",
+          "ratio": 2.66,
+          "need": 4.5,
+          "size": 14,
+          "weight": 600,
+          "disabled": true
+        }
+      ],
+      "inputBorders": [],
+      "noName": [
+        "input#_r_9_",
+        "input#_r_d_",
+        "input#_r_e_"
+      ],
+      "clickableNonFocusable": [],
+      "motion": 48,
+      "title": "Grieta — Gestión cafetalera",
+      "lang": "es"
+    },
+    "reducedMotion": {
+      "motion": 0
+    },
+    "focus": [
+      {
+        "tag": "button",
+        "name": "Alternar barra lateral",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(185, 182, 138, 0.22)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "Buscar",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Notificaciones",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(224, 164, 92, 0.22)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar tema",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Cambiar idioma",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Menú de usuario",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgb(142, 139, 98)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Dashboard",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Café Tostado",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Compras de café",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(185, 182, 138, 0.28)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Ventas",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Seguridad",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(255, 255, 255, 0.12)",
+        "visible": true
+      },
+      {
+        "tag": "a",
+        "name": "Dashboard",
+        "outline": "auto 1px rgb(238, 238, 238)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Actualizar",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Nueva Compra",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgb(185, 182, 138)",
+        "visible": true
+      },
+      {
+        "tag": "button",
+        "name": "Compras",
+        "outline": "solid 2px rgb(185, 182, 138)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Todos los caficultores",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Todos los tipos",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "div",
+        "name": "Todos los estados",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      },
+      {
+        "tag": "input",
+        "name": "",
+        "outline": "none 0px rgb(233, 230, 220)",
+        "boxShadow": "none",
+        "bg": "rgba(0, 0, 0, 0)",
+        "visible": true
+      }
+    ]
+  }
+]

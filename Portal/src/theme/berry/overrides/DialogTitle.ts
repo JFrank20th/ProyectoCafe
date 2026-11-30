@@ -12,12 +12,13 @@ export default function DialogTitle(theme: Theme) {
       styleOverrides: {
         root: {
           padding: '24px 24px 16px',
+          fontFamily: theme.typography.h4.fontFamily,
           fontSize: '1.125rem',
-          fontWeight: 700,
+          fontWeight: 600,
           letterSpacing: '-0.01em',
-          color: vars.palette.text.dark ?? vars.palette.text.primary,
+          color: vars.palette.text.primary,
           borderBottom: `1px solid ${withAlpha(vars.palette.divider, 0.72)}`,
-          backgroundColor: withAlpha(vars.palette.grey[50], 0.72)
+          backgroundColor: withAlpha(vars.palette.grey[100], 0.72)
         }
       }
     }

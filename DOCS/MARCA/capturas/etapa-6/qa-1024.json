@@ -1,0 +1,86 @@
+[
+  {
+    "page": "/login",
+    "theme": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "overflow": 0,
+    "title": "Grieta — Gestión cafetalera"
+  },
+  {
+    "page": "/register",
+    "theme": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "overflow": 0,
+    "title": "Grieta — Gestión cafetalera"
+  },
+  {
+    "page": "/dashboard",
+    "theme": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "overflow": 0,
+    "title": "Grieta — Gestión cafetalera"
+  },
+  {
+    "page": "/administracion/usuarios",
+    "theme": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "overflow": 0,
+    "title": "Grieta — Gestión cafetalera"
+  },
+  {
+    "page": "/inventario/CafeTostado",
+    "theme": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "overflow": 0,
+    "title": "Grieta — Gestión cafetalera"
+  },
+  {
+    "page": "/dashboard/ventas",
+    "theme": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "overflow": 0,
+    "title": "Grieta — Gestión cafetalera"
+  },
+  {
+    "page": "/compras/cafe",
+    "theme": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "overflow": 0,
+    "title": "Grieta — Gestión cafetalera"
+  },
+  {
+    "page": "/login",
+    "theme": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "overflow": 0,
+    "title": "Grieta — Gestión cafetalera"
+  },
+  {
+    "page": "/register",
+    "theme": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "overflow": 0,
+    "title": "Grieta — Gestión cafetalera"
+  },
+  {
+    "page": "/dashboard",
+    "theme": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "overflow": 0,
+    "title": "Grieta — Gestión cafetalera"
+  },
+  {
+    "page": "/administracion/usuarios",
+    "theme": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "overflow": 0,
+    "title": "Grieta — Gestión cafetalera"
+  },
+  {
+    "page": "/inventario/CafeTostado",
+    "theme": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "overflow": 0,
+    "title": "Grieta — Gestión cafetalera"
+  },
+  {
+    "page": "/dashboard/ventas",
+    "theme": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "overflow": 0,
+    "title": "Grieta — Gestión cafetalera"
+  },
+  {
+    "page": "/compras/cafe",
+    "theme": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "overflow": 0,
+    "title": "Grieta — Gestión cafetalera"
+  }
+]

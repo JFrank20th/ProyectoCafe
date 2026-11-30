@@ -37,8 +37,9 @@ export default function DataGrid(theme: Theme) {
             borderColor: `${vars.palette.divider} !important`
           },
 
+          // Encabezado neutro cálido; grey.100 cambia a nivel 1 en oscuro.
           '& .MuiDataGrid-columnHeaders, & .MuiDataGrid-filler': {
-            backgroundColor: vars.palette.grey[50],
+            backgroundColor: vars.palette.grey[100],
             borderBottom: `1px solid ${vars.palette.divider}`
           },
 
@@ -55,15 +56,28 @@ export default function DataGrid(theme: Theme) {
           },
 
           '& .MuiDataGrid-cell:focus, & .MuiDataGrid-columnHeader:focus': {
-            outline: `2px solid ${withAlpha(vars.palette.primary.main, 0.18)}`,
+            outline: `2px solid ${vars.palette.primary.main}`,
             outlineOffset: '-2px'
-          }
+          },
+
+          ...theme.applyStyles('dark', {
+            '& .MuiDataGrid-row:hover': {
+              backgroundColor: withAlpha(vars.palette.primary.main, 0.08)
+            },
+            '& .MuiDataGrid-row.Mui-selected': {
+              backgroundColor: withAlpha(vars.palette.primary.main, 0.14),
+
+              '&:hover': {
+                backgroundColor: withAlpha(vars.palette.primary.main, 0.18)
+              }
+            }
+          })
         },
         withBorderColor: {
           borderColor: vars.palette.divider
         },
         toolbarContainer: {
-          backgroundColor: vars.palette.grey[50],
+          backgroundColor: vars.palette.grey[100],
           borderBottom: `1px solid ${vars.palette.divider}`,
 
           '& .MuiButton-root': {
@@ -72,8 +86,11 @@ export default function DataGrid(theme: Theme) {
           }
         },
         columnHeader: {
-          color: vars.palette.grey[700],
-          fontWeight: 700,
+          color: vars.palette.text.secondary,
+          fontSize: '0.75rem',
+          fontWeight: 600,
+          letterSpacing: '0.08em',
+          textTransform: 'uppercase',
           paddingLeft: 24,
           paddingRight: 24
         },
@@ -81,7 +98,7 @@ export default function DataGrid(theme: Theme) {
           '&.MuiDataGrid-withBorderColor': {
             borderBottom: 'none'
           },
-          backgroundColor: vars.palette.grey[50]
+          backgroundColor: vars.palette.grey[100]
         },
         columnHeaderCheckbox: {
           paddingLeft: 0,

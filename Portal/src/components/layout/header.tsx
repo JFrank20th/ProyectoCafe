@@ -89,13 +89,14 @@ export function Header({ user, onLogout, drawerOpen, onToggleDrawer }: HeaderPro
     <Box sx={{ display: 'flex', width: '100%', alignItems: 'center', gap: { xs: 0.25, sm: 1, md: 2 } }}>
       {/* logo & toggler */}
       <Box sx={{ width: downMD ? 'auto' : 228, display: 'flex', alignItems: 'center', minWidth: 0 }}>
-        <Avatar
-          variant="rounded"
+        <IconButton
           sx={{
             ...theme.typography.commonAvatar,
             ...theme.typography.mediumAvatar,
+            p: 0,
             overflow: 'hidden',
             flexShrink: 0,
+            borderRadius: '8px',
             transition: 'all .2s ease-in-out',
             ...softAccentSx(theme, 'primary'),
           }}
@@ -103,7 +104,7 @@ export function Header({ user, onLogout, drawerOpen, onToggleDrawer }: HeaderPro
           aria-label={t('toggleSidebar')}
         >
           <IconMenu2 stroke={1.5} size={20} />
-        </Avatar>
+        </IconButton>
         {downMD ? (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, ml: 0.75, minWidth: 0 }}>
             <BrandLogo
@@ -167,26 +168,43 @@ function HeaderAvatar({
   onClick,
   sx,
   ariaLabel,
+  ariaControls,
+  ariaHasPopup,
 }: {
   children: ReactNode;
   onClick?: () => void;
   sx?: SxProps<Theme>;
   ariaLabel?: string;
+  ariaControls?: string;
+  ariaHasPopup?: boolean;
 }) {
   const theme = useTheme();
 
+  const sharedSx = {
+    ...theme.typography.commonAvatar,
+    ...theme.typography.mediumAvatar,
+    ...softAccentSx(theme, 'primary'),
+    ...sx,
+  };
+
+  // Los controles del header son botones reales para que reciban foco y se
+  // activen con teclado; cuando el avatar es solo un adorno, se oculta a AT.
+  if (onClick) {
+    return (
+      <IconButton
+        onClick={onClick}
+        aria-label={ariaLabel}
+        aria-controls={ariaControls}
+        aria-haspopup={ariaHasPopup}
+        sx={{ ...sharedSx, p: 0 }}
+      >
+        {children}
+      </IconButton>
+    );
+  }
+
   return (
-    <Avatar
-      variant="rounded"
-      sx={{
-        ...theme.typography.commonAvatar,
-        ...theme.typography.mediumAvatar,
-        ...softAccentSx(theme, 'primary'),
-        ...sx,
-      }}
-      onClick={onClick}
-      aria-label={ariaLabel}
-    >
+    <Avatar variant="rounded" aria-hidden="true" sx={sharedSx}>
       {children}
     </Avatar>
   );
@@ -244,18 +262,13 @@ function SearchSection() {
                             <IconAdjustmentsHorizontal stroke={1.5} size={20} />
                           </HeaderAvatar>
                           <Box sx={{ ml: 2 }}>
-                            <Avatar
-                              variant="rounded"
-                              sx={{
-                                ...theme.typography.commonAvatar,
-                                ...theme.typography.mediumAvatar,
-                                ...softAccentSx(theme, 'orange'),
-                              }}
+                            <HeaderAvatar
+                              ariaLabel={t('close')}
                               onClick={() => setOpen(false)}
-                              aria-label={t('close')}
+                              sx={softAccentSx(theme, 'orange')}
                             >
                               <IconX stroke={1.5} size={20} />
-                            </Avatar>
+                            </HeaderAvatar>
                           </Box>
                         </InputAdornment>
                       }
@@ -316,11 +329,12 @@ function NotificationSection() {
   return (
     <>
       <Box ref={anchorRef} sx={{ ml: { xs: 0.25, sm: 1, md: 2 } }}>
-        <Avatar
-          variant="rounded"
+        <HeaderAvatar
+          ariaLabel={t('notifications')}
+          ariaControls={open ? 'notification-menu' : undefined}
+          ariaHasPopup
+          onClick={handleToggle}
           sx={{
-            ...theme.typography.commonAvatar,
-            ...theme.typography.mediumAvatar,
             transition: 'all .2s ease-in-out',
             ...softAccentSx(theme, 'warning', false),
             '&:hover, &[aria-controls="notification-menu"]': {
@@ -332,13 +346,9 @@ function NotificationSection() {
               }),
             },
           }}
-          aria-controls={open ? 'notification-menu' : undefined}
-          aria-haspopup="true"
-          onClick={handleToggle}
-          aria-label={t('notifications')}
         >
           <IconBell stroke={1.5} size={20} />
-        </Avatar>
+        </HeaderAvatar>
       </Box>
 
       <Popper
@@ -352,7 +362,7 @@ function NotificationSection() {
         {({ TransitionProps }) => (
           <ClickAwayListener onClickAway={handleClose}>
             <Grow {...TransitionProps}>
-              <Paper>
+              <Paper id="notification-menu">
                 <Card
                   variant="outlined"
                   sx={{
@@ -365,7 +375,13 @@ function NotificationSection() {
                     <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
                       <Stack direction="row" sx={{ gap: 1.25, alignItems: 'center' }}>
                         <Typography variant="subtitle1">{t('notifications')}</Typography>
-                        <Chip size="small" label="0" variant="filled" sx={{ color: 'background.default', bgcolor: 'warning.dark' }} />
+                        <Chip
+                          size="small"
+                          label="0"
+                          color="warning"
+                          variant="filled"
+                          sx={{ color: 'warning.contrastText', bgcolor: 'warning.main' }}
+                        />
                       </Stack>
                       <Button size="small" disableElevation disabled>
                         {t('viewAll')}
@@ -425,13 +441,14 @@ function ProfileSection({
           icon={
             <Avatar
               variant="rounded"
-              sx={{ typography: 'mediumAvatar', margin: '8px 0 8px 8px !important', cursor: 'pointer' }}
-              aria-label={t('userMenu')}
+              aria-hidden="true"
+              sx={{ typography: 'mediumAvatar', margin: '8px 0 8px 8px !important' }}
             >
               {initials || <IconUser stroke={1.5} size={18} />}
             </Avatar>
           }
           label={<IconSettings stroke={1.5} size={24} />}
+          aria-label={t('userMenu')}
           aria-controls={open ? 'profile-menu' : undefined}
           aria-haspopup="true"
           onClick={handleToggle}
@@ -450,7 +467,7 @@ function ProfileSection({
         {({ TransitionProps }) => (
           <ClickAwayListener onClickAway={handleClose}>
             <Grow {...TransitionProps}>
-              <Paper>
+              <Paper id="profile-menu">
                 <Card variant="outlined" sx={{ border: 0, boxShadow: theme.shadows[16] }}>
                   <Box sx={{ px: 2, pt: 2, pb: 1.5 }}>
                     <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>

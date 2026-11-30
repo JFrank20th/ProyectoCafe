@@ -192,7 +192,7 @@
 
 ### Formularios
 
-- Labels Montserrat 500; inputs con borde Arena y foco Oliva.
+- Labels Montserrat 500; inputs con borde neutro cálido (`grey.400`) para 3:1 y foco Oliva. Arena se reserva para divisores decorativos.
 - Errores con terracota y texto, no solo borde.
 - Mantener densidad y tamaños actuales.
 
@@ -248,13 +248,16 @@
 
 ## 9. Lista de verificación para cada etapa
 
-- [ ] No se modificó lógica de negocio, endpoints, auth ni base de datos.
-- [ ] Los valores salen de `tokens.ts`; no hay hex duplicados.
-- [ ] Claro y oscuro cumplen contraste.
-- [ ] El logo no se deforma y tiene área de resguardo.
-- [ ] Las fuentes cargan sin bloquear el render y sin CLS.
-- [ ] `localStorage` antiguo no rompe la tipografía.
-- [ ] Los textos visibles usan Grieta, no ProyectoCafe.
-- [ ] No se añadieron patrones detrás de contenido denso.
-- [ ] `npm run lint`, `npm run type-check`, `npm test` y `npm run build` pasan.
-- [ ] Se actualizó la documentación de la etapa.
+**Estado Etapa 6:** verificada y cerrada el 30/11/2026. Evidencia en
+`DOCS/MARCA/06-QA-CIERRE.md` y `DOCS/MARCA/capturas/etapa-6/`.
+
+- [x] No se modificó lógica de negocio, endpoints, auth ni base de datos.
+- [x] Los valores salen de `tokens.ts`; no hay hex duplicados.
+- [x] Claro y oscuro cumplen contraste.
+- [x] El logo no se deforma y tiene área de resguardo.
+- [x] Las fuentes cargan sin bloquear el render y sin CLS.
+- [x] `localStorage` antiguo no rompe la tipografía.
+- [x] Los textos visibles usan Grieta, no ProyectoCafe.
+- [x] No se añadieron patrones detrás de contenido denso.
+- [x] `npm run lint`, `npm run type-check`, `npm test` y `npm run build` pasan.
+- [x] Se actualizó la documentación de la etapa.

@@ -93,6 +93,13 @@ export default function Alert(theme: Theme) {
               ? `${theme.shape.borderRadius + 4}px`
               : theme.shape.borderRadius,
           backgroundImage: 'none',
+          '& .MuiAlert-message': {
+            color: 'inherit',
+            padding: '2px 0'
+          },
+          '& .MuiAlert-action': {
+            color: 'inherit'
+          },
           variants: [
             { props: { variant: 'standard' }, style: standardVariant },
             { props: { variant: 'outlined' }, style: outlinedVariant },

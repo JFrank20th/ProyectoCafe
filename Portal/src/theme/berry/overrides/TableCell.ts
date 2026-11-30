@@ -15,23 +15,27 @@ export default function TableCell(theme: Theme) {
           paddingTop: theme.spacing(1.75),
           paddingBottom: theme.spacing(1.75),
 
+          // Encabezado neutro cálido (grey.100): Hueso claro en claro y
+          // nivel 1 en oscuro, sin reutilizar superficies pastel.
           '&.MuiTableCell-head': {
             fontSize: '0.75rem',
             letterSpacing: '0.08em',
             textTransform: 'uppercase',
             color: vars.palette.text.secondary,
-            fontWeight: 700,
-            backgroundColor: withAlpha(vars.palette.grey[50], 0.9)
+            fontWeight: 600,
+            backgroundColor: vars.palette.grey[100],
+            borderBottom: `1px solid ${vars.palette.divider}`
           },
 
           '&.MuiTableCell-body': {
-            color: vars.palette.text.primary
+            color: vars.palette.text.primary,
+            backgroundColor: 'transparent'
           },
 
           '&.MuiTableCell-footer': {
             color: vars.palette.text.secondary,
             fontWeight: 600,
-            backgroundColor: withAlpha(vars.palette.grey[50], 0.72)
+            backgroundColor: vars.palette.grey[100]
           }
         }
       }

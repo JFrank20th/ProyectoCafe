@@ -1,0 +1,3880 @@
+[
+  {
+    "page": "login",
+    "theme": "light",
+    "width": 320,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\320\\login.png",
+    "url": "http://localhost:3010/login",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-stacked-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 950,
+        "h": 639,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 1,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 176,
+      "cls": 0.00005071976273148148,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 133.10000002384186,
+      "load": 141.79999995231628,
+      "transferSize": 14607
+    },
+    "ariaHiddenCount": 3,
+    "buttons": 1
+  },
+  {
+    "page": "login",
+    "theme": "light",
+    "width": 768,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\768\\login.png",
+    "url": "http://localhost:3010/login",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-stacked-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 950,
+        "h": 639,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 1,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 100,
+      "cls": 0.000021133234471450616,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 79.10000002384186,
+      "load": 86.89999997615814,
+      "transferSize": 14607
+    },
+    "ariaHiddenCount": 3,
+    "buttons": 1
+  },
+  {
+    "page": "login",
+    "theme": "light",
+    "width": 1440,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\1440\\login.png",
+    "url": "http://localhost:3010/login",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-stacked-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 950,
+        "h": 639,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 1,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 88,
+      "cls": 0,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 64.89999997615814,
+      "load": 72.60000002384186,
+      "transferSize": 14607
+    },
+    "ariaHiddenCount": 3,
+    "buttons": 1
+  },
+  {
+    "page": "login",
+    "theme": "dark",
+    "width": 320,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\320\\login.png",
+    "url": "http://localhost:3010/login",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-stacked-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 950,
+        "h": 638,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 1,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 80,
+      "cls": 0.00005071976273148148,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 66,
+      "load": 73.30000007152557,
+      "transferSize": 14607
+    },
+    "ariaHiddenCount": 3,
+    "buttons": 1
+  },
+  {
+    "page": "login",
+    "theme": "dark",
+    "width": 768,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\768\\login.png",
+    "url": "http://localhost:3010/login",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-stacked-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 950,
+        "h": 638,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 1,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 88,
+      "cls": 0.000021133234471450616,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 59.89999997615814,
+      "load": 65.29999995231628,
+      "transferSize": 14607
+    },
+    "ariaHiddenCount": 3,
+    "buttons": 1
+  },
+  {
+    "page": "login",
+    "theme": "dark",
+    "width": 1440,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\1440\\login.png",
+    "url": "http://localhost:3010/login",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-stacked-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 950,
+        "h": 638,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 1,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 112,
+      "cls": 0,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 83.60000002384186,
+      "load": 93.20000004768372,
+      "transferSize": 14607
+    },
+    "ariaHiddenCount": 3,
+    "buttons": 1
+  },
+  {
+    "page": "registro",
+    "theme": "light",
+    "width": 320,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\320\\registro.png",
+    "url": "http://localhost:3010/register",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-stacked-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 950,
+        "h": 639,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 1,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 68,
+      "cls": 0.00021023220486111112,
+      "shifts": [
+        {
+          "v": 0.00021023220486111112,
+          "t": 100.60000002384186
+        }
+      ]
+    },
+    "nav": {
+      "domContentLoaded": 54.5,
+      "load": 62.10000002384186,
+      "transferSize": 14728
+    },
+    "ariaHiddenCount": 4,
+    "buttons": 1
+  },
+  {
+    "page": "registro",
+    "theme": "light",
+    "width": 768,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\768\\registro.png",
+    "url": "http://localhost:3010/register",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-stacked-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 950,
+        "h": 639,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 1,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 76,
+      "cls": 0.00008759675202546297,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 57.700000047683716,
+      "load": 66.39999997615814,
+      "transferSize": 14728
+    },
+    "ariaHiddenCount": 4,
+    "buttons": 1
+  },
+  {
+    "page": "registro",
+    "theme": "light",
+    "width": 1440,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\1440\\registro.png",
+    "url": "http://localhost:3010/register",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-stacked-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 950,
+        "h": 639,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 1,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 76,
+      "cls": 0,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 53.699999928474426,
+      "load": 61.299999952316284,
+      "transferSize": 14728
+    },
+    "ariaHiddenCount": 4,
+    "buttons": 1
+  },
+  {
+    "page": "registro",
+    "theme": "dark",
+    "width": 320,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\320\\registro.png",
+    "url": "http://localhost:3010/register",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-stacked-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 950,
+        "h": 638,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 1,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 68,
+      "cls": 0.00021023220486111112,
+      "shifts": [
+        {
+          "v": 0.00021023220486111112,
+          "t": 98.39999997615814
+        }
+      ]
+    },
+    "nav": {
+      "domContentLoaded": 50.699999928474426,
+      "load": 58.89999997615814,
+      "transferSize": 14728
+    },
+    "ariaHiddenCount": 4,
+    "buttons": 1
+  },
+  {
+    "page": "registro",
+    "theme": "dark",
+    "width": 768,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\768\\registro.png",
+    "url": "http://localhost:3010/register",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-stacked-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 950,
+        "h": 638,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 1,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 68,
+      "cls": 0.00008759675202546297,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 50,
+      "load": 57,
+      "transferSize": 14728
+    },
+    "ariaHiddenCount": 4,
+    "buttons": 1
+  },
+  {
+    "page": "registro",
+    "theme": "dark",
+    "width": 1440,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\1440\\registro.png",
+    "url": "http://localhost:3010/register",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-stacked-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 950,
+        "h": 638,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 1,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 104,
+      "cls": 0,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 78.60000002384186,
+      "load": 87.10000002384186,
+      "transferSize": 14728
+    },
+    "ariaHiddenCount": 4,
+    "buttons": 1
+  },
+  {
+    "page": "dashboard",
+    "theme": "light",
+    "width": 320,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\320\\dashboard.png",
+    "url": "http://localhost:3010/dashboard",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 724,
+      "cls": 0,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 610.2999999523163,
+      "load": 610.3999999761581,
+      "transferSize": 10438
+    },
+    "ariaHiddenCount": 8,
+    "buttons": 6
+  },
+  {
+    "page": "dashboard",
+    "theme": "light",
+    "width": 768,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\768\\dashboard.png",
+    "url": "http://localhost:3010/dashboard",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "",
+        "ariaHidden": "true",
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 796,
+      "cls": 0,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 662,
+      "load": 662.1999999284744,
+      "transferSize": 10438
+    },
+    "ariaHiddenCount": 9,
+    "buttons": 6
+  },
+  {
+    "page": "dashboard",
+    "theme": "light",
+    "width": 1440,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\1440\\dashboard.png",
+    "url": "http://localhost:3010/dashboard",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-horizontal-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 903,
+        "h": 209,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 700,
+      "cls": 0,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 601.2000000476837,
+      "load": 601.2000000476837,
+      "transferSize": 10438
+    },
+    "ariaHiddenCount": 6,
+    "buttons": 6
+  },
+  {
+    "page": "dashboard",
+    "theme": "dark",
+    "width": 320,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\320\\dashboard.png",
+    "url": "http://localhost:3010/dashboard",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 788,
+      "cls": 0,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 615.6000000238419,
+      "load": 615.7999999523163,
+      "transferSize": 10438
+    },
+    "ariaHiddenCount": 8,
+    "buttons": 6
+  },
+  {
+    "page": "dashboard",
+    "theme": "dark",
+    "width": 768,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\768\\dashboard.png",
+    "url": "http://localhost:3010/dashboard",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "",
+        "ariaHidden": "true",
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 728,
+      "cls": 0,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 614.1000000238419,
+      "load": 614.2000000476837,
+      "transferSize": 10438
+    },
+    "ariaHiddenCount": 9,
+    "buttons": 6
+  },
+  {
+    "page": "dashboard",
+    "theme": "dark",
+    "width": 1440,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\1440\\dashboard.png",
+    "url": "http://localhost:3010/dashboard",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-horizontal-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 903,
+        "h": 209,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 732,
+      "cls": 0,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 616.2999999523163,
+      "load": 616.3999999761581,
+      "transferSize": 10438
+    },
+    "ariaHiddenCount": 6,
+    "buttons": 6
+  },
+  {
+    "page": "administracion",
+    "theme": "light",
+    "width": 320,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\320\\administracion.png",
+    "url": "http://localhost:3010/administracion/usuarios",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 4,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 1064,
+      "cls": 0,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 600.3999999761581,
+      "load": 600.6000000238419,
+      "transferSize": 10715
+    },
+    "ariaHiddenCount": 7,
+    "buttons": 19
+  },
+  {
+    "page": "administracion",
+    "theme": "light",
+    "width": 768,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\768\\administracion.png",
+    "url": "http://localhost:3010/administracion/usuarios",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "",
+        "ariaHidden": "true",
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 4,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 1128,
+      "cls": 0,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 615.5,
+      "load": 615.6000000238419,
+      "transferSize": 10715
+    },
+    "ariaHiddenCount": 8,
+    "buttons": 19
+  },
+  {
+    "page": "administracion",
+    "theme": "light",
+    "width": 1440,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\1440\\administracion.png",
+    "url": "http://localhost:3010/administracion/usuarios",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-horizontal-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 903,
+        "h": 209,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 6,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 740,
+      "cls": 0,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 630.2999999523163,
+      "load": 630.5,
+      "transferSize": 10715
+    },
+    "ariaHiddenCount": 7,
+    "buttons": 19
+  },
+  {
+    "page": "administracion",
+    "theme": "dark",
+    "width": 320,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\320\\administracion.png",
+    "url": "http://localhost:3010/administracion/usuarios",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 4,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 1160,
+      "cls": 0,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 597.7000000476837,
+      "load": 597.9000000953674,
+      "transferSize": 10715
+    },
+    "ariaHiddenCount": 7,
+    "buttons": 19
+  },
+  {
+    "page": "administracion",
+    "theme": "dark",
+    "width": 768,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\768\\administracion.png",
+    "url": "http://localhost:3010/administracion/usuarios",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "",
+        "ariaHidden": "true",
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 4,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 1160,
+      "cls": 0,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 649.7999999523163,
+      "load": 650,
+      "transferSize": 10715
+    },
+    "ariaHiddenCount": 8,
+    "buttons": 19
+  },
+  {
+    "page": "administracion",
+    "theme": "dark",
+    "width": 1440,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\1440\\administracion.png",
+    "url": "http://localhost:3010/administracion/usuarios",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-horizontal-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 903,
+        "h": 209,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 6,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 744,
+      "cls": 0,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 592,
+      "load": 592.1000000238419,
+      "transferSize": 10715
+    },
+    "ariaHiddenCount": 7,
+    "buttons": 19
+  },
+  {
+    "page": "inventario",
+    "theme": "light",
+    "width": 320,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\320\\inventario.png",
+    "url": "http://localhost:3010/inventario/CafeTostado",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 784,
+      "cls": 0.0019851851851851853,
+      "shifts": [
+        {
+          "v": 0.0019851851851851853,
+          "t": 788.8999999761581
+        }
+      ]
+    },
+    "nav": {
+      "domContentLoaded": 632.6000000238419,
+      "load": 632.7000000476837,
+      "transferSize": 10776
+    },
+    "ariaHiddenCount": 19,
+    "buttons": 22
+  },
+  {
+    "page": "inventario",
+    "theme": "light",
+    "width": 768,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\768\\inventario.png",
+    "url": "http://localhost:3010/inventario/CafeTostado",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "",
+        "ariaHidden": "true",
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 788,
+      "cls": 0.03786950231481481,
+      "shifts": [
+        {
+          "v": 0.002148148148148148,
+          "t": 790.7999999523163
+        },
+        {
+          "v": 0.03572135416666666,
+          "t": 1368.8999999761581
+        }
+      ]
+    },
+    "nav": {
+      "domContentLoaded": 606.7999999523163,
+      "load": 607,
+      "transferSize": 10776
+    },
+    "ariaHiddenCount": 20,
+    "buttons": 22
+  },
+  {
+    "page": "inventario",
+    "theme": "light",
+    "width": 1440,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\1440\\inventario.png",
+    "url": "http://localhost:3010/inventario/CafeTostado",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-horizontal-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 903,
+        "h": 209,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 1296,
+      "cls": 0.014871680491255142,
+      "shifts": [
+        {
+          "v": 0.014871680491255142,
+          "t": 2133.399999976158
+        }
+      ]
+    },
+    "nav": {
+      "domContentLoaded": 560.8999999761581,
+      "load": 561,
+      "transferSize": 10776
+    },
+    "ariaHiddenCount": 15,
+    "buttons": 22
+  },
+  {
+    "page": "inventario",
+    "theme": "dark",
+    "width": 320,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\320\\inventario.png",
+    "url": "http://localhost:3010/inventario/CafeTostado",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 992,
+      "cls": 0.0019851851851851853,
+      "shifts": [
+        {
+          "v": 0.0019851851851851853,
+          "t": 1001.7000000476837
+        }
+      ]
+    },
+    "nav": {
+      "domContentLoaded": 883.3999999761581,
+      "load": 883.6000000238419,
+      "transferSize": 10776
+    },
+    "ariaHiddenCount": 19,
+    "buttons": 22
+  },
+  {
+    "page": "inventario",
+    "theme": "dark",
+    "width": 768,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\768\\inventario.png",
+    "url": "http://localhost:3010/inventario/CafeTostado",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "",
+        "ariaHidden": "true",
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 924,
+      "cls": 0.03786950231481481,
+      "shifts": [
+        {
+          "v": 0.002148148148148148,
+          "t": 929.2999999523163
+        },
+        {
+          "v": 0.03572135416666666,
+          "t": 1547.3999999761581
+        }
+      ]
+    },
+    "nav": {
+      "domContentLoaded": 800.1000000238419,
+      "load": 800.2999999523163,
+      "transferSize": 10776
+    },
+    "ariaHiddenCount": 20,
+    "buttons": 22
+  },
+  {
+    "page": "inventario",
+    "theme": "dark",
+    "width": 1440,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\1440\\inventario.png",
+    "url": "http://localhost:3010/inventario/CafeTostado",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-horizontal-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 903,
+        "h": 209,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 872,
+      "cls": 0.014871680491255142,
+      "shifts": [
+        {
+          "v": 0.014871680491255142,
+          "t": 1514
+        }
+      ]
+    },
+    "nav": {
+      "domContentLoaded": 774.9000000953674,
+      "load": 775.1000000238419,
+      "transferSize": 10776
+    },
+    "ariaHiddenCount": 15,
+    "buttons": 22
+  },
+  {
+    "page": "ventas",
+    "theme": "light",
+    "width": 320,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\320\\ventas.png",
+    "url": "http://localhost:3010/dashboard/ventas",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 760,
+      "cls": 0.08060477068865742,
+      "shifts": [
+        {
+          "v": 0.0019851851851851853,
+          "t": 766.1999999284744
+        },
+        {
+          "v": 0.07861958550347223,
+          "t": 1732.6999999284744
+        }
+      ]
+    },
+    "nav": {
+      "domContentLoaded": 616.0999999046326,
+      "load": 616.2999999523163,
+      "transferSize": 10737
+    },
+    "ariaHiddenCount": 20,
+    "buttons": 14
+  },
+  {
+    "page": "ventas",
+    "theme": "light",
+    "width": 768,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\768\\ventas.png",
+    "url": "http://localhost:3010/dashboard/ventas",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "",
+        "ariaHidden": "true",
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 828,
+      "cls": 0.07280811451099536,
+      "shifts": [
+        {
+          "v": 0.07280811451099536,
+          "t": 2069.100000023842
+        }
+      ]
+    },
+    "nav": {
+      "domContentLoaded": 715.7999999523163,
+      "load": 715.8999999761581,
+      "transferSize": 10909
+    },
+    "ariaHiddenCount": 19,
+    "buttons": 14
+  },
+  {
+    "page": "ventas",
+    "theme": "light",
+    "width": 1440,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\1440\\ventas.png",
+    "url": "http://localhost:3010/dashboard/ventas",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-horizontal-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 903,
+        "h": 209,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 756,
+      "cls": 0.019118823141718106,
+      "shifts": [
+        {
+          "v": 0.019118823141718106,
+          "t": 1740.7000000476837
+        }
+      ]
+    },
+    "nav": {
+      "domContentLoaded": 636.1000000238419,
+      "load": 636.2000000476837,
+      "transferSize": 10909
+    },
+    "ariaHiddenCount": 16,
+    "buttons": 14
+  },
+  {
+    "page": "ventas",
+    "theme": "dark",
+    "width": 320,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\320\\ventas.png",
+    "url": "http://localhost:3010/dashboard/ventas",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 760,
+      "cls": 0.08060477068865742,
+      "shifts": [
+        {
+          "v": 0.0019851851851851853,
+          "t": 764.3999999761581
+        },
+        {
+          "v": 0.07861958550347223,
+          "t": 1743.1000000238419
+        }
+      ]
+    },
+    "nav": {
+      "domContentLoaded": 624.5,
+      "load": 624.6000000238419,
+      "transferSize": 10909
+    },
+    "ariaHiddenCount": 20,
+    "buttons": 14
+  },
+  {
+    "page": "ventas",
+    "theme": "dark",
+    "width": 768,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\768\\ventas.png",
+    "url": "http://localhost:3010/dashboard/ventas",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "",
+        "ariaHidden": "true",
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 756,
+      "cls": 0.07280811451099536,
+      "shifts": [
+        {
+          "v": 0.07280811451099536,
+          "t": 1724.8999999761581
+        }
+      ]
+    },
+    "nav": {
+      "domContentLoaded": 629.1000000238419,
+      "load": 629.2999999523163,
+      "transferSize": 10909
+    },
+    "ariaHiddenCount": 19,
+    "buttons": 14
+  },
+  {
+    "page": "ventas",
+    "theme": "dark",
+    "width": 1440,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\1440\\ventas.png",
+    "url": "http://localhost:3010/dashboard/ventas",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-horizontal-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 903,
+        "h": 209,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 756,
+      "cls": 0.019118823141718106,
+      "shifts": [
+        {
+          "v": 0.019118823141718106,
+          "t": 1740.8999999761581
+        }
+      ]
+    },
+    "nav": {
+      "domContentLoaded": 630.7999999523163,
+      "load": 630.8999999761581,
+      "transferSize": 10909
+    },
+    "ariaHiddenCount": 16,
+    "buttons": 14
+  },
+  {
+    "page": "compras",
+    "theme": "light",
+    "width": 320,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\320\\compras.png",
+    "url": "http://localhost:3010/compras/cafe",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 752,
+      "cls": 0.0019851851851851853,
+      "shifts": [
+        {
+          "v": 0.0019851851851851853,
+          "t": 761
+        }
+      ]
+    },
+    "nav": {
+      "domContentLoaded": 631.1999999284744,
+      "load": 631.2999999523163,
+      "transferSize": 10827
+    },
+    "ariaHiddenCount": 24,
+    "buttons": 15
+  },
+  {
+    "page": "compras",
+    "theme": "light",
+    "width": 768,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\768\\compras.png",
+    "url": "http://localhost:3010/compras/cafe",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "",
+        "ariaHidden": "true",
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 788,
+      "cls": 0,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 640.8999999761581,
+      "load": 641,
+      "transferSize": 10827
+    },
+    "ariaHiddenCount": 23,
+    "buttons": 15
+  },
+  {
+    "page": "compras",
+    "theme": "light",
+    "width": 1440,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\light\\1440\\compras.png",
+    "url": "http://localhost:3010/compras/cafe",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 light",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-horizontal-color.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 903,
+        "h": 209,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 760,
+      "cls": 0.004294759784379287,
+      "shifts": [
+        {
+          "v": 0.004294759784379287,
+          "t": 1054.7999999523163
+        }
+      ]
+    },
+    "nav": {
+      "domContentLoaded": 627.1000000238419,
+      "load": 627.1999999284744,
+      "transferSize": 10827
+    },
+    "ariaHiddenCount": 20,
+    "buttons": 15
+  },
+  {
+    "page": "compras",
+    "theme": "dark",
+    "width": 320,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\320\\compras.png",
+    "url": "http://localhost:3010/compras/cafe",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 816,
+      "cls": 0.0019851851851851853,
+      "shifts": [
+        {
+          "v": 0.0019851851851851853,
+          "t": 819.1000000238419
+        }
+      ]
+    },
+    "nav": {
+      "domContentLoaded": 640.2000000476837,
+      "load": 640.3000000715256,
+      "transferSize": 10827
+    },
+    "ariaHiddenCount": 24,
+    "buttons": 15
+  },
+  {
+    "page": "compras",
+    "theme": "dark",
+    "width": 768,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\768\\compras.png",
+    "url": "http://localhost:3010/compras/cafe",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "",
+        "ariaHidden": "true",
+        "w": 524,
+        "h": 527,
+        "visible": true
+      },
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-isotipo-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 524,
+        "h": 527,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 828,
+      "cls": 0,
+      "shifts": []
+    },
+    "nav": {
+      "domContentLoaded": 621.6000000238419,
+      "load": 621.7000000476837,
+      "transferSize": 10827
+    },
+    "ariaHiddenCount": 23,
+    "buttons": 15
+  },
+  {
+    "page": "compras",
+    "theme": "dark",
+    "width": 1440,
+    "file": "C:\\ProyectoCafe\\DOCS\\MARCA\\capturas\\etapa-6\\dark\\1440\\compras.png",
+    "url": "http://localhost:3010/compras/cafe",
+    "title": "Grieta — Gestión cafetalera",
+    "lang": "es",
+    "themeClass": "__variable_7e06b3 __variable_692429 __variable_a51343 dark",
+    "pageOverflowX": 0,
+    "bodyOverflowX": 0,
+    "hasProyectoCafe": false,
+    "imgs": [
+      {
+        "src": "http://localhost:3010/brand/logos/grieta-logo-horizontal-blanco.svg",
+        "alt": "Grieta",
+        "ariaHidden": null,
+        "w": 903,
+        "h": 209,
+        "visible": true
+      }
+    ],
+    "meta": {
+      "emotion-insertion-point": "",
+      "viewport": "width=device-width, initial-scale=1",
+      "theme-color": "#241E1A",
+      "color-scheme": "light dark",
+      "description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "application-name": "Grieta",
+      "og:title": "Grieta — Gestión cafetalera",
+      "og:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "og:site_name": "Grieta",
+      "og:locale": "es_CO",
+      "og:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "Grieta — gestión cafetalera",
+      "og:type": "website",
+      "twitter:card": "summary_large_image",
+      "twitter:title": "Grieta — Gestión cafetalera",
+      "twitter:description": "Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.",
+      "twitter:image": "http://localhost:3010/brand/exports/og/og-default.png",
+      "twitter:image:width": "1200",
+      "twitter:image:height": "630",
+      "twitter:image:alt": "Grieta — gestión cafetalera"
+    },
+    "links": 5,
+    "fontResources": [
+      {
+        "name": "http://localhost:3010/_next/static/media/b169616089c064d1-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/257c9f4b33937c25-s.p.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      },
+      {
+        "name": "http://localhost:3010/_next/static/media/153377659de4cee8-s.ttf",
+        "transferSize": 0,
+        "duration": 0,
+        "initiatorType": "css"
+      }
+    ],
+    "fonts": {
+      "status": "loaded",
+      "montserrat": true,
+      "fraunces": true,
+      "bricolage": true
+    },
+    "perf": {
+      "lcp": 868,
+      "cls": 0.004294759784379287,
+      "shifts": [
+        {
+          "v": 0.004294759784379287,
+          "t": 1165.1999999284744
+        }
+      ]
+    },
+    "nav": {
+      "domContentLoaded": 640.8999999761581,
+      "load": 641.0999999046326,
+      "transferSize": 10827
+    },
+    "ariaHiddenCount": 20,
+    "buttons": 15
+  }
+]

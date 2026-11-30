@@ -12,6 +12,7 @@ visual de **Grieta** al Portal de **ProyectoCafe**.
 | [`03-GUIA-USO-RECURSOS.md`](03-GUIA-USO-RECURSOS.md) | Criterios de color, tipografía, logotipo, patrones y componentes. |
 | [`04-PLAN-IMPLEMENTACION.md`](04-PLAN-IMPLEMENTACION.md) | Plan por etapas, dependencias, impactos, rollback y DoD. |
 | [`05-PROMPTS.md`](05-PROMPTS.md) | Prompts cortos e independientes para ejecutar cada etapa. |
+| [`06-QA-CIERRE.md`](06-QA-CIERRE.md) | QA visual, accesibilidad, rendimiento, limpieza, CI/Docker y cierre. |
 | [`fuente/Colorimetria Grieta.pdf`](fuente/Colorimetria%20Grieta.pdf) | Copia de referencia de la colorimetría oficial. |
 
 ## Recursos preparados
@@ -33,14 +34,22 @@ visual de **Grieta** al Portal de **ProyectoCafe**.
 
 ## Estado de la fase
 
-- **Fase 1 (análisis y preparación): completada.**
-- No se realizaron cambios funcionales ni se conectó todavía el tema a los nuevos tokens.
-- La implementación comienza con el Prompt 1 de `05-PROMPTS.md`.
+- **Etapas 0–6: completadas y verificadas.**
+- La identidad Grieta está aplicada en login, registro, dashboard, administración, inventario, ventas y compras.
+- La UI no muestra `ProyectoCafe`; solo permanece en nombres internos y variables técnicas.
+- CI y build de Docker validados. Evidencia: [`06-QA-CIERRE.md`](06-QA-CIERRE.md).
 
-## Pendientes de confirmación
+## Decisiones cerradas
 
-- Nombre comercial visible (`Grieta` vs `ProyectoCafe`).
-- Eliminación o sustitución del selector de tipografías del drawer de personalización.
-- Implementación de manifest/PWA completo.
-- Alcance de rediseño de empty states.
+- La UI muestra **Grieta**; `ProyectoCafe` es el nombre interno/técnico.
+- El selector de tipografía se retiró; solo queda el radio de borde.
+- Manifest PWA mínimo implementado; sin service worker ni offline.
+- Los empty states no se rediseñaron en esta fase (Dashboard sigue vacío).
+- Los bordes de inputs usan `grey.400` para cumplir AA no textual; los divisores conservan Arena.
+
+## Pendientes (no bloquean el cierre)
+
+- Optimización de fuentes a WOFF2/subsetting para reducir transferencia.
+- PWA completa con service worker, si el negocio la requiere.
 - Identidad en correos transaccionales, si existen.
+- Rediseño de empty states de módulos en una etapa funcional posterior.

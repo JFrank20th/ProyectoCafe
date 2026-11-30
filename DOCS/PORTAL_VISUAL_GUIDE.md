@@ -1,8 +1,15 @@
-# Guía Visual del Portal ProyectoCafe
+# Guía visual del Portal — Grieta
 
 ## Alcance
 
-El portal vigente cubre los módulos **Administración**, **Inventario** y **Ventas**. La guía describe cómo comunicar visualmente los indicadores de usuarios, roles, permisos, lotes, existencias, movimientos, ventas, pagos y entregas.
+El portal vigente cubre los módulos **Administración**, **Inventario**, **Ventas**
+y **Compras de café**. La guía describe cómo comunicar visualmente los
+indicadores de usuarios, roles, permisos, lotes, existencias, movimientos,
+ventas, pagos, entregas y compras de materia prima.
+
+La interfaz usa la identidad **Grieta** (`Café · Encuentro · Origen`).
+`ProyectoCafe` queda como nombre interno del repositorio y de los identificadores
+técnicos; no debe aparecer en textos visibles.
 
 La pantalla **Dashboard** se mantiene como pantalla de entrada vacía, sin componentes ni indicadores.
 
@@ -35,6 +42,14 @@ La pantalla **Dashboard** se mantiene como pantalla de entrada vacía, sin compo
 - **Alerts**: `standard` y `outlined` comunican contexto sin competir con la navegación; `filled` queda reservado para confirmaciones o alertas de mayor prioridad.
 - **Tablas**: fondo paper, encabezado neutro cálido, hover y selección con tinte primario. Los chips dentro de celdas deben verse como etiquetas, no como bloques pesados.
 
+## Modo oscuro
+
+- Las mismas reglas semánticas aplican en claro y oscuro; cambian las superficies, no el significado de los estados.
+- Los chips y alerts usan tintes translúcidos del color semántico sobre Paper, nunca los fondos pastel del modo claro.
+- Los encabezados de tabla usan el nivel 1 de la escala neutra (`grey.100`), más claro que Paper, con texto secundario.
+- El foco visible usa el Oliva claro (`primary.main` en oscuro) sobre botones, tabs, chips e inputs.
+- Los diálogos mantienen Paper, borde Divider y acciones en `grey.100`; no se añaden logos grandes ni patrones detrás del contenido denso.
+
 ## Autenticación (Login y Register)
 
 - Ambas pantallas comparten `AuthWrapper1` y `AuthCardWrapper` para conservar el fondo, la tarjeta, el sombreado y el espaciado.
@@ -49,8 +64,36 @@ La pantalla **Dashboard** se mantiene como pantalla de entrada vacía, sin compo
 - **Pendiente de activación** (`warning`): cuenta registrada que aún requiere acción administrativa.
 - **Rol inactivo** (`default`): rol conservado, pero no vigente para asignación.
 
+## Identidad y tokens
+
+- La fuente de verdad es `Portal/src/brand/tokens.ts`; no se introducen hex fuera de la paleta.
+- Paleta oficial: Ocre `#CC8B3F`, Arena `#D1C4A1`, Oliva `#68633E`, Café `#533C2F` y Hueso `#E9E6DC`.
+- Tipografía: Fraunces en títulos, Montserrat en cuerpo/UI y Bricolage Grotesque en etiquetas y overlines.
+- El logotipo se usa desde `Portal/public/brand/logos` mediante `BrandLogo`; no se recolorea ni se deforma.
+- Los patrones son decorativos: opacidad baja, `pointer-events: none` y `aria-hidden="true"`.
+
+## Accesibilidad
+
+- **Contraste:** los pares de texto de la marca alcanzan AA en claro y oscuro. El detalle de ratios está en `DOCS/MARCA/06-QA-CIERRE.md`.
+- **Bordes de formulario:** los inputs usan el neutro cálido `grey.400` para lograr 3:1 sobre Paper (AA no textual). Los divisores decorativos conservan Arena.
+- **Foco:** botones, icon buttons, tabs, chips, celdas y elementos de navegación muestran un contorno Oliva de 2 px (Oliva claro en oscuro).
+- **Teclado:** los controles del header son botones reales; no hay `Avatar`/`div` clicables sin foco.
+- **Semántica:** los breadcrumbs no usan encabezados; el título de página es el `h4`/`h1` correspondiente.
+- **Movimiento:** no hay patrones animados. `globals.css` reduce animaciones y transiciones cuando `prefers-reduced-motion: reduce`.
+- **Imágenes:** el logotipo tiene `alt="Grieta"` o `alt=""` si es decorativo; los patrones quedan fuera del árbol de accesibilidad.
+
+## QA visual y rendimiento
+
+- Capturas finales en `DOCS/MARCA/capturas/etapa-6/`: 7 pantallas × 2 temas × 3 anchos (320/768/1440).
+- El informe `DOCS/MARCA/06-QA-CIERRE.md` registra contraste, foco, teclado, CLS/LCP, fuentes, patrones, metadatos y limpieza.
+- Las fuentes son locales con `display: 'swap'`; solo Montserrat se precarga. Fraunces y Bricolage usan `preload: false` y `adjustFontFallback`.
+- El patrón `grieta.svg` se carga solo en login/registro; no se sirve en las pantallas operativas.
+
 ## Archivos de referencia
 
+- `Portal/src/brand/tokens.ts`
+- `Portal/src/components/brand/brand-logo.tsx`
+- `Portal/src/components/layout/header.tsx`
 - `Portal/src/theme/berry/overrides/Chip.ts`
 - `Portal/src/theme/berry/overrides/Alert.tsx`
 - `Portal/src/theme/berry/overrides/DataGrid.ts`
@@ -58,5 +101,8 @@ La pantalla **Dashboard** se mantiene como pantalla de entrada vacía, sin compo
 - `Portal/src/app/administracion/roles/page.tsx`
 - `Portal/src/app/inventario/CafeTostado/page.tsx`
 - `Portal/src/app/dashboard/ventas/page.tsx`
+- `Portal/src/app/compras/cafe/page.tsx`
 - `Portal/src/components/inventario/`
 - `Portal/src/components/ventas/`
+- `Portal/src/app/globals.css`
+- `DOCS/MARCA/06-QA-CIERRE.md`

@@ -266,7 +266,7 @@ export function AppSidebar({ user, open, onClose }: AppSidebarProps) {
             {expanded ? <IconChevronUp stroke={1.5} size={16} /> : <IconChevronDown stroke={1.5} size={16} />}
           </ListItemButton>
           <Collapse in={expanded} timeout="auto" unmountOnExit>
-            <List dense disablePadding>
+            <List component="div" dense disablePadding>
               {item.items.map((child) => renderOpenItem(child, level + 1, key))}
             </List>
           </Collapse>
@@ -373,9 +373,11 @@ export function AppSidebar({ user, open, onClose }: AppSidebarProps) {
             <Box key={section.labelKey}>
               {open ? (
                 <List
+                  component="div"
                   dense
                   subheader={
                     <ListSubheader
+                      component="div"
                       disableSticky
                       sx={{
                         bgcolor: 'transparent',
@@ -395,7 +397,7 @@ export function AppSidebar({ user, open, onClose }: AppSidebarProps) {
               ) : (
                 <Box sx={{ pb: 1 }}>
                   {sectionIndex > 0 ? <Divider sx={{ my: 1 }} /> : null}
-                  <List dense sx={{ px: 1 }}>
+                  <List component="div" dense sx={{ px: 1 }}>
                     {items.map((item) => renderMiniItem(item, section.labelKey))}
                   </List>
                 </Box>
@@ -424,7 +426,7 @@ export function AppSidebar({ user, open, onClose }: AppSidebarProps) {
       <Paper sx={{ overflow: 'hidden', boxShadow: theme.shadows[8], backgroundImage: 'none' }}>
         <ClickAwayListener onClickAway={() => setMiniMenu(null)}>
           <Box sx={{ p: 1.25 }}>
-            <List dense disablePadding>
+            <List component="div" dense disablePadding>
               {miniMenu.items
                 .map((child) => {
                   const childKey = `${miniMenu.key}/${child.labelKey}`;
@@ -438,7 +440,7 @@ export function AppSidebar({ user, open, onClose }: AppSidebarProps) {
                         <Box component="span" sx={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'text.secondary' }}>
                           {childLabel}
                         </Box>
-                        <List dense disablePadding sx={{ mt: 0.5 }}>
+                        <List component="div" dense disablePadding sx={{ mt: 0.5 }}>
                           {child.items
                             .filter((x) => Boolean(x.href))
                             .map((grand) => {

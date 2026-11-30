@@ -84,3 +84,16 @@
     -moz-osx-font-smoothing: grayscale;
   }
 }
+
+/* Los patrones de marca son estáticos; si en el futuro se animan, esta regla
+   evita movimiento y transiciones prolongadas para quien lo solicite. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

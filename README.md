@@ -26,6 +26,23 @@ ProyectoCafe migra la funcionalidad de berry-free-react-admin-template a una arq
 pantallas en el Portal. El detalle funcional está en
 [`DOCS/MANUAL_USUARIO_SISTEMA.md`](DOCS/MANUAL_USUARIO_SISTEMA.md).
 
+## Identidad visual
+
+La interfaz se presenta como **Grieta** — `Café · Encuentro · Origen`.
+`ProyectoCafe` se conserva únicamente como nombre interno del repositorio y de
+los identificadores técnicos (JWT, cookies, contenedores, rutas y variables de
+entorno). El nombre visible se puede ajustar por entorno con `APP_NAME`.
+
+- **Tokens de marca:** [`Portal/src/brand/tokens.ts`](Portal/src/brand/tokens.ts).
+- **Guía de uso:** [`DOCS/MARCA/03-GUIA-USO-RECURSOS.md`](DOCS/MARCA/03-GUIA-USO-RECURSOS.md).
+- **Guía visual del Portal:** [`DOCS/PORTAL_VISUAL_GUIDE.md`](DOCS/PORTAL_VISUAL_GUIDE.md).
+- **QA visual, accesibilidad y cierre:** [`DOCS/MARCA/06-QA-CIERRE.md`](DOCS/MARCA/06-QA-CIERRE.md).
+- **Capturas finales:** [`DOCS/MARCA/capturas/etapa-6/`](DOCS/MARCA/capturas/etapa-6/README.md) (claro/oscuro y 320/768/1440).
+
+La identidad cubre login, registro, dashboard, administración, inventario, ventas
+y compras. Los metadatos incluyen título, favicon, manifest y Open Graph; el
+Portal no se indexa (`robots.txt` con `Disallow: /`).
+
 En **Compras de café** el precio de la carga de 125 kg se captura al registrar
 cada compra y queda guardado en ella; no existe un catálogo de precios de compra.
 Cada tipo de compra configura su liquidación con un porcentaje sobre el precio de
