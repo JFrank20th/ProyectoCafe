@@ -1,21 +1,46 @@
 import type { Metadata } from 'next';
+import localFont from 'next/font/local';
 import './globals.css';
-import '@fontsource/inter/400.css';
-import '@fontsource/inter/500.css';
-import '@fontsource/inter/600.css';
-import '@fontsource/inter/700.css';
-import '@fontsource/poppins/400.css';
-import '@fontsource/poppins/500.css';
-import '@fontsource/poppins/600.css';
-import '@fontsource/poppins/700.css';
-import '@fontsource/roboto/300.css';
-import '@fontsource/roboto/400.css';
-import '@fontsource/roboto/500.css';
-import '@fontsource/roboto/700.css';
 
 import InitColorSchemeScript from '@mui/material/InitColorSchemeScript';
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v15-appRouter';
 import { AppProviders } from './providers';
+
+/**
+ * Tipografías variables de marca.
+ * Solo Montserrat se precarga: es la base de lectura y la usada en el primer
+ * render. Fraunces y Bricolage se cargan con `swap` y `preload: false` para no
+ * competir con el texto principal; su `adjustFontFallback` evita CLS.
+ */
+const brandDisplay = localFont({
+  src: '../assets/fonts/fraunces/Fraunces-VariableFont.ttf',
+  variable: '--font-brand-display',
+  display: 'swap',
+  weight: '100 900',
+  preload: false,
+  adjustFontFallback: 'Times New Roman',
+  fallback: ['Georgia', 'Times New Roman', 'serif'],
+});
+
+const brandBody = localFont({
+  src: '../assets/fonts/montserrat/Montserrat-VariableFont.ttf',
+  variable: '--font-brand-body',
+  display: 'swap',
+  weight: '100 900',
+  preload: true,
+  adjustFontFallback: 'Arial',
+  fallback: ['Helvetica Neue', 'Arial', 'sans-serif'],
+});
+
+const brandLabel = localFont({
+  src: '../assets/fonts/bricolage-grotesque/BricolageGrotesque-VariableFont.ttf',
+  variable: '--font-brand-label',
+  display: 'swap',
+  weight: '200 800',
+  preload: false,
+  adjustFontFallback: 'Arial',
+  fallback: ['Montserrat', 'Arial', 'sans-serif'],
+});
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -40,7 +65,11 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="es" suppressHydrationWarning>
+    <html
+      lang="es"
+      suppressHydrationWarning
+      className={`${brandDisplay.variable} ${brandBody.variable} ${brandLabel.variable}`}
+    >
       <head>
         <script
           dangerouslySetInnerHTML={{

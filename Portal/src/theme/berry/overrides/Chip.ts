@@ -80,10 +80,7 @@ export default function Chip(theme: Theme) {
 
                   '&.MuiChip-clickable': {
                     '&:hover': {
-                      color:
-                        ownerState.color === 'warning'
-                          ? innerVars.palette.common.black
-                          : innerVars.palette.common.white,
+                      color: paletteColor.contrastText,
                       backgroundColor: paletteColor.main,
                       borderColor: paletteColor.main
                     }

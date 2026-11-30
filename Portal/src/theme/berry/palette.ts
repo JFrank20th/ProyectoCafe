@@ -13,6 +13,7 @@ export function buildPalette() {
       dark: c.primaryDark,
       200: c.primary200,
       800: c.primary800,
+      contrastText: '#FFFFFF',
     },
     secondary: {
       light: c.secondaryLight,
@@ -20,21 +21,25 @@ export function buildPalette() {
       dark: c.secondaryDark,
       200: c.secondary200,
       800: c.secondary800,
+      contrastText: '#FFFFFF',
     },
     error: {
       light: c.errorLight,
       main: c.errorMain,
       dark: c.errorDark,
+      contrastText: '#FFFFFF',
     },
     info: {
       light: c.infoLight,
       main: c.infoMain,
       dark: c.infoDark,
+      contrastText: '#FFFFFF',
     },
     orange: {
       light: c.orangeLight,
       main: c.orangeMain,
       dark: c.orangeDark,
+      contrastText: c.grey900,
     },
     warning: {
       light: c.warningLight,
@@ -47,6 +52,7 @@ export function buildPalette() {
       200: c.success200,
       main: c.successMain,
       dark: c.successDark,
+      contrastText: '#FFFFFF',
     },
     grey: {
       50: c.grey50,
@@ -67,16 +73,17 @@ export function buildPalette() {
       900: c.darkPaper,
     },
     text: {
-      primary: c.grey700,
-      secondary: c.grey500,
+      primary: c.grey900,
+      secondary: c.grey600,
       dark: c.grey900,
-      hint: c.grey200,
+      hint: c.grey500,
+      disabled: c.grey500,
       heading: c.grey900,
     },
     divider: c.grey300,
     background: {
       paper: c.paper,
-      default: c.grey100,
+      default: c.grey200,
     },
   };
 
@@ -87,6 +94,7 @@ export function buildPalette() {
       dark: c.darkPrimaryDark,
       200: c.darkPrimary200,
       800: c.darkPrimary800,
+      contrastText: c.darkBackground,
     },
     secondary: {
       light: c.darkSecondaryLight,
@@ -94,40 +102,45 @@ export function buildPalette() {
       dark: c.darkSecondaryDark,
       200: c.darkSecondary200,
       800: c.darkSecondary800,
+      contrastText: c.darkBackground,
     },
     error: {
-      light: c.errorLight,
-      main: c.errorMain,
-      dark: c.errorDark,
+      light: c.darkErrorLight,
+      main: c.darkErrorMain,
+      dark: c.darkErrorDark,
+      contrastText: c.darkBackground,
     },
     info: {
-      light: c.infoLight,
-      main: c.infoMain,
-      dark: c.infoDark,
+      light: c.darkInfoLight,
+      main: c.darkInfoMain,
+      dark: c.darkInfoDark,
+      contrastText: c.darkBackground,
     },
     orange: {
-      light: c.orangeLight,
-      main: c.orangeMain,
-      dark: c.orangeDark,
+      light: c.darkOrangeLight,
+      main: c.darkOrangeMain,
+      dark: c.darkOrangeDark,
+      contrastText: c.darkBackground,
     },
     warning: {
-      light: c.warningLight,
-      main: c.warningMain,
-      dark: c.warningDark,
-      contrastText: c.darkPaper,
+      light: c.darkWarningLight,
+      main: c.darkWarningMain,
+      dark: c.darkWarningDark,
+      contrastText: c.darkBackground,
     },
     success: {
-      light: c.successLight,
-      200: c.success200,
-      main: c.successMain,
-      dark: c.successDark,
+      light: c.darkSuccessLight,
+      200: c.darkSuccess200,
+      main: c.darkSuccessMain,
+      dark: c.darkSuccessDark,
+      contrastText: c.darkBackground,
     },
     grey: {
       50: c.darkLevel2,
       100: c.darkLevel1,
       200: c.darkBackground,
       300: c.darkPaper,
-      400: c.darkBorder,
+      400: c.darkInputBorder,
       500: c.darkTextSecondary,
       600: c.darkTextSecondary,
       700: c.darkTextPrimary,
@@ -145,6 +158,7 @@ export function buildPalette() {
       secondary: c.darkTextSecondary,
       dark: c.darkTextTitle,
       hint: c.darkTextSecondary,
+      disabled: c.darkTextSecondary,
       heading: c.darkTextTitle,
     },
     divider: c.darkBorder,
@@ -154,7 +168,7 @@ export function buildPalette() {
     },
   };
 
-  const commonColor = { common: { black: c.darkPaper, white: '#fff' } };
+  const commonColor = { common: { black: c.grey900, white: '#FFFFFF' } };
 
   const extendedCommon = extendPaletteWithChannels(commonColor);
   const extendedLight = extendPaletteWithChannels(lightColors);

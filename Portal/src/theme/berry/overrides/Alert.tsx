@@ -23,12 +23,11 @@ export default function Alert(theme: Theme) {
 
   const getCommonStyles = (ownerState: AlertOwnerState) => {
     const paletteColor = getPaletteColor(ownerState.severity);
-    const isWarning = ownerState.severity === 'warning';
 
     return {
       paletteColor,
       textColor: paletteColor.dark ?? paletteColor.main,
-      filledTextColor: isWarning ? vars.palette.common.black : vars.palette.common.white,
+      filledTextColor: paletteColor.contrastText,
     };
   };
 

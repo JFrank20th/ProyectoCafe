@@ -4,7 +4,12 @@ import type { ReactNode } from 'react';
 import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
 
 import { readLocalStorageJson, writeLocalStorageJson } from '@/lib/storage';
-import { UI_CONFIG_DEFAULTS, UI_CONFIG_STORAGE_KEY, type UiConfigState } from '@/lib/ui-config/defaults';
+import {
+  sanitizeFontFamily,
+  UI_CONFIG_DEFAULTS,
+  UI_CONFIG_STORAGE_KEY,
+  type UiConfigState,
+} from '@/lib/ui-config/defaults';
 
 export type UiConfigContextType = {
   state: UiConfigState;
@@ -22,7 +27,7 @@ function clampNumber(value: unknown, min: number, max: number, fallback: number)
 
 function sanitizeState(input: Partial<UiConfigState> | null | undefined): UiConfigState {
   return {
-    fontFamily: typeof input?.fontFamily === 'string' && input.fontFamily.trim() ? input.fontFamily : UI_CONFIG_DEFAULTS.fontFamily,
+    fontFamily: sanitizeFontFamily(input?.fontFamily),
     borderRadius: clampNumber(input?.borderRadius, 4, 24, UI_CONFIG_DEFAULTS.borderRadius),
   };
 }
