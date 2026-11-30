@@ -1,0 +1,427 @@
+import type { EstadoCatalogoCafe } from '@/lib/inventario/cafe';
+
+export type { EstadoCatalogoCafe };
+
+/** Una carga de café para materia prima siempre pesa 125 kg. */
+export const PESO_CARGA_CAFE_KG = 125;
+
+export const COMPRAS_CAFE_API_BASE = '/api/v1/compras';
+export const COMPRAS_CAFE_PATH = `${COMPRAS_CAFE_API_BASE}/compras`;
+export const OBSERVACION_MAX_LENGTH = 250;
+
+export type EstadoCompraCafe = 1 | 2;
+
+export type ModalidadIncentivoCompraCafe = 1 | 2;
+
+export type TipoEventoCompraCafe = 1 | 2;
+
+export type Caficultor = {
+  caficultorId: number;
+  tipoIdentificacion: string;
+  numeroIdentificacion: string;
+  nombre: string;
+  telefono?: string | null;
+  vereda?: string | null;
+  finca?: string | null;
+  observacion?: string | null;
+  estado: EstadoCatalogoCafe;
+  creadoEn: string;
+  actualizadoEn?: string | null;
+};
+
+export type TipoCompraCafe = {
+  tipoCompraCafeId: number;
+  codigo: string;
+  nombre: string;
+  requiereSecado: boolean;
+  porcentajePrecioCarga: number;
+  valorAdicionalPorKg: number;
+  estado: EstadoCatalogoCafe;
+  creadoEn: string;
+  actualizadoEn?: string | null;
+};
+
+export type IncentivoCompraCafe = {
+  incentivoCompraCafeId: number;
+  codigo: string;
+  nombre: string;
+  modalidad: ModalidadIncentivoCompraCafe;
+  valor: number;
+  estado: EstadoCatalogoCafe;
+  creadoEn: string;
+  actualizadoEn?: string | null;
+};
+
+export type CompraCafeIncentivo = {
+  compraCafeIncentivoId: number;
+  incentivoCompraCafeId: number;
+  codigoAplicado: string;
+  nombreAplicado: string;
+  modalidadAplicada: ModalidadIncentivoCompraCafe;
+  valorAplicado: number;
+  montoCalculado: number;
+};
+
+export type SecadoCompraCafe = {
+  secadoCompraCafeId: number;
+  compraCafeId: number;
+  fechaRecoleccion: string;
+  pesoFinalKg: number;
+  fechaPesajeFinal?: string | null;
+  reduccionKg: number;
+  reduccionPorcentaje: number;
+  observacion?: string | null;
+  registradoPorUsuarioId?: number | null;
+  creadoEn: string;
+};
+
+export type CompraCafeEvento = {
+  compraCafeEventoId: number;
+  tipoEvento: TipoEventoCompraCafe;
+  fechaEvento: string;
+  descripcion?: string | null;
+  usuarioId?: number | null;
+};
+
+export type CompraCafeResumen = {
+  compraCafeId: number;
+  numeroCompra: number;
+  fechaCompra: string;
+  caficultorId: number;
+  caficultorNombreAplicado: string;
+  caficultorIdentificacionAplicada: string;
+  tipoCompraCafeId: number;
+  tipoCompraCodigoAplicado: string;
+  tipoCompraNombreAplicado: string;
+  requiereSecadoAplicado: boolean;
+  pesoInicialKg: number;
+  precioCargaAplicado: number;
+  pesoCargaKgAplicado: number;
+  porcentajePrecioCargaAplicado: number;
+  valorAdicionalPorKgAplicado: number;
+  valorBase: number;
+  valorIncentivos: number;
+  totalPagar: number;
+  estado: EstadoCompraCafe;
+  observacion?: string | null;
+  creadoEn: string;
+};
+
+export type CompraCafeDetalle = CompraCafeResumen & {
+  registradoPorUsuarioId?: number | null;
+  actualizadoEn?: string | null;
+  incentivos: CompraCafeIncentivo[];
+  secado: SecadoCompraCafe | null;
+  eventos: CompraCafeEvento[];
+};
+
+export type CompraCafeFiltro = {
+  numeroCompra?: number | null;
+  caficultorId?: number | null;
+  tipoCompraCafeId?: number | null;
+  estado?: number | null;
+  fechaDesde?: string | null;
+  fechaHasta?: string | null;
+};
+
+export type CreateCompraCafePayload = {
+  caficultorId: number;
+  fechaCompra?: string | null;
+  tipoCompraCafeId: number;
+  pesoInicialKg: number;
+  precioCarga: number;
+  incentivoIds: number[];
+  observacion?: string | null;
+};
+
+export type RegistrarSecadoCompraCafePayload = {
+  fechaRecoleccion: string;
+  pesoFinalKg: number;
+  fechaPesajeFinal?: string | null;
+  observacion?: string | null;
+};
+
+/** Alias con el nombre exacto del DTO del backend. */
+export type CreateCompraCafeRequest = CreateCompraCafePayload;
+export type RegistrarSecadoCompraCafeRequest = RegistrarSecadoCompraCafePayload;
+
+export type LiquidacionCompraIncentivoInput = {
+  incentivoCompraCafeId?: number | null;
+  codigo?: string | null;
+  nombre?: string | null;
+  modalidad: ModalidadIncentivoCompraCafe;
+  valor: number;
+};
+
+export type LiquidacionCompraIncentivoDetalle = LiquidacionCompraIncentivoInput & {
+  montoCalculado: number;
+};
+
+export type CalcularLiquidacionCompraInput = {
+  pesoKg: number;
+  precioCarga: number;
+  porcentajePrecioCarga: number;
+  valorAdicionalPorKg: number;
+  incentivos: readonly LiquidacionCompraIncentivoInput[];
+};
+
+export type LiquidacionCompra = {
+  valorBase: number;
+  incentivos: LiquidacionCompraIncentivoDetalle[];
+  valorIncentivos: number;
+  totalPagar: number;
+};
+
+export type ReduccionSecado = {
+  kg: number;
+  porcentaje: number;
+};
+
+export type ChipColor = 'default' | 'info' | 'success' | 'warning' | 'error';
+
+/**
+ * Redondea a los decimales indicados con semántica AwayFromZero, equivalente
+ * a Math.Round(value, decimals, MidpointRounding.AwayFromZero) del backend.
+ */
+export function redondear(valor: number, decimales: number): number {
+  if (!Number.isFinite(valor)) return valor;
+  if (decimales < 0) return valor;
+
+  const factor = 10 ** decimales;
+  const escalado = valor * factor;
+  const absoluto = Math.abs(escalado);
+  // Corrige la representación binaria en los valores que caen justo en .5.
+  const ajustado = absoluto + Number.EPSILON * Math.max(1, absoluto);
+  const redondeado = Math.round(ajustado) / factor;
+
+  return escalado < 0 ? -redondeado : redondeado;
+}
+
+export const roundAwayFromZero = redondear;
+
+export function redondearMoneda(valor: number): number {
+  return redondear(valor, 2);
+}
+
+export function redondearPeso(valor: number): number {
+  return redondear(valor, 3);
+}
+
+export function redondearPorcentaje(valor: number): number {
+  return redondear(valor, 4);
+}
+
+export function calcularValorBase(
+  pesoKg: number,
+  precioCarga: number,
+  porcentajePrecioCarga: number,
+  valorAdicionalPorKg: number,
+): number {
+  return redondearMoneda(
+    (pesoKg / PESO_CARGA_CAFE_KG) * precioCarga * (porcentajePrecioCarga / 100) +
+      pesoKg * valorAdicionalPorKg,
+  );
+}
+
+export function calcularMontoIncentivo(
+  modalidad: ModalidadIncentivoCompraCafe,
+  valor: number,
+  pesoKg: number,
+  valorBase: number,
+): number {
+  switch (modalidad) {
+    case 1:
+      return redondearMoneda(valor * pesoKg);
+    case 2:
+      return redondearMoneda((valorBase * valor) / 100);
+    default:
+      throw new Error(`Modalidad de incentivo no soportada: ${modalidad}`);
+  }
+}
+
+export function calcularLiquidacionCompra({
+  pesoKg,
+  precioCarga,
+  porcentajePrecioCarga,
+  valorAdicionalPorKg,
+  incentivos,
+}: CalcularLiquidacionCompraInput): LiquidacionCompra {
+  const valorBase = calcularValorBase(
+    pesoKg,
+    precioCarga,
+    porcentajePrecioCarga,
+    valorAdicionalPorKg,
+  );
+  const detalle = incentivos.map((incentivo) => ({
+    ...incentivo,
+    // Todos los incentivos usan el valor base original: no hay cascada.
+    montoCalculado: calcularMontoIncentivo(
+      incentivo.modalidad,
+      incentivo.valor,
+      pesoKg,
+      valorBase,
+    ),
+  }));
+  const valorIncentivos = redondearMoneda(
+    detalle.reduce((total, incentivo) => total + incentivo.montoCalculado, 0),
+  );
+
+  return {
+    valorBase,
+    incentivos: detalle,
+    valorIncentivos,
+    totalPagar: redondearMoneda(valorBase + valorIncentivos),
+  };
+}
+
+export function calcularReduccionSecado(
+  pesoInicialKg: number,
+  pesoFinalKg: number,
+): ReduccionSecado {
+  const diferenciaKg = pesoInicialKg - pesoFinalKg;
+
+  return {
+    kg: redondearPeso(diferenciaKg),
+    porcentaje:
+      pesoInicialKg > 0
+        ? redondearPorcentaje((diferenciaKg / pesoInicialKg) * 100)
+        : 0,
+  };
+}
+
+export function formatCop(locale: string, value: number): string {
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'COP',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+export const formatCurrencyCop = formatCop;
+
+export function formatFecha(locale: string, value: string | null | undefined): string {
+  if (!value) return '—';
+
+  const dateOnly = value.slice(0, 10);
+  if (isIsoDate(dateOnly)) {
+    const [year, month, day] = dateOnly.split('-').map(Number);
+    return new Intl.DateTimeFormat(locale, {
+      dateStyle: 'medium',
+      timeZone: 'UTC',
+    }).format(new Date(Date.UTC(year, month - 1, day)));
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date);
+}
+
+export function formatFechaHora(locale: string, value: string | null | undefined): string {
+  if (!value) return '—';
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date);
+}
+
+export function toDateOnly(value: string | null | undefined): string {
+  return value ? value.slice(0, 10) : '';
+}
+
+export function formatKg(locale: string, value: number): string {
+  return new Intl.NumberFormat(locale, {
+    style: 'unit',
+    unit: 'kilogram',
+    unitDisplay: 'short',
+    maximumFractionDigits: 3,
+  }).format(value);
+}
+
+export function formatPorcentaje(locale: string, value: number): string {
+  return new Intl.NumberFormat(locale, {
+    style: 'percent',
+    maximumFractionDigits: 4,
+  }).format(value / 100);
+}
+
+export const formatPercentage = formatPorcentaje;
+
+export function estadoCompraKey(estado: EstadoCompraCafe): string {
+  return estado === 2 ? 'purchaseStateDried' : 'purchaseStateRegistered';
+}
+
+export function estadoCatalogoCompraKey(
+  estado: EstadoCatalogoCafe,
+): 'catalogStateActive' | 'catalogStateInactive' | 'catalogStateDeleted' {
+  if (estado === 2) return 'catalogStateInactive';
+  if (estado === 3) return 'catalogStateDeleted';
+  return 'catalogStateActive';
+}
+
+export function estadoCompraColor(estado: EstadoCompraCafe): ChipColor {
+  return estado === 2 ? 'success' : 'info';
+}
+
+export function modalidadIncentivoKey(
+  modalidad: ModalidadIncentivoCompraCafe,
+): string {
+  return modalidad === 2 ? 'incentivePercentage' : 'incentiveFixedPerKg';
+}
+
+export function tipoEventoCompraKey(tipo: TipoEventoCompraCafe): string {
+  return tipo === 2 ? 'eventDryingRegistered' : 'eventRegistered';
+}
+
+/**
+ * Ordena los eventos de trazabilidad de forma cronológica y usa el id como
+ * desempate estable cuando comparten el mismo instante.
+ */
+export function ordenarEventosCompra(
+  eventos: readonly CompraCafeEvento[],
+): CompraCafeEvento[] {
+  return [...eventos].sort((a, b) => {
+    const fechaA = new Date(a.fechaEvento).getTime();
+    const fechaB = new Date(b.fechaEvento).getTime();
+
+    if (Number.isFinite(fechaA) && Number.isFinite(fechaB) && fechaA !== fechaB) {
+      return fechaA - fechaB;
+    }
+
+    return a.compraCafeEventoId - b.compraCafeEventoId;
+  });
+}
+
+export function isIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+export function parseDecimalInput(value: string): number | null {
+  const normalized = value.trim().replace(',', '.');
+  if (!normalized) return null;
+  if (!/^[+-]?(?:\d+|\d*\.\d+)$/.test(normalized)) return null;
+
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function decimalPlaces(value: string): number {
+  const normalized = value.trim().replace(',', '.');
+  const fraction = normalized.split('.')[1] ?? '';
+
+  return fraction.replace(/0+$/, '').length;
+}

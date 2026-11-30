@@ -9,19 +9,25 @@ Requiere .NET SDK 10; todos los proyectos apuntan a `net10.0`.
   otro proyecto.
 - `ProyectoCafe.Application` — DTOs, casos de uso y puertos de salida. Contiene
   `AuthenticationService`, `AdministrationService`, `CatalogoCafeService`,
-  `LoteCafeService`, `PrecioVentaService`, `ClienteService`, `VentaService` y
-  `PagoVentaService`, además de las interfaces `IUsuarioRepository`,
+  `LoteCafeService`, `PrecioVentaService`, `ClienteService`, `VentaService`,
+  `PagoVentaService`, `CaficultorService`, `CompraCafeCatalogoService` y
+  `CompraCafeService`, además de las interfaces `IUsuarioRepository`,
   `IRolRepository`, `IUnitOfWork`, `IPermissionCatalog`, `ILoginRateLimiter`,
-  `ISecurityBootstrapStore` y los repositorios de inventario y ventas. No
-  referencia EF Core ni ASP.NET Core.
+  `ISecurityBootstrapStore` y los repositorios de inventario, ventas y compras
+  de café. `CompraCafeCatalogoService` administra los tipos de compra (incluidos
+  el porcentaje sobre el precio de la carga y el valor adicional por kg) y los
+  incentivos; el precio de la carga llega en `CreateCompraCafeRequest` y se
+  guarda en cada compra. No referencia EF Core ni ASP.NET Core.
 - `ProyectoCafe.Infrastructure` — Implementación de persistencia: `DbContext`,
   configuraciones de EF Core, migraciones y repositorios. Depende de Application
-  y Domain.
+  y Domain. Incluye los repositorios de compras de café
+  `CaficultorRepository`, `TipoCompraCafeRepository`,
+  `IncentivoCompraCafeRepository` y `CompraCafeRepository`.
 - `ProyectoCafe.API` — Minimal APIs, composición de dependencias, autenticación
   JWT por cookie, CSRF, CORS y el catálogo de permisos construido a partir de
-  los endpoints. Expone autenticación, administración, inventario y ventas bajo
-  `/api/v1`. Depende de Application (casos de uso) e Infrastructure (solo para
-  registrar implementaciones).
+  los endpoints. Expone autenticación, administración, inventario, ventas y
+  compras de café bajo `/api/v1`. Depende de Application (casos de uso) e
+  Infrastructure (solo para registrar implementaciones).
 
 ## Reglas de dependencias
 

@@ -17,10 +17,80 @@ namespace ProyectoCafe.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.10")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.Caficultor", b =>
+                {
+                    b.Property<int>("CaficultorId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CaficultorId"));
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysdatetime()");
+
+                    b.Property<int>("Estado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<string>("Finca")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("NumeroIdentificacion")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Observacion")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("TipoIdentificacion")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("Vereda")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("CaficultorId");
+
+                    b.HasIndex("Nombre")
+                        .HasDatabaseName("IX_Compras_Caficultores_Nombre");
+
+                    b.HasIndex("NumeroIdentificacion")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Compras_Caficultores_NumeroIdentificacion");
+
+                    b.ToTable("Caficultores", "Compras");
+                });
 
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.Cliente", b =>
                 {
@@ -90,6 +160,288 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         .HasDatabaseName("UQ_Ventas_Clientes_NumeroIdentificacion");
 
                     b.ToTable("Clientes", "Ventas");
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.CompraCafe", b =>
+                {
+                    b.Property<int>("CompraCafeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CompraCafeId"));
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<int>("CaficultorId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CaficultorIdentificacionAplicada")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("CaficultorNombreAplicado")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysdatetime()");
+
+                    b.Property<int>("Estado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<DateTime>("FechaCompra")
+                        .HasColumnType("date");
+
+                    b.Property<int>("NumeroCompra")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Observacion")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<decimal>("PesoCargaKgAplicado")
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<decimal>("PesoInicialKg")
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<decimal>("PorcentajePrecioCargaAplicado")
+                        .HasColumnType("decimal(9,4)");
+
+                    b.Property<decimal>("PrecioCargaAplicado")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("RegistradoPorUsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("RequiereSecadoAplicado")
+                        .HasColumnType("bit");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("TipoCompraCafeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TipoCompraCodigoAplicado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("TipoCompraNombreAplicado")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<decimal>("TotalPagar")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ValorAdicionalPorKgAplicado")
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("ValorBase")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ValorIncentivos")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("CompraCafeId");
+
+                    b.HasIndex("CaficultorId")
+                        .HasDatabaseName("IX_Compras_ComprasCafe_CaficultorId");
+
+                    b.HasIndex("Estado")
+                        .HasDatabaseName("IX_Compras_ComprasCafe_Estado");
+
+                    b.HasIndex("FechaCompra")
+                        .HasDatabaseName("IX_Compras_ComprasCafe_FechaCompra");
+
+                    b.HasIndex("NumeroCompra")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Compras_ComprasCafe_NumeroCompra");
+
+                    b.HasIndex("RegistradoPorUsuarioId");
+
+                    b.HasIndex("TipoCompraCafeId")
+                        .HasDatabaseName("IX_Compras_ComprasCafe_TipoCompraCafeId");
+
+                    b.ToTable("ComprasCafe", "Compras", t =>
+                        {
+                            t.HasCheckConstraint("CK_Compras_ComprasCafe_PesoCargaKgAplicado", "[PesoCargaKgAplicado] > 0");
+
+                            t.HasCheckConstraint("CK_Compras_ComprasCafe_PesoInicialKg", "[PesoInicialKg] > 0");
+
+                            t.HasCheckConstraint("CK_Compras_ComprasCafe_PorcentajePrecioCargaAplicado", "[PorcentajePrecioCargaAplicado] > 0 AND [PorcentajePrecioCargaAplicado] <= 100");
+
+                            t.HasCheckConstraint("CK_Compras_ComprasCafe_PrecioCargaAplicado", "[PrecioCargaAplicado] > 0");
+
+                            t.HasCheckConstraint("CK_Compras_ComprasCafe_TotalPagar", "[TotalPagar] >= 0");
+
+                            t.HasCheckConstraint("CK_Compras_ComprasCafe_TotalPagarFormula", "[TotalPagar] = [ValorBase] + [ValorIncentivos]");
+
+                            t.HasCheckConstraint("CK_Compras_ComprasCafe_ValorAdicionalPorKgAplicado", "[ValorAdicionalPorKgAplicado] >= 0");
+
+                            t.HasCheckConstraint("CK_Compras_ComprasCafe_ValorBase", "[ValorBase] >= 0");
+
+                            t.HasCheckConstraint("CK_Compras_ComprasCafe_ValorIncentivos", "[ValorIncentivos] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.CompraCafeEvento", b =>
+                {
+                    b.Property<int>("CompraCafeEventoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CompraCafeEventoId"));
+
+                    b.Property<int>("CompraCafeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysdatetime()");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<DateTime>("FechaEvento")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<int>("TipoEvento")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("CompraCafeEventoId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("CompraCafeId", "FechaEvento")
+                        .HasDatabaseName("IX_Compras_EventosCompraCafe_CompraFecha");
+
+                    b.ToTable("EventosCompraCafe", "Compras");
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.CompraCafeIncentivo", b =>
+                {
+                    b.Property<int>("CompraCafeIncentivoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CompraCafeIncentivoId"));
+
+                    b.Property<string>("CodigoAplicado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("CompraCafeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IncentivoCompraCafeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ModalidadAplicada")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("MontoCalculado")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("NombreAplicado")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<decimal>("ValorAplicado")
+                        .HasColumnType("decimal(18,4)");
+
+                    b.HasKey("CompraCafeIncentivoId");
+
+                    b.HasIndex("IncentivoCompraCafeId");
+
+                    b.HasIndex("CompraCafeId", "IncentivoCompraCafeId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Compras_ComprasCafeIncentivos_CompraIncentivo");
+
+                    b.ToTable("ComprasCafeIncentivos", "Compras", t =>
+                        {
+                            t.HasCheckConstraint("CK_Compras_ComprasCafeIncentivos_MontoCalculado", "[MontoCalculado] >= 0");
+
+                            t.HasCheckConstraint("CK_Compras_ComprasCafeIncentivos_ValorAplicado", "[ValorAplicado] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.IncentivoCompraCafe", b =>
+                {
+                    b.Property<int>("IncentivoCompraCafeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IncentivoCompraCafeId"));
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysdatetime()");
+
+                    b.Property<int>("Estado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<int>("Modalidad")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("decimal(18,4)");
+
+                    b.HasKey("IncentivoCompraCafeId");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Compras_IncentivosCompraCafe_Codigo");
+
+                    b.HasIndex("Nombre")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Compras_IncentivosCompraCafe_Nombre");
+
+                    b.ToTable("IncentivosCompraCafe", "Compras", t =>
+                        {
+                            t.HasCheckConstraint("CK_Compras_IncentivosCompraCafe_Valor", "[Valor] > 0");
+                        });
                 });
 
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.LoteCafeExistencia", b =>
@@ -486,6 +838,71 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.ToTable("RolesPermisos", "Seguridad");
                 });
 
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.SecadoCompraCafe", b =>
+                {
+                    b.Property<int>("SecadoCompraCafeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SecadoCompraCafeId"));
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<int>("CompraCafeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysdatetime()");
+
+                    b.Property<DateTime?>("FechaPesajeFinal")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("FechaRecoleccion")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Observacion")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<decimal>("PesoFinalKg")
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<decimal>("ReduccionKg")
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<decimal>("ReduccionPorcentaje")
+                        .HasColumnType("decimal(9,4)");
+
+                    b.Property<int?>("RegistradoPorUsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("SecadoCompraCafeId");
+
+                    b.HasIndex("CompraCafeId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Compras_SecadosCompraCafe_CompraCafeId");
+
+                    b.HasIndex("RegistradoPorUsuarioId");
+
+                    b.ToTable("SecadosCompraCafe", "Compras", t =>
+                        {
+                            t.HasCheckConstraint("CK_Compras_SecadosCompraCafe_PesoFinalKg", "[PesoFinalKg] > 0");
+
+                            t.HasCheckConstraint("CK_Compras_SecadosCompraCafe_ReduccionKg", "[ReduccionKg] >= 0");
+
+                            t.HasCheckConstraint("CK_Compras_SecadosCompraCafe_ReduccionPorcentaje", "[ReduccionPorcentaje] >= 0 AND [ReduccionPorcentaje] <= 100");
+                        });
+                });
+
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.TipoCafe", b =>
                 {
                     b.Property<int>("TipoCafeId")
@@ -534,6 +951,70 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         .HasDatabaseName("UQ_Inventario_TiposCafe_Nombre");
 
                     b.ToTable("TiposCafe", "Inventario");
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.TipoCompraCafe", b =>
+                {
+                    b.Property<int>("TipoCompraCafeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("TipoCompraCafeId"));
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysdatetime()");
+
+                    b.Property<int>("Estado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<decimal>("PorcentajePrecioCarga")
+                        .HasColumnType("decimal(9,4)");
+
+                    b.Property<bool>("RequiereSecado")
+                        .HasColumnType("bit");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<decimal>("ValorAdicionalPorKg")
+                        .HasColumnType("decimal(18,4)");
+
+                    b.HasKey("TipoCompraCafeId");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Compras_TiposCompraCafe_Codigo");
+
+                    b.HasIndex("Nombre")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Compras_TiposCompraCafe_Nombre");
+
+                    b.ToTable("TiposCompraCafe", "Compras", t =>
+                        {
+                            t.HasCheckConstraint("CK_Compras_TiposCompraCafe_PorcentajePrecioCarga", "[PorcentajePrecioCarga] > 0 AND [PorcentajePrecioCarga] <= 100");
+
+                            t.HasCheckConstraint("CK_Compras_TiposCompraCafe_ValorAdicionalPorKg", "[ValorAdicionalPorKg] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.TipoProcesoCafe", b =>
@@ -895,6 +1376,65 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.ToTable("VentaDetalles", "Ventas");
                 });
 
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.CompraCafe", b =>
+                {
+                    b.HasOne("ProyectoCafe.Domain.Entities.Caficultor", "Caficultor")
+                        .WithMany()
+                        .HasForeignKey("CaficultorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ProyectoCafe.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("RegistradoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ProyectoCafe.Domain.Entities.TipoCompraCafe", "TipoCompraCafe")
+                        .WithMany()
+                        .HasForeignKey("TipoCompraCafeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Caficultor");
+
+                    b.Navigation("TipoCompraCafe");
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.CompraCafeEvento", b =>
+                {
+                    b.HasOne("ProyectoCafe.Domain.Entities.CompraCafe", "CompraCafe")
+                        .WithMany("Eventos")
+                        .HasForeignKey("CompraCafeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ProyectoCafe.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CompraCafe");
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.CompraCafeIncentivo", b =>
+                {
+                    b.HasOne("ProyectoCafe.Domain.Entities.CompraCafe", "CompraCafe")
+                        .WithMany("Incentivos")
+                        .HasForeignKey("CompraCafeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ProyectoCafe.Domain.Entities.IncentivoCompraCafe", "IncentivoCompraCafe")
+                        .WithMany()
+                        .HasForeignKey("IncentivoCompraCafeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CompraCafe");
+
+                    b.Navigation("IncentivoCompraCafe");
+                });
+
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.LoteCafeExistencia", b =>
                 {
                     b.HasOne("ProyectoCafe.Domain.Entities.LoteCafeTerminado", "LoteCafe")
@@ -989,6 +1529,22 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Navigation("Rol");
                 });
 
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.SecadoCompraCafe", b =>
+                {
+                    b.HasOne("ProyectoCafe.Domain.Entities.CompraCafe", "CompraCafe")
+                        .WithOne("Secado")
+                        .HasForeignKey("ProyectoCafe.Domain.Entities.SecadoCompraCafe", "CompraCafeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ProyectoCafe.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("RegistradoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CompraCafe");
+                });
+
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.UsuarioRol", b =>
                 {
                     b.HasOne("ProyectoCafe.Domain.Entities.Rol", "Rol")
@@ -1061,6 +1617,15 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Navigation("TipoCafe");
 
                     b.Navigation("Venta");
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.CompraCafe", b =>
+                {
+                    b.Navigation("Eventos");
+
+                    b.Navigation("Incentivos");
+
+                    b.Navigation("Secado");
                 });
 
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.LoteCafeExistencia", b =>

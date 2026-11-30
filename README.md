@@ -8,8 +8,8 @@ ProyectoCafe migra la funcionalidad de berry-free-react-admin-template a una arq
 > Este repo está en construcción: migración por módulos, evitando copiar la estructura legacy.
 >
 > Alcance funcional actual: **Administración** (usuarios, roles y permisos),
-> **Inventario** de café terminado y **Ventas**. La pantalla **Dashboard** se
-> mantiene vacía, sin funcionalidad.
+> **Inventario** de café terminado, **Ventas** y **Compras de café** (materia
+> prima). La pantalla **Dashboard** se mantiene vacía, sin funcionalidad.
 
 ## Módulos y pantallas vigentes
 
@@ -18,12 +18,18 @@ ProyectoCafe migra la funcionalidad de berry-free-react-admin-template a una arq
 | Administración | `/administracion/usuarios`, `/administracion/roles` | Implementado |
 | Inventario | `/inventario/CafeTostado` | Implementado |
 | Ventas | `/dashboard/ventas` | Implementado |
+| Compras | `/compras/cafe` | Implementado |
 | Dashboard | `/dashboard` | Pantalla vacía, sin funcionalidad |
 
-**Inventario** y **Ventas** no están retirados: tienen endpoints en
+**Inventario**, **Ventas** y **Compras** no están retirados: tienen endpoints en
 `ProyectoCafe.API/Endpoints`, migraciones en `ProyectoCafe.Infrastructure` y
 pantallas en el Portal. El detalle funcional está en
 [`DOCS/MANUAL_USUARIO_SISTEMA.md`](DOCS/MANUAL_USUARIO_SISTEMA.md).
+
+En **Compras de café** el precio de la carga de 125 kg se captura al registrar
+cada compra y queda guardado en ella; no existe un catálogo de precios de compra.
+Cada tipo de compra configura su liquidación con un porcentaje sobre el precio de
+la carga y un valor adicional por kilogramo.
 
 ## Arquitectura del backend
 

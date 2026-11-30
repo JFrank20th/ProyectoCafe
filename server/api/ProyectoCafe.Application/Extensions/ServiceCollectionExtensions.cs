@@ -19,7 +19,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<PrecioVentaService>();
         services.AddScoped<ClienteService>();
         services.AddScoped<VentaService>();
-services.AddScoped<PagoVentaService>();
+        services.AddScoped<PagoVentaService>();
+        services.AddScoped<CaficultorService>();
+        services.AddScoped<CompraCafeCatalogoService>();
+        services.AddScoped<CompraCafeService>();
 
         services.TryAddSingleton(TimeProvider.System);
 

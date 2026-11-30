@@ -7,7 +7,12 @@ import {
   filterVisibleNavItems,
   type NavItem,
 } from '@/lib/navigation';
-import { DASHBOARD_ROUTE, HOME_ROUTE, INVENTARIO_CAFE_ROUTE } from '@/lib/routes';
+import {
+  COMPRAS_CAFE_ROUTE,
+  DASHBOARD_ROUTE,
+  HOME_ROUTE,
+  INVENTARIO_CAFE_ROUTE,
+} from '@/lib/routes';
 
 test('dashboard is visible for authenticated users without permissions', () => {
   const main = NAV.find((section) => section.labelKey === 'main');
@@ -69,6 +74,31 @@ test('finished coffee inventory is shown with any inventory catalog read permiss
 
   assert.deepEqual(
     filterVisibleNavItems([], ['perm:Inventario.Existencias:Ver'], inventory.items),
+    [],
+  );
+});
+
+test('coffee purchases are shown with any purchases read permission', () => {
+  const compras = NAV.find((section) => section.labelKey === 'compras');
+  assert.ok(compras);
+
+  assert.deepEqual(filterVisibleNavItems([], [], compras.items), []);
+
+  for (const permission of [
+    'PERM:COMPRAS.COMPRAS:VER',
+    'perm:Compras.Caficultores:Ver',
+    'perm:Compras.Incentivos:Ver',
+    'perm:Compras.Tipos:Ver',
+  ]) {
+    const visible = filterVisibleNavItems([], [permission], compras.items);
+
+    assert.equal(visible.length, 1);
+    assert.equal(visible[0].labelKey, 'comprasCafe');
+    assert.equal(visible[0].href, COMPRAS_CAFE_ROUTE);
+  }
+
+  assert.deepEqual(
+    filterVisibleNavItems([], ['perm:Compras.Secado:Crear'], compras.items),
     [],
   );
 });

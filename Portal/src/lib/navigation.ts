@@ -1,7 +1,12 @@
 import type { Permission, Role } from '@/lib/auth/types';
 import { normalizePermission } from '@/lib/auth/permissions';
 import { hasAnyRole } from '@/lib/auth/roles';
-import { DASHBOARD_ROUTE, INVENTARIO_CAFE_ROUTE, VENTAS_ROUTE } from '@/lib/routes';
+import {
+  COMPRAS_CAFE_ROUTE,
+  DASHBOARD_ROUTE,
+  INVENTARIO_CAFE_ROUTE,
+  VENTAS_ROUTE,
+} from '@/lib/routes';
 
 export type NavItem = {
   labelKey: string;
@@ -31,6 +36,21 @@ export const NAV: NavSection[] = [
           'perm:Inventario.Lotes:Ver',
           'perm:Inventario.Presentaciones:Ver',
           'perm:Inventario.TiposCafe:Ver',
+        ],
+      },
+    ],
+  },
+  {
+    labelKey: 'compras',
+    items: [
+      {
+        labelKey: 'comprasCafe',
+        href: COMPRAS_CAFE_ROUTE,
+        permissions: [
+          'perm:Compras.Compras:Ver',
+          'perm:Compras.Caficultores:Ver',
+          'perm:Compras.Incentivos:Ver',
+          'perm:Compras.Tipos:Ver',
         ],
       },
     ],

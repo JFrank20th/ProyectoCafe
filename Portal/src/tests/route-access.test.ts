@@ -8,7 +8,7 @@ import {
   PERMISSION_ROUTES,
 } from '@/lib/auth/route-access';
 import { createPermissionSet } from '@/lib/auth/permissions';
-import { INVENTARIO_CAFE_ROUTE } from '@/lib/routes';
+import { COMPRAS_CAFE_ROUTE, INVENTARIO_CAFE_ROUTE } from '@/lib/routes';
 
 test('public routes do not require a session', () => {
   assert.deepEqual(getRouteAccess('/login'), { access: 'public' });
@@ -72,6 +72,45 @@ test('inventory route allows any inventory catalog read permission', () => {
     true,
   );
   assert.equal(canAccessRoute(['perm:Inventario.Existencias:Ver'], INVENTARIO_CAFE_ROUTE), false);
+});
+
+test('coffee purchases route allows any purchases catalog read permission', () => {
+  const access = getRouteAccess(COMPRAS_CAFE_ROUTE);
+
+  assert.equal(access.access, 'protected');
+  assert.equal(
+    access.access === 'protected' ? access.permission : null,
+    'perm:Compras.Compras:Ver',
+  );
+  assert.deepEqual(
+    access.access === 'protected' ? access.permissions : null,
+    [
+      'perm:Compras.Compras:Ver',
+      'perm:Compras.Caficultores:Ver',
+      'perm:Compras.Incentivos:Ver',
+      'perm:Compras.Tipos:Ver',
+    ],
+  );
+
+  assert.deepEqual(getRouteAccess('/compras/cafe/123'), access);
+  assert.deepEqual(getRouteAccess('/compras/cafex'), { access: 'protected' });
+  assert.equal(canAccessRoute(['perm:Compras.Compras:Ver'], COMPRAS_CAFE_ROUTE), true);
+  assert.equal(
+    canAccessRoute(['PERM:COMPRAS.CAFICULTORES:VER'], COMPRAS_CAFE_ROUTE),
+    true,
+  );
+  assert.equal(
+    canAccessRoute(['perm:Compras.Incentivos:Ver'], COMPRAS_CAFE_ROUTE),
+    true,
+  );
+  assert.equal(
+    canAccessRoute(['perm:Compras.Tipos:Ver'], COMPRAS_CAFE_ROUTE),
+    true,
+  );
+  assert.equal(
+    canAccessRoute(['perm:Compras.Secado:Crear'], COMPRAS_CAFE_ROUTE),
+    false,
+  );
 });
 
 test('hasRoutePermission is case-insensitive and denies missing permissions', () => {

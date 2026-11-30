@@ -1,0 +1,589 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc;
+using ProyectoCafe.API.Auth;
+using ProyectoCafe.Application.DTOs.Compras;
+using ProyectoCafe.Domain.Entities;
+using ProyectoCafe.Tests.Infrastructure;
+
+namespace ProyectoCafe.Tests;
+
+public sealed class ComprasCafeEndpointTests
+{
+    private static readonly (string Modulo, string Accion)[] AllComprasPermissions =
+    [
+        (Permissions.Modulos.ComprasCaficultores, Permissions.Actions.Ver),
+        (Permissions.Modulos.ComprasCaficultores, Permissions.Actions.Crear),
+        (Permissions.Modulos.ComprasCaficultores, Permissions.Actions.Editar),
+        (Permissions.Modulos.ComprasCaficultores, Permissions.Actions.Eliminar),
+        (Permissions.Modulos.ComprasTipos, Permissions.Actions.Ver),
+        (Permissions.Modulos.ComprasTipos, Permissions.Actions.Crear),
+        (Permissions.Modulos.ComprasTipos, Permissions.Actions.Editar),
+        (Permissions.Modulos.ComprasTipos, Permissions.Actions.Eliminar),
+        (Permissions.Modulos.ComprasIncentivos, Permissions.Actions.Ver),
+        (Permissions.Modulos.ComprasIncentivos, Permissions.Actions.Crear),
+        (Permissions.Modulos.ComprasIncentivos, Permissions.Actions.Editar),
+        (Permissions.Modulos.ComprasIncentivos, Permissions.Actions.Eliminar),
+        (Permissions.Modulos.ComprasCompras, Permissions.Actions.Ver),
+        (Permissions.Modulos.ComprasCompras, Permissions.Actions.Crear),
+        (Permissions.Modulos.ComprasSecado, Permissions.Actions.Crear),
+    ];
+
+    private static DateTime Today => DateTime.UtcNow.Date;
+
+    [Fact]
+    public async Task Caficultores_Crud_ReturnsPersistedValuesAndLogicalDelete()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-caficultores@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "1234567890", "María Caficultora");
+
+        var list = await GetFromJsonAsync<CaficultorDto[]>(client, "/api/v1/compras/caficultores");
+        var caficultor = Assert.Single(list);
+        Assert.Equal(caficultorId, caficultor.CaficultorId);
+        Assert.Equal("María Caficultora", caficultor.Nombre);
+        Assert.Equal(EstadoCatalogoCafe.Activo, caficultor.Estado);
+
+        var update = await client.PutAsJsonAsync($"/api/v1/compras/caficultores/{caficultorId}", new
+        {
+            tipoIdentificacion = "CC",
+            numeroIdentificacion = "1234567890",
+            nombre = "María Actualizada",
+            telefono = "3000000000",
+            vereda = "La Esperanza",
+            finca = "El Mirador",
+        });
+        Assert.Equal(HttpStatusCode.NoContent, update.StatusCode);
+
+        var detail = await GetFromJsonAsync<CaficultorDto>(
+            client,
+            $"/api/v1/compras/caficultores/{caficultorId}");
+        Assert.Equal("María Actualizada", detail.Nombre);
+        Assert.NotNull(detail.ActualizadoEn);
+
+        var delete = await client.DeleteAsync($"/api/v1/compras/caficultores/{caficultorId}");
+        Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
+
+        var afterDelete = await GetFromJsonAsync<CaficultorDto[]>(
+            client,
+            "/api/v1/compras/caficultores");
+        Assert.DoesNotContain(afterDelete, x => x.CaficultorId == caficultorId);
+
+        var detailAfterDelete = await client.GetAsync(
+            $"/api/v1/compras/caficultores/{caficultorId}");
+        Assert.Equal(HttpStatusCode.NotFound, detailAfterDelete.StatusCode);
+    }
+
+    [Fact]
+    public async Task Catalogos_Crud_ReturnsPersistedValuesAndLogicalDelete()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-catalogos@test.local");
+
+        var tipoId = await CreateTipoAsync(client, "LAVADO", "Café lavado", requiereSecado: true);
+        var incentivoId = await CreateIncentivoAsync(
+            client,
+            "PCT10",
+            "Bono del 10%",
+            ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase,
+            10m);
+
+        var tipos = await GetFromJsonAsync<TipoCompraCafeDto[]>(
+            client,
+            "/api/v1/compras/tipos-compra");
+        Assert.Contains(
+            tipos,
+            x => x.TipoCompraCafeId == tipoId &&
+                 x.RequiereSecado &&
+                 x.PorcentajePrecioCarga == 100m &&
+                 x.ValorAdicionalPorKg == 0m);
+
+        var incentivos = await GetFromJsonAsync<IncentivoCompraCafeDto[]>(
+            client,
+            "/api/v1/compras/incentivos");
+        Assert.Contains(
+            incentivos,
+            x => x.IncentivoCompraCafeId == incentivoId &&
+                 x.Modalidad == ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase);
+
+        var updateTipo = await client.PutAsJsonAsync(
+            $"/api/v1/compras/tipos-compra/{tipoId}",
+            new
+            {
+                codigo = "LAVADO",
+                nombre = "Café lavado actualizado",
+                requiereSecado = true,
+                porcentajePrecioCarga = 50m,
+                valorAdicionalPorKg = 0m,
+            });
+        Assert.Equal(HttpStatusCode.NoContent, updateTipo.StatusCode);
+
+        var updateIncentivo = await client.PutAsJsonAsync(
+            $"/api/v1/compras/incentivos/{incentivoId}",
+            new
+            {
+                codigo = "PCT10",
+                nombre = "Bono del 10% actualizado",
+                modalidad = (int)ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase,
+                valor = 12m,
+            });
+        Assert.Equal(HttpStatusCode.NoContent, updateIncentivo.StatusCode);
+
+        var tipoDetail = await GetFromJsonAsync<TipoCompraCafeDto>(
+            client,
+            $"/api/v1/compras/tipos-compra/{tipoId}");
+        Assert.Equal("Café lavado actualizado", tipoDetail.Nombre);
+        Assert.Equal(50m, tipoDetail.PorcentajePrecioCarga);
+        Assert.Equal(0m, tipoDetail.ValorAdicionalPorKg);
+
+        var incentivoDetail = await GetFromJsonAsync<IncentivoCompraCafeDto>(
+            client,
+            $"/api/v1/compras/incentivos/{incentivoId}");
+        Assert.Equal(12m, incentivoDetail.Valor);
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await client.DeleteAsync($"/api/v1/compras/tipos-compra/{tipoId}")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await client.DeleteAsync($"/api/v1/compras/incentivos/{incentivoId}")).StatusCode);
+
+        var tiposAfterDelete = await GetFromJsonAsync<TipoCompraCafeDto[]>(
+            client,
+            "/api/v1/compras/tipos-compra");
+        Assert.DoesNotContain(tiposAfterDelete, x => x.TipoCompraCafeId == tipoId);
+
+        var incentivosAfterDelete = await GetFromJsonAsync<IncentivoCompraCafeDto[]>(
+            client,
+            "/api/v1/compras/incentivos");
+        Assert.DoesNotContain(incentivosAfterDelete, x => x.IncentivoCompraCafeId == incentivoId);
+    }
+
+    [Fact]
+    public async Task CreateCompra_ReturnsCreatedWithSnapshotsAndTotals()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-crear@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "900123456", "Pedro Pérez");
+        var tipoId = await CreateTipoAsync(client, "LAVADO", "Café lavado", requiereSecado: true);
+        var incentivoFijoId = await CreateIncentivoAsync(
+            client,
+            "FIX500",
+            "Bono fijo por kg",
+            ModalidadIncentivoCompraCafe.ValorFijoPorKg,
+            500m);
+        var incentivoPorcentajeId = await CreateIncentivoAsync(
+            client,
+            "PCT10",
+            "Bono del 10%",
+            ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase,
+            10m);
+
+        var response = await PostCompraAsync(
+            client,
+            caficultorId,
+            tipoId,
+            250m,
+            1_000_000m,
+            incentivoFijoId,
+            incentivoPorcentajeId);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.EndsWith(
+            "/api/v1/compras/compras/1",
+            response.Headers.Location?.OriginalString ?? string.Empty);
+
+        var compra = await response.Content.ReadFromJsonAsync<CompraCafeDetalleDto>();
+        Assert.NotNull(compra);
+        Assert.Equal(1, compra!.NumeroCompra);
+        Assert.Equal(Today, compra.FechaCompra.Date);
+        Assert.Equal("Pedro Pérez", compra.CaficultorNombreAplicado);
+        Assert.Equal("900123456", compra.CaficultorIdentificacionAplicada);
+        Assert.Equal("LAVADO", compra.TipoCompraCodigoAplicado);
+        Assert.Equal("Café lavado", compra.TipoCompraNombreAplicado);
+        Assert.True(compra.RequiereSecadoAplicado);
+        Assert.Equal(1_000_000m, compra.PrecioCargaAplicado);
+        Assert.Equal(125m, compra.PesoCargaKgAplicado);
+        Assert.Equal(2_000_000m, compra.ValorBase);
+        Assert.Equal(325_000m, compra.ValorIncentivos);
+        Assert.Equal(2_325_000m, compra.TotalPagar);
+        Assert.Equal(EstadoCompraCafe.Registrada, compra.Estado);
+        Assert.Equal(2, compra.Incentivos.Count);
+    }
+
+    [Fact]
+    public async Task GetCompraDetail_ReturnsIncentivosSecadoNullAndEventoRegistro()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-detalle@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "800123456", "Ana Gómez");
+        var tipoId = await CreateTipoAsync(client, "LAVADO", "Café lavado", requiereSecado: true);
+        var incentivoId = await CreateIncentivoAsync(
+            client,
+            "FIX500",
+            "Bono fijo por kg",
+            ModalidadIncentivoCompraCafe.ValorFijoPorKg,
+            500m);
+
+        var compraId = await CreateCompraAsync(
+            client,
+            caficultorId,
+            tipoId,
+            incentivoIds: [incentivoId]);
+
+        var detail = await GetFromJsonAsync<CompraCafeDetalleDto>(
+            client,
+            $"/api/v1/compras/compras/{compraId}");
+
+        var incentivo = Assert.Single(detail.Incentivos);
+        Assert.Equal("FIX500", incentivo.CodigoAplicado);
+        Assert.Equal(125_000m, incentivo.MontoCalculado);
+        Assert.Null(detail.Secado);
+        var evento = Assert.Single(detail.Eventos);
+        Assert.Equal(TipoEventoCompraCafe.Registro, evento.TipoEvento);
+        Assert.NotNull(detail.RegistradoPorUsuarioId);
+    }
+
+    [Fact]
+    public async Task GetCompras_FiltersByFechaCaficultorTipoEstadoYNumero()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-filtros@test.local");
+
+        var caficultorA = await CreateCaficultorAsync(client, "111", "Caficultor A");
+        var caficultorB = await CreateCaficultorAsync(client, "222", "Caficultor B");
+        var tipoLavado = await CreateTipoAsync(client, "LAVADO", "Café lavado", requiereSecado: true);
+        var tipoSeco = await CreateTipoAsync(client, "SECO", "Café seco", requiereSecado: false);
+
+        var compraLavadoA = await CreateCompraAsync(client, caficultorA, tipoLavado);
+        var compraSecoB = await CreateCompraAsync(client, caficultorB, tipoSeco);
+        var compraLavadoA2 = await CreateCompraAsync(client, caficultorA, tipoLavado);
+
+        var secado = await client.PostAsJsonAsync(
+            $"/api/v1/compras/compras/{compraLavadoA}/secado",
+            new
+            {
+                fechaRecoleccion = Today.AddDays(-2),
+                pesoFinalKg = 200m,
+                fechaPesajeFinal = Today,
+            });
+        Assert.Equal(HttpStatusCode.Created, secado.StatusCode);
+
+        var byFecha = await GetFromJsonAsync<CompraCafeResumenDto[]>(
+            client,
+            $"/api/v1/compras/compras?fechaDesde={Today:yyyy-MM-dd}&fechaHasta={Today:yyyy-MM-dd}");
+        Assert.Equal(3, byFecha.Length);
+
+        var compraLavadoA2Numero = byFecha
+            .Single(x => x.CompraCafeId == compraLavadoA2)
+            .NumeroCompra;
+
+        var byCaficultor = await GetFromJsonAsync<CompraCafeResumenDto[]>(
+            client,
+            $"/api/v1/compras/compras?caficultorId={caficultorA}");
+        Assert.Equal(2, byCaficultor.Length);
+
+        var byTipo = await GetFromJsonAsync<CompraCafeResumenDto[]>(
+            client,
+            $"/api/v1/compras/compras?tipoCompraCafeId={tipoSeco}");
+        var seco = Assert.Single(byTipo);
+        Assert.Equal(compraSecoB, seco.CompraCafeId);
+
+        var byEstado = await GetFromJsonAsync<CompraCafeResumenDto[]>(
+            client,
+            $"/api/v1/compras/compras?estado={(int)EstadoCompraCafe.SecadoCompletado}");
+        var completada = Assert.Single(byEstado);
+        Assert.Equal(compraLavadoA, completada.CompraCafeId);
+
+        var byNumero = await GetFromJsonAsync<CompraCafeResumenDto[]>(
+            client,
+            $"/api/v1/compras/compras?numeroCompra={compraLavadoA2Numero}");
+        var porNumero = Assert.Single(byNumero);
+        Assert.Equal(compraLavadoA2, porNumero.CompraCafeId);
+    }
+
+    [Fact]
+    public async Task RegistrarSecado_ReturnsCreatedWithReductionAndFrozenPayment()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-secado@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "700123456", "Luis Ramírez");
+        var tipoId = await CreateTipoAsync(client, "LAVADO", "Café lavado", requiereSecado: true);
+        var compraId = await CreateCompraAsync(client, caficultorId, tipoId);
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/v1/compras/compras/{compraId}/secado",
+            new
+            {
+                fechaRecoleccion = Today.AddDays(-3),
+                pesoFinalKg = 200m,
+                fechaPesajeFinal = Today.AddDays(-1),
+                observacion = "Secado de prueba",
+            });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var detail = await response.Content.ReadFromJsonAsync<CompraCafeDetalleDto>();
+        Assert.NotNull(detail);
+        Assert.Equal(EstadoCompraCafe.SecadoCompletado, detail!.Estado);
+        Assert.NotNull(detail.Secado);
+        Assert.Equal(200m, detail.Secado!.PesoFinalKg);
+        Assert.Equal(50m, detail.Secado.ReduccionKg);
+        Assert.Equal(20m, detail.Secado.ReduccionPorcentaje);
+        Assert.Equal(2_000_000m, detail.ValorBase);
+        Assert.Equal(2_000_000m, detail.TotalPagar);
+        Assert.Contains(detail.Eventos, x => x.TipoEvento == TipoEventoCompraCafe.SecadoRegistrado);
+
+        var persisted = await GetFromJsonAsync<CompraCafeDetalleDto>(
+            client,
+            $"/api/v1/compras/compras/{compraId}");
+        Assert.Equal(EstadoCompraCafe.SecadoCompletado, persisted.Estado);
+        Assert.Equal(20m, persisted.Secado!.ReduccionPorcentaje);
+        Assert.Equal(2_000_000m, persisted.TotalPagar);
+    }
+
+    [Fact]
+    public async Task RegistrarSecado_EnTipoSeco_ReturnsBadRequest()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-secado-seco@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "600123456", "Sofía Torres");
+        var tipoId = await CreateTipoAsync(client, "SECO", "Café seco", requiereSecado: false);
+        var compraId = await CreateCompraAsync(client, caficultorId, tipoId);
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/v1/compras/compras/{compraId}/secado",
+            new
+            {
+                fechaRecoleccion = Today.AddDays(-1),
+                pesoFinalKg = 200m,
+                fechaPesajeFinal = Today,
+            });
+
+        await AssertValidationProblemAsync(response, nameof(CompraCafe.RequiereSecadoAplicado));
+    }
+
+    public static IEnumerable<object?[]> PreciosCargaInvalidos =>
+    [
+        [null],
+        [0m],
+        [-1m],
+        [1000.123m],
+    ];
+
+    [Theory]
+    [MemberData(nameof(PreciosCargaInvalidos))]
+    public async Task CreateCompra_ConPrecioCargaInvalido_ReturnsValidationProblem(
+        decimal? precioCarga)
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-precio-invalido@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "500123456", "Carlos Ruiz");
+        var tipoId = await CreateTipoAsync(client, "LAVADO", "Café lavado", requiereSecado: true);
+
+        var response = await PostCompraAsync(
+            client,
+            caficultorId,
+            tipoId,
+            precioCarga: precioCarga);
+
+        await AssertValidationProblemAsync(
+            response,
+            nameof(CreateCompraCafeRequest.PrecioCarga));
+    }
+
+    [Fact]
+    public async Task CreateCompra_WithoutPermission_ReturnsForbidden()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        await factory.SeedUserWithPermissionsAsync(
+            "compras-sin-permiso@test.local",
+            (Permissions.Modulos.ComprasCaficultores, Permissions.Actions.Ver));
+        using var client = await factory.CreateAuthenticatedClientAsync("compras-sin-permiso@test.local");
+
+        var response = await client.PostAsJsonAsync("/api/v1/compras/compras", new
+        {
+            caficultorId = 1,
+            tipoCompraCafeId = 1,
+            pesoInicialKg = 250m,
+        });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ComprasEndpoints_WithoutAuthentication_ReturnsUnauthorized()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = factory.CreateClient();
+
+        var list = await client.GetAsync("/api/v1/compras/compras");
+        var create = await client.PostAsJsonAsync("/api/v1/compras/compras", new
+        {
+            caficultorId = 1,
+            tipoCompraCafeId = 1,
+            pesoInicialKg = 250m,
+        });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, list.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, create.StatusCode);
+    }
+
+    [Fact]
+    public async Task PreciosEndpoints_NoLongerExist()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-sin-precios@test.local");
+
+        var listado = await client.GetAsync("/api/v1/compras/precios");
+        var vigente = await client.GetAsync(
+            $"/api/v1/compras/precios/vigente?fecha={Today:yyyy-MM-dd}");
+
+        Assert.Equal(HttpStatusCode.NotFound, listado.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, vigente.StatusCode);
+    }
+
+    private static async Task<HttpClient> CreateComprasClientAsync(
+        ProyectoCafeApiFactory factory,
+        string email)
+    {
+        await factory.SeedUserWithPermissionsAsync(email, AllComprasPermissions);
+        return await factory.CreateAuthenticatedClientAsync(email);
+    }
+
+    private static async Task<int> CreateCaficultorAsync(
+        HttpClient client,
+        string numeroIdentificacion,
+        string nombre)
+    {
+        var response = await client.PostAsJsonAsync("/api/v1/compras/caficultores", new
+        {
+            tipoIdentificacion = "CC",
+            numeroIdentificacion,
+            nombre,
+            telefono = "3001234567",
+            vereda = "La Esperanza",
+            finca = "El Mirador",
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<IdResponse>();
+        Assert.NotNull(body);
+        return body!.CaficultorId;
+    }
+
+    private static async Task<int> CreateTipoAsync(
+        HttpClient client,
+        string codigo,
+        string nombre,
+        bool requiereSecado,
+        decimal porcentajePrecioCarga = 100m,
+        decimal valorAdicionalPorKg = 0m)
+    {
+        var response = await client.PostAsJsonAsync("/api/v1/compras/tipos-compra", new
+        {
+            codigo,
+            nombre,
+            requiereSecado,
+            porcentajePrecioCarga,
+            valorAdicionalPorKg,
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<IdResponse>();
+        Assert.NotNull(body);
+        return body!.TipoCompraCafeId;
+    }
+
+    private static async Task<int> CreateIncentivoAsync(
+        HttpClient client,
+        string codigo,
+        string nombre,
+        ModalidadIncentivoCompraCafe modalidad,
+        decimal valor)
+    {
+        var response = await client.PostAsJsonAsync("/api/v1/compras/incentivos", new
+        {
+            codigo,
+            nombre,
+            modalidad = (int)modalidad,
+            valor,
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<IdResponse>();
+        Assert.NotNull(body);
+        return body!.IncentivoCompraCafeId;
+    }
+
+    private static Task<HttpResponseMessage> PostCompraAsync(
+        HttpClient client,
+        int caficultorId,
+        int tipoCompraCafeId,
+        decimal pesoInicialKg = 250m,
+        decimal? precioCarga = 1_000_000m,
+        params int[] incentivoIds) =>
+        client.PostAsJsonAsync("/api/v1/compras/compras", new
+        {
+            caficultorId,
+            fechaCompra = Today,
+            tipoCompraCafeId,
+            pesoInicialKg,
+            precioCarga,
+            incentivoIds,
+            observacion = "Compra de prueba",
+        });
+
+    private static async Task<int> CreateCompraAsync(
+        HttpClient client,
+        int caficultorId,
+        int tipoCompraCafeId,
+        decimal pesoInicialKg = 250m,
+        int[]? incentivoIds = null,
+        decimal? precioCarga = 1_000_000m)
+    {
+        var response = await PostCompraAsync(
+            client,
+            caficultorId,
+            tipoCompraCafeId,
+            pesoInicialKg,
+            precioCarga,
+            incentivoIds ?? []);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<CompraCafeDetalleDto>();
+        Assert.NotNull(body);
+        return body!.CompraCafeId;
+    }
+
+    private static async Task<T> GetFromJsonAsync<T>(HttpClient client, string url)
+    {
+        var value = await client.GetFromJsonAsync<T>(url);
+        Assert.NotNull(value);
+        return value!;
+    }
+
+    private static async Task AssertValidationProblemAsync(
+        HttpResponseMessage response,
+        string expectedErrorKey)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.NotNull(problem);
+        Assert.True(
+            problem!.Errors.ContainsKey(expectedErrorKey),
+            $"Se esperaba el error '{expectedErrorKey}'. Errores: {string.Join(", ", problem.Errors.Keys)}");
+    }
+
+    private sealed class IdResponse
+    {
+        public int CaficultorId { get; set; }
+        public int TipoCompraCafeId { get; set; }
+        public int IncentivoCompraCafeId { get; set; }
+    }
+}

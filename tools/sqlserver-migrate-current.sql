@@ -938,3 +938,590 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    IF SCHEMA_ID(N'Compras') IS NULL EXEC(N'CREATE SCHEMA [Compras];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE TABLE [Compras].[Caficultores] (
+        [CaficultorId] int NOT NULL IDENTITY,
+        [TipoIdentificacion] nvarchar(10) NOT NULL,
+        [NumeroIdentificacion] nvarchar(30) NOT NULL,
+        [Nombre] nvarchar(150) NOT NULL,
+        [Telefono] nvarchar(30) NULL,
+        [Vereda] nvarchar(120) NULL,
+        [Finca] nvarchar(120) NULL,
+        [Observacion] nvarchar(250) NULL,
+        [Estado] int NOT NULL DEFAULT 1,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ActualizadoEn] datetime2(7) NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_Caficultores] PRIMARY KEY ([CaficultorId])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE TABLE [Compras].[IncentivosCompraCafe] (
+        [IncentivoCompraCafeId] int NOT NULL IDENTITY,
+        [Codigo] nvarchar(20) NOT NULL,
+        [Nombre] nvarchar(80) NOT NULL,
+        [Modalidad] int NOT NULL,
+        [Valor] decimal(18,4) NOT NULL,
+        [Estado] int NOT NULL DEFAULT 1,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ActualizadoEn] datetime2(7) NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_IncentivosCompraCafe] PRIMARY KEY ([IncentivoCompraCafeId]),
+        CONSTRAINT [CK_Compras_IncentivosCompraCafe_Valor] CHECK ([Valor] > 0)
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE TABLE [Compras].[PreciosCompraCafe] (
+        [PrecioCompraCafeId] int NOT NULL IDENTITY,
+        [FechaVigencia] date NOT NULL,
+        [PrecioCarga] decimal(18,2) NOT NULL,
+        [Estado] int NOT NULL DEFAULT 1,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ActualizadoEn] datetime2(7) NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_PreciosCompraCafe] PRIMARY KEY ([PrecioCompraCafeId]),
+        CONSTRAINT [CK_Compras_PreciosCompraCafe_PrecioCarga] CHECK ([PrecioCarga] > 0)
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE TABLE [Compras].[TiposCompraCafe] (
+        [TipoCompraCafeId] int NOT NULL IDENTITY,
+        [Codigo] nvarchar(20) NOT NULL,
+        [Nombre] nvarchar(80) NOT NULL,
+        [RequiereSecado] bit NOT NULL,
+        [Estado] int NOT NULL DEFAULT 1,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ActualizadoEn] datetime2(7) NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_TiposCompraCafe] PRIMARY KEY ([TipoCompraCafeId])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE TABLE [Compras].[ComprasCafe] (
+        [CompraCafeId] int NOT NULL IDENTITY,
+        [NumeroCompra] int NOT NULL,
+        [FechaCompra] date NOT NULL,
+        [CaficultorId] int NOT NULL,
+        [TipoCompraCafeId] int NOT NULL,
+        [PesoInicialKg] decimal(18,3) NOT NULL,
+        [CaficultorNombreAplicado] nvarchar(150) NOT NULL,
+        [CaficultorIdentificacionAplicada] nvarchar(30) NOT NULL,
+        [TipoCompraCodigoAplicado] nvarchar(20) NOT NULL,
+        [TipoCompraNombreAplicado] nvarchar(80) NOT NULL,
+        [RequiereSecadoAplicado] bit NOT NULL,
+        [PrecioCompraCafeId] int NOT NULL,
+        [PrecioCargaAplicado] decimal(18,2) NOT NULL,
+        [PesoCargaKgAplicado] decimal(18,3) NOT NULL,
+        [ValorBase] decimal(18,2) NOT NULL,
+        [ValorIncentivos] decimal(18,2) NOT NULL,
+        [TotalPagar] decimal(18,2) NOT NULL,
+        [Estado] int NOT NULL DEFAULT 1,
+        [Observacion] nvarchar(250) NULL,
+        [RegistradoPorUsuarioId] int NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ActualizadoEn] datetime2(7) NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_ComprasCafe] PRIMARY KEY ([CompraCafeId]),
+        CONSTRAINT [CK_Compras_ComprasCafe_PesoCargaKgAplicado] CHECK ([PesoCargaKgAplicado] > 0),
+        CONSTRAINT [CK_Compras_ComprasCafe_PesoInicialKg] CHECK ([PesoInicialKg] > 0),
+        CONSTRAINT [CK_Compras_ComprasCafe_PrecioCargaAplicado] CHECK ([PrecioCargaAplicado] > 0),
+        CONSTRAINT [CK_Compras_ComprasCafe_TotalPagar] CHECK ([TotalPagar] >= 0),
+        CONSTRAINT [CK_Compras_ComprasCafe_TotalPagarFormula] CHECK ([TotalPagar] = [ValorBase] + [ValorIncentivos]),
+        CONSTRAINT [CK_Compras_ComprasCafe_ValorBase] CHECK ([ValorBase] >= 0),
+        CONSTRAINT [CK_Compras_ComprasCafe_ValorIncentivos] CHECK ([ValorIncentivos] >= 0),
+        CONSTRAINT [FK_ComprasCafe_Caficultores_CaficultorId] FOREIGN KEY ([CaficultorId]) REFERENCES [Compras].[Caficultores] ([CaficultorId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ComprasCafe_PreciosCompraCafe_PrecioCompraCafeId] FOREIGN KEY ([PrecioCompraCafeId]) REFERENCES [Compras].[PreciosCompraCafe] ([PrecioCompraCafeId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ComprasCafe_TiposCompraCafe_TipoCompraCafeId] FOREIGN KEY ([TipoCompraCafeId]) REFERENCES [Compras].[TiposCompraCafe] ([TipoCompraCafeId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ComprasCafe_Usuarios_RegistradoPorUsuarioId] FOREIGN KEY ([RegistradoPorUsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE TABLE [Compras].[ComprasCafeIncentivos] (
+        [CompraCafeIncentivoId] int NOT NULL IDENTITY,
+        [CompraCafeId] int NOT NULL,
+        [IncentivoCompraCafeId] int NOT NULL,
+        [CodigoAplicado] nvarchar(20) NOT NULL,
+        [NombreAplicado] nvarchar(80) NOT NULL,
+        [ModalidadAplicada] int NOT NULL,
+        [ValorAplicado] decimal(18,4) NOT NULL,
+        [MontoCalculado] decimal(18,2) NOT NULL,
+        CONSTRAINT [PK_ComprasCafeIncentivos] PRIMARY KEY ([CompraCafeIncentivoId]),
+        CONSTRAINT [CK_Compras_ComprasCafeIncentivos_MontoCalculado] CHECK ([MontoCalculado] >= 0),
+        CONSTRAINT [CK_Compras_ComprasCafeIncentivos_ValorAplicado] CHECK ([ValorAplicado] > 0),
+        CONSTRAINT [FK_ComprasCafeIncentivos_ComprasCafe_CompraCafeId] FOREIGN KEY ([CompraCafeId]) REFERENCES [Compras].[ComprasCafe] ([CompraCafeId]) ON DELETE CASCADE,
+        CONSTRAINT [FK_ComprasCafeIncentivos_IncentivosCompraCafe_IncentivoCompraCafeId] FOREIGN KEY ([IncentivoCompraCafeId]) REFERENCES [Compras].[IncentivosCompraCafe] ([IncentivoCompraCafeId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE TABLE [Compras].[EventosCompraCafe] (
+        [CompraCafeEventoId] int NOT NULL IDENTITY,
+        [CompraCafeId] int NOT NULL,
+        [TipoEvento] int NOT NULL,
+        [FechaEvento] datetime2(7) NOT NULL,
+        [Descripcion] nvarchar(250) NULL,
+        [UsuarioId] int NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        CONSTRAINT [PK_EventosCompraCafe] PRIMARY KEY ([CompraCafeEventoId]),
+        CONSTRAINT [FK_EventosCompraCafe_ComprasCafe_CompraCafeId] FOREIGN KEY ([CompraCafeId]) REFERENCES [Compras].[ComprasCafe] ([CompraCafeId]) ON DELETE CASCADE,
+        CONSTRAINT [FK_EventosCompraCafe_Usuarios_UsuarioId] FOREIGN KEY ([UsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE TABLE [Compras].[SecadosCompraCafe] (
+        [SecadoCompraCafeId] int NOT NULL IDENTITY,
+        [CompraCafeId] int NOT NULL,
+        [FechaRecoleccion] date NOT NULL,
+        [PesoFinalKg] decimal(18,3) NOT NULL,
+        [FechaPesajeFinal] date NULL,
+        [ReduccionKg] decimal(18,3) NOT NULL,
+        [ReduccionPorcentaje] decimal(9,4) NOT NULL,
+        [Observacion] nvarchar(250) NULL,
+        [RegistradoPorUsuarioId] int NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ActualizadoEn] datetime2(7) NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_SecadosCompraCafe] PRIMARY KEY ([SecadoCompraCafeId]),
+        CONSTRAINT [CK_Compras_SecadosCompraCafe_PesoFinalKg] CHECK ([PesoFinalKg] > 0),
+        CONSTRAINT [CK_Compras_SecadosCompraCafe_ReduccionKg] CHECK ([ReduccionKg] >= 0),
+        CONSTRAINT [CK_Compras_SecadosCompraCafe_ReduccionPorcentaje] CHECK ([ReduccionPorcentaje] >= 0 AND [ReduccionPorcentaje] <= 100),
+        CONSTRAINT [FK_SecadosCompraCafe_ComprasCafe_CompraCafeId] FOREIGN KEY ([CompraCafeId]) REFERENCES [Compras].[ComprasCafe] ([CompraCafeId]) ON DELETE CASCADE,
+        CONSTRAINT [FK_SecadosCompraCafe_Usuarios_RegistradoPorUsuarioId] FOREIGN KEY ([RegistradoPorUsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE INDEX [IX_Compras_Caficultores_Nombre] ON [Compras].[Caficultores] ([Nombre]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Compras_Caficultores_NumeroIdentificacion] ON [Compras].[Caficultores] ([NumeroIdentificacion]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE INDEX [IX_Compras_ComprasCafe_CaficultorId] ON [Compras].[ComprasCafe] ([CaficultorId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE INDEX [IX_Compras_ComprasCafe_Estado] ON [Compras].[ComprasCafe] ([Estado]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE INDEX [IX_Compras_ComprasCafe_FechaCompra] ON [Compras].[ComprasCafe] ([FechaCompra]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE INDEX [IX_Compras_ComprasCafe_TipoCompraCafeId] ON [Compras].[ComprasCafe] ([TipoCompraCafeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE INDEX [IX_ComprasCafe_PrecioCompraCafeId] ON [Compras].[ComprasCafe] ([PrecioCompraCafeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE INDEX [IX_ComprasCafe_RegistradoPorUsuarioId] ON [Compras].[ComprasCafe] ([RegistradoPorUsuarioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Compras_ComprasCafe_NumeroCompra] ON [Compras].[ComprasCafe] ([NumeroCompra]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE INDEX [IX_ComprasCafeIncentivos_IncentivoCompraCafeId] ON [Compras].[ComprasCafeIncentivos] ([IncentivoCompraCafeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Compras_ComprasCafeIncentivos_CompraIncentivo] ON [Compras].[ComprasCafeIncentivos] ([CompraCafeId], [IncentivoCompraCafeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE INDEX [IX_Compras_EventosCompraCafe_CompraFecha] ON [Compras].[EventosCompraCafe] ([CompraCafeId], [FechaEvento]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE INDEX [IX_EventosCompraCafe_UsuarioId] ON [Compras].[EventosCompraCafe] ([UsuarioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Compras_IncentivosCompraCafe_Codigo] ON [Compras].[IncentivosCompraCafe] ([Codigo]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Compras_IncentivosCompraCafe_Nombre] ON [Compras].[IncentivosCompraCafe] ([Nombre]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Compras_PreciosCompraCafe_FechaVigencia] ON [Compras].[PreciosCompraCafe] ([FechaVigencia]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE INDEX [IX_SecadosCompraCafe_RegistradoPorUsuarioId] ON [Compras].[SecadosCompraCafe] ([RegistradoPorUsuarioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Compras_SecadosCompraCafe_CompraCafeId] ON [Compras].[SecadosCompraCafe] ([CompraCafeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Compras_TiposCompraCafe_Codigo] ON [Compras].[TiposCompraCafe] ([Codigo]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Compras_TiposCompraCafe_Nombre] ON [Compras].[TiposCompraCafe] ([Nombre]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130132557_AddComprasCafe'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261130132557_AddComprasCafe', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130170844_AgregarParametrosLiquidacionTipoCompra'
+)
+BEGIN
+    ALTER TABLE [Compras].[TiposCompraCafe] ADD [PorcentajePrecioCarga] decimal(9,4) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130170844_AgregarParametrosLiquidacionTipoCompra'
+)
+BEGIN
+    ALTER TABLE [Compras].[TiposCompraCafe] ADD [ValorAdicionalPorKg] decimal(18,4) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130170844_AgregarParametrosLiquidacionTipoCompra'
+)
+BEGIN
+    ALTER TABLE [Compras].[ComprasCafe] ADD [PorcentajePrecioCargaAplicado] decimal(9,4) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130170844_AgregarParametrosLiquidacionTipoCompra'
+)
+BEGIN
+    ALTER TABLE [Compras].[ComprasCafe] ADD [ValorAdicionalPorKgAplicado] decimal(18,4) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130170844_AgregarParametrosLiquidacionTipoCompra'
+)
+BEGIN
+    UPDATE [Compras].[TiposCompraCafe] SET [PorcentajePrecioCarga] = 100, [ValorAdicionalPorKg] = 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130170844_AgregarParametrosLiquidacionTipoCompra'
+)
+BEGIN
+    UPDATE [Compras].[TiposCompraCafe] SET [PorcentajePrecioCarga] = 50, [ValorAdicionalPorKg] = 0 WHERE [Codigo] = N'LAVADO';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130170844_AgregarParametrosLiquidacionTipoCompra'
+)
+BEGIN
+    UPDATE [Compras].[TiposCompraCafe] SET [PorcentajePrecioCarga] = 50, [ValorAdicionalPorKg] = 500 WHERE [Codigo] = N'OREADO';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130170844_AgregarParametrosLiquidacionTipoCompra'
+)
+BEGIN
+    UPDATE [Compras].[ComprasCafe] SET [PorcentajePrecioCargaAplicado] = 100, [ValorAdicionalPorKgAplicado] = 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130170844_AgregarParametrosLiquidacionTipoCompra'
+)
+BEGIN
+    DECLARE @var nvarchar(max);
+    SELECT @var = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[TiposCompraCafe]') AND [c].[name] = N'PorcentajePrecioCarga');
+    IF @var IS NOT NULL EXEC(N'ALTER TABLE [Compras].[TiposCompraCafe] DROP CONSTRAINT ' + @var + ';');
+    ALTER TABLE [Compras].[TiposCompraCafe] ALTER COLUMN [PorcentajePrecioCarga] decimal(9,4) NOT NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130170844_AgregarParametrosLiquidacionTipoCompra'
+)
+BEGIN
+    DECLARE @var1 nvarchar(max);
+    SELECT @var1 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[TiposCompraCafe]') AND [c].[name] = N'ValorAdicionalPorKg');
+    IF @var1 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[TiposCompraCafe] DROP CONSTRAINT ' + @var1 + ';');
+    ALTER TABLE [Compras].[TiposCompraCafe] ALTER COLUMN [ValorAdicionalPorKg] decimal(18,4) NOT NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130170844_AgregarParametrosLiquidacionTipoCompra'
+)
+BEGIN
+    DECLARE @var2 nvarchar(max);
+    SELECT @var2 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[ComprasCafe]') AND [c].[name] = N'PorcentajePrecioCargaAplicado');
+    IF @var2 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[ComprasCafe] DROP CONSTRAINT ' + @var2 + ';');
+    ALTER TABLE [Compras].[ComprasCafe] ALTER COLUMN [PorcentajePrecioCargaAplicado] decimal(9,4) NOT NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130170844_AgregarParametrosLiquidacionTipoCompra'
+)
+BEGIN
+    DECLARE @var3 nvarchar(max);
+    SELECT @var3 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[ComprasCafe]') AND [c].[name] = N'ValorAdicionalPorKgAplicado');
+    IF @var3 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[ComprasCafe] DROP CONSTRAINT ' + @var3 + ';');
+    ALTER TABLE [Compras].[ComprasCafe] ALTER COLUMN [ValorAdicionalPorKgAplicado] decimal(18,4) NOT NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130170844_AgregarParametrosLiquidacionTipoCompra'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Compras].[TiposCompraCafe] ADD CONSTRAINT [CK_Compras_TiposCompraCafe_PorcentajePrecioCarga] CHECK ([PorcentajePrecioCarga] > 0 AND [PorcentajePrecioCarga] <= 100)');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130170844_AgregarParametrosLiquidacionTipoCompra'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Compras].[TiposCompraCafe] ADD CONSTRAINT [CK_Compras_TiposCompraCafe_ValorAdicionalPorKg] CHECK ([ValorAdicionalPorKg] >= 0)');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130170844_AgregarParametrosLiquidacionTipoCompra'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Compras].[ComprasCafe] ADD CONSTRAINT [CK_Compras_ComprasCafe_PorcentajePrecioCargaAplicado] CHECK ([PorcentajePrecioCargaAplicado] > 0 AND [PorcentajePrecioCargaAplicado] <= 100)');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130170844_AgregarParametrosLiquidacionTipoCompra'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Compras].[ComprasCafe] ADD CONSTRAINT [CK_Compras_ComprasCafe_ValorAdicionalPorKgAplicado] CHECK ([ValorAdicionalPorKgAplicado] >= 0)');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130170844_AgregarParametrosLiquidacionTipoCompra'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261130170844_AgregarParametrosLiquidacionTipoCompra', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130171630_RetirarCatalogoPreciosCompra'
+)
+BEGIN
+    ALTER TABLE [Compras].[ComprasCafe] DROP CONSTRAINT [FK_ComprasCafe_PreciosCompraCafe_PrecioCompraCafeId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130171630_RetirarCatalogoPreciosCompra'
+)
+BEGIN
+    DROP INDEX [IX_ComprasCafe_PrecioCompraCafeId] ON [Compras].[ComprasCafe];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130171630_RetirarCatalogoPreciosCompra'
+)
+BEGIN
+    DECLARE @var4 nvarchar(max);
+    SELECT @var4 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[ComprasCafe]') AND [c].[name] = N'PrecioCompraCafeId');
+    IF @var4 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[ComprasCafe] DROP CONSTRAINT ' + @var4 + ';');
+    ALTER TABLE [Compras].[ComprasCafe] DROP COLUMN [PrecioCompraCafeId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130171630_RetirarCatalogoPreciosCompra'
+)
+BEGIN
+    DROP TABLE [Compras].[PreciosCompraCafe];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261130171630_RetirarCatalogoPreciosCompra'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261130171630_RetirarCatalogoPreciosCompra', N'10.0.15');
+END;
+
+COMMIT;
+GO
+

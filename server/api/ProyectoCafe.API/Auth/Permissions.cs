@@ -23,6 +23,11 @@ public static class Permissions
         public const string AdministracionUsuarios = "Administracion.Usuarios";
         public const string AdministracionRoles = "Administracion.Roles";
         public const string AdministracionPermisos = "Administracion.Permisos";
+        public const string ComprasCaficultores = "Compras.Caficultores";
+        public const string ComprasCompras = "Compras.Compras";
+        public const string ComprasIncentivos = "Compras.Incentivos";
+        public const string ComprasSecado = "Compras.Secado";
+        public const string ComprasTipos = "Compras.Tipos";
         public const string InventarioLotes = "Inventario.Lotes";
         public const string InventarioExistencias = "Inventario.Existencias";
         public const string InventarioMovimientos = "Inventario.Movimientos";
@@ -39,6 +44,11 @@ public static class Permissions
             AdministracionUsuarios,
             AdministracionRoles,
             AdministracionPermisos,
+            ComprasCaficultores,
+            ComprasCompras,
+            ComprasIncentivos,
+            ComprasSecado,
+            ComprasTipos,
             InventarioLotes,
             InventarioExistencias,
             InventarioMovimientos,

@@ -847,6 +847,32 @@ Comprueba, en orden:
 9. Portal: `/login`, `/dashboard` y las pantallas protegidas sin redirección a
    `/login`/`acceso-denegado`.
 
+### Verificación manual del módulo Compras
+
+El smoke automatizado no crea datos de negocio. Después del despliegue, con un
+usuario que tenga permisos de Compras, valide el módulo en el Portal:
+
+1. Abra `/compras/cafe` y confirme que aparecen las pestañas **Compras**,
+   **Caficultores**, **Incentivos** y **Tipos** según los permisos.
+2. Cree un caficultor de prueba con identificación única.
+3. Configure un tipo de compra con **Requiere secado = Sí**, **porcentaje sobre
+   el precio de la carga = 50 %** y **valor adicional por kg = 0**, y un
+   incentivo porcentual.
+4. Registre una compra de 250 kg, capture manualmente el precio de la carga
+   (por ejemplo, 1.000.000) y seleccione el incentivo. Verifique que la vista
+   previa use la condición del tipo y que el servidor recalcule la liquidación.
+5. Abra **Ver detalle** y confirme el precio por carga aplicado, el porcentaje y
+   el valor adicional por kg aplicados, la liquidación y el evento **Registro**
+   en la trazabilidad.
+6. Registre el secado con un peso final menor. Verifique la reducción en kg y
+   porcentaje, el estado **Secado completado** y que el total a pagar no cambió.
+7. Edite el tipo o registre otra compra con un precio distinto y confirme que
+   la compra anterior conserva sus snapshots y su total.
+8. Confirme que la pestaña **Inventario > Café Tostado** no recibió existencias
+   de café verde por esta compra.
+9. Repita el acceso con un usuario sin permisos de Compras y confirme que la
+   opción no aparece y que la API responde `403` si se invoca directamente.
+
 Códigos de salida: `0` correcto, `2` argumentos o dependencias, `3` health,
 `4` CORS, `5` login, `6` cookies, `7` sesión (`/me`), `8` CSRF, `9`
 administración, `10` ventas, `11` inventario, `12` Portal y `13` error

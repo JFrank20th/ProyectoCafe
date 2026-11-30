@@ -1,5 +1,11 @@
 import { buildPermission, createPermissionSet, hasPermission } from '@/lib/auth/permissions';
-import { INVENTARIO_CAFE_ROUTE, isPublicRoute, normalizePathname, VENTAS_ROUTE } from '@/lib/routes';
+import {
+  COMPRAS_CAFE_ROUTE,
+  INVENTARIO_CAFE_ROUTE,
+  isPublicRoute,
+  normalizePathname,
+  VENTAS_ROUTE,
+} from '@/lib/routes';
 
 export type RouteAccess =
   | { access: 'public' }
@@ -32,6 +38,16 @@ export const PERMISSION_ROUTES: readonly PermissionRoute[] = [
       buildPermission('Inventario.Lotes', 'Ver'),
       buildPermission('Inventario.Presentaciones', 'Ver'),
       buildPermission('Inventario.TiposCafe', 'Ver'),
+    ],
+  },
+  {
+    path: COMPRAS_CAFE_ROUTE,
+    permission: buildPermission('Compras.Compras', 'Ver'),
+    permissions: [
+      buildPermission('Compras.Compras', 'Ver'),
+      buildPermission('Compras.Caficultores', 'Ver'),
+      buildPermission('Compras.Incentivos', 'Ver'),
+      buildPermission('Compras.Tipos', 'Ver'),
     ],
   },
   {

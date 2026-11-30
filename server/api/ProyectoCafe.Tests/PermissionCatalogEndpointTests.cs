@@ -24,14 +24,19 @@ public sealed class PermissionCatalogEndpointTests
         var byModule = catalog!
             .ToDictionary(item => item.Modulo, item => item.Acciones, StringComparer.OrdinalIgnoreCase);
 
-        // El alcance actual del proyecto expone Administración e Inventario de café terminado.
-        Assert.Equal(14, catalog!.Length);
+        // El alcance actual del proyecto expone Administración, Compras e Inventario de café terminado.
+        Assert.Equal(19, catalog!.Length);
         Assert.Equal(
             new[]
             {
                 "Administracion.Permisos",
                 "Administracion.Roles",
                 "Administracion.Usuarios",
+                "Compras.Caficultores",
+                "Compras.Compras",
+                "Compras.Incentivos",
+                "Compras.Secado",
+                "Compras.Tipos",
                 "Inventario.Existencias",
                 "Inventario.Lotes",
                 "Inventario.Movimientos",
@@ -54,6 +59,12 @@ public sealed class PermissionCatalogEndpointTests
 
         // El propio módulo de permisos se descubre por sus endpoints de consulta y edición.
         Assert.Equal(new[] { "Ver", "Editar" }, byModule["Administracion.Permisos"]);
+
+        Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Compras.Caficultores"]);
+        Assert.Equal(new[] { "Ver", "Crear" }, byModule["Compras.Compras"]);
+        Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Compras.Incentivos"]);
+        Assert.Equal(new[] { "Crear" }, byModule["Compras.Secado"]);
+        Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Compras.Tipos"]);
 
         Assert.Equal(new[] { "Ver" }, byModule["Inventario.Existencias"]);
         Assert.Equal(new[] { "Ver", "Crear" }, byModule["Inventario.Lotes"]);
