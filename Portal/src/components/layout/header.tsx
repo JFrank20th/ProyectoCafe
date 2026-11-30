@@ -38,6 +38,7 @@ import {
   IconSearch,
 } from '@tabler/icons-react';
 
+import { BrandLogo } from '@/components/brand/brand-logo';
 import { LanguageSelector } from '@/components/layout/language-selector';
 import { useUiConfig } from '@/hooks/useUiConfig';
 import { useTranslations } from '@/hooks/useTranslations';
@@ -54,10 +55,11 @@ export type HeaderProps = {
   onToggleDrawer: () => void;
 };
 
-export function Header({ user, onLogout, onToggleDrawer }: HeaderProps) {
+export function Header({ user, onLogout, drawerOpen, onToggleDrawer }: HeaderProps) {
   const t = useTranslations('common');
   const theme = useTheme();
   const downMD = useMediaQuery(theme.breakpoints.down('md'));
+  const downSM = useMediaQuery(theme.breakpoints.down('sm'));
   const { APP_NAME } = getRuntimeConfig();
 
   const {
@@ -66,6 +68,7 @@ export function Header({ user, onLogout, onToggleDrawer }: HeaderProps) {
 
   const { mode, systemMode, setMode } = useColorScheme();
   const resolvedMode = mode === 'system' ? systemMode : mode;
+  const logoTone = resolvedMode === 'dark' ? 'blanco' : 'color';
 
   const initials = useMemo(() => {
     const source = (user?.name || APP_NAME || 'Grieta').trim();
@@ -83,20 +86,16 @@ export function Header({ user, onLogout, onToggleDrawer }: HeaderProps) {
   }
 
   return (
-    <Box sx={{ display: 'flex', width: '100%', alignItems: 'center', gap: 2 }}>
+    <Box sx={{ display: 'flex', width: '100%', alignItems: 'center', gap: { xs: 0.25, sm: 1, md: 2 } }}>
       {/* logo & toggler */}
-      <Box sx={{ width: downMD ? 'auto' : 228, display: 'flex' }}>
-        <Box component="span" sx={{ display: { xs: 'none', md: 'block' }, flexGrow: 1 }}>
-          <Typography variant="h5" sx={{ fontWeight: 700 }}>
-            {APP_NAME}
-          </Typography>
-        </Box>
+      <Box sx={{ width: downMD ? 'auto' : 228, display: 'flex', alignItems: 'center', minWidth: 0 }}>
         <Avatar
           variant="rounded"
           sx={{
             ...theme.typography.commonAvatar,
             ...theme.typography.mediumAvatar,
             overflow: 'hidden',
+            flexShrink: 0,
             transition: 'all .2s ease-in-out',
             ...softAccentSx(theme, 'primary'),
           }}
@@ -105,6 +104,34 @@ export function Header({ user, onLogout, onToggleDrawer }: HeaderProps) {
         >
           <IconMenu2 stroke={1.5} size={20} />
         </Avatar>
+        {downMD ? (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, ml: 0.75, minWidth: 0 }}>
+            <BrandLogo
+              variant="isotipo"
+              tone={logoTone}
+              size={24}
+              decorative={!downSM}
+              priority
+            />
+            <Typography
+              variant="h4"
+              component="span"
+              sx={{
+                display: { xs: 'none', sm: 'block' },
+                fontSize: '1.125rem',
+                lineHeight: 1,
+                letterSpacing: '-0.01em',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {APP_NAME}
+            </Typography>
+          </Box>
+        ) : !drawerOpen ? (
+          <Box sx={{ ml: 1.5, minWidth: 0 }}>
+            <BrandLogo variant="horizontal" tone={logoTone} size={160} priority />
+          </Box>
+        ) : null}
       </Box>
 
       <SearchSection />
@@ -182,7 +209,7 @@ function SearchSection() {
   return (
     <>
       <Box sx={{ display: { xs: 'block', md: 'none' } }}>
-        <Box ref={anchorRef} sx={{ ml: 2 }}>
+        <Box ref={anchorRef} sx={{ ml: { xs: 0.25, sm: 1 } }}>
           <HeaderAvatar ariaLabel={t('search')} onClick={handleToggle}>
             <IconSearch stroke={1.5} size={19} />
           </HeaderAvatar>
@@ -288,7 +315,7 @@ function NotificationSection() {
 
   return (
     <>
-      <Box ref={anchorRef} sx={{ ml: 2 }}>
+      <Box ref={anchorRef} sx={{ ml: { xs: 0.25, sm: 1, md: 2 } }}>
         <Avatar
           variant="rounded"
           sx={{
@@ -389,7 +416,12 @@ function ProfileSection({
       <Box ref={anchorRef}>
         <Chip
           slotProps={{ label: { sx: { lineHeight: 0 } } }}
-          sx={{ ml: 2, height: '48px', alignItems: 'center', borderRadius: '27px' }}
+          sx={{
+            ml: { xs: 0.25, sm: 1, md: 2 },
+            height: '48px',
+            alignItems: 'center',
+            borderRadius: '27px',
+          }}
           icon={
             <Avatar
               variant="rounded"

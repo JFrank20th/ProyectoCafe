@@ -11,8 +11,8 @@ import { useAuth } from '@/lib/auth/AuthProvider';
 import { getRuntimeConfig } from '@/lib/runtime-config';
 import { useTranslations } from '@/hooks/useTranslations';
 import { useUiConfig } from '@/hooks/useUiConfig';
+import { BrandLogo } from '@/components/brand/brand-logo';
 import { berryDrawerWidth, berryHeaderHeight } from '@/theme/berry/constants';
-import { softAccentSx } from '@/theme/berry/soft-accent';
 
 import Box from '@mui/material/Box';
 import Drawer from '@mui/material/Drawer';
@@ -30,8 +30,7 @@ import Popper from '@mui/material/Popper';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import Avatar from '@mui/material/Avatar';
-import { styled, useTheme, type CSSObject } from '@mui/material/styles';
+import { styled, useColorScheme, useTheme, type CSSObject } from '@mui/material/styles';
 
 import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
 
@@ -124,38 +123,38 @@ export function AppSidebar({ user, open, onClose }: AppSidebarProps) {
 
   const { roles, permissions } = useAuth();
   const t = useTranslations('navigation');
-  const { APP_NAME, APP_VERSION } = getRuntimeConfig();
-
-  const initials = (APP_NAME || 'Grieta')
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((x) => x[0]?.toUpperCase() ?? '')
-    .join('')
-    .slice(0, 2);
+  const { APP_VERSION } = getRuntimeConfig();
+  const { mode, systemMode } = useColorScheme();
+  const resolvedMode = mode === 'system' ? systemMode : mode;
+  const logoTone = resolvedMode === 'dark' ? 'blanco' : 'color';
 
   const logo = (
-    <Box sx={{ display: 'flex', p: 2, alignItems: 'center', gap: 1.5, minWidth: 0, flexShrink: 0 }}>
-      <Avatar
-        variant="rounded"
-        sx={{
-          ...theme.typography.commonAvatar,
-          ...theme.typography.mediumAvatar,
-          overflow: 'hidden',
-          flexShrink: 0,
-          ...softAccentSx(theme, 'primary', false),
-        }}
-      >
-        {initials}
-      </Avatar>
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: open ? 'flex-start' : 'center',
+        justifyContent: 'center',
+        p: open ? 2 : 1,
+        pb: 1,
+        gap: open ? 0.75 : 0,
+        minWidth: 0,
+        flexShrink: 0,
+      }}
+    >
       {open ? (
-        <Box sx={{ minWidth: 0, flex: '1 1 auto', overflow: 'hidden' }}>
+        <BrandLogo variant="horizontal" tone={logoTone} size={160} priority />
+      ) : (
+        <BrandLogo variant="isotipo" tone={logoTone} size={30} priority />
+      )}
+      {open && user ? (
+        <Box sx={{ minWidth: 0, width: '100%' }}>
           <Box
             component="span"
-            title={APP_NAME}
+            title={user.name}
             sx={{
               display: 'block',
-              fontSize: '0.875rem',
+              fontSize: '0.8125rem',
               fontWeight: 600,
               lineHeight: 1.35,
               whiteSpace: 'nowrap',
@@ -163,25 +162,23 @@ export function AppSidebar({ user, open, onClose }: AppSidebarProps) {
               textOverflow: 'ellipsis',
             }}
           >
-            {APP_NAME}
+            {user.name}
           </Box>
-          {user ? (
-            <Box
-              component="span"
-              title={user.email}
-              sx={{
-                display: 'block',
-                fontSize: '0.75rem',
-                lineHeight: 1.35,
-                color: 'text.secondary',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-            >
-              {user.email}
-            </Box>
-          ) : null}
+          <Box
+            component="span"
+            title={user.email}
+            sx={{
+              display: 'block',
+              fontSize: '0.75rem',
+              lineHeight: 1.35,
+              color: 'text.secondary',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            {user.email}
+          </Box>
         </Box>
       ) : null}
     </Box>

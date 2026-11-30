@@ -4,12 +4,15 @@ import Box from '@mui/material/Box';
 import Divider from '@mui/material/Divider';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 
+import { BRAND } from '@/brand/tokens';
 import { useTranslations } from '@/hooks/useTranslations';
 import { getRuntimeConfig } from '@/lib/runtime-config';
 
 export function Footer() {
   const t = useTranslations('footer');
+  const theme = useTheme();
   const { APP_VERSION } = getRuntimeConfig();
   const year = new Date().getFullYear();
 
@@ -22,10 +25,25 @@ export function Footer() {
         alignItems="center"
         justifyContent="space-between"
       >
-        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-          {t('copyright', { year })}
-        </Typography>
-        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+        <Stack
+          spacing={0.25}
+          sx={{ alignItems: { xs: 'center', md: 'flex-start' }, textAlign: { xs: 'center', md: 'left' } }}
+        >
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            {t('copyright', { year })}
+          </Typography>
+          <Typography
+            variant="caption"
+            sx={{
+              fontFamily: theme.typography.h6.fontFamily,
+              letterSpacing: '0.02em',
+              color: 'text.secondary',
+            }}
+          >
+            {BRAND.tagline}
+          </Typography>
+        </Stack>
+        <Typography variant="caption" sx={{ color: 'text.secondary', opacity: 0.75, fontSize: '0.6875rem' }}>
           {t('version', { version: APP_VERSION })}
         </Typography>
       </Stack>
