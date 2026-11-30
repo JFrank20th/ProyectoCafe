@@ -576,6 +576,7 @@
     "tipoCondicionPreview": "Type condition: {porcentaje} of the load price + {valor} per kg.",
     "valorBase": "Base value",
     "valorIncentivos": "Incentive value",
+    "precioFinalPorKg": "Final price per kg",
     "totalPagar": "Total to pay",
     "serverValidatesNote": "The server recalculates the settlement when registering the purchase; those values are final.",
     "creatingCompra": "Registering…",

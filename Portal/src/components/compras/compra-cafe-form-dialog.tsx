@@ -27,6 +27,7 @@ import {
   COMPRAS_CAFE_PATH,
   PESO_CARGA_CAFE_KG,
   calcularLiquidacionCompra,
+  calcularPrecioFinalPorKg,
   decimalPlaces,
   formatCop,
   formatPorcentaje,
@@ -511,15 +512,32 @@ export function CompraCafeFormDialog({
                   ))}
 
                   <Stack direction="row" justifyContent="space-between" spacing={2}>
-                    <Typography variant="body2">{tco('valorIncentivos')}</Typography>
-                    <Typography variant="body2">
+                    <Typography variant="subtitle2">{tco('valorIncentivos')}</Typography>
+                    <Typography variant="subtitle2">
                       {formatCop(locale, liquidacion.valorIncentivos)}
                     </Typography>
                   </Stack>
 
                   <Stack direction="row" justifyContent="space-between" spacing={2}>
-                    <Typography variant="subtitle2">{tco('totalPagar')}</Typography>
-                    <Typography variant="subtitle2">
+                    <Typography variant="subtitle1">
+                      {tco('precioFinalPorKg')}
+                    </Typography>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                      {formatCop(
+                        locale,
+                        calcularPrecioFinalPorKg(
+                          liquidacion.totalPagar,
+                          pesoNumerico,
+                        ),
+                      )}
+                    </Typography>
+                  </Stack>
+
+                  <Stack direction="row" justifyContent="space-between" spacing={2}>
+                    <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                      {tco('totalPagar')}
+                    </Typography>
+                    <Typography variant="h5" sx={{ fontWeight: 700 }}>
                       {formatCop(locale, liquidacion.totalPagar)}
                     </Typography>
                   </Stack>

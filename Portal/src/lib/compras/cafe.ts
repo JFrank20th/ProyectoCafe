@@ -223,6 +223,14 @@ export function calcularValorBase(
   );
 }
 
+/** Precio final por kilogramo a pagar, calculado sobre el total liquidado. */
+export function calcularPrecioFinalPorKg(
+  totalPagar: number,
+  pesoKg: number,
+): number {
+  return pesoKg > 0 ? redondearMoneda(totalPagar / pesoKg) : 0;
+}
+
 export function calcularMontoIncentivo(
   modalidad: ModalidadIncentivoCompraCafe,
   valor: number,

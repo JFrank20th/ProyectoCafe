@@ -576,6 +576,7 @@
     "tipoCondicionPreview": "Condição do tipo: {porcentaje} do preço da carga + {valor} por kg.",
     "valorBase": "Valor base",
     "valorIncentivos": "Valor dos incentivos",
+    "precioFinalPorKg": "Preço final por kg",
     "totalPagar": "Total a pagar",
     "serverValidatesNote": "O servidor recalcula a liquidação ao registrar a compra; esses valores são definitivos.",
     "creatingCompra": "Registrando…",

@@ -1,6 +1,6 @@
 import { styled } from '@mui/material/styles';
 
-import { berryDrawerWidth } from '@/theme/berry/constants';
+import { berryDrawerWidth, berryHeaderHeight } from '@/theme/berry/constants';
 
 // ==============================|| MAIN LAYOUT - STYLED ||============================== //
 
@@ -29,7 +29,7 @@ const MainContentStyled = styled('main', {
     [theme.breakpoints.up('md')]: {
       marginLeft: -(berryDrawerWidth - 72),
       width: `calc(100% - ${berryDrawerWidth}px)`,
-      marginTop: 88,
+      marginTop: berryHeaderHeight,
     },
   }),
   ...(open && {
@@ -38,16 +38,16 @@ const MainContentStyled = styled('main', {
       duration: theme.transitions.duration.shorter + 200,
     }),
     marginLeft: 0,
-    marginTop: 88,
+    marginTop: berryHeaderHeight,
     width: `calc(100% - ${berryDrawerWidth}px)`,
     [theme.breakpoints.up('md')]: {
-      marginTop: 88,
+      marginTop: berryHeaderHeight,
     },
   }),
   [theme.breakpoints.down('md')]: {
     marginLeft: 20,
     padding: 16,
-    marginTop: 88,
+    marginTop: berryHeaderHeight,
     ...(!open && {
       width: `calc(100% - ${berryDrawerWidth}px)`,
     }),

@@ -11,7 +11,7 @@ import { useAuth } from '@/lib/auth/AuthProvider';
 import { getRuntimeConfig } from '@/lib/runtime-config';
 import { useTranslations } from '@/hooks/useTranslations';
 import { useUiConfig } from '@/hooks/useUiConfig';
-import { berryDrawerWidth } from '@/theme/berry/constants';
+import { berryDrawerWidth, berryHeaderHeight } from '@/theme/berry/constants';
 import { softAccentSx } from '@/theme/berry/soft-accent';
 
 import Box from '@mui/material/Box';
@@ -28,7 +28,6 @@ import ListSubheader from '@mui/material/ListSubheader';
 import Paper from '@mui/material/Paper';
 import Popper from '@mui/material/Popper';
 import Stack from '@mui/material/Stack';
-import Toolbar from '@mui/material/Toolbar';
 import Tooltip from '@mui/material/Tooltip';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import Avatar from '@mui/material/Avatar';
@@ -136,25 +135,50 @@ export function AppSidebar({ user, open, onClose }: AppSidebarProps) {
     .slice(0, 2);
 
   const logo = (
-    <Box sx={{ display: 'flex', p: 2, alignItems: 'center', gap: 1.5 }}>
+    <Box sx={{ display: 'flex', p: 2, alignItems: 'center', gap: 1.5, minWidth: 0, flexShrink: 0 }}>
       <Avatar
         variant="rounded"
         sx={{
           ...theme.typography.commonAvatar,
           ...theme.typography.mediumAvatar,
           overflow: 'hidden',
+          flexShrink: 0,
           ...softAccentSx(theme, 'primary', false),
         }}
       >
         {initials}
       </Avatar>
       {open ? (
-        <Box sx={{ minWidth: 0 }}>
-          <Box component="span" sx={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <Box sx={{ minWidth: 0, flex: '1 1 auto', overflow: 'hidden' }}>
+          <Box
+            component="span"
+            title={APP_NAME}
+            sx={{
+              display: 'block',
+              fontSize: '0.875rem',
+              fontWeight: 600,
+              lineHeight: 1.35,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
             {APP_NAME}
           </Box>
           {user ? (
-            <Box component="span" sx={{ display: 'block', fontSize: '0.75rem', color: 'text.secondary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <Box
+              component="span"
+              title={user.email}
+              sx={{
+                display: 'block',
+                fontSize: '0.75rem',
+                lineHeight: 1.35,
+                color: 'text.secondary',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
               {user.email}
             </Box>
           ) : null}
@@ -343,7 +367,7 @@ export function AppSidebar({ user, open, onClose }: AppSidebarProps) {
 
   const navList = (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {!downMD ? <Toolbar /> : null}
+      <Box sx={{ height: berryHeaderHeight, flexShrink: 0 }} />
       {logo}
 
       <Box sx={{ flex: 1, overflow: 'auto', px: open ? 2 : 0, pb: 2, mt: open ? 0 : 2.5 }}>

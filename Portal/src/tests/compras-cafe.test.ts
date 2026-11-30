@@ -5,6 +5,7 @@ import {
   PESO_CARGA_CAFE_KG,
   calcularLiquidacionCompra,
   calcularMontoIncentivo,
+  calcularPrecioFinalPorKg,
   calcularReduccionSecado,
   calcularValorBase,
   estadoCompraColor,
@@ -104,6 +105,12 @@ test('two percentage incentives are both calculated over the original base value
   );
   assert.equal(liquidacion.valorIncentivos, 300_000);
   assert.equal(liquidacion.totalPagar, 2_300_000);
+});
+
+test('final price per kg uses the paid total over the purchased weight', () => {
+  assert.equal(calcularPrecioFinalPorKg(2_325_000, 250), 9_300);
+  assert.equal(calcularPrecioFinalPorKg(1_362_500, 250), 5_450);
+  assert.equal(calcularPrecioFinalPorKg(1_000_000, 0), 0);
 });
 
 test('drying reduction returns kilograms and percentage over the initial weight', () => {
