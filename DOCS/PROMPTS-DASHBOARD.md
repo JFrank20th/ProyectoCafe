@@ -13,9 +13,28 @@
 > Todo dato visible debe provenir de la API y, en última instancia, de las tablas
 > reales del sistema. Si no hay datos, se muestra un estado vacío o un cero real.
 
+## Cómo copiar los prompts
+
+Cada fase está dentro de un **bloque de código independiente**. Usa el botón de
+copiar del bloque y pega el contenido completo en una sesión nueva de IA. No
+copies los títulos, notas o separadores que están fuera de los bloques.
+
+| Fase | Prompt | Depende de |
+| --- | --- | --- |
+| 1 | [Backend: Ventas](#fase-1--backend-contrato-de-período-y-resumen-de-ventas) | — |
+| 2 | [Backend: Compras, Inventario y Clientes](#fase-2--backend-compras-inventario-movimientos-y-clientes) | Fase 1 |
+| 3 | [Frontend: shell y KPIs](#fase-3--frontend-capa-de-datos-shell-del-dashboard-y-kpis) | Fases 1–2 |
+| 4 | [Frontend: Ventas y tendencia](#fase-4--frontend-gráfico-de-tendencia-y-visualizaciones-de-ventas) | Fase 3 |
+| 5 | [Frontend: Compras, Inventario y alertas](#fase-5--frontend-compras-inventario-clientes-alertas-y-tablas) | Fase 4 |
+| 6 | [QA y cierre](#fase-6--qa-accesibilidad-documentación-y-cierre) | Fase 5 |
+
+La sección **Contexto base del proyecto** que aparece a continuación es una
+referencia para mantenimiento del documento. Cada prompt copiable ya incluye un
+contexto compacto suficiente para ejecutarse de forma independiente.
+
 ---
 
-## Contexto base del proyecto (incluir en cada sesión)
+## Contexto base del proyecto (referencia)
 
 ```text
 Trabajas en C:\ProyectoCafe.
@@ -42,6 +61,13 @@ Arquitectura:
 ---
 
 ## Fase 1 — Backend: contrato de período y resumen de Ventas
+
+> **Prompt copiable:** copia todo el bloque de código. Incluye contexto, alcance, criterios de aceptación y pruebas.
+
+````markdown
+# PROMPT — FASE 1: Backend: contrato de período y resumen de Ventas
+
+Trabajas en `C:\ProyectoCafe`. Backend .NET 10 por capas (Domain, Application, Infrastructure, API) y Portal Next.js 15 + React 19 + MUI 7. La API se consume con cookies mediante `apiFetch`; la marca visible es Grieta. Lee `DOCS/DASHBOARD-PROPUESTA.md`. No uses datos ficticios, valores de demostración ni fallbacks con cifras inventadas. Esta sesión implementa solo esta fase.
 
 ### Objetivo
 
@@ -224,9 +250,18 @@ Resumen de archivos creados/modificados, contrato JSON real del endpoint
 (ejemplo con datos de prueba o base vacía), comandos ejecutados y resultado de
 las pruebas. No implementes frontend ni las fases 2–6.
 
+````
+
 ---
 
 ## Fase 2 — Backend: Compras, Inventario, Movimientos y Clientes
+
+> **Prompt copiable:** copia todo el bloque de código. Incluye contexto, alcance, criterios de aceptación y pruebas.
+
+````markdown
+# PROMPT — FASE 2: Backend: Compras, Inventario, Movimientos y Clientes
+
+Trabajas en `C:\ProyectoCafe`. Backend .NET 10 por capas (Domain, Application, Infrastructure, API) y Portal Next.js 15 + React 19 + MUI 7. La API se consume con cookies mediante `apiFetch`; la marca visible es Grieta. Lee `DOCS/DASHBOARD-PROPUESTA.md` y asume que la Fase 1 (contrato de período y endpoint de Ventas) ya está implementada y probada. No uses datos ficticios, valores de demostración ni fallbacks con cifras inventadas. Esta sesión implementa solo esta fase.
 
 ### Objetivo
 
@@ -420,9 +455,18 @@ dotnet test ProyectoCafe.sln --configuration Release
 Resumen de endpoints nuevos, ejemplo de respuesta de cada uno, pruebas
 ejecutadas y resultados. No implementes frontend ni las fases 3–6.
 
+````
+
 ---
 
 ## Fase 3 — Frontend: capa de datos, shell del Dashboard y KPIs
+
+> **Prompt copiable:** copia todo el bloque de código. Incluye contexto, alcance, criterios de aceptación y pruebas.
+
+````markdown
+# PROMPT — FASE 3: Frontend: capa de datos, shell del Dashboard y KPIs
+
+Trabajas en `C:\ProyectoCafe`. Portal Next.js 15 + React 19 + MUI 7; la API está en .NET 10 y se consume con cookies mediante `apiFetch`. La marca visible es Grieta. Lee `DOCS/DASHBOARD-PROPUESTA.md` y asume que las Fases 1 y 2 (endpoints del Dashboard) ya están implementadas y probadas. No uses datos ficticios, valores de demostración ni fallbacks con cifras inventadas. Esta sesión implementa solo esta fase.
 
 ### Objetivo
 
@@ -621,9 +665,18 @@ Resumen de componentes/hook, captura o descripción del estado en 320/1440,
 resultado de comandos y lista de claves i18n agregadas. No implementes los
 gráficos ni las tablas de las fases 4–6.
 
+````
+
 ---
 
 ## Fase 4 — Frontend: gráfico de tendencia y visualizaciones de Ventas
+
+> **Prompt copiable:** copia todo el bloque de código. Incluye contexto, alcance, criterios de aceptación y pruebas.
+
+````markdown
+# PROMPT — FASE 4: Frontend: gráfico de tendencia y visualizaciones de Ventas
+
+Trabajas en `C:\ProyectoCafe`. Portal Next.js 15 + React 19 + MUI 7; la API está en .NET 10 y se consume con cookies mediante `apiFetch`. La marca visible es Grieta. Lee `DOCS/DASHBOARD-PROPUESTA.md` y asume que la Fase 3 (shell, KPIs y capa de datos) ya está implementada y probada. No uses datos ficticios, valores de demostración ni fallbacks con cifras inventadas. Esta sesión implementa solo esta fase.
 
 ### Objetivo
 
@@ -750,9 +803,18 @@ Resumen de dependencias, componentes, capturas/descripción de 1440 y 320, y
 resultados de pruebas. No implementes las secciones de Compras/Inventario ni las
 alertas de la fase 5.
 
+````
+
 ---
 
 ## Fase 5 — Frontend: Compras, Inventario, Clientes, alertas y tablas
+
+> **Prompt copiable:** copia todo el bloque de código. Incluye contexto, alcance, criterios de aceptación y pruebas.
+
+````markdown
+# PROMPT — FASE 5: Frontend: Compras, Inventario, Clientes, alertas y tablas
+
+Trabajas en `C:\ProyectoCafe`. Portal Next.js 15 + React 19 + MUI 7; la API está en .NET 10 y se consume con cookies mediante `apiFetch`. La marca visible es Grieta. Lee `DOCS/DASHBOARD-PROPUESTA.md` y asume que las Fases 1–4 (API, shell, KPIs y visualizaciones de Ventas) ya están implementadas y probadas. No uses datos ficticios, valores de demostración ni fallbacks con cifras inventadas. Esta sesión implementa solo esta fase.
 
 ### Objetivo
 
@@ -902,9 +964,18 @@ Resumen de secciones, tabla de alertas implementadas, capturas/descripción en
 320/1440 y resultados de pruebas. No hagas todavía el cierre documental de la
 fase 6.
 
+````
+
 ---
 
 ## Fase 6 — QA, accesibilidad, documentación y cierre
+
+> **Prompt copiable:** copia todo el bloque de código. Incluye contexto, alcance, criterios de aceptación y pruebas.
+
+````markdown
+# PROMPT — FASE 6: QA, accesibilidad, documentación y cierre
+
+Trabajas en `C:\ProyectoCafe`. Backend .NET 10 y Portal Next.js 15 + React 19 + MUI 7. La marca visible es Grieta. Lee `DOCS/DASHBOARD-PROPUESTA.md` y asume que las Fases 1–5 están completas y aprobadas. No uses datos ficticios ni insertes datos de demostración en la base real. Esta sesión implementa solo el cierre de esta fase.
 
 ### Objetivo
 
@@ -1053,6 +1124,8 @@ Informe final con:
 - incidencias corregidas;
 - riesgos/límites pendientes;
 - confirmación explícita de que no hay datos ficticios.
+
+````
 
 ---
 
