@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
 
@@ -45,8 +45,87 @@ const brandLabel = localFont({
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+/**
+ * Nombre visible de la marca. `APP_NAME` se inyecta en runtime (Docker, QA,
+ * PROD); `ProyectoCafe` permanece solo como nombre interno del repositorio y
+ * de los identificadores técnicos (JWT, cookies, contenedores, rutas).
+ */
+const APP_NAME = process.env['APP_NAME'] || process.env['NEXT_PUBLIC_APP_NAME'] || 'Grieta';
+
+const APP_DESCRIPTION =
+  'Portal de gestión cafetalera de Grieta: café, encuentro y origen. Administra inventario de café tostado, compras de materia prima, ventas, precios y usuarios en un solo lugar.';
+
+/** Origen público del Portal para resolver URLs absolutas de Open Graph. */
+function resolveSiteUrl(): URL {
+  const candidate =
+    process.env['PORTAL_PUBLIC_ORIGIN'] ||
+    process.env['NEXT_PUBLIC_APP_URL'] ||
+    'http://localhost:3010';
+
+  try {
+    return new URL(candidate);
+  } catch {
+    // Una variable mal formada no debe impedir el arranque del Portal.
+    return new URL('http://localhost:3010');
+  }
+}
+
+const SITE_URL = resolveSiteUrl();
+
+const OG_IMAGE = {
+  url: '/brand/exports/og/og-default.png',
+  width: 1200,
+  height: 630,
+  alt: `${APP_NAME} — gestión cafetalera`,
+};
+
+const APP_TITLE = `${APP_NAME} — Gestión cafetalera`;
+
 export const metadata: Metadata = {
-  title: process.env.NEXT_PUBLIC_APP_NAME ?? 'ProyectoCafe',
+  metadataBase: SITE_URL,
+  title: {
+    default: APP_TITLE,
+    template: `%s — ${APP_NAME}`,
+  },
+  description: APP_DESCRIPTION,
+  applicationName: APP_NAME,
+  icons: {
+    icon: [
+      { url: '/brand/exports/favicon/favicon.ico', sizes: 'any' },
+      { url: '/brand/exports/favicon/icon-32.png', type: 'image/png', sizes: '32x32' },
+      { url: '/brand/exports/favicon/icon-16.png', type: 'image/png', sizes: '16x16' },
+    ],
+    shortcut: '/brand/exports/favicon/favicon.ico',
+    apple: [
+      {
+        url: '/brand/exports/favicon/apple-touch-icon-180.png',
+        type: 'image/png',
+        sizes: '180x180',
+      },
+    ],
+  },
+  openGraph: {
+    type: 'website',
+    siteName: APP_NAME,
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
+    locale: 'es_CO',
+    images: [OG_IMAGE],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
+    images: [OG_IMAGE],
+  },
+};
+
+export const viewport: Viewport = {
+  colorScheme: 'light dark',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#E9E6DC' },
+    { media: '(prefers-color-scheme: dark)', color: '#241E1A' },
+  ],
 };
 
 export default function RootLayout({
@@ -59,7 +138,7 @@ export default function RootLayout({
       process.env['PROYECTOCAFE_API_URL'] ||
       process.env['NEXT_PUBLIC_PROYECTOCAFE_API_URL'] ||
       'http://localhost:5000',
-    APP_NAME: process.env['APP_NAME'] || process.env['NEXT_PUBLIC_APP_NAME'] || 'ProyectoCafe',
+    APP_NAME: process.env['APP_NAME'] || process.env['NEXT_PUBLIC_APP_NAME'] || 'Grieta',
     APP_VERSION:
       process.env['NEXT_PUBLIC_APP_VERSION'] || process.env['APP_VERSION'] || '0.1.0',
   };

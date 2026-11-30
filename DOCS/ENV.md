@@ -101,7 +101,8 @@ Vault y los FQDN se pasan como parámetros.
 | `PROYECTOCAFE_API_URL` | URL pública de la API; se publica al navegador. |
 | `PROYECTOCAFE_API_URL_INTERNAL` | URL que usan middleware y Server Components; en ACA suele ser la misma URL pública. |
 | `PROYECTOCAFE_AUTH_COOKIE_NAME` | `pc_at` |
-| `APP_NAME` | `ProyectoCafe` |
+| `APP_NAME` | `Grieta` (nombre visible de la marca) |
+| `PORTAL_PUBLIC_ORIGIN` | Origen público del Portal (`https://<portalFqdn>`); resuelve las URLs absolutas de Open Graph y el manifest. |
 | `NEXT_TELEMETRY_DISABLED` | `1` |
 
 `Cors__AllowedOrigins__0`, `Auth__Cookie__SameSite`, `Auth__Cookie__Domain` y las
@@ -381,7 +382,16 @@ Al superarse un límite se responde `429` con un mensaje genérico y cabecera `R
 - `PROYECTOCAFE_API_URL` - **URL pública** del backend. Se publica al cliente en `window.__RUNTIME_ENV__` y es la que usa el navegador para llamar a la API. Tiene prioridad sobre la variable pública. En Docker/QA/PROD permite cambiar el destino sin recompilar la imagen.
 - `PROYECTOCAFE_API_URL_INTERNAL` - **solo servidor**. URL que usan el middleware, los Server Components y los Route Handlers del Portal para validar la sesión. Si no se define, se usa `PROYECTOCAFE_API_URL`. No se inyecta en `window.__RUNTIME_ENV__`.
 - `PROYECTOCAFE_AUTH_COOKIE_NAME` - nombre de la cookie HttpOnly de sesión emitida por la API (`pc_at` por defecto).
-- `NEXT_PUBLIC_APP_NAME` - nombre a mostrar.
+- `APP_NAME` - **nombre visible de la marca** en UI, pestaña y metadatos. Por defecto y en QA/PROD: `Grieta`. No cambia el issuer/audience JWT, las cookies (`pc_at`, `pc_csrf`), las rutas de API ni los nombres de contenedores.
+- `NEXT_PUBLIC_APP_NAME` - nombre a mostrar horneado en el build. Se usa como fallback de `APP_NAME` (build y local). En local: `Grieta`.
+- `PORTAL_PUBLIC_ORIGIN` - origen público del Portal (por ejemplo `https://<portalFqdn>`). Se lee en runtime para construir las URLs absolutas de Open Graph y el manifest. En local: `http://localhost:3010`.
+
+> **QA/PROD:** `APP_NAME` se inyecta en runtime, así que basta con definir
+> `APP_NAME=Grieta` en `pc-portal` (Bicep, `az containerapp update` o Compose) y
+> reiniciar la revisión; no hace falta reconstruir la imagen. La misma release
+> debe llevar `APP_NAME=Grieta` para que la pestaña, el login, el sidebar, el
+> footer y Open Graph coincidan. Verifica con `GET /login` que el HTML contiene
+> `<title>Grieta — Gestión cafetalera</title>`.
 
 ### URL dual en Docker Compose
 

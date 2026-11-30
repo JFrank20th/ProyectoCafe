@@ -126,7 +126,7 @@ export function AppSidebar({ user, open, onClose }: AppSidebarProps) {
   const t = useTranslations('navigation');
   const { APP_NAME, APP_VERSION } = getRuntimeConfig();
 
-  const initials = (APP_NAME || 'ProyectoCafe')
+  const initials = (APP_NAME || 'Grieta')
     .trim()
     .split(/\s+/)
     .slice(0, 2)

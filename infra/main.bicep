@@ -267,7 +267,11 @@ var portalEnvironmentVariables = [
   }
   {
     name: 'APP_NAME'
-    value: 'ProyectoCafe'
+    value: 'Grieta'
+  }
+  {
+    name: 'PORTAL_PUBLIC_ORIGIN'
+    value: portalOrigin
   }
   {
     name: 'NEXT_TELEMETRY_DISABLED'

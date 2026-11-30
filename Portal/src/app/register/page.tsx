@@ -76,7 +76,7 @@ export default function RegisterPage() {
   const downMD = useMediaQuery(theme.breakpoints.down('md'));
   const { APP_NAME } = getRuntimeConfig();
 
-  const initials = (APP_NAME || 'ProyectoCafe')
+  const initials = (APP_NAME || 'Grieta')
     .trim()
     .split(/\s+/)
     .slice(0, 2)

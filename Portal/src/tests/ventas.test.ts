@@ -15,7 +15,7 @@ function installBrowser() {
   (globalThis as { window?: unknown }).window = {
     __RUNTIME_ENV__: {
       API_URL: 'https://api.test/',
-      APP_NAME: 'ProyectoCafe',
+      APP_NAME: 'Grieta',
       APP_VERSION: 'test',
     },
     location: {

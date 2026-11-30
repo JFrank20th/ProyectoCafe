@@ -68,7 +68,7 @@ export function Header({ user, onLogout, onToggleDrawer }: HeaderProps) {
   const resolvedMode = mode === 'system' ? systemMode : mode;
 
   const initials = useMemo(() => {
-    const source = (user?.name || APP_NAME || 'ProyectoCafe').trim();
+    const source = (user?.name || APP_NAME || 'Grieta').trim();
     return source
       .split(/\s+/)
       .slice(0, 2)

@@ -57,7 +57,9 @@ services:
       # URL usada solo por el servidor del Portal (middleware y Server Components).
       PROYECTOCAFE_API_URL_INTERNAL: ${PROYECTOCAFE_API_URL_INTERNAL:-http://api:8080}
       PROYECTOCAFE_AUTH_COOKIE_NAME: ${PROYECTOCAFE_AUTH_COOKIE_NAME:-pc_at}
-      APP_NAME: ${APP_NAME:-ProyectoCafe}
+      APP_NAME: ${APP_NAME:-Grieta}
+      # Origen público del Portal; se usa para URLs absolutas de Open Graph.
+      PORTAL_PUBLIC_ORIGIN: ${PORTAL_PUBLIC_ORIGIN:-http://localhost:3010}
     ports:
       - "${PORTAL_PORT:-3010}:3000"
     networks:

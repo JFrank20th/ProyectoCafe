@@ -24,7 +24,7 @@
     "noneOption": "Aucun"
   },
   "auth": {
-    "title": "ProyectoCafe",
+    "title": "Grieta",
     "subtitle": "Connectez-vous à votre compte",
     "email": "Email",
     "password": "Mot de passe",
@@ -342,7 +342,7 @@
     "updatedAt": "Mis à jour"
   },
   "footer": {
-    "copyright": "© {year} ProyectoCafe.",
+    "copyright": "© {year} Grieta.",
     "version": "v-{version}"
   },
   "sales": {

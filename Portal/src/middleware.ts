@@ -102,6 +102,6 @@ export const config = {
   // Node.js permite leer variables de entorno en runtime (Docker/QA/PROD).
   runtime: 'nodejs',
   matcher: [
-    '/((?!_next/|favicon.ico|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|css|js|map|woff|woff2|ttf|otf|eot)$).*)',
+    '/((?!_next/|favicon.ico|manifest.webmanifest|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|css|js|map|woff|woff2|ttf|otf|eot)$).*)',
   ],
 };

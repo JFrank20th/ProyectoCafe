@@ -298,7 +298,8 @@ az containerapp update --name pc-portal --resource-group $Rg --set-env-vars `
   "PROYECTOCAFE_API_URL=https://<api-fqdn>" `
   "PROYECTOCAFE_API_URL_INTERNAL=https://<api-fqdn>" `
   "PROYECTOCAFE_AUTH_COOKIE_NAME=pc_at" `
-  "APP_NAME=ProyectoCafe"
+  "APP_NAME=Grieta" `
+  "PORTAL_PUBLIC_ORIGIN=https://<portal-fqdn>"
 ```
 
 `PROYECTOCAFE_API_URL` es la URL que recibe el navegador; debe coincidir con el

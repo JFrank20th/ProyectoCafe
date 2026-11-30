@@ -50,7 +50,7 @@ ENV NEXT_PUBLIC_APP_VERSION=${NEXT_PUBLIC_APP_VERSION} \
 #    En Docker/Azure: configurar PROYECTOCAFE_API_URL.
 #    En local (.env.local): usar NEXT_PUBLIC_PROYECTOCAFE_API_URL.
 ENV NEXT_PUBLIC_PROYECTOCAFE_API_URL=""
-ENV NEXT_PUBLIC_APP_NAME="ProyectoCafe"
+ENV NEXT_PUBLIC_APP_NAME="Grieta"
 
 # Vars runtime (sin NEXT_PUBLIC_) — leídas por app/layout.tsx en Server Component
 ENV PROYECTOCAFE_API_URL=""

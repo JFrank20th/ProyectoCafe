@@ -33,7 +33,7 @@ export function getRuntimeConfig(): RuntimeConfig {
       process.env['NEXT_PUBLIC_PROYECTOCAFE_API_URL'] ||
       'http://localhost:5000',
     APP_NAME:
-      process.env['APP_NAME'] || process.env['NEXT_PUBLIC_APP_NAME'] || 'ProyectoCafe',
+      process.env['APP_NAME'] || process.env['NEXT_PUBLIC_APP_NAME'] || 'Grieta',
     APP_VERSION:
       process.env['NEXT_PUBLIC_APP_VERSION'] || process.env['APP_VERSION'] || '0.1.0',
   };
