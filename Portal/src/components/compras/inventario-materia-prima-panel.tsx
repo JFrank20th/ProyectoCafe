@@ -38,13 +38,11 @@ import { InventarioCompraDetalleDialog } from './inventario-compra-detalle-dialo
 
 export type InventarioMateriaPrimaPanelProps = {
   canView: boolean;
-  canAdjust: boolean;
   refreshToken: number;
 };
 
 export function InventarioMateriaPrimaPanel({
   canView,
-  canAdjust,
   refreshToken,
 }: InventarioMateriaPrimaPanelProps) {
   const tco = useTranslations('compras');
@@ -55,8 +53,6 @@ export function InventarioMateriaPrimaPanel({
   const [items, setItems] = useState<InventarioCompraCafeResumen[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [refreshLocal, setRefreshLocal] = useState(0);
 
   const [caficultorFiltro, setCaficultorFiltro] = useState('all');
   const [variedadFiltro, setVariedadFiltro] = useState('all');
@@ -100,7 +96,7 @@ export function InventarioMateriaPrimaPanel({
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canView, refreshToken, refreshLocal]);
+  }, [canView, refreshToken]);
 
   const caficultorOptions = useMemo(() => {
     const map = new Map<number, string>();
@@ -307,11 +303,6 @@ export function InventarioMateriaPrimaPanel({
       </Card>
 
       {error ? <Alert severity="error">{error}</Alert> : null}
-      {success ? (
-        <Alert severity="success" onClose={() => setSuccess(null)}>
-          {success}
-        </Alert>
-      ) : null}
 
       <Card variant="outlined">
         <CardHeader
@@ -412,9 +403,7 @@ export function InventarioMateriaPrimaPanel({
                           variant="outlined"
                           onClick={() => openDetail(item.compraCafeId)}
                         >
-                          {canAdjust
-                            ? tco('viewInventoryDetail')
-                            : tco('viewDetail')}
+                          {tco('viewInventoryDetail')}
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -429,12 +418,7 @@ export function InventarioMateriaPrimaPanel({
       <InventarioCompraDetalleDialog
         open={detailOpen}
         compraCafeId={selectedCompraId}
-        canAdjust={canAdjust}
         onClose={() => setDetailOpen(false)}
-        onAdjusted={() => {
-          setSuccess(tco('inventoryAdjustmentSuccess'));
-          setRefreshLocal((value) => value + 1);
-        }}
       />
     </>
   );

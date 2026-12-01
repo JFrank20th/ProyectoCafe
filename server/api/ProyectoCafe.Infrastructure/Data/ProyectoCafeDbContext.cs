@@ -1165,14 +1165,8 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
             entity.ToTable("SecadosCompraCafe", schema: "Compras", table =>
             {
                 table.HasCheckConstraint(
-                    "CK_Compras_SecadosCompraCafe_PesoEntradaKg",
-                    "[PesoEntradaKg] > 0");
-                table.HasCheckConstraint(
                     "CK_Compras_SecadosCompraCafe_PesoFinalKg",
                     "[PesoFinalKg] > 0");
-                table.HasCheckConstraint(
-                    "CK_Compras_SecadosCompraCafe_PesoFinalNoMayorEntrada",
-                    "[PesoFinalKg] <= [PesoEntradaKg]");
                 table.HasCheckConstraint(
                     "CK_Compras_SecadosCompraCafe_ReduccionKg",
                     "[ReduccionKg] >= 0");
@@ -1191,14 +1185,11 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasIndex(x => x.CompraCafeId)
-                .HasDatabaseName("IX_Compras_SecadosCompraCafe_CompraCafeId");
+                .IsUnique()
+                .HasDatabaseName("UQ_Compras_SecadosCompraCafe_CompraCafeId");
 
             entity.Property(x => x.FechaRecoleccion)
                 .HasColumnType("date")
-                .IsRequired();
-
-            entity.Property(x => x.PesoEntradaKg)
-                .HasColumnType("decimal(18,3)")
                 .IsRequired();
 
             entity.Property(x => x.PesoFinalKg)
@@ -1214,6 +1205,9 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.ReduccionPorcentaje)
                 .HasColumnType("decimal(9,4)")
+                .IsRequired();
+
+            entity.Property(x => x.Completo)
                 .IsRequired();
 
             entity.Property(x => x.Observacion)

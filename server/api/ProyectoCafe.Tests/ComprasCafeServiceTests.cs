@@ -400,9 +400,9 @@ public sealed class ComprasCafeServiceTests
             new RegistrarSecadoCompraCafeRequest
             {
                 FechaRecoleccion = Today.AddDays(-2),
-                PesoEntradaKg = 250m,
                 PesoFinalKg = 200m,
                 FechaPesajeFinal = Today,
+                Completo = true,
                 Observacion = "Secado al sol",
             },
             usuarioId: 9,
@@ -413,18 +413,237 @@ public sealed class ComprasCafeServiceTests
         var detalle = Assert.IsType<CompraCafeDetalleDto>(result.Value);
         Assert.Equal(EstadoCompraCafe.SecadoCompletado, detalle.Estado);
         var secado = Assert.Single(detalle.Secados);
-        Assert.Equal(250m, secado.PesoEntradaKg);
         Assert.Equal(200m, secado.PesoFinalKg);
+        Assert.True(secado.Completo);
         Assert.Equal(50m, secado.ReduccionKg);
         Assert.Equal(20m, secado.ReduccionPorcentaje);
         Assert.Equal(9, secado.RegistradoPorUsuarioId);
         Assert.Equal(200m, detalle.Inventario!.PesoDisponibleKg);
+        Assert.Equal(0m, detalle.Inventario.PesoPendienteSecadoKg);
         Assert.Equal(2_125_000m, detalle.TotalPagar);
         Assert.Equal(2_000_000m, detalle.ValorBase);
         Assert.Equal(125_000m, detalle.ValorIncentivos);
         Assert.Contains(
             detalle.Eventos,
             x => x.TipoEvento == TipoEventoCompraCafe.SecadoRegistrado);
+    }
+
+    [Fact]
+    public async Task RegistrarSecado_Parcial_LiberaSaldoYPendiente()
+    {
+        await using var db = CreateDbContext();
+        var seed = await SeedCatalogosAsync(db);
+        var service = CreateCompraService(db);
+
+        var creada = await service.CreateCompraAsync(
+            CompraRequest(seed),
+            usuarioId: null,
+            CancellationToken.None);
+        var compraId = creada.Value!.CompraCafeId;
+
+        var result = await service.RegistrarSecadoAsync(
+            compraId,
+            SecadoRequest(pesoFinalKg: 90m),
+            usuarioId: null,
+            CancellationToken.None);
+
+        Assert.Equal(OperationStatus.Success, result.Status);
+
+        var detalle = Assert.IsType<CompraCafeDetalleDto>(result.Value);
+        Assert.Equal(EstadoCompraCafe.Registrada, detalle.Estado);
+        var secado = Assert.Single(detalle.Secados);
+        Assert.False(secado.Completo);
+        Assert.Equal(90m, secado.PesoFinalKg);
+        Assert.Equal(160m, secado.ReduccionKg);
+        Assert.Equal(64m, secado.ReduccionPorcentaje);
+        Assert.Equal(90m, detalle.Inventario!.PesoDisponibleKg);
+        Assert.Equal(160m, detalle.Inventario.PesoPendienteSecadoKg);
+        Assert.Equal(90m, detalle.Inventario.PesoFinalSecadoKg);
+        Assert.Equal(
+            EstadoInventarioCompraCafe.EnSecado,
+            detalle.Inventario.Estado);
+        var movimiento = Assert.Single(detalle.MovimientosInventario);
+        Assert.Equal(
+            TipoMovimientoInventarioCompraCafe.EntradaSecado,
+            movimiento.TipoMovimiento);
+        Assert.Equal(90m, movimiento.PesoKg);
+    }
+
+    [Fact]
+    public async Task ActualizarSecado_Parcial_ReemplazaPesosYMovimientoUnico()
+    {
+        await using var db = CreateDbContext();
+        var seed = await SeedCatalogosAsync(db);
+        var service = CreateCompraService(db);
+
+        var creada = await service.CreateCompraAsync(
+            CompraRequest(seed),
+            usuarioId: null,
+            CancellationToken.None);
+        var compraId = creada.Value!.CompraCafeId;
+
+        var creado = await service.RegistrarSecadoAsync(
+            compraId,
+            SecadoRequest(pesoFinalKg: 90m),
+            usuarioId: null,
+            CancellationToken.None);
+        var secadoId = Assert.IsType<CompraCafeDetalleDto>(creado.Value)
+            .Secados.Single().SecadoCompraCafeId;
+
+        var result = await service.ActualizarSecadoAsync(
+            compraId,
+            new RegistrarSecadoCompraCafeRequest
+            {
+                FechaRecoleccion = Today.AddDays(-3),
+                PesoFinalKg = 100m,
+                FechaPesajeFinal = Today.AddDays(-1),
+                Completo = false,
+                Observacion = "Ajuste parcial",
+            },
+            usuarioId: 11,
+            CancellationToken.None);
+
+        Assert.Equal(OperationStatus.Success, result.Status);
+
+        var detalle = Assert.IsType<CompraCafeDetalleDto>(result.Value);
+        Assert.Equal(EstadoCompraCafe.Registrada, detalle.Estado);
+        var secado = Assert.Single(detalle.Secados);
+        Assert.Equal(secadoId, secado.SecadoCompraCafeId);
+        Assert.False(secado.Completo);
+        Assert.Equal(100m, secado.PesoFinalKg);
+        Assert.Equal(Today.AddDays(-3), secado.FechaRecoleccion);
+        Assert.Equal(Today.AddDays(-1), secado.FechaPesajeFinal);
+        Assert.Equal("Ajuste parcial", secado.Observacion);
+        Assert.Equal(150m, secado.ReduccionKg);
+        Assert.Equal(60m, secado.ReduccionPorcentaje);
+        Assert.Equal(100m, detalle.Inventario!.PesoDisponibleKg);
+        Assert.Equal(150m, detalle.Inventario.PesoPendienteSecadoKg);
+        var movimiento = Assert.Single(
+            detalle.MovimientosInventario,
+            x => x.TipoMovimiento ==
+                 TipoMovimientoInventarioCompraCafe.EntradaSecado);
+        Assert.Equal(100m, movimiento.PesoKg);
+        Assert.Equal(secadoId, movimiento.SecadoCompraCafeId);
+        Assert.Contains(
+            detalle.Eventos,
+            x => x.TipoEvento == TipoEventoCompraCafe.SecadoRegistrado &&
+                 x.Descripcion == "Actualización de secado.");
+    }
+
+    [Fact]
+    public async Task ActualizarSecado_AlCompletar_BloqueaCambiosPosteriores()
+    {
+        await using var db = CreateDbContext();
+        var seed = await SeedCatalogosAsync(db);
+        var service = CreateCompraService(db);
+
+        var creada = await service.CreateCompraAsync(
+            CompraRequest(seed),
+            usuarioId: null,
+            CancellationToken.None);
+        var compraId = creada.Value!.CompraCafeId;
+
+        await service.RegistrarSecadoAsync(
+            compraId,
+            SecadoRequest(pesoFinalKg: 90m),
+            usuarioId: null,
+            CancellationToken.None);
+
+        var completado = await service.ActualizarSecadoAsync(
+            compraId,
+            SecadoRequest(pesoFinalKg: 200m, completo: true),
+            usuarioId: null,
+            CancellationToken.None);
+
+        Assert.Equal(OperationStatus.Success, completado.Status);
+        var detalle = Assert.IsType<CompraCafeDetalleDto>(completado.Value);
+        Assert.Equal(EstadoCompraCafe.SecadoCompletado, detalle.Estado);
+        var secado = Assert.Single(detalle.Secados);
+        Assert.True(secado.Completo);
+        Assert.Equal(200m, secado.PesoFinalKg);
+        Assert.Equal(0m, detalle.Inventario!.PesoPendienteSecadoKg);
+        Assert.Contains(
+            detalle.Eventos,
+            x => x.TipoEvento == TipoEventoCompraCafe.SecadoRegistrado &&
+                 x.Descripcion == "Secado completado.");
+
+        var segundoIntento = await service.ActualizarSecadoAsync(
+            compraId,
+            SecadoRequest(pesoFinalKg: 150m),
+            usuarioId: null,
+            CancellationToken.None);
+
+        Assert.Equal(OperationStatus.ValidationFailed, segundoIntento.Status);
+        Assert.True(segundoIntento.Errors.ContainsKey(
+            nameof(SecadoCompraCafe.Completo)));
+    }
+
+    [Fact]
+    public async Task RegistrarSecado_SegundoRegistro_RetornaValidationFailed()
+    {
+        await using var db = CreateDbContext();
+        var seed = await SeedCatalogosAsync(db);
+        var service = CreateCompraService(db);
+
+        var creada = await service.CreateCompraAsync(
+            CompraRequest(seed),
+            usuarioId: null,
+            CancellationToken.None);
+        var compraId = creada.Value!.CompraCafeId;
+
+        var primero = await service.RegistrarSecadoAsync(
+            compraId,
+            SecadoRequest(pesoFinalKg: 90m),
+            usuarioId: null,
+            CancellationToken.None);
+        var segundo = await service.RegistrarSecadoAsync(
+            compraId,
+            SecadoRequest(pesoFinalKg: 100m),
+            usuarioId: null,
+            CancellationToken.None);
+
+        Assert.Equal(OperationStatus.Success, primero.Status);
+        Assert.Equal(OperationStatus.ValidationFailed, segundo.Status);
+        Assert.True(segundo.Errors.ContainsKey(nameof(SecadoCompraCafe)));
+
+        var detalle = await service.GetCompraAsync(compraId, CancellationToken.None);
+        Assert.Single(Assert.IsType<CompraCafeDetalleDto>(detalle.Value).Secados);
+    }
+
+    [Fact]
+    public async Task ActualizarSecado_QueDejaSaldoNegativo_RetornaValidationFailed()
+    {
+        await using var db = CreateDbContext();
+        var seed = await SeedCatalogosAsync(db);
+        var service = CreateCompraService(db);
+
+        var creada = await service.CreateCompraAsync(
+            CompraRequest(seed),
+            usuarioId: null,
+            CancellationToken.None);
+        var compraId = creada.Value!.CompraCafeId;
+
+        await service.RegistrarSecadoAsync(
+            compraId,
+            SecadoRequest(pesoFinalKg: 200m),
+            usuarioId: null,
+            CancellationToken.None);
+
+        var inventario = await db.InventariosCompraCafe
+            .SingleAsync(x => x.CompraCafeId == compraId);
+        inventario.PesoDisponibleKg = 50m;
+        inventario.PesoConsumidoKg = 150m;
+        await db.SaveChangesAsync();
+
+        var result = await service.ActualizarSecadoAsync(
+            compraId,
+            SecadoRequest(pesoFinalKg: 100m),
+            usuarioId: null,
+            CancellationToken.None);
+
+        Assert.Equal(OperationStatus.ValidationFailed, result.Status);
+        Assert.True(result.Errors.ContainsKey(
+            nameof(RegistrarSecadoCompraCafeRequest.PesoFinalKg)));
     }
 
     [Fact]
@@ -445,49 +664,15 @@ public sealed class ComprasCafeServiceTests
             new RegistrarSecadoCompraCafeRequest
             {
                 FechaRecoleccion = Today.AddDays(-1),
-                PesoEntradaKg = 250m,
                 PesoFinalKg = 200m,
                 FechaPesajeFinal = Today,
+                Completo = true,
             },
             usuarioId: null,
             CancellationToken.None);
 
         Assert.Equal(OperationStatus.ValidationFailed, result.Status);
         Assert.False(creada.Value.RequiereSecadoAplicado);
-    }
-
-    [Fact]
-    public async Task RegistrarSecado_VariasEtapasLiberanSaldoYDeclaranPendienteCero()
-    {
-        await using var db = CreateDbContext();
-        var seed = await SeedCatalogosAsync(db);
-        var service = CreateCompraService(db);
-
-        var creada = await service.CreateCompraAsync(
-            CompraRequest(seed),
-            usuarioId: null,
-            CancellationToken.None);
-        var compraId = creada.Value!.CompraCafeId;
-
-        var primero = await service.RegistrarSecadoAsync(
-            compraId,
-            SecadoRequest(pesoEntradaKg: 120m, pesoFinalKg: 90m),
-            usuarioId: null,
-            CancellationToken.None);
-        var segundo = await service.RegistrarSecadoAsync(
-            compraId,
-            SecadoRequest(pesoEntradaKg: 130m, pesoFinalKg: 100m),
-            usuarioId: null,
-            CancellationToken.None);
-
-        Assert.Equal(OperationStatus.Success, primero.Status);
-        Assert.Equal(OperationStatus.Success, segundo.Status);
-
-        var detalle = Assert.IsType<CompraCafeDetalleDto>(segundo.Value);
-        Assert.Equal(2, detalle.Secados.Count);
-        Assert.Equal(190m, detalle.Inventario!.PesoDisponibleKg);
-        Assert.Equal(0m, detalle.Inventario.PesoPendienteSecadoKg);
-        Assert.Equal(EstadoCompraCafe.SecadoCompletado, detalle.Estado);
     }
 
     [Fact]
@@ -505,13 +690,13 @@ public sealed class ComprasCafeServiceTests
 
         var result = await service.RegistrarSecadoAsync(
             compraId,
-            SecadoRequest(pesoEntradaKg: 260m, pesoFinalKg: 260m),
+            SecadoRequest(pesoFinalKg: 260m),
             usuarioId: null,
             CancellationToken.None);
 
         Assert.Equal(OperationStatus.ValidationFailed, result.Status);
         Assert.True(result.Errors.ContainsKey(
-            nameof(RegistrarSecadoCompraCafeRequest.PesoEntradaKg)));
+            nameof(RegistrarSecadoCompraCafeRequest.PesoFinalKg)));
     }
 
     [Fact]
@@ -606,100 +791,15 @@ public sealed class ComprasCafeServiceTests
         Assert.Empty(detalle.MovimientosInventario);
     }
 
-    [Fact]
-    public async Task RegistrarAjustes_RespetaSaldoYExigeMotivo()
-    {
-        await using var db = CreateDbContext();
-        var seed = await SeedCatalogosAsync(db, requiereSecado: false);
-        var compras = CreateCompraService(db);
-        var inventario = CreateInventarioService(db);
-
-        var creada = await compras.CreateCompraAsync(
-            CompraRequest(seed),
-            usuarioId: null,
-            CancellationToken.None);
-        var compraId = creada.Value!.CompraCafeId;
-
-        var sinMotivo = await inventario.RegistrarAjusteAsync(
-            compraId,
-            new AjusteInventarioCompraCafeRequest
-            {
-                TipoMovimiento = TipoMovimientoInventarioCompraCafe.AjustePositivo,
-                PesoKg = 10m,
-                Observacion = "  ",
-            },
-            usuarioId: 3,
-            CancellationToken.None);
-
-        Assert.Equal(OperationStatus.ValidationFailed, sinMotivo.Status);
-        Assert.Contains(
-            nameof(AjusteInventarioCompraCafeRequest.Observacion),
-            sinMotivo.Errors.Keys);
-
-        var positivo = await inventario.RegistrarAjusteAsync(
-            compraId,
-            new AjusteInventarioCompraCafeRequest
-            {
-                TipoMovimiento = TipoMovimientoInventarioCompraCafe.AjustePositivo,
-                PesoKg = 10m,
-                Observacion = "Corrección de pesaje.",
-            },
-            usuarioId: 3,
-            CancellationToken.None);
-
-        Assert.Equal(OperationStatus.Success, positivo.Status);
-        Assert.Equal(260m, positivo.Value!.Inventario.PesoDisponibleKg);
-        Assert.Equal(10m, positivo.Value.Inventario.PesoAjustadoKg);
-
-        var negativo = await inventario.RegistrarAjusteAsync(
-            compraId,
-            new AjusteInventarioCompraCafeRequest
-            {
-                TipoMovimiento = TipoMovimientoInventarioCompraCafe.AjusteNegativo,
-                PesoKg = 260m,
-                Observacion = "Retiro total autorizado.",
-            },
-            usuarioId: 3,
-            CancellationToken.None);
-
-        Assert.Equal(OperationStatus.Success, negativo.Status);
-        Assert.Equal(0m, negativo.Value!.Inventario.PesoDisponibleKg);
-        Assert.Equal(-250m, negativo.Value.Inventario.PesoAjustadoKg);
-        Assert.Equal(EstadoInventarioCompraCafe.Agotada, negativo.Value.Inventario.Estado);
-
-        var excedido = await inventario.RegistrarAjusteAsync(
-            compraId,
-            new AjusteInventarioCompraCafeRequest
-            {
-                TipoMovimiento = TipoMovimientoInventarioCompraCafe.AjusteNegativo,
-                PesoKg = 1m,
-                Observacion = "No hay saldo.",
-            },
-            usuarioId: 3,
-            CancellationToken.None);
-
-        Assert.Equal(OperationStatus.ValidationFailed, excedido.Status);
-        Assert.Contains(
-            nameof(AjusteInventarioCompraCafeRequest.PesoKg),
-            excedido.Errors.Keys);
-    }
-
-    private static InventarioCompraCafeService CreateInventarioService(
-        ProyectoCafeDbContext db) =>
-        new(
-            new InventarioCompraCafeRepository(db),
-            new UnitOfWork(db),
-            new FixedTimeProvider(Now));
-
     private static RegistrarSecadoCompraCafeRequest SecadoRequest(
         decimal pesoFinalKg,
-        decimal pesoEntradaKg = 250m) =>
+        bool completo = false) =>
         new()
         {
             FechaRecoleccion = Today.AddDays(-1),
-            PesoEntradaKg = pesoEntradaKg,
             PesoFinalKg = pesoFinalKg,
             FechaPesajeFinal = Today,
+            Completo = completo,
         };
 
     private static CreateCompraCafeRequest CompraRequest(

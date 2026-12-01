@@ -7,10 +7,12 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
+import Checkbox from '@mui/material/Checkbox';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -24,6 +26,7 @@ import {
   formatKg,
   formatPorcentaje,
   parseDecimalInput,
+  toDateOnly,
   type CompraCafeDetalle,
 } from '@/lib/compras/cafe';
 import {
@@ -39,7 +42,7 @@ export type SecadoDialogProps = {
   open: boolean;
   compra: CompraCafeDetalle | null;
   onClose: () => void;
-  onRegistered: (compra: CompraCafeDetalle) => void;
+  onRegistered: (compra: CompraCafeDetalle, updated: boolean) => void;
 };
 
 export function SecadoDialog({
@@ -55,53 +58,57 @@ export function SecadoDialog({
 
   const [fechaRecoleccion, setFechaRecoleccion] = useState('');
   const [fechaPesajeFinal, setFechaPesajeFinal] = useState(todayIsoUtc());
-  const [pesoEntradaKg, setPesoEntradaKg] = useState('');
   const [pesoFinalKg, setPesoFinalKg] = useState('');
+  const [completo, setCompleto] = useState(false);
   const [observacion, setObservacion] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
 
-  const pendiente = compra?.inventario?.pesoPendienteSecadoKg ??
-    Math.max(
-      0,
-      (compra?.pesoInicialKg ?? 0) -
-        (compra?.secados.reduce((total, secado) => total + secado.pesoEntradaKg, 0) ?? 0),
-    );
+  const secado = compra?.secados[0] ?? null;
+  const locked = secado?.completo ?? false;
+  const pesoComprado = compra?.pesoInicialKg ?? 0;
 
   const values: SecadoCafeFormValues = {
     fechaRecoleccion,
-    pesoEntradaKg,
     pesoFinalKg,
+    completo,
     fechaPesajeFinal,
     observacion,
   };
   const errors = submitted
-    ? validateSecadoCafeInput(values, { pesoPendienteKg: pendiente })
+    ? validateSecadoCafeInput(values, { pesoInicialKg: pesoComprado })
     : {};
 
   useEffect(() => {
     if (!open) return;
 
-    setFechaRecoleccion('');
-    setFechaPesajeFinal(todayIsoUtc());
-    setPesoEntradaKg('');
-    setPesoFinalKg('');
-    setObservacion('');
+    const currentSecado = compra?.secados[0] ?? null;
+    setFechaRecoleccion(
+      currentSecado ? toDateOnly(currentSecado.fechaRecoleccion) : '',
+    );
+    setFechaPesajeFinal(
+      currentSecado?.fechaPesajeFinal
+        ? toDateOnly(currentSecado.fechaPesajeFinal)
+        : todayIsoUtc(),
+    );
+    setPesoFinalKg(
+      currentSecado ? String(currentSecado.pesoFinalKg) : '',
+    );
+    setCompleto(currentSecado?.completo ?? false);
+    setObservacion(currentSecado?.observacion ?? '');
     setSubmitted(false);
     setSaving(false);
     setDialogError(null);
-  }, [open, compra?.compraCafeId]);
+  }, [open, compra]);
 
-  const entrada = parseDecimalInput(pesoEntradaKg);
   const pesoFinal = parseDecimalInput(pesoFinalKg);
   const preview =
-    entrada !== null &&
-    entrada > 0 &&
+    pesoComprado > 0 &&
     pesoFinal !== null &&
     pesoFinal > 0 &&
-    pesoFinal <= entrada
-      ? calcularReduccionSecado(entrada, pesoFinal)
+    pesoFinal <= pesoComprado
+      ? calcularReduccionSecado(pesoComprado, pesoFinal)
       : null;
 
   function closeDialog() {
@@ -118,7 +125,6 @@ export function SecadoDialog({
     switch (error) {
       case 'required':
         if (field === 'fechaRecoleccion') return tco('dryingDateRequired');
-        if (field === 'pesoEntradaKg') return tco('dryingEntryWeightRequired');
         if (field === 'pesoFinalKg') return tco('dryingWeightRequired');
         return tco('validationErrorSummary');
       case 'invalidDate':
@@ -128,17 +134,11 @@ export function SecadoDialog({
           ? tco('dryingDateFuture')
           : tco('dryingWeighingFuture');
       case 'invalidWeight':
-        return field === 'pesoEntradaKg'
-          ? tco('dryingEntryWeightInvalid')
-          : tco('dryingWeightInvalid');
+        return tco('dryingWeightInvalid');
       case 'tooManyDecimals':
-        return field === 'pesoEntradaKg'
-          ? tco('dryingEntryWeightTooManyDecimals')
-          : tco('dryingWeightTooManyDecimals');
-      case 'greaterThanPending':
-        return tco('dryingEntryWeightGreaterThanPending');
-      case 'greaterThanEntry':
-        return tco('dryingWeightGreaterThanEntry');
+        return tco('dryingWeightTooManyDecimals');
+      case 'greaterThanInitial':
+        return tco('dryingWeightGreaterThanInitial');
       case 'beforeRecoleccion':
         return tco('dryingWeighingBeforeHarvest');
       case 'maxLength':
@@ -149,7 +149,7 @@ export function SecadoDialog({
   }
 
   async function submit() {
-    if (saving || !compra) return;
+    if (saving || !compra || locked) return;
 
     setSubmitted(true);
     setDialogError(null);
@@ -159,13 +159,8 @@ export function SecadoDialog({
       return;
     }
 
-    if (pendiente <= 0.001) {
-      setDialogError(tco('dryingNoPending'));
-      return;
-    }
-
     const currentErrors = validateSecadoCafeInput(values, {
-      pesoPendienteKg: pendiente,
+      pesoInicialKg: compra.pesoInicialKg,
     });
     if (Object.keys(currentErrors).length > 0) {
       setDialogError(tco('validationErrorSummary'));
@@ -178,20 +173,26 @@ export function SecadoDialog({
       const updated = await apiFetch<CompraCafeDetalle>(
         `${COMPRAS_CAFE_PATH}/${compra.compraCafeId}/secado`,
         {
-          method: 'POST',
+          method: secado ? 'PUT' : 'POST',
           body: JSON.stringify(buildSecadoCafePayload(values)),
         },
       );
 
-      onRegistered(updated);
+      onRegistered(updated, secado !== null);
       onClose();
     } catch (requestError) {
       setDialogError(
-        resolveInventoryError(requestError, tco('errorRegisteringDrying'), {
-          conflict: tco('conflictError'),
-          forbidden: tco('forbiddenError'),
-          notFound: tco('notFoundError'),
-        }),
+        resolveInventoryError(
+          requestError,
+          secado
+            ? tco('errorUpdatingDrying')
+            : tco('errorRegisteringDrying'),
+          {
+            conflict: tco('conflictError'),
+            forbidden: tco('forbiddenError'),
+            notFound: tco('notFoundError'),
+          },
+        ),
       );
     } finally {
       setSaving(false);
@@ -200,55 +201,35 @@ export function SecadoDialog({
 
   return (
     <Dialog open={open} onClose={closeDialog} fullWidth maxWidth="sm">
-      <DialogTitle>{tco('dryingFormTitle')}</DialogTitle>
+      <DialogTitle>
+        {secado ? tco('editDrying') : tco('dryingFormTitle')}
+      </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           {dialogError ? <Alert severity="error">{dialogError}</Alert> : null}
+
+          {locked ? <Alert severity="warning">{tco('dryingLocked')}</Alert> : null}
 
           {compra ? (
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3}>
               <Box>
                 <Typography variant="caption" color="text.secondary">
-                  {tco('pesoInicialKg')}
+                  {tco('inventoryPurchasedKg')}
                 </Typography>
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  {formatKg(locale, compra.pesoInicialKg)}
+                  {formatKg(locale, pesoComprado)}
                 </Typography>
               </Box>
               <Box>
                 <Typography variant="caption" color="text.secondary">
-                  {tco('inventoryPendingDrying')}
+                  {tco('dryingStatus')}
                 </Typography>
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  {formatKg(locale, pendiente)}
-                </Typography>
-              </Box>
-              <Box>
-                <Typography variant="caption" color="text.secondary">
-                  {tco('dryingStagesCount')}
-                </Typography>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  {compra.secados.length}
+                  {locked ? tco('dryingCompleted') : tco('dryingInProgress')}
                 </Typography>
               </Box>
             </Stack>
           ) : null}
-
-          <TextField
-            required
-            type="number"
-            label={tco('pesoEntradaKg')}
-            value={pesoEntradaKg}
-            onChange={(event) => setPesoEntradaKg(event.target.value)}
-            error={Boolean(errors.pesoEntradaKg)}
-            helperText={
-              fieldErrorText('pesoEntradaKg', errors.pesoEntradaKg) ??
-              tco('pesoEntradaHelp', { pending: formatKg(locale, pendiente) })
-            }
-            disabled={saving}
-            fullWidth
-            slotProps={{ htmlInput: { min: 0, step: '0.001' } }}
-          />
 
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
             <TextField
@@ -259,7 +240,7 @@ export function SecadoDialog({
               onChange={(event) => setFechaRecoleccion(event.target.value)}
               error={Boolean(errors.fechaRecoleccion)}
               helperText={fieldErrorText('fechaRecoleccion', errors.fechaRecoleccion)}
-              disabled={saving}
+              disabled={saving || locked}
               fullWidth
               slotProps={{ inputLabel: { shrink: true } }}
             />
@@ -270,7 +251,7 @@ export function SecadoDialog({
               onChange={(event) => setFechaPesajeFinal(event.target.value)}
               error={Boolean(errors.fechaPesajeFinal)}
               helperText={fieldErrorText('fechaPesajeFinal', errors.fechaPesajeFinal)}
-              disabled={saving}
+              disabled={saving || locked}
               fullWidth
               slotProps={{ inputLabel: { shrink: true } }}
             />
@@ -279,7 +260,7 @@ export function SecadoDialog({
           <TextField
             required
             type="number"
-            label={tco('pesoFinalKg')}
+            label={tco('dryingKgDried')}
             value={pesoFinalKg}
             onChange={(event) => setPesoFinalKg(event.target.value)}
             error={Boolean(errors.pesoFinalKg)}
@@ -287,9 +268,20 @@ export function SecadoDialog({
               fieldErrorText('pesoFinalKg', errors.pesoFinalKg) ??
               tco('pesoFinalHelp')
             }
-            disabled={saving}
+            disabled={saving || locked}
             fullWidth
             slotProps={{ htmlInput: { min: 0, step: '0.001' } }}
+          />
+
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={completo}
+                onChange={(event) => setCompleto(event.target.checked)}
+                disabled={saving || locked}
+              />
+            }
+            label={tco('dryingComplete')}
           />
 
           {preview ? (
@@ -326,7 +318,7 @@ export function SecadoDialog({
             onChange={(event) => setObservacion(event.target.value)}
             error={Boolean(errors.observacion)}
             helperText={fieldErrorText('observacion', errors.observacion)}
-            disabled={saving}
+            disabled={saving || locked}
             fullWidth
             multiline
             minRows={2}
@@ -335,15 +327,23 @@ export function SecadoDialog({
       </DialogContent>
       <DialogActions>
         <Button onClick={closeDialog} disabled={saving}>
-          {tc('cancel')}
+          {locked ? tc('close') : tc('cancel')}
         </Button>
-        <Button
-          variant="contained"
-          onClick={() => void submit()}
-          disabled={saving || !compra || pendiente <= 0.001}
-        >
-          {saving ? tco('registeringDrying') : tco('registerDryingAction')}
-        </Button>
+        {locked ? null : (
+          <Button
+            variant="contained"
+            onClick={() => void submit()}
+            disabled={saving || !compra}
+          >
+            {saving
+              ? secado
+                ? tco('saving')
+                : tco('registeringDrying')
+              : secado
+                ? tco('updateDryingAction')
+                : tco('registerDryingAction')}
+          </Button>
+        )}
       </DialogActions>
     </Dialog>
   );

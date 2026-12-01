@@ -91,11 +91,11 @@ public sealed class RegistrarSecadoCompraCafeRequest
 {
     public DateTime FechaRecoleccion { get; set; }
 
-    public decimal PesoEntradaKg { get; set; }
-
     public decimal PesoFinalKg { get; set; }
 
     public DateTime? FechaPesajeFinal { get; set; }
+
+    public bool Completo { get; set; }
 
     public string? Observacion { get; set; }
 }
@@ -147,9 +147,9 @@ public sealed class SecadoCompraCafeDto
     public required int SecadoCompraCafeId { get; set; }
     public required int CompraCafeId { get; set; }
     public required DateTime FechaRecoleccion { get; set; }
-    public required decimal PesoEntradaKg { get; set; }
     public required decimal PesoFinalKg { get; set; }
     public DateTime? FechaPesajeFinal { get; set; }
+    public required bool Completo { get; set; }
     public required decimal ReduccionKg { get; set; }
     public required decimal ReduccionPorcentaje { get; set; }
     public string? Observacion { get; set; }

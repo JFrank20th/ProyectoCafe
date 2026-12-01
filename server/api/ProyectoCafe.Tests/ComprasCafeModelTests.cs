@@ -200,6 +200,11 @@ public sealed class ComprasCafeModelTests
             typeof(CompraCafeIncentivo),
             "UQ_Compras_ComprasCafeIncentivos_CompraCafeId",
             nameof(CompraCafeIncentivo.CompraCafeId));
+        AssertUniqueIndex(
+            model,
+            typeof(SecadoCompraCafe),
+            "UQ_Compras_SecadosCompraCafe_CompraCafeId",
+            nameof(SecadoCompraCafe.CompraCafeId));
     }
 
     [Fact]
@@ -221,9 +226,11 @@ public sealed class ComprasCafeModelTests
         Assert.Equal("decimal(9,4)", compra.FindProperty(nameof(CompraCafe.PorcentajePrecioCargaAplicado))!.GetColumnType());
         Assert.False(tipo.FindProperty(nameof(TipoCompraCafe.PorcentajePrecioCarga))!.IsNullable);
         Assert.False(compra.FindProperty(nameof(CompraCafe.PorcentajePrecioCargaAplicado))!.IsNullable);
-        Assert.Equal("decimal(18,3)", secado.FindProperty(nameof(SecadoCompraCafe.PesoEntradaKg))!.GetColumnType());
         Assert.Equal("decimal(18,3)", secado.FindProperty(nameof(SecadoCompraCafe.PesoFinalKg))!.GetColumnType());
         Assert.Equal("decimal(9,4)", secado.FindProperty(nameof(SecadoCompraCafe.ReduccionPorcentaje))!.GetColumnType());
+        Assert.Equal("bit", secado.FindProperty(nameof(SecadoCompraCafe.Completo))!.GetColumnType());
+        Assert.False(secado.FindProperty(nameof(SecadoCompraCafe.Completo))!.IsNullable);
+        Assert.Null(secado.FindProperty("PesoEntradaKg"));
         Assert.Equal("decimal(18,4)", incentivoAplicado.FindProperty(nameof(CompraCafeIncentivo.ValorAplicado))!.GetColumnType());
         Assert.Equal("decimal(18,3)", inventario.FindProperty(nameof(InventarioCompraCafe.PesoDisponibleKg))!.GetColumnType());
         Assert.Equal("decimal(18,3)", movimientoInventario.FindProperty(nameof(MovimientoInventarioCompraCafe.PesoKg))!.GetColumnType());
@@ -273,9 +280,9 @@ public sealed class ComprasCafeModelTests
         Assert.Contains(compra.GetCheckConstraints(), x => x.Name == "CK_Compras_ComprasCafe_PorcentajePrecioCargaAplicado");
         Assert.Contains(tipo.GetCheckConstraints(), x => x.Name == "CK_Compras_TiposCompraCafe_PorcentajePrecioCarga");
         Assert.Contains(incentivoAplicado.GetCheckConstraints(), x => x.Name == "CK_Compras_ComprasCafeIncentivos_ValorAplicado");
-        Assert.Contains(secado.GetCheckConstraints(), x => x.Name == "CK_Compras_SecadosCompraCafe_PesoEntradaKg");
         Assert.Contains(secado.GetCheckConstraints(), x => x.Name == "CK_Compras_SecadosCompraCafe_PesoFinalKg");
-        Assert.Contains(secado.GetCheckConstraints(), x => x.Name == "CK_Compras_SecadosCompraCafe_PesoFinalNoMayorEntrada");
+        Assert.DoesNotContain(secado.GetCheckConstraints(), x => x.Name == "CK_Compras_SecadosCompraCafe_PesoEntradaKg");
+        Assert.DoesNotContain(secado.GetCheckConstraints(), x => x.Name == "CK_Compras_SecadosCompraCafe_PesoFinalNoMayorEntrada");
         Assert.Contains(secado.GetCheckConstraints(), x => x.Name == "CK_Compras_SecadosCompraCafe_ReduccionPorcentaje");
         Assert.Contains(inventario.GetCheckConstraints(), x => x.Name == "CK_Compras_InventarioCompraCafe_PesoDisponibleKg");
         Assert.Contains(inventario.GetCheckConstraints(), x => x.Name == "CK_Compras_InventarioCompraCafe_PesoConsumidoKg");
@@ -370,8 +377,8 @@ public sealed class ComprasCafeModelTests
         {
             FechaRecoleccion = new DateTime(2026, 11, 20),
             FechaPesajeFinal = new DateTime(2026, 11, 30),
-            PesoEntradaKg = 250m,
             PesoFinalKg = 200m,
+            Completo = true,
             ReduccionKg = 50m,
             ReduccionPorcentaje = 20m,
         });
@@ -402,7 +409,7 @@ public sealed class ComprasCafeModelTests
         Assert.Equal(2_125_000m, saved.TotalPagar);
         Assert.Single(saved.Incentivos);
         var secado = Assert.Single(saved.Secados);
-        Assert.Equal(250m, secado.PesoEntradaKg);
+        Assert.True(secado.Completo);
         Assert.Equal(50m, secado.ReduccionKg);
         Assert.Equal(20m, secado.ReduccionPorcentaje);
         Assert.Equal(2, saved.Eventos.Count);
@@ -462,8 +469,8 @@ public sealed class ComprasCafeModelTests
         {
             FechaRecoleccion = new DateTime(2026, 11, 20),
             FechaPesajeFinal = new DateTime(2026, 11, 30),
-            PesoEntradaKg = 250m,
             PesoFinalKg = 200m,
+            Completo = true,
             ReduccionKg = 50m,
             ReduccionPorcentaje = 20m,
         });

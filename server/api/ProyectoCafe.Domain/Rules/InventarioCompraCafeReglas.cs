@@ -11,27 +11,22 @@ public static class InventarioCompraCafeReglas
     public const decimal ToleranciaKg = 0.001m;
 
     /// <summary>
-    /// Deriva el estado del inventario de una compra a partir de los pesos.
-    /// Mientras haya porciones pendientes de secado, el estado de secado manda
-    /// sobre el consumo.
+    /// Deriva el estado del inventario de una compra a partir de los pesos y de
+    /// la marca <c>Completo</c> del registro único de secado. Mientras el secado
+    /// no esté completo, ese estado manda sobre el consumo.
     /// </summary>
     public static EstadoInventarioCompraCafe CalcularEstado(
         bool requiereSecado,
-        decimal pesoInicialKg,
-        decimal pesoEntradaSecadoKg,
+        bool tieneSecado,
+        bool secadoCompleto,
         decimal pesoDisponibleKg,
         decimal pesoConsumidoKg)
     {
-        var pendiente = pesoInicialKg - pesoEntradaSecadoKg;
-
-        if (requiereSecado && pesoEntradaSecadoKg <= ToleranciaKg)
+        if (requiereSecado && !secadoCompleto)
         {
-            return EstadoInventarioCompraCafe.PendienteSecado;
-        }
-
-        if (requiereSecado && pendiente > ToleranciaKg)
-        {
-            return EstadoInventarioCompraCafe.EnSecado;
+            return tieneSecado
+                ? EstadoInventarioCompraCafe.EnSecado
+                : EstadoInventarioCompraCafe.PendienteSecado;
         }
 
         if (pesoDisponibleKg <= ToleranciaKg)

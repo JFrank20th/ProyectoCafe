@@ -335,6 +335,26 @@ public static class ComprasCafeEndpoints
         .RequireAuthorization(Permissions.Policy(
             Permissions.Modulos.ComprasSecado,
             Permissions.Actions.Crear));
+
+        compras.MapPut("/{id:int}/secado", async (
+            int id,
+            [FromBody] RegistrarSecadoCompraCafeRequest request,
+            [FromServices] CompraCafeService service,
+            HttpContext http,
+            CancellationToken ct) =>
+        {
+            var uid = http.User.FindFirst("uid")?.Value;
+            if (!int.TryParse(uid, out var usuarioId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var result = await service.ActualizarSecadoAsync(id, request, usuarioId, ct);
+            return result.IsSuccess ? Results.NoContent() : Failure(result);
+        })
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.ComprasSecado,
+            Permissions.Actions.Crear));
     }
 
     private static void MapInventario(IEndpointRouteBuilder group)
@@ -391,38 +411,6 @@ public static class ComprasCafeEndpoints
         .RequireAuthorization(Permissions.Policy(
             Permissions.Modulos.ComprasInventario,
             Permissions.Actions.Ver));
-
-        inventario.MapPost("/{compraCafeId:int}/ajustes", async (
-            int compraCafeId,
-            [FromBody] AjusteInventarioCompraCafeRequest request,
-            [FromServices] InventarioCompraCafeService service,
-            HttpContext http,
-            CancellationToken ct) =>
-        {
-            var uid = http.User.FindFirst("uid")?.Value;
-            if (!int.TryParse(uid, out var usuarioId))
-            {
-                return Results.Unauthorized();
-            }
-
-            var result = await service.RegistrarAjusteAsync(
-                compraCafeId,
-                request,
-                usuarioId,
-                ct);
-
-            if (!result.IsSuccess)
-            {
-                return Failure(result);
-            }
-
-            return Results.Created(
-                $"/api/v1/compras/inventario/{compraCafeId}",
-                result.Value);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.ComprasInventario,
-            Permissions.Actions.Crear));
     }
 
     private static IResult Failure(OperationResult result) =>

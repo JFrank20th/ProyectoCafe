@@ -10,8 +10,8 @@ using ProyectoCafe.Tests.Infrastructure;
 namespace ProyectoCafe.Tests;
 
 /// <summary>
-/// Concurrencia real sobre SQL Server: dos secados o dos ajustes simultáneos
-/// sobre la misma compra no pueden dejar el saldo negativo ni duplicar el ledger.
+/// Concurrencia real sobre SQL Server: dos secados simultáneos sobre la misma
+/// compra no pueden dejar el saldo negativo ni duplicar el ledger.
 /// </summary>
 [Collection("SqlIntegration")]
 public sealed class InventarioCompraCafeConcurrenciaSqlTests
@@ -38,9 +38,9 @@ public sealed class InventarioCompraCafeConcurrenciaSqlTests
         var request = new RegistrarSecadoCompraCafeRequest
         {
             FechaRecoleccion = DateTime.UtcNow.Date.AddDays(-2),
-            PesoEntradaKg = 250m,
             PesoFinalKg = 200m,
             FechaPesajeFinal = DateTime.UtcNow.Date.AddDays(-1),
+            Completo = true,
             Observacion = "Concurrencia de secado.",
         };
 
@@ -64,6 +64,8 @@ public sealed class InventarioCompraCafeConcurrenciaSqlTests
             .SingleAsync(x => x.CompraCafeId == compraId);
 
         Assert.Single(compra.Secados);
+        Assert.True(compra.Secados.Single().Completo);
+        Assert.Equal(EstadoCompraCafe.SecadoCompletado, compra.Estado);
         Assert.Equal(200m, compra.Inventario!.PesoDisponibleKg);
         Assert.Equal(
             1,
@@ -73,54 +75,6 @@ public sealed class InventarioCompraCafeConcurrenciaSqlTests
                     x.CompraCafeId == compraId &&
                     x.TipoMovimiento ==
                     TipoMovimientoInventarioCompraCafe.EntradaSecado));
-    }
-
-    [Fact]
-    public async Task DosAjustesNegativosSimultaneos_NoDejanSaldoNegativo()
-    {
-        var compraId = await SeedCompraAsync(requiereSecado: false);
-
-        using var scope1 = _factory.Services.CreateScope();
-        using var scope2 = _factory.Services.CreateScope();
-        var service1 = scope1.ServiceProvider
-            .GetRequiredService<InventarioCompraCafeService>();
-        var service2 = scope2.ServiceProvider
-            .GetRequiredService<InventarioCompraCafeService>();
-
-        var request = new AjusteInventarioCompraCafeRequest
-        {
-            TipoMovimiento = TipoMovimientoInventarioCompraCafe.AjusteNegativo,
-            PesoKg = 250m,
-            Observacion = "Ajuste concurrente.",
-        };
-
-        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var task1 = RunAsync(() => service1.RegistrarAjusteAsync(
-            compraId, request, null, CancellationToken.None), start);
-        var task2 = RunAsync(() => service2.RegistrarAjusteAsync(
-            compraId, request, null, CancellationToken.None), start);
-
-        start.SetResult();
-        var results = await Task.WhenAll(task1, task2);
-
-        Assert.Equal(1, results.Count(r => r.IsSuccess));
-
-        using var verifyScope = _factory.Services.CreateScope();
-        var db = verifyScope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
-        var inventario = await db.InventariosCompraCafe
-            .AsNoTracking()
-            .SingleAsync(x => x.CompraCafeId == compraId);
-
-        Assert.Equal(0m, inventario.PesoDisponibleKg);
-        Assert.True(inventario.PesoDisponibleKg >= 0m);
-        Assert.Equal(
-            1,
-            await db.MovimientosInventarioCompraCafe
-                .AsNoTracking()
-                .CountAsync(x =>
-                    x.CompraCafeId == compraId &&
-                    x.TipoMovimiento ==
-                    TipoMovimientoInventarioCompraCafe.AjusteNegativo));
     }
 
     private async Task<int> SeedCompraAsync(bool requiereSecado)

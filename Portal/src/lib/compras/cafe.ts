@@ -65,9 +65,9 @@ export type SecadoCompraCafe = {
   secadoCompraCafeId: number;
   compraCafeId: number;
   fechaRecoleccion: string;
-  pesoEntradaKg: number;
   pesoFinalKg: number;
   fechaPesajeFinal?: string | null;
+  completo: boolean;
   reduccionKg: number;
   reduccionPorcentaje: number;
   observacion?: string | null;
@@ -130,12 +130,6 @@ export type InventarioCompraCafeFiltro = {
   tipoCompraCafeId?: number | null;
   estado?: number | null;
   soloDisponibles?: boolean | null;
-};
-
-export type AjusteInventarioCompraCafePayload = {
-  tipoMovimiento: TipoMovimientoInventarioCompraCafe;
-  pesoKg: number;
-  observacion: string;
 };
 
 export type CompraCafeEvento = {
@@ -221,9 +215,9 @@ export type CreateCompraCafePayload = {
 
 export type RegistrarSecadoCompraCafePayload = {
   fechaRecoleccion: string;
-  pesoEntradaKg: number;
   pesoFinalKg: number;
   fechaPesajeFinal?: string | null;
+  completo: boolean;
   observacion?: string | null;
 };
 

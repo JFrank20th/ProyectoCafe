@@ -172,7 +172,7 @@ public sealed class DashboardComprasEndpointTests
         await SeedCompraAsync(
             factory, 30, new DateTime(2026, 11, 12), caficultor, "Caficultor Parcial",
             lavado, "Café lavado", 100m, 1000m, requiereSecado: true,
-            EstadoCompraCafe.Registrada, pesoEntradaSecado: 40m);
+            EstadoCompraCafe.Registrada, pesoFinalSecado: 40m);
 
         var dto = await GetComprasAsync(client);
 
@@ -383,7 +383,7 @@ public sealed class DashboardComprasEndpointTests
         decimal total,
         bool requiereSecado,
         EstadoCompraCafe estado,
-        decimal? pesoEntradaSecado = null)
+        decimal? pesoFinalSecado = null)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
@@ -409,21 +409,28 @@ public sealed class DashboardComprasEndpointTests
             CreadoEn = Now.UtcDateTime,
         };
 
-        var entrada = pesoEntradaSecado ??
+        var pesoFinal = pesoFinalSecado ??
             (requiereSecado && estado == EstadoCompraCafe.SecadoCompletado
                 ? pesoKg
                 : (decimal?)null);
 
-        if (entrada.HasValue)
+        if (pesoFinal.HasValue)
         {
+            var reduccion = Math.Max(0m, pesoKg - pesoFinal.Value);
             compra.Secados.Add(new SecadoCompraCafe
             {
                 FechaRecoleccion = fecha.Date.AddDays(-10),
                 FechaPesajeFinal = fecha.Date.AddDays(-1),
-                PesoEntradaKg = entrada.Value,
-                PesoFinalKg = Math.Round(entrada.Value * 0.7m, 3, MidpointRounding.AwayFromZero),
-                ReduccionKg = Math.Round(entrada.Value * 0.3m, 3, MidpointRounding.AwayFromZero),
-                ReduccionPorcentaje = 30m,
+                PesoFinalKg = pesoFinal.Value,
+                Completo = !pesoFinalSecado.HasValue &&
+                           estado == EstadoCompraCafe.SecadoCompletado,
+                ReduccionKg = Math.Round(reduccion, 3, MidpointRounding.AwayFromZero),
+                ReduccionPorcentaje = pesoKg > 0m
+                    ? Math.Round(
+                        reduccion / pesoKg * 100m,
+                        4,
+                        MidpointRounding.AwayFromZero)
+                    : 0m,
                 CreadoEn = Now.UtcDateTime,
             });
         }

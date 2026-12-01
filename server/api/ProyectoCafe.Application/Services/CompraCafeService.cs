@@ -214,19 +214,23 @@ public sealed class CompraCafeService(
                         "El tipo de compra no requiere secado."));
                 }
 
-                var pesoEntradaActual = compra.Secados.Sum(x => x.PesoEntradaKg);
-                var pendiente = compra.PesoInicialKg - pesoEntradaActual;
-
-                if (pendiente <= InventarioCompraCafeReglas.ToleranciaKg)
+                if (compra.Estado == EstadoCompraCafe.SecadoCompletado)
                 {
                     return OperationResult<CompraCafeDetalleDto>.Validation(Error(
-                        nameof(RegistrarSecadoCompraCafeRequest.PesoEntradaKg),
-                        "No hay café pendiente de secado en esta compra."));
+                        nameof(CompraCafe.Estado),
+                        "La compra ya tiene el secado completado."));
+                }
+
+                if (compra.Secados.Count > 0)
+                {
+                    return OperationResult<CompraCafeDetalleDto>.Validation(Error(
+                        nameof(SecadoCompraCafe),
+                        "La compra ya tiene un registro de secado."));
                 }
 
                 if (!TryNormalizeSecado(
                         request,
-                        pendiente,
+                        compra.PesoInicialKg,
                         now,
                         out var data,
                         out var errors))
@@ -242,18 +246,18 @@ public sealed class CompraCafeService(
                 }
 
                 var reduccion = CompraCafeReglas.CalcularReduccion(
-                    data.PesoEntradaKg,
+                    compra.PesoInicialKg,
                     data.PesoFinalKg);
 
                 var secado = new SecadoCompraCafe
                 {
                     CompraCafeId = compra.CompraCafeId,
                     FechaRecoleccion = data.FechaRecoleccion,
-                    PesoEntradaKg = data.PesoEntradaKg,
                     PesoFinalKg = data.PesoFinalKg,
                     FechaPesajeFinal = data.FechaPesajeFinal,
                     ReduccionKg = reduccion.ReduccionKg,
                     ReduccionPorcentaje = reduccion.ReduccionPorcentaje,
+                    Completo = data.Completo,
                     Observacion = data.Observacion,
                     RegistradoPorUsuarioId = usuarioId,
                     CreadoEn = now,
@@ -271,16 +275,13 @@ public sealed class CompraCafeService(
                     TipoMovimiento = TipoMovimientoInventarioCompraCafe.EntradaSecado,
                     PesoKg = data.PesoFinalKg,
                     FechaMovimiento = data.FechaPesajeFinal,
-                    Referencia = $"SECADO-{compra.NumeroCompra}-{compra.Secados.Count}",
+                    Referencia = $"SECADO-{compra.NumeroCompra}",
                     Observacion = data.Observacion,
                     UsuarioId = usuarioId,
                     CreadoEn = now,
                 });
 
-                var pendienteNuevo =
-                    compra.PesoInicialKg - (pesoEntradaActual + data.PesoEntradaKg);
-
-                compra.Estado = pendienteNuevo <= InventarioCompraCafeReglas.ToleranciaKg
+                compra.Estado = data.Completo
                     ? EstadoCompraCafe.SecadoCompletado
                     : EstadoCompraCafe.Registrada;
                 compra.ActualizadoEn = now;
@@ -288,7 +289,153 @@ public sealed class CompraCafeService(
                 {
                     TipoEvento = TipoEventoCompraCafe.SecadoRegistrado,
                     FechaEvento = now,
-                    Descripcion = "Etapa de secado registrada.",
+                    Descripcion = data.Completo
+                        ? "Secado completado."
+                        : "Registro de secado.",
+                    UsuarioId = usuarioId,
+                    CreadoEn = now,
+                });
+
+                await _unitOfWork.SaveChangesAsync(token);
+
+                return OperationResult<CompraCafeDetalleDto>.Success(MapDetalle(compra));
+            }, ct);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return OperationResult<CompraCafeDetalleDto>.Conflict();
+        }
+    }
+
+    public async Task<OperationResult<CompraCafeDetalleDto>> ActualizarSecadoAsync(
+        int compraCafeId,
+        RegistrarSecadoCompraCafeRequest request,
+        int? usuarioId,
+        CancellationToken ct)
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+
+        try
+        {
+            return await _unitOfWork.ExecuteInTransactionAsync(async token =>
+            {
+                var compra = await _compras.FindAsync(compraCafeId, token);
+                if (compra is null)
+                {
+                    return OperationResult<CompraCafeDetalleDto>.NotFound();
+                }
+
+                if (!compra.RequiereSecadoAplicado)
+                {
+                    return OperationResult<CompraCafeDetalleDto>.Validation(Error(
+                        nameof(CompraCafe.RequiereSecadoAplicado),
+                        "El tipo de compra no requiere secado."));
+                }
+
+                var secado = compra.Secados
+                    .OrderBy(x => x.SecadoCompraCafeId)
+                    .FirstOrDefault();
+                if (secado is null)
+                {
+                    return OperationResult<CompraCafeDetalleDto>.NotFound();
+                }
+
+                if (secado.Completo)
+                {
+                    return OperationResult<CompraCafeDetalleDto>.Validation(Error(
+                        nameof(SecadoCompraCafe.Completo),
+                        "El secado ya está completo y no admite cambios."));
+                }
+
+                if (!TryNormalizeSecado(
+                        request,
+                        compra.PesoInicialKg,
+                        now,
+                        out var data,
+                        out var errors))
+                {
+                    return OperationResult<CompraCafeDetalleDto>.Validation(errors);
+                }
+
+                if (compra.Inventario is null)
+                {
+                    return OperationResult<CompraCafeDetalleDto>.Validation(Error(
+                        nameof(InventarioCompraCafe),
+                        "La compra no tiene inventario de materia prima."));
+                }
+
+                var diferenciaPesoFinal = data.PesoFinalKg - secado.PesoFinalKg;
+                var disponibilidadNueva = CompraCafeReglas.RedondearPeso(
+                    compra.Inventario.PesoDisponibleKg + diferenciaPesoFinal);
+
+                if (disponibilidadNueva < -InventarioCompraCafeReglas.ToleranciaKg)
+                {
+                    return OperationResult<CompraCafeDetalleDto>.Validation(Error(
+                        nameof(RegistrarSecadoCompraCafeRequest.PesoFinalKg),
+                        "El saldo disponible de materia prima no puede quedar negativo."));
+                }
+
+                if (disponibilidadNueva < 0m)
+                {
+                    disponibilidadNueva = 0m;
+                }
+
+                var reduccion = CompraCafeReglas.CalcularReduccion(
+                    compra.PesoInicialKg,
+                    data.PesoFinalKg);
+
+                secado.FechaRecoleccion = data.FechaRecoleccion;
+                secado.PesoFinalKg = data.PesoFinalKg;
+                secado.FechaPesajeFinal = data.FechaPesajeFinal;
+                secado.ReduccionKg = reduccion.ReduccionKg;
+                secado.ReduccionPorcentaje = reduccion.ReduccionPorcentaje;
+                secado.Completo = data.Completo;
+                secado.Observacion = data.Observacion;
+                secado.ActualizadoEn = now;
+
+                compra.Inventario.PesoDisponibleKg = disponibilidadNueva;
+                compra.Inventario.ActualizadoEn = now;
+
+                var movimiento = compra.MovimientosInventario
+                    .OrderBy(x => x.MovimientoInventarioCompraCafeId)
+                    .FirstOrDefault(x =>
+                        x.SecadoCompraCafeId == secado.SecadoCompraCafeId &&
+                        x.TipoMovimiento ==
+                        TipoMovimientoInventarioCompraCafe.EntradaSecado);
+
+                if (movimiento is null)
+                {
+                    compra.MovimientosInventario.Add(new MovimientoInventarioCompraCafe
+                    {
+                        CompraCafeId = compra.CompraCafeId,
+                        SecadoCompraCafeId = secado.SecadoCompraCafeId,
+                        TipoMovimiento = TipoMovimientoInventarioCompraCafe.EntradaSecado,
+                        PesoKg = data.PesoFinalKg,
+                        FechaMovimiento = data.FechaPesajeFinal,
+                        Referencia = $"SECADO-{compra.NumeroCompra}",
+                        Observacion = data.Observacion,
+                        UsuarioId = usuarioId,
+                        CreadoEn = now,
+                    });
+                }
+                else
+                {
+                    movimiento.PesoKg = data.PesoFinalKg;
+                    movimiento.FechaMovimiento = data.FechaPesajeFinal;
+                    movimiento.Observacion = data.Observacion;
+                }
+
+                compra.Estado = data.Completo
+                    ? EstadoCompraCafe.SecadoCompletado
+                    : EstadoCompraCafe.Registrada;
+                compra.ActualizadoEn = now;
+                compra.Eventos.Add(new CompraCafeEvento
+                {
+                    TipoEvento = TipoEventoCompraCafe.SecadoRegistrado,
+                    FechaEvento = now,
+                    Descripcion = data.Completo
+                        ? "Secado completado."
+                        : "Actualización de secado.",
                     UsuarioId = usuarioId,
                     CreadoEn = now,
                 });
@@ -483,7 +630,7 @@ public sealed class CompraCafeService(
 
     private static bool TryNormalizeSecado(
         RegistrarSecadoCompraCafeRequest request,
-        decimal pesoPendienteKg,
+        decimal pesoInicialKg,
         DateTime now,
         out SecadoNormalizado data,
         out Dictionary<string, string[]> errors)
@@ -511,34 +658,6 @@ public sealed class CompraCafeService(
             data.FechaRecoleccion = fechaRecoleccion;
         }
 
-        if (request.PesoEntradaKg <= 0)
-        {
-            AddError(
-                errors,
-                nameof(RegistrarSecadoCompraCafeRequest.PesoEntradaKg),
-                "El peso de entrada debe ser mayor que cero.");
-        }
-        else if (CompraCafeReglas.RedondearPeso(request.PesoEntradaKg) !=
-                 request.PesoEntradaKg)
-        {
-            AddError(
-                errors,
-                nameof(RegistrarSecadoCompraCafeRequest.PesoEntradaKg),
-                "El peso de entrada no puede tener más de 3 decimales.");
-        }
-        else if (request.PesoEntradaKg >
-                 pesoPendienteKg + InventarioCompraCafeReglas.ToleranciaKg)
-        {
-            AddError(
-                errors,
-                nameof(RegistrarSecadoCompraCafeRequest.PesoEntradaKg),
-                "El peso de entrada no puede superar el pendiente de secado.");
-        }
-        else
-        {
-            data.PesoEntradaKg = request.PesoEntradaKg;
-        }
-
         if (request.PesoFinalKg <= 0)
         {
             AddError(
@@ -554,17 +673,19 @@ public sealed class CompraCafeService(
                 nameof(RegistrarSecadoCompraCafeRequest.PesoFinalKg),
                 "El peso final no puede tener más de 3 decimales.");
         }
-        else if (request.PesoFinalKg > request.PesoEntradaKg)
+        else if (request.PesoFinalKg > pesoInicialKg)
         {
             AddError(
                 errors,
                 nameof(RegistrarSecadoCompraCafeRequest.PesoFinalKg),
-                "El peso final no puede superar el peso de entrada.");
+                "El peso final no puede superar el peso inicial de la compra.");
         }
         else
         {
             data.PesoFinalKg = request.PesoFinalKg;
         }
+
+        data.Completo = request.Completo;
 
         var fechaPesaje = (request.FechaPesajeFinal ?? now).Date;
         if (request.FechaPesajeFinal is not null &&
@@ -766,9 +887,9 @@ public sealed class CompraCafeService(
     private sealed class SecadoNormalizado
     {
         public DateTime FechaRecoleccion { get; set; }
-        public decimal PesoEntradaKg { get; set; }
         public decimal PesoFinalKg { get; set; }
         public DateTime FechaPesajeFinal { get; set; }
+        public bool Completo { get; set; }
         public string? Observacion { get; set; }
     }
 }

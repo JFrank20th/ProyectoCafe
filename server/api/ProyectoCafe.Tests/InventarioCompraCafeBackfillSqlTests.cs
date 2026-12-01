@@ -18,6 +18,9 @@ public sealed class InventarioCompraCafeBackfillSqlTests
     private const string PreviousMigration =
         "20261201032002_UnificarCatalogoProcesosYVariedades";
 
+    private const string PreSecadoUnicoMigration =
+        "20261201163358_IncentivoUnicoManualCompra";
+
     [Fact]
     public async Task Migracion_BackfilleaInventarioSinInventarDatos()
     {
@@ -136,6 +139,37 @@ public sealed class InventarioCompraCafeBackfillSqlTests
                      1000, 125, 100, 0, 320, 0, 320, 2, SYSUTCDATETIME());
                 """);
 
+            await db.Database.MigrateAsync(PreSecadoUnicoMigration);
+
+            // El esquema previo permitía varias etapas por compra. Se agrega una
+            // segunda etapa para verificar la consolidación de la migración final.
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                DECLARE @CompraLavadoId int =
+                    (SELECT [CompraCafeId] FROM [Compras].[ComprasCafe]
+                     WHERE [NumeroCompra] = 9002);
+
+                INSERT INTO [Compras].[SecadosCompraCafe]
+                    ([CompraCafeId], [FechaRecoleccion], [PesoEntradaKg], [PesoFinalKg],
+                     [FechaPesajeFinal], [ReduccionKg], [ReduccionPorcentaje], [CreadoEn])
+                VALUES
+                    (@CompraLavadoId, '2026-01-06', 120, 20, '2026-01-12', 100, 83.3333,
+                     SYSUTCDATETIME());
+
+                DECLARE @SecadoEtapa2Id int = SCOPE_IDENTITY();
+
+                INSERT INTO [Compras].[MovimientosInventarioCompraCafe]
+                    ([CompraCafeId], [TipoMovimiento], [PesoKg], [FechaMovimiento],
+                     [SecadoCompraCafeId], [Referencia], [CreadoEn])
+                VALUES
+                    (@CompraLavadoId, 2, 20, '2026-01-12', @SecadoEtapa2Id,
+                     N'SECADO-9002', SYSUTCDATETIME());
+
+                UPDATE [Compras].[InventarioCompraCafe]
+                SET [PesoDisponibleKg] = 90
+                WHERE [CompraCafeId] = @CompraLavadoId;
+                """);
+
             await db.Database.MigrateAsync();
 
             var inventarios = await db.InventariosCompraCafe
@@ -162,13 +196,19 @@ public sealed class InventarioCompraCafeBackfillSqlTests
 
             var conSecado = inventarios.Single(x => x.CompraCafe!.NumeroCompra == 9002);
             var secado = Assert.Single(conSecado.CompraCafe!.Secados);
-            Assert.Equal(120m, secado.PesoEntradaKg);
-            Assert.Equal(70m, conSecado.PesoDisponibleKg);
-            var entradaSecado = movimientos.Single(
-                m => m.CompraCafeId == conSecado.CompraCafeId);
+            Assert.Equal(90m, secado.PesoFinalKg);
+            Assert.True(secado.Completo);
+            Assert.Equal(30m, secado.ReduccionKg);
+            Assert.Equal(25m, secado.ReduccionPorcentaje);
+            Assert.Equal(90m, conSecado.PesoDisponibleKg);
+            var entradasSecado = movimientos
+                .Where(m => m.CompraCafeId == conSecado.CompraCafeId)
+                .ToArray();
+            var entradaSecado = Assert.Single(entradasSecado);
             Assert.Equal(
                 TipoMovimientoInventarioCompraCafe.EntradaSecado,
                 entradaSecado.TipoMovimiento);
+            Assert.Equal(90m, entradaSecado.PesoKg);
             Assert.Equal(secado.SecadoCompraCafeId, entradaSecado.SecadoCompraCafeId);
 
             var pendiente = inventarios.Single(x => x.CompraCafe!.NumeroCompra == 9003);

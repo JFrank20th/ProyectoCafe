@@ -3,7 +3,6 @@ import {
   decimalPlaces,
   isIsoDate,
   parseDecimalInput,
-  type AjusteInventarioCompraCafePayload,
   type CreateCompraCafePayload,
   type ModalidadIncentivoCompraCafe,
   type RegistrarSecadoCompraCafePayload,
@@ -44,8 +43,8 @@ export type CompraCafeFieldErrors = Partial<
 
 export type SecadoCafeFormValues = {
   fechaRecoleccion: string;
-  pesoEntradaKg: string;
   pesoFinalKg: string;
+  completo: boolean;
   fechaPesajeFinal: string;
   observacion: string;
 };
@@ -56,31 +55,12 @@ export type SecadoCafeFieldError =
   | 'futureDate'
   | 'invalidWeight'
   | 'tooManyDecimals'
-  | 'greaterThanPending'
-  | 'greaterThanEntry'
+  | 'greaterThanInitial'
   | 'beforeRecoleccion'
   | 'maxLength';
 
 export type SecadoCafeFieldErrors = Partial<
   Record<keyof SecadoCafeFormValues, SecadoCafeFieldError>
->;
-
-export type AjusteInventarioFormValues = {
-  tipoMovimiento: string;
-  pesoKg: string;
-  observacion: string;
-};
-
-export type AjusteInventarioFieldError =
-  | 'required'
-  | 'invalidType'
-  | 'invalidWeight'
-  | 'tooManyDecimals'
-  | 'greaterThanAvailable'
-  | 'maxLength';
-
-export type AjusteInventarioFieldErrors = Partial<
-  Record<keyof AjusteInventarioFormValues, AjusteInventarioFieldError>
 >;
 
 export type CompraCafeValidationOptions =
@@ -90,13 +70,8 @@ export type CompraCafeValidationOptions =
     };
 
 export type SecadoCafeValidationOptions = {
-  pesoPendienteKg?: number;
   pesoInicialKg?: number;
   todayIso?: string;
-};
-
-export type AjusteInventarioValidationOptions = {
-  pesoDisponibleKg: number;
 };
 
 export function validateCompraCafeInput(
@@ -154,8 +129,6 @@ export function validateSecadoCafeInput(
       : pesoInicialOrOptions;
   const todayIso = options.todayIso ?? todayIsoUtc();
   const errors: SecadoCafeFieldErrors = {};
-  const pesoPendiente =
-    options.pesoPendienteKg ?? options.pesoInicialKg ?? 0;
 
   const recoleccionError = dateFieldError(
     input.fechaRecoleccion,
@@ -163,20 +136,6 @@ export function validateSecadoCafeInput(
     true,
   );
   if (recoleccionError) errors.fechaRecoleccion = recoleccionError;
-
-  const pesoEntrada = parseDecimalInput(input.pesoEntradaKg);
-  if (!input.pesoEntradaKg.trim()) {
-    errors.pesoEntradaKg = 'required';
-  } else if (pesoEntrada === null || pesoEntrada <= 0) {
-    errors.pesoEntradaKg = 'invalidWeight';
-  } else if (decimalPlaces(input.pesoEntradaKg) > PESO_MAX_DECIMALES) {
-    errors.pesoEntradaKg = 'tooManyDecimals';
-  } else if (
-    options.pesoPendienteKg !== undefined &&
-    pesoEntrada > pesoPendiente + 0.001
-  ) {
-    errors.pesoEntradaKg = 'greaterThanPending';
-  }
 
   const pesoFinal = parseDecimalInput(input.pesoFinalKg);
   if (!input.pesoFinalKg.trim()) {
@@ -186,11 +145,10 @@ export function validateSecadoCafeInput(
   } else if (decimalPlaces(input.pesoFinalKg) > PESO_MAX_DECIMALES) {
     errors.pesoFinalKg = 'tooManyDecimals';
   } else if (
-    pesoEntrada !== null &&
-    !errors.pesoEntradaKg &&
-    pesoFinal > pesoEntrada
+    options.pesoInicialKg !== undefined &&
+    pesoFinal > options.pesoInicialKg
   ) {
-    errors.pesoFinalKg = 'greaterThanEntry';
+    errors.pesoFinalKg = 'greaterThanInitial';
   }
 
   const pesaje = input.fechaPesajeFinal.trim();
@@ -220,50 +178,10 @@ export function buildSecadoCafePayload(
 ): RegistrarSecadoCompraCafePayload {
   return {
     fechaRecoleccion: input.fechaRecoleccion.trim(),
-    pesoEntradaKg: parseDecimalInput(input.pesoEntradaKg) ?? 0,
     pesoFinalKg: parseDecimalInput(input.pesoFinalKg) ?? 0,
     fechaPesajeFinal: input.fechaPesajeFinal.trim() || null,
+    completo: input.completo,
     observacion: input.observacion.trim() || null,
-  };
-}
-
-export function validateAjusteInventarioInput(
-  input: AjusteInventarioFormValues,
-  options: AjusteInventarioValidationOptions,
-): AjusteInventarioFieldErrors {
-  const errors: AjusteInventarioFieldErrors = {};
-  const tipo = Number(input.tipoMovimiento);
-  if (!Number.isInteger(tipo) || (tipo !== 5 && tipo !== 6)) {
-    errors.tipoMovimiento = 'invalidType';
-  }
-
-  const peso = parseDecimalInput(input.pesoKg);
-  if (!input.pesoKg.trim()) {
-    errors.pesoKg = 'required';
-  } else if (peso === null || peso <= 0) {
-    errors.pesoKg = 'invalidWeight';
-  } else if (decimalPlaces(input.pesoKg) > PESO_MAX_DECIMALES) {
-    errors.pesoKg = 'tooManyDecimals';
-  } else if (tipo === 6 && peso > options.pesoDisponibleKg) {
-    errors.pesoKg = 'greaterThanAvailable';
-  }
-
-  if (!input.observacion.trim()) {
-    errors.observacion = 'required';
-  } else if (input.observacion.trim().length > OBSERVACION_MAX_LENGTH) {
-    errors.observacion = 'maxLength';
-  }
-
-  return errors;
-}
-
-export function buildAjusteInventarioPayload(
-  input: AjusteInventarioFormValues,
-): AjusteInventarioCompraCafePayload {
-  return {
-    tipoMovimiento: Number(input.tipoMovimiento) as 5 | 6,
-    pesoKg: parseDecimalInput(input.pesoKg) ?? 0,
-    observacion: input.observacion.trim(),
   };
 }
 

@@ -347,26 +347,22 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 row.Total))
             .ToArray();
 
-        // El secado pendiente se mide con el peso real que aún no ha entrado a
-        // ninguna etapa: PesoInicialKg - suma(PesoEntradaKg). El estado no basta,
-        // porque una compra puede tener etapas parciales y seguir pendiente.
+        // El secado pendiente se mide con la marca Completo del registro único:
+        // una compra que requiere secado sigue pendiente hasta completarlo y sus
+        // kg pendientes son PesoInicialKg - PesoFinalKg.
         var requierenSecado = compras.Where(compra => compra.RequiereSecadoAplicado);
         var secadoPendiente = requierenSecado.Where(compra =>
-            compra.PesoInicialKg -
-            (compra.Secados.Sum(secado => (decimal?)secado.PesoEntradaKg) ?? 0m) >
-            0.001m);
+            !compra.Secados.Any(secado => secado.Completo));
 
         var secadoPendientes = await secadoPendiente.CountAsync(ct);
         var secadoKgPendientes = await secadoPendiente
             .SumAsync(
                 compra => (decimal?)(compra.PesoInicialKg -
-                    (compra.Secados.Sum(secado => (decimal?)secado.PesoEntradaKg) ?? 0m)),
+                    (compra.Secados.Sum(secado => (decimal?)secado.PesoFinalKg) ?? 0m)),
                 ct) ?? 0m;
         var secadoCompletadas = await requierenSecado
             .CountAsync(
-                compra => compra.PesoInicialKg -
-                    (compra.Secados.Sum(secado => (decimal?)secado.PesoEntradaKg) ?? 0m) <=
-                    0.001m,
+                compra => compra.Secados.Any(secado => secado.Completo),
                 ct);
 
         var secadoItems = await secadoPendiente
@@ -380,7 +376,7 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 Fecha = compra.FechaCompra,
                 Caficultor = compra.CaficultorNombreAplicado,
                 Kg = compra.PesoInicialKg -
-                    (compra.Secados.Sum(secado => (decimal?)secado.PesoEntradaKg) ?? 0m),
+                    (compra.Secados.Sum(secado => (decimal?)secado.PesoFinalKg) ?? 0m),
                 compra.Estado,
             })
             .ToListAsync(ct);

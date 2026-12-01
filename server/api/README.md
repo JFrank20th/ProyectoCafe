@@ -87,16 +87,16 @@ código/nombre desde el catálogo anterior.
 La tabla temporal `Compras.TiposProcesoCafeLegacy` se retiró en la Fase 7 con la
 migración `EliminarTiposProcesoCafeLegacy`, después de validar que todos sus
 tipos tenían equivalente en `Compras.TiposCompraCafe`. El esquema vigente tiene
-21 migraciones; ver
+22 migraciones; ver
 `DOCS/CIERRE-FASE-7-LIMPIEZA-LEGADO.md`.
 
-## Inventario de materia prima y secado por etapas
+## Inventario de materia prima y secado único editable
 
 Cada compra tiene una fila en `Compras.InventarioCompraCafe` y su historial en
 `Compras.MovimientosInventarioCompraCafe`:
 
 - `EntradaCompra`: compras sin secado requerido, por el peso inicial.
-- `EntradaSecado`: cada etapa de secado, por su peso final.
+- `EntradaSecado`: el único secado de la compra, por los kilogramos secados.
 - `AjustePositivo` y `AjusteNegativo`: ajustes auditados con motivo.
 - `ConsumoLote`: consumo de un lote tostado, registrado en la misma transacción
   que crea el lote.
@@ -108,25 +108,30 @@ Endpoints:
 - `GET /api/v1/compras/inventario/{compraCafeId}` (`Compras.Inventario:Ver`).
 - `GET /api/v1/compras/inventario/{compraCafeId}/movimientos`
   (`Compras.Inventario:Ver`).
-- `POST /api/v1/compras/inventario/{compraCafeId}/ajustes`
-  (`Compras.Inventario:Crear`).
-- `POST /api/v1/compras/compras/{id}/secado` acepta múltiples etapas con
-  `pesoEntradaKg` y `pesoFinalKg`.
+- `POST /api/v1/compras/compras/{id}/secado` (`Compras.Secado:Crear`) crea el
+  único registro de secado y admite guardados parciales con `completo=false`.
+- `PUT /api/v1/compras/compras/{id}/secado` (`Compras.Secado:Crear`) actualiza
+  fecha de recolección, kilogramos secados, fecha de pesaje y observación. Al
+  enviar `completo=true` marca el secado y la compra como `SecadoCompletado` y
+  bloquea cambios posteriores.
 
 Reglas principales:
 
-- La suma de `PesoEntradaKg` de las etapas no puede superar `PesoInicialKg`
-  (tolerancia 0.001 kg).
-- Cada etapa libera su `PesoFinalKg` en el saldo disponible.
-- Un ajuste negativo no puede dejar el saldo negativo y exige observación.
+- Solo existe un secado por compra (`UQ_Compras_SecadosCompraCafe_CompraCafeId`).
+- `pesoFinalKg` debe ser mayor que cero, tener máximo 3 decimales y no superar
+  `PesoInicialKg`; la reducción se calcula contra el peso inicial.
+- Cada cambio de `pesoFinalKg` ajusta el saldo disponible por la diferencia y
+  actualiza el mismo movimiento `EntradaSecado`.
 - El saldo y el ledger se actualizan en la misma transacción y con
   `RowVersion`.
-- El Dashboard calcula el secado pendiente con
-  `PesoInicialKg - suma(PesoEntradaKg)`, no con el estado de la compra.
+- El Dashboard considera pendientes las compras que requieren secado y aún no
+  tienen `completo=true`, con `PesoInicialKg - PesoFinalKg`.
 
 La migración `AgregarInventarioMateriaPrimaYSecadoPorEtapas` backfillea el
 inventario histórico y su conciliación está documentada en
-`DOCS/MIGRACION-INVENTARIO-MATERIA-PRIMA.md`.
+`DOCS/MIGRACION-INVENTARIO-MATERIA-PRIMA.md`. La migración
+`SecadoUnicoEditable` consolida las etapas históricas en un único registro por
+compra y consolida el movimiento `EntradaSecado`.
 
 ## Trazabilidad de lotes de café tostado
 

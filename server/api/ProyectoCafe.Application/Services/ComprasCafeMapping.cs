@@ -16,9 +16,9 @@ public static class ComprasCafeMapping
             SecadoCompraCafeId = secado.SecadoCompraCafeId,
             CompraCafeId = secado.CompraCafeId,
             FechaRecoleccion = secado.FechaRecoleccion,
-            PesoEntradaKg = secado.PesoEntradaKg,
             PesoFinalKg = secado.PesoFinalKg,
             FechaPesajeFinal = secado.FechaPesajeFinal,
+            Completo = secado.Completo,
             ReduccionKg = secado.ReduccionKg,
             ReduccionPorcentaje = secado.ReduccionPorcentaje,
             Observacion = secado.Observacion,
@@ -56,10 +56,13 @@ public static class ComprasCafeMapping
     public static InventarioCompraCafeResumenDto MapInventario(CompraCafe compra)
     {
         var secados = compra.Secados;
-        var pesoEntradaSecado = secados.Sum(x => x.PesoEntradaKg);
-        var pesoFinalSecado = secados.Sum(x => x.PesoFinalKg);
-        var pendiente = compra.RequiereSecadoAplicado
-            ? Math.Max(0m, compra.PesoInicialKg - pesoEntradaSecado)
+        var secado = secados
+            .OrderBy(x => x.SecadoCompraCafeId)
+            .FirstOrDefault();
+        var pesoFinalSecado = secado?.PesoFinalKg ?? 0m;
+        var secadoCompleto = secado?.Completo ?? false;
+        var pendiente = compra.RequiereSecadoAplicado && !secadoCompleto
+            ? Math.Max(0m, compra.PesoInicialKg - pesoFinalSecado)
             : 0m;
         var disponible = compra.Inventario?.PesoDisponibleKg ?? 0m;
         var consumido = compra.Inventario?.PesoConsumidoKg ?? 0m;
@@ -87,7 +90,6 @@ public static class ComprasCafeMapping
             VariedadNombreAplicado = compra.VariedadNombreAplicado,
             RequiereSecadoAplicado = compra.RequiereSecadoAplicado,
             PesoInicialKg = compra.PesoInicialKg,
-            PesoEntradaSecadoKg = CompraCafeReglas.RedondearPeso(pesoEntradaSecado),
             PesoFinalSecadoKg = CompraCafeReglas.RedondearPeso(pesoFinalSecado),
             PesoPendienteSecadoKg = CompraCafeReglas.RedondearPeso(pendiente),
             PesoConsumidoKg = CompraCafeReglas.RedondearPeso(consumido),
@@ -95,8 +97,8 @@ public static class ComprasCafeMapping
             PesoDisponibleKg = CompraCafeReglas.RedondearPeso(disponible),
             Estado = InventarioCompraCafeReglas.CalcularEstado(
                 compra.RequiereSecadoAplicado,
-                compra.PesoInicialKg,
-                pesoEntradaSecado,
+                secado is not null,
+                secadoCompleto,
                 disponible,
                 consumido),
             CantidadEtapasSecado = secados.Count,

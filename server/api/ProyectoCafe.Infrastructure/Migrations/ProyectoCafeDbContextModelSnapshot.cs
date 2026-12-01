@@ -929,6 +929,9 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime?>("ActualizadoEn")
                         .HasColumnType("datetime2(7)");
 
+                    b.Property<bool>("Completo")
+                        .HasColumnType("bit");
+
                     b.Property<int>("CompraCafeId")
                         .HasColumnType("int");
 
@@ -946,9 +949,6 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<string>("Observacion")
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
-
-                    b.Property<decimal>("PesoEntradaKg")
-                        .HasColumnType("decimal(18,3)");
 
                     b.Property<decimal>("PesoFinalKg")
                         .HasColumnType("decimal(18,3)");
@@ -971,17 +971,14 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.HasKey("SecadoCompraCafeId");
 
                     b.HasIndex("CompraCafeId")
-                        .HasDatabaseName("IX_Compras_SecadosCompraCafe_CompraCafeId");
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Compras_SecadosCompraCafe_CompraCafeId");
 
                     b.HasIndex("RegistradoPorUsuarioId");
 
                     b.ToTable("SecadosCompraCafe", "Compras", t =>
                         {
-                            t.HasCheckConstraint("CK_Compras_SecadosCompraCafe_PesoEntradaKg", "[PesoEntradaKg] > 0");
-
                             t.HasCheckConstraint("CK_Compras_SecadosCompraCafe_PesoFinalKg", "[PesoFinalKg] > 0");
-
-                            t.HasCheckConstraint("CK_Compras_SecadosCompraCafe_PesoFinalNoMayorEntrada", "[PesoFinalKg] <= [PesoEntradaKg]");
 
                             t.HasCheckConstraint("CK_Compras_SecadosCompraCafe_ReduccionKg", "[ReduccionKg] >= 0");
 

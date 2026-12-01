@@ -550,13 +550,6 @@ export function CompraCafeFormDialog({
                   ) : null}
 
                   <Stack direction="row" justifyContent="space-between" spacing={2}>
-                    <Typography variant="subtitle2">{tco('valorIncentivos')}</Typography>
-                    <Typography variant="subtitle2">
-                      {formatCop(locale, liquidacion.valorIncentivos)}
-                    </Typography>
-                  </Stack>
-
-                  <Stack direction="row" justifyContent="space-between" spacing={2}>
                     <Typography variant="subtitle1">
                       {tco('precioFinalPorKg')}
                     </Typography>

@@ -38,13 +38,12 @@ public sealed class InventarioCompraCafeResumenDto
     /// <summary>Peso inicial comprado.</summary>
     public required decimal PesoInicialKg { get; set; }
 
-    /// <summary>Suma de los pesos de entrada de todas las etapas de secado.</summary>
-    public required decimal PesoEntradaSecadoKg { get; set; }
-
-    /// <summary>Suma de los pesos finales liberados por las etapas de secado.</summary>
+    /// <summary>Kilogramos secados acumulados en el registro único de secado.</summary>
     public required decimal PesoFinalSecadoKg { get; set; }
 
-    /// <summary>Peso que aún no ha entrado a ninguna etapa de secado.</summary>
+    /// <summary>
+    /// Peso que aún falta por secar. Es cero cuando el secado está completo.
+    /// </summary>
     public required decimal PesoPendienteSecadoKg { get; set; }
 
     public required decimal PesoConsumidoKg { get; set; }
@@ -87,14 +86,4 @@ public sealed class InventarioCompraCafeDetalleDto
     public List<MovimientoInventarioCompraCafeDto> Movimientos { get; set; } = new();
 
     public List<CompraCafeEventoDto> Eventos { get; set; } = new();
-}
-
-public sealed class AjusteInventarioCompraCafeRequest
-{
-    /// <summary>Solo admite AjustePositivo (5) o AjusteNegativo (6).</summary>
-    public TipoMovimientoInventarioCompraCafe TipoMovimiento { get; set; }
-
-    public decimal PesoKg { get; set; }
-
-    public string? Observacion { get; set; }
 }

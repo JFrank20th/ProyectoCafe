@@ -361,9 +361,9 @@ public sealed class ComprasCafeEndpointTests
             new
             {
                 fechaRecoleccion = Today.AddDays(-2),
-                pesoEntradaKg = 250m,
                 pesoFinalKg = 200m,
                 fechaPesajeFinal = Today,
+                completo = true,
             });
         Assert.Equal(HttpStatusCode.Created, secado.StatusCode);
 
@@ -415,9 +415,9 @@ public sealed class ComprasCafeEndpointTests
             new
             {
                 fechaRecoleccion = Today.AddDays(-3),
-                pesoEntradaKg = 250m,
                 pesoFinalKg = 200m,
                 fechaPesajeFinal = Today.AddDays(-1),
+                completo = true,
                 observacion = "Secado de prueba",
             });
 
@@ -426,11 +426,12 @@ public sealed class ComprasCafeEndpointTests
         Assert.NotNull(detail);
         Assert.Equal(EstadoCompraCafe.SecadoCompletado, detail!.Estado);
         var secado = Assert.Single(detail.Secados);
-        Assert.Equal(250m, secado.PesoEntradaKg);
+        Assert.True(secado.Completo);
         Assert.Equal(200m, secado.PesoFinalKg);
         Assert.Equal(50m, secado.ReduccionKg);
         Assert.Equal(20m, secado.ReduccionPorcentaje);
         Assert.Equal(200m, detail.Inventario!.PesoDisponibleKg);
+        Assert.Equal(0m, detail.Inventario.PesoPendienteSecadoKg);
         Assert.Equal(2_000_000m, detail.ValorBase);
         Assert.Equal(2_000_000m, detail.TotalPagar);
         Assert.Contains(detail.Eventos, x => x.TipoEvento == TipoEventoCompraCafe.SecadoRegistrado);
@@ -441,6 +442,123 @@ public sealed class ComprasCafeEndpointTests
         Assert.Equal(EstadoCompraCafe.SecadoCompletado, persisted.Estado);
         Assert.Equal(20m, persisted.Secados.Single().ReduccionPorcentaje);
         Assert.Equal(2_000_000m, persisted.TotalPagar);
+    }
+
+    [Fact]
+    public async Task ActualizarSecado_ParcialYCompletar_BloqueaCambios()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-secado-editable@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "710123456", "Marta Editable");
+        var tipoId = await CreateTipoAsync(client, "LAVADO", "Café lavado", requiereSecado: true);
+        var compraId = await CreateCompraAsync(client, caficultorId, tipoId);
+
+        var creado = await client.PostAsJsonAsync(
+            $"/api/v1/compras/compras/{compraId}/secado",
+            new
+            {
+                fechaRecoleccion = Today.AddDays(-4),
+                pesoFinalKg = 90m,
+                fechaPesajeFinal = Today.AddDays(-2),
+                completo = false,
+                observacion = "Primer corte",
+            });
+        Assert.Equal(HttpStatusCode.Created, creado.StatusCode);
+        var parcial = await creado.Content.ReadFromJsonAsync<CompraCafeDetalleDto>();
+        Assert.NotNull(parcial);
+        Assert.False(parcial!.Secados.Single().Completo);
+        Assert.Equal(90m, parcial.Inventario!.PesoDisponibleKg);
+        Assert.Equal(160m, parcial.Inventario.PesoPendienteSecadoKg);
+
+        var actualizadoResponse = await client.PutAsJsonAsync(
+            $"/api/v1/compras/compras/{compraId}/secado",
+            new
+            {
+                fechaRecoleccion = Today.AddDays(-3),
+                pesoFinalKg = 120m,
+                fechaPesajeFinal = Today.AddDays(-1),
+                completo = false,
+                observacion = "Segundo corte",
+            });
+        Assert.Equal(HttpStatusCode.NoContent, actualizadoResponse.StatusCode);
+        var actualizado = await GetFromJsonAsync<CompraCafeDetalleDto>(
+            client,
+            $"/api/v1/compras/compras/{compraId}");
+        Assert.False(actualizado.Secados.Single().Completo);
+        Assert.Equal(120m, actualizado.Secados.Single().PesoFinalKg);
+        Assert.Equal(120m, actualizado.Inventario!.PesoDisponibleKg);
+        Assert.Equal(130m, actualizado.Inventario.PesoPendienteSecadoKg);
+        Assert.Single(
+            actualizado.MovimientosInventario,
+            x => x.TipoMovimiento ==
+                 TipoMovimientoInventarioCompraCafe.EntradaSecado &&
+                 x.PesoKg == 120m);
+
+        var completadoResponse = await client.PutAsJsonAsync(
+            $"/api/v1/compras/compras/{compraId}/secado",
+            new
+            {
+                fechaRecoleccion = Today.AddDays(-3),
+                pesoFinalKg = 200m,
+                fechaPesajeFinal = Today,
+                completo = true,
+                observacion = "Secado terminado",
+            });
+        Assert.Equal(HttpStatusCode.NoContent, completadoResponse.StatusCode);
+        var completado = await GetFromJsonAsync<CompraCafeDetalleDto>(
+            client,
+            $"/api/v1/compras/compras/{compraId}");
+        Assert.Equal(EstadoCompraCafe.SecadoCompletado, completado.Estado);
+        Assert.True(completado.Secados.Single().Completo);
+        Assert.Equal(0m, completado.Inventario!.PesoPendienteSecadoKg);
+        Assert.Equal(200m, completado.Inventario.PesoDisponibleKg);
+
+        var bloqueado = await client.PutAsJsonAsync(
+            $"/api/v1/compras/compras/{compraId}/secado",
+            new
+            {
+                fechaRecoleccion = Today.AddDays(-3),
+                pesoFinalKg = 150m,
+                fechaPesajeFinal = Today,
+                completo = false,
+            });
+        await AssertValidationProblemAsync(
+            bloqueado,
+            nameof(SecadoCompraCafe.Completo));
+    }
+
+    [Fact]
+    public async Task RegistrarSecado_SegundoRegistro_ReturnsBadRequest()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-secado-unico@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "720123456", "Nicolás Único");
+        var tipoId = await CreateTipoAsync(client, "LAVADO", "Café lavado", requiereSecado: true);
+        var compraId = await CreateCompraAsync(client, caficultorId, tipoId);
+
+        var primero = await client.PostAsJsonAsync(
+            $"/api/v1/compras/compras/{compraId}/secado",
+            new
+            {
+                fechaRecoleccion = Today.AddDays(-2),
+                pesoFinalKg = 90m,
+                fechaPesajeFinal = Today.AddDays(-1),
+                completo = false,
+            });
+        Assert.Equal(HttpStatusCode.Created, primero.StatusCode);
+
+        var segundo = await client.PostAsJsonAsync(
+            $"/api/v1/compras/compras/{compraId}/secado",
+            new
+            {
+                fechaRecoleccion = Today.AddDays(-2),
+                pesoFinalKg = 100m,
+                fechaPesajeFinal = Today.AddDays(-1),
+                completo = false,
+            });
+        await AssertValidationProblemAsync(segundo, nameof(SecadoCompraCafe));
     }
 
     [Fact]
@@ -458,9 +576,9 @@ public sealed class ComprasCafeEndpointTests
             new
             {
                 fechaRecoleccion = Today.AddDays(-1),
-                pesoEntradaKg = 250m,
                 pesoFinalKg = 200m,
                 fechaPesajeFinal = Today,
+                completo = true,
             });
 
         await AssertValidationProblemAsync(response, nameof(CompraCafe.RequiereSecadoAplicado));
@@ -567,7 +685,7 @@ public sealed class ComprasCafeEndpointTests
     }
 
     [Fact]
-    public async Task InventarioEndpoints_ReturnsSaldoMovimientosYAjusteAuditado()
+    public async Task InventarioEndpoints_ReturnsSaldoYMovimientos()
     {
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateComprasClientAsync(factory, "compras-inventario@test.local");
@@ -597,24 +715,6 @@ public sealed class ComprasCafeEndpointTests
         Assert.Equal(
             TipoMovimientoInventarioCompraCafe.EntradaCompra,
             Assert.Single(movimientos).TipoMovimiento);
-
-        var ajusteResponse = await client.PostAsJsonAsync(
-            $"/api/v1/compras/inventario/{compraId}/ajustes",
-            new
-            {
-                tipoMovimiento = TipoMovimientoInventarioCompraCafe.AjusteNegativo,
-                pesoKg = 25m,
-                observacion = "Merma autorizada.",
-            });
-
-        Assert.Equal(HttpStatusCode.Created, ajusteResponse.StatusCode);
-        var ajustado = await ajusteResponse.Content
-            .ReadFromJsonAsync<InventarioCompraCafeDetalleDto>();
-        Assert.NotNull(ajustado);
-        Assert.Equal(225m, ajustado!.Inventario.PesoDisponibleKg);
-        Assert.Equal(-25m, ajustado.Inventario.PesoAjustadoKg);
-        Assert.Equal(2, ajustado.Movimientos.Count);
-        Assert.NotNull(ajustado.Movimientos[^1].UsuarioId);
     }
 
     private static async Task<HttpClient> CreateComprasClientAsync(

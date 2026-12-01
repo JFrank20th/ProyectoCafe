@@ -9,7 +9,7 @@ ProyectoCafe migra la funcionalidad de berry-free-react-admin-template a una arq
 >
 > Alcance funcional actual: **Administración** (usuarios, roles y permisos),
 > **Inventario** de café terminado con trazabilidad de materia prima, **Ventas**,
-> **Compras de café** (materia prima, secado por etapas e inventario por compra) y
+> **Compras de café** (materia prima, secado único editable e inventario por compra) y
 > **Dashboard** operativo. El Dashboard resume Ventas, Compras, Inventario y
 > Clientes con datos reales de esos módulos. No incluye Producción ni Contabilidad.
 
@@ -81,10 +81,11 @@ catálogo único; ver
 Cada compra mantiene un inventario de materia prima en
 `Compras.InventarioCompraCafe` y un ledger en
 `Compras.MovimientosInventarioCompraCafe`. Las compras sin secado reciben su peso
-inicial de inmediato; las que requieren secado liberan saldo por etapas, cada una
-con `PesoEntradaKg` y `PesoFinalKg`. La pestaña **Inventario** de
-`/compras/cafe` muestra kg comprados, secados, consumidos, ajustados y disponibles,
-y el detalle permite consultar etapas, movimientos y ajustes auditados.
+inicial de inmediato; las que requieren secado mantienen un único registro con
+`PesoFinalKg` editable y una marca `Completo` que libera el saldo y bloquea
+cambios posteriores. La pestaña **Inventario** de `/compras/cafe` muestra kg
+comprados, secados, consumidos, ajustados y disponibles, y el detalle permite
+consultar el secado, movimientos y ajustes auditados.
 
 El alta de un lote en **Inventario > Café Tostado** consume materia prima en la
 misma transacción: descuenta el saldo de una o varias compras, registra

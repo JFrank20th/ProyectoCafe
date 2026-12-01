@@ -2326,3 +2326,181 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201195626_SecadoUnicoEditable'
+)
+BEGIN
+    DROP INDEX [IX_Compras_SecadosCompraCafe_CompraCafeId] ON [Compras].[SecadosCompraCafe];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201195626_SecadoUnicoEditable'
+)
+BEGIN
+    ALTER TABLE [Compras].[SecadosCompraCafe] DROP CONSTRAINT [CK_Compras_SecadosCompraCafe_PesoEntradaKg];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201195626_SecadoUnicoEditable'
+)
+BEGIN
+    ALTER TABLE [Compras].[SecadosCompraCafe] DROP CONSTRAINT [CK_Compras_SecadosCompraCafe_PesoFinalNoMayorEntrada];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201195626_SecadoUnicoEditable'
+)
+BEGIN
+    DECLARE @var6 nvarchar(max);
+    SELECT @var6 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[SecadosCompraCafe]') AND [c].[name] = N'PesoEntradaKg');
+    IF @var6 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[SecadosCompraCafe] DROP CONSTRAINT ' + @var6 + ';');
+    ALTER TABLE [Compras].[SecadosCompraCafe] DROP COLUMN [PesoEntradaKg];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201195626_SecadoUnicoEditable'
+)
+BEGIN
+    ALTER TABLE [Compras].[SecadosCompraCafe] ADD [Completo] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201195626_SecadoUnicoEditable'
+)
+BEGIN
+    CREATE TABLE #SecadoConsolidado
+    (
+        CompraCafeId int NOT NULL PRIMARY KEY,
+        KeepId int NOT NULL,
+        TotalFinal decimal(18,3) NOT NULL,
+        PesoInicial decimal(18,3) NOT NULL,
+        Estado int NOT NULL
+    );
+
+    INSERT INTO #SecadoConsolidado
+        (CompraCafeId, KeepId, TotalFinal, PesoInicial, Estado)
+    SELECT
+        s.[CompraCafeId],
+        MIN(s.[SecadoCompraCafeId]),
+        SUM(s.[PesoFinalKg]),
+        c.[PesoInicialKg],
+        c.[Estado]
+    FROM [Compras].[SecadosCompraCafe] s
+    INNER JOIN [Compras].[ComprasCafe] c
+        ON c.[CompraCafeId] = s.[CompraCafeId]
+    GROUP BY s.[CompraCafeId], c.[PesoInicialKg], c.[Estado];
+
+    UPDATE s
+    SET
+        s.[PesoFinalKg] = k.[TotalFinal],
+        s.[ReduccionKg] = CASE
+            WHEN k.[PesoInicial] > k.[TotalFinal]
+                THEN k.[PesoInicial] - k.[TotalFinal]
+            ELSE CAST(0 AS decimal(18,3))
+        END,
+        s.[ReduccionPorcentaje] = CASE
+            WHEN k.[PesoInicial] > 0
+                 AND k.[PesoInicial] > k.[TotalFinal]
+                THEN CAST(
+                    (k.[PesoInicial] - k.[TotalFinal]) * 100.0 /
+                    k.[PesoInicial] AS decimal(9,4))
+            ELSE CAST(0 AS decimal(9,4))
+        END,
+        s.[Completo] = CASE
+            WHEN k.[Estado] = 2 THEN CAST(1 AS bit)
+            ELSE CAST(0 AS bit)
+        END
+    FROM [Compras].[SecadosCompraCafe] s
+    INNER JOIN #SecadoConsolidado k
+        ON k.[KeepId] = s.[SecadoCompraCafeId];
+
+    -- Los movimientos de las filas que se eliminan también se
+    -- retiran para poder borrar los secados sobrantes.
+    DELETE m
+    FROM [Compras].[MovimientosInventarioCompraCafe] m
+    INNER JOIN [Compras].[SecadosCompraCafe] s
+        ON s.[SecadoCompraCafeId] = m.[SecadoCompraCafeId]
+    INNER JOIN #SecadoConsolidado k
+        ON k.[CompraCafeId] = s.[CompraCafeId]
+    WHERE s.[SecadoCompraCafeId] <> k.[KeepId];
+
+    -- El movimiento que quedó vinculado a la fila conservada toma
+    -- el peso total consolidado.
+    UPDATE m
+    SET m.[PesoKg] = k.[TotalFinal]
+    FROM [Compras].[MovimientosInventarioCompraCafe] m
+    INNER JOIN #SecadoConsolidado k
+        ON k.[KeepId] = m.[SecadoCompraCafeId]
+    WHERE m.[TipoMovimiento] = 2;
+
+    -- Si la fila conservada no tenía movimiento, se crea uno con el
+    -- total para que el ledger refleje el secado consolidado.
+    INSERT INTO [Compras].[MovimientosInventarioCompraCafe]
+        ([CompraCafeId], [TipoMovimiento], [PesoKg], [FechaMovimiento],
+         [SecadoCompraCafeId], [LoteCafeId], [Referencia], [Observacion],
+         [UsuarioId], [CreadoEn])
+    SELECT
+        k.[CompraCafeId],
+        2,
+        k.[TotalFinal],
+        COALESCE(
+            CAST(s.[FechaPesajeFinal] AS datetime2(7)),
+            CAST(s.[FechaRecoleccion] AS datetime2(7)),
+            CAST(SYSUTCDATETIME() AS datetime2(7))),
+        k.[KeepId],
+        NULL,
+        CONCAT(N'SECADO-', c.[NumeroCompra]),
+        s.[Observacion],
+        s.[RegistradoPorUsuarioId],
+        COALESCE(s.[CreadoEn], SYSUTCDATETIME())
+    FROM #SecadoConsolidado k
+    INNER JOIN [Compras].[SecadosCompraCafe] s
+        ON s.[SecadoCompraCafeId] = k.[KeepId]
+    INNER JOIN [Compras].[ComprasCafe] c
+        ON c.[CompraCafeId] = k.[CompraCafeId]
+    WHERE c.[RequiereSecadoAplicado] = 1
+      AND NOT EXISTS (
+          SELECT 1
+          FROM [Compras].[MovimientosInventarioCompraCafe] m
+          WHERE m.[SecadoCompraCafeId] = k.[KeepId]
+            AND m.[TipoMovimiento] = 2);
+
+    DELETE s
+    FROM [Compras].[SecadosCompraCafe] s
+    INNER JOIN #SecadoConsolidado k
+        ON k.[CompraCafeId] = s.[CompraCafeId]
+    WHERE s.[SecadoCompraCafeId] <> k.[KeepId];
+
+    DROP TABLE #SecadoConsolidado;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201195626_SecadoUnicoEditable'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Compras_SecadosCompraCafe_CompraCafeId] ON [Compras].[SecadosCompraCafe] ([CompraCafeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201195626_SecadoUnicoEditable'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261201195626_SecadoUnicoEditable', N'10.0.15');
+END;
+
+COMMIT;
+GO
+

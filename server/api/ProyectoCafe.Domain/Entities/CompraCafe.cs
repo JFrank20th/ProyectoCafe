@@ -86,8 +86,8 @@ public sealed class CompraCafe
     public ICollection<CompraCafeIncentivo> Incentivos { get; set; } = new List<CompraCafeIncentivo>();
 
     /// <summary>
-    /// Etapas de secado. Cada etapa representa una porción distinta de café y
-    /// libera su peso final como saldo disponible.
+    /// Registro único de secado de la compra. Acumula los kilogramos secados y
+    /// bloquea cambios cuando <see cref="SecadoCompraCafe.Completo"/> es true.
     /// </summary>
     public ICollection<SecadoCompraCafe> Secados { get; set; } = new List<SecadoCompraCafe>();
 

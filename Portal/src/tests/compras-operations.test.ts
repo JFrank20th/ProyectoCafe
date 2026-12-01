@@ -3,10 +3,8 @@ import test from 'node:test';
 
 import {
   OBSERVACION_MAX_LENGTH,
-  buildAjusteInventarioPayload,
   buildCompraCafePayload,
   buildSecadoCafePayload,
-  validateAjusteInventarioInput,
   validateCompraCafeInput,
   validateSecadoCafeInput,
   type CompraCafeFormValues,
@@ -33,8 +31,8 @@ function compra(patch: Partial<CompraCafeFormValues> = {}): CompraCafeFormValues
 function secado(patch: Partial<SecadoCafeFormValues> = {}): SecadoCafeFormValues {
   return {
     fechaRecoleccion: '2026-11-25',
-    pesoEntradaKg: '250',
     pesoFinalKg: '200',
+    completo: false,
     fechaPesajeFinal: today,
     observacion: '',
     ...patch,
@@ -215,7 +213,7 @@ test('drying validation checks weight, dates and order', () => {
   );
   assert.deepEqual(
     validateSecadoCafeInput(secado({ pesoFinalKg: '251' }), 250, today),
-    { pesoFinalKg: 'greaterThanEntry' },
+    { pesoFinalKg: 'greaterThanInitial' },
   );
   assert.deepEqual(
     validateSecadoCafeInput(secado({ pesoFinalKg: '1.2345' }), 250, today),
@@ -254,61 +252,48 @@ test('drying validation checks weight, dates and order', () => {
 test('drying validation accepts the backend default of today when weighing date is empty', () => {
   assert.deepEqual(
     validateSecadoCafeInput(secado({ fechaPesajeFinal: '' }), {
-      pesoPendienteKg: 250,
+      pesoInicialKg: 250,
       todayIso: today,
     }),
     {},
   );
 });
 
-test('drying validation rejects an entry weight above the pending weight', () => {
+test('drying validation checks the dried weight against the initial weight', () => {
   assert.deepEqual(
-    validateSecadoCafeInput(secado({ pesoEntradaKg: '251' }), {
-      pesoPendienteKg: 250,
+    validateSecadoCafeInput(secado({ pesoFinalKg: '' }), {
+      pesoInicialKg: 250,
       todayIso: today,
     }),
-    { pesoEntradaKg: 'greaterThanPending' },
+    { pesoFinalKg: 'required' },
   );
   assert.deepEqual(
-    validateSecadoCafeInput(secado({ pesoEntradaKg: '0' }), {
-      pesoPendienteKg: 250,
+    validateSecadoCafeInput(secado({ pesoFinalKg: '251' }), {
+      pesoInicialKg: 250,
       todayIso: today,
     }),
-    { pesoEntradaKg: 'invalidWeight' },
+    { pesoFinalKg: 'greaterThanInitial' },
   );
   assert.deepEqual(
-    validateSecadoCafeInput(secado({ pesoEntradaKg: '1.2345' }), {
-      pesoPendienteKg: 250,
+    validateSecadoCafeInput(secado({ pesoFinalKg: '250' }), {
+      pesoInicialKg: 250,
       todayIso: today,
     }),
-    { pesoEntradaKg: 'tooManyDecimals' },
-  );
-});
-
-test('inventory adjustment validates type, weight, balance and reason', () => {
-  assert.deepEqual(
-    validateAjusteInventarioInput(
-      { tipoMovimiento: '5', pesoKg: '10', observacion: 'Corrección' },
-      { pesoDisponibleKg: 25 },
-    ),
     {},
   );
   assert.deepEqual(
-    validateAjusteInventarioInput(
-      { tipoMovimiento: '6', pesoKg: '30', observacion: 'Merma' },
-      { pesoDisponibleKg: 25 },
-    ),
-    { pesoKg: 'greaterThanAvailable' },
+    validateSecadoCafeInput(secado({ pesoFinalKg: '0' }), {
+      pesoInicialKg: 250,
+      todayIso: today,
+    }),
+    { pesoFinalKg: 'invalidWeight' },
   );
   assert.deepEqual(
-    validateAjusteInventarioInput(
-      { tipoMovimiento: '1', pesoKg: '10', observacion: '' },
-      { pesoDisponibleKg: 25 },
-    ),
-    {
-      tipoMovimiento: 'invalidType',
-      observacion: 'required',
-    },
+    validateSecadoCafeInput(secado({ pesoFinalKg: '1.2345' }), {
+      pesoInicialKg: 250,
+      todayIso: today,
+    }),
+    { pesoFinalKg: 'tooManyDecimals' },
   );
 });
 
@@ -341,36 +326,22 @@ test('purchase payload converts values and sends null or one manual incentive', 
   assert.deepEqual(buildCompraCafePayload(compra({ observacion: ' ' })).observacion, null);
 });
 
-test('drying payload converts the weight and normalizes the optional date', () => {
+test('drying payload converts the weight, sends the complete flag and normalizes the optional date', () => {
   assert.deepEqual(
     buildSecadoCafePayload(
       secado({
         pesoFinalKg: '200,5',
+        completo: true,
         fechaPesajeFinal: '',
         observacion: '  Secado  ',
       }),
     ),
     {
       fechaRecoleccion: '2026-11-25',
-      pesoEntradaKg: 250,
       pesoFinalKg: 200.5,
       fechaPesajeFinal: null,
+      completo: true,
       observacion: 'Secado',
-    },
-  );
-});
-
-test('inventory adjustment payload converts type and weight', () => {
-  assert.deepEqual(
-    buildAjusteInventarioPayload({
-      tipoMovimiento: '6',
-      pesoKg: '1,5',
-      observacion: '  Merma  ',
-    }),
-    {
-      tipoMovimiento: 6,
-      pesoKg: 1.5,
-      observacion: 'Merma',
     },
   );
 });

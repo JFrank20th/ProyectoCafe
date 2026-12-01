@@ -434,9 +434,9 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
                 new RegistrarSecadoCompraCafeRequest
                 {
                     FechaRecoleccion = now.Date.AddDays(-2),
-                    PesoEntradaKg = pesoInicialKg,
                     PesoFinalKg = pesoInicialKg,
                     FechaPesajeFinal = now.Date.AddDays(-1),
+                    Completo = true,
                     Observacion = "Secado de prueba.",
                 },
                 usuarioId: null,

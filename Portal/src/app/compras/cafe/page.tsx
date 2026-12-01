@@ -68,7 +68,6 @@ export default function ComprasCafePage() {
   const canViewCompras = has('Compras.Compras', 'Ver');
   const canCreateCompras = has('Compras.Compras', 'Crear');
   const canViewInventario = has('Compras.Inventario', 'Ver');
-  const canAdjustInventario = has('Compras.Inventario', 'Crear');
   const canRegisterSecado = has('Compras.Secado', 'Crear');
   const canViewCaficultores = has('Compras.Caficultores', 'Ver');
   const canCreateCaficultores = has('Compras.Caficultores', 'Crear');
@@ -584,7 +583,6 @@ export default function ComprasCafePage() {
       {effectiveTab === 'inventario' ? (
         <InventarioMateriaPrimaPanel
           canView={canViewInventario}
-          canAdjust={canAdjustInventario}
           refreshToken={refreshToken}
         />
       ) : null}
@@ -634,14 +632,9 @@ export default function ComprasCafePage() {
         open={detailOpen}
         compraId={selectedCompraId}
         canRegisterSecado={canRegisterSecado}
-        canAdjustInventario={canAdjustInventario}
         onClose={() => setDetailOpen(false)}
         onSecadoRegistered={() => {
           setSuccess(tco('dryingRegisteredSuccess'));
-          void loadCompras();
-        }}
-        onInventoryAdjusted={() => {
-          setSuccess(tco('inventoryAdjustmentSuccess'));
           void loadCompras();
         }}
       />
