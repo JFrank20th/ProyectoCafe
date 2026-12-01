@@ -17,6 +17,7 @@ import {
   resolveConsumoLineas,
   resolveIngresoLineas,
   resolveInventoryError,
+  tieneMateriaPrimaDisponible,
   todayIsoUtc,
   validateCreateLoteInput,
   validateMovimientoInput,
@@ -381,6 +382,39 @@ test('resolveConsumoLineas valida compras, duplicados, peso y saldo disponible',
   assert.equal(invalid.errors.c5.pesoKg, 'weightInvalid');
   assert.equal(invalid.errors.c6.compraCafeId, 'purchaseUnavailable');
   assert.equal(invalid.lines.length, 1);
+});
+
+test('tieneMateriaPrimaDisponible exige saldo por encima de la tolerancia del backend', () => {
+  assert.equal(tieneMateriaPrimaDisponible(inventarios), true);
+  assert.equal(tieneMateriaPrimaDisponible([]), false);
+  assert.equal(
+    tieneMateriaPrimaDisponible(
+      inventarios.map((inventario) => ({ ...inventario, pesoDisponibleKg: 0 })),
+    ),
+    false,
+  );
+  assert.equal(
+    tieneMateriaPrimaDisponible([
+      { ...inventarios[0], pesoDisponibleKg: 0.001 },
+    ]),
+    false,
+  );
+  assert.equal(
+    tieneMateriaPrimaDisponible([
+      { ...inventarios[0], pesoDisponibleKg: 0.002 },
+    ]),
+    true,
+  );
+});
+
+test('resolveConsumoLineas bloquea compras con saldo dentro de la tolerancia', () => {
+  const result = resolveConsumoLineas(
+    [{ id: 'c1', compraCafeId: '1', pesoKg: '0.5' }],
+    [{ ...inventarios[0], pesoDisponibleKg: 0.001 }],
+  );
+
+  assert.equal(result.lines.length, 0);
+  assert.equal(result.errors.c1.compraCafeId, 'purchaseUnavailable');
 });
 
 test('getSaldoActual only returns the balance for the exact presentation and coffee type', () => {

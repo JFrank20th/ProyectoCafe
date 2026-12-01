@@ -114,7 +114,14 @@ public sealed class LoteCafeTrazabilidadEndpointTests
                 consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 11m } },
             });
 
-        await AssertValidationProblemAsync(response, nameof(CreateLoteCafeRequest.Consumos));
+        var problem = await AssertValidationProblemAsync(
+            response,
+            nameof(CreateLoteCafeRequest.Consumos));
+        Assert.Contains(
+            problem.Errors[nameof(CreateLoteCafeRequest.Consumos)],
+            message => message.Contains(
+                "No hay materia prima suficiente para realizar la producción.",
+                StringComparison.Ordinal));
         var lotes = await client.GetFromJsonAsync<LoteCafeResumenDto[]>("/api/v1/inventario/lotes");
         Assert.NotNull(lotes);
         Assert.Empty(lotes!);
@@ -125,6 +132,41 @@ public sealed class LoteCafeTrazabilidadEndpointTests
         Assert.DoesNotContain(
             detalleCompra.MovimientosInventario,
             x => x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote);
+    }
+
+    [Fact]
+    public async Task SinInventarioMateriaPrima_NoCreaLoteYDevuelveMensajeClaro()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateClientAsync(factory, "trazabilidad-sin-inventario@test.local");
+        var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 10m);
+
+        var response = await PostLoteAsync(
+            client,
+            new
+            {
+                codigoLote = "LOTE-SIN-INVENTARIO",
+                fechaProduccion = DateTime.UtcNow.AddDays(-1),
+                observacion = "Compra sin inventario de materia prima",
+                tipoTuesteCafeId = compra.TipoTuesteCafeId,
+                consumos = new[]
+                {
+                    new { compraCafeId = int.MaxValue, pesoKg = 1m },
+                },
+            });
+
+        var problem = await AssertValidationProblemAsync(
+            response,
+            nameof(CreateLoteCafeRequest.Consumos));
+        Assert.Contains(
+            problem.Errors[nameof(CreateLoteCafeRequest.Consumos)],
+            message => message.Contains(
+                "No hay materia prima suficiente para realizar la producción.",
+                StringComparison.Ordinal));
+
+        var lotes = await client.GetFromJsonAsync<LoteCafeResumenDto[]>("/api/v1/inventario/lotes");
+        Assert.NotNull(lotes);
+        Assert.Empty(lotes!);
     }
 
     [Fact]
@@ -239,7 +281,7 @@ public sealed class LoteCafeTrazabilidadEndpointTests
         return compra!;
     }
 
-    private static async Task AssertValidationProblemAsync(
+    private static async Task<ValidationProblemDetails> AssertValidationProblemAsync(
         HttpResponseMessage response,
         string expectedErrorKey)
     {
@@ -249,5 +291,6 @@ public sealed class LoteCafeTrazabilidadEndpointTests
         Assert.True(
             problem!.Errors.ContainsKey(expectedErrorKey),
             $"Se esperaba el error '{expectedErrorKey}'. Errores: {string.Join(", ", problem.Errors.Keys)}");
+        return problem;
     }
 }

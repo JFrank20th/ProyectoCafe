@@ -285,7 +285,7 @@
     "tipoTuesteRequired": "O tipo de torra é obrigatório.",
     "materialTitle": "Matéria-prima",
     "noInventoryPermission": "Você não tem permissão para consultar o inventário de matéria-prima.",
-    "noInventoryAvailable": "Não há compras com saldo disponível para consumir.",
+    "noInventoryAvailable": "Não há matéria-prima suficiente para realizar a produção.",
     "noConsumptionLines": "Adicione pelo menos uma compra de matéria-prima.",
     "purchaseLabel": "Compra",
     "availableKg": "Kg disponíveis",

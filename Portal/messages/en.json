@@ -285,7 +285,7 @@
     "tipoTuesteRequired": "Roast type is required.",
     "materialTitle": "Raw material",
     "noInventoryPermission": "You do not have permission to view raw material inventory.",
-    "noInventoryAvailable": "There are no purchases with available balance to consume.",
+    "noInventoryAvailable": "There is not enough raw material to carry out the production.",
     "noConsumptionLines": "Add at least one raw material purchase.",
     "purchaseLabel": "Purchase",
     "availableKg": "Available kg",

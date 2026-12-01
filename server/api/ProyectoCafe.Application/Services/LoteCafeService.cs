@@ -74,6 +74,7 @@ public sealed class LoteCafeService(
         var comprasConsumidas = new List<(
             ConsumoNormalizado Consumo,
             InventarioCompraCafe Inventario)>();
+        var materiaPrimaInsuficiente = false;
 
         foreach (var consumo in data.Consumos)
         {
@@ -83,6 +84,7 @@ public sealed class LoteCafeService(
 
             if (inventario?.CompraCafe is null)
             {
+                materiaPrimaInsuficiente = true;
                 AddError(
                     errors,
                     nameof(CreateLoteCafeRequest.Consumos),
@@ -93,6 +95,7 @@ public sealed class LoteCafeService(
             if (inventario.PesoDisponibleKg <=
                 InventarioCompraCafeReglas.ToleranciaKg)
             {
+                materiaPrimaInsuficiente = true;
                 AddError(
                     errors,
                     nameof(CreateLoteCafeRequest.Consumos),
@@ -102,6 +105,7 @@ public sealed class LoteCafeService(
 
             if (consumo.PesoKg > inventario.PesoDisponibleKg)
             {
+                materiaPrimaInsuficiente = true;
                 AddError(
                     errors,
                     nameof(CreateLoteCafeRequest.Consumos),
@@ -114,6 +118,18 @@ public sealed class LoteCafeService(
 
         if (errors.Count > 0)
         {
+            if (materiaPrimaInsuficiente)
+            {
+                // Mensaje general que el cliente muestra como causa principal del
+                // bloqueo, además del detalle por compra.
+                const string key = nameof(CreateLoteCafeRequest.Consumos);
+                const string mensaje =
+                    "No hay materia prima suficiente para realizar la producción.";
+                errors[key] = errors.TryGetValue(key, out var detalle)
+                    ? [mensaje, .. detalle]
+                    : [mensaje];
+            }
+
             return OperationResult<int>.Validation(errors);
         }
 

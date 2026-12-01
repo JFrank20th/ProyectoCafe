@@ -285,7 +285,7 @@
     "tipoCompraRequired": "El tipo de compra/proceso es obligatorio.",
     "materialTitle": "Materia prima",
     "noInventoryPermission": "No tienes permiso para consultar el inventario de materia prima.",
-    "noInventoryAvailable": "No hay compras con saldo disponible para consumir.",
+    "noInventoryAvailable": "No hay materia prima suficiente para realizar la producción.",
     "noConsumptionLines": "Agrega al menos una compra de materia prima.",
     "purchaseLabel": "Compra",
     "availableKg": "Kg disponibles",

@@ -13,6 +13,8 @@ export const LOTE_CODE_MAX_LENGTH = 50;
 export const OBSERVACION_MAX_LENGTH = 250;
 export const REFERENCIA_MAX_LENGTH = 100;
 export const MAX_CANTIDAD_PAQUETES = 2_147_483_647;
+/** Misma tolerancia de saldo que usa el backend (InventarioCompraCafeReglas). */
+export const INVENTARIO_COMPRA_CAFE_TOLERANCIA_KG = 0.001;
 
 export type LoteFormValues = {
   codigoLote: string;
@@ -275,6 +277,20 @@ export function validateCreateLoteInput(
   return errors;
 }
 
+/**
+ * Indica si el inventario de Compras de café tiene al menos una compra con
+ * saldo realmente disponible para producir un lote. El frontend usa esta
+ * comprobación para bloquear el registro antes de llamar al backend.
+ */
+export function tieneMateriaPrimaDisponible(
+  inventarios: readonly InventarioCompraCafeResumen[],
+): boolean {
+  return inventarios.some(
+    (inventario) =>
+      inventario.pesoDisponibleKg > INVENTARIO_COMPRA_CAFE_TOLERANCIA_KG,
+  );
+}
+
 export function resolveConsumoLineas(
   lineas: readonly ConsumoLineaInput[],
   inventarios: readonly InventarioCompraCafeResumen[],
@@ -294,7 +310,10 @@ export function resolveConsumoLineas(
 
     if (!linea.compraCafeId.trim()) {
       lineErrors.compraCafeId = 'purchaseRequired';
-    } else if (!inventario || inventario.pesoDisponibleKg <= 0) {
+    } else if (
+      !inventario ||
+      inventario.pesoDisponibleKg <= INVENTARIO_COMPRA_CAFE_TOLERANCIA_KG
+    ) {
       lineErrors.compraCafeId = 'purchaseUnavailable';
     } else if (comprasUsadas.has(inventario.compraCafeId)) {
       lineErrors.compraCafeId = 'duplicate';

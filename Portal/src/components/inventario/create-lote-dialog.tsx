@@ -43,11 +43,13 @@ import {
 import {
   buildCreateLotePayload,
   calcularFechaVencimiento,
+  INVENTARIO_COMPRA_CAFE_TOLERANCIA_KG,
   LOTE_CODE_MAX_LENGTH,
   OBSERVACION_MAX_LENGTH,
   resolveConsumoLineas,
   resolveIngresoLineas,
   resolveInventoryError,
+  tieneMateriaPrimaDisponible,
   todayIsoUtc,
   validateCreateLoteInput,
   type ConsumoLineaFieldError,
@@ -148,7 +150,15 @@ export function CreateLoteDialog({
     [tiposTueste],
   );
   const activeCompras = useMemo(
-    () => inventarioCompras.filter((compra) => compra.pesoDisponibleKg > 0),
+    () =>
+      inventarioCompras.filter(
+        (compra) =>
+          compra.pesoDisponibleKg > INVENTARIO_COMPRA_CAFE_TOLERANCIA_KG,
+      ),
+    [inventarioCompras],
+  );
+  const hasMateriaPrima = useMemo(
+    () => tieneMateriaPrimaDisponible(inventarioCompras),
     [inventarioCompras],
   );
   const hasInactiveCatalogs =
@@ -307,6 +317,11 @@ export function CreateLoteDialog({
     setSubmitted(true);
     setDialogError(null);
 
+    if (!hasMateriaPrima) {
+      setDialogError(ti('noInventoryAvailable'));
+      return;
+    }
+
     const currentLotErrors = validateCreateLoteInput(values, todayIso);
     const currentConsumoResolution = resolveConsumoLineas(
       canLoadInventario ? consumoLineas : [],
@@ -324,7 +339,18 @@ export function CreateLoteDialog({
       currentConsumoResolution.lines.length === 0 ||
       Object.keys(currentLineResolution.errors).length > 0
     ) {
-      setDialogError(ti('validationErrorSummary'));
+      const hasMateriaPrimaError = Object.values(
+        currentConsumoResolution.errors,
+      ).some(
+        (lineErrors) =>
+          lineErrors.compraCafeId === 'purchaseUnavailable' ||
+          lineErrors.pesoKg === 'insufficient',
+      );
+      setDialogError(
+        hasMateriaPrimaError
+          ? ti('noInventoryAvailable')
+          : ti('validationErrorSummary'),
+      );
       return;
     }
 
@@ -377,7 +403,8 @@ export function CreateLoteDialog({
     !catalogsLoading &&
     canLoadInventario &&
     canLoadCatalogos &&
-    canLoadTipoTueste;
+    canLoadTipoTueste &&
+    hasMateriaPrima;
 
   return (
     <Dialog open={open} onClose={closeDialog} fullWidth maxWidth="lg">
@@ -469,8 +496,8 @@ export function CreateLoteDialog({
             </Typography>
           ) : catalogsError ? (
             <Alert severity="error">{catalogsError}</Alert>
-          ) : activeCompras.length === 0 ? (
-            <Alert severity="warning">{ti('noInventoryAvailable')}</Alert>
+          ) : !hasMateriaPrima ? (
+            <Alert severity="error">{ti('noInventoryAvailable')}</Alert>
           ) : (
             <Stack spacing={2}>
               {consumoLineas.length === 0 ? (

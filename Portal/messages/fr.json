@@ -285,7 +285,7 @@
     "tipoTuesteRequired": "Le type de torréfaction est obligatoire.",
     "materialTitle": "Matière première",
     "noInventoryPermission": "Vous n’avez pas la permission de consulter l’inventaire de matière première.",
-    "noInventoryAvailable": "Aucun achat avec un solde disponible à consommer.",
+    "noInventoryAvailable": "Il n’y a pas assez de matière première pour réaliser la production.",
     "noConsumptionLines": "Ajoutez au moins un achat de matière première.",
     "purchaseLabel": "Achat",
     "availableKg": "Kg disponibles",
