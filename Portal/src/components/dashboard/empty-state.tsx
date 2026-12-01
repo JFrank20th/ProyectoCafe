@@ -60,7 +60,7 @@ export function EmptyState({
         <Box aria-hidden="true" sx={{ color: 'text.secondary', display: 'flex' }}>
           {icon ?? <InboxOutlinedIcon fontSize="large" />}
         </Box>
-        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+        <Typography variant="subtitle2" component="h2" sx={{ fontWeight: 600 }}>
           {title}
         </Typography>
         {description ? (

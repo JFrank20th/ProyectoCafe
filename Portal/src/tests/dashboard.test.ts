@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
@@ -10,8 +10,22 @@ function readPortalSource(path: string) {
   return readFileSync(join(process.cwd(), path), 'utf8');
 }
 
+function readDirectorySources(path: string) {
+  return readdirSync(join(process.cwd(), path))
+    .filter((entry) => entry.endsWith('.ts') || entry.endsWith('.tsx'))
+    .map((entry) => ({
+      path: `${path}/${entry}`,
+      source: readPortalSource(`${path}/${entry}`),
+    }));
+}
+
 const dashboardPageSource = readPortalSource('src/app/dashboard/page.tsx');
 const dashboardLayoutSource = readPortalSource('src/app/dashboard/layout.tsx');
+const dashboardSources = [
+  { path: 'src/app/dashboard/page.tsx', source: dashboardPageSource },
+  ...readDirectorySources('src/components/dashboard'),
+  ...readDirectorySources('src/lib/dashboard'),
+];
 
 test('dashboard page renders the implemented dashboard view instead of a placeholder', () => {
   assert.doesNotMatch(dashboardPageSource, /return\s+null/);
@@ -22,6 +36,17 @@ test('dashboard page renders the implemented dashboard view instead of a placeho
 test('dashboard stays inside the authenticated shell', () => {
   assert.match(dashboardLayoutSource, /requireServerSession/);
   assert.match(dashboardLayoutSource, /DASHBOARD_ROUTE/);
+});
+
+test('dashboard does not use demo data, mocks, random values or TODO placeholders', () => {
+  for (const { path, source } of dashboardSources) {
+    assert.doesNotMatch(source, /\bmock\b/i, `${path} contiene mock`);
+    assert.doesNotMatch(source, /\bdummy\b/i, `${path} contiene dummy`);
+    assert.doesNotMatch(source, /\bfaker\b/i, `${path} contiene faker`);
+    assert.doesNotMatch(source, /Math\.random\s*\(/, `${path} genera valores aleatorios`);
+    assert.doesNotMatch(source, /\bTODO\b/, `${path} contiene TODO`);
+    assert.doesNotMatch(source, /\bFIXME\b/, `${path} contiene FIXME`);
+  }
 });
 
 test('dashboard is the authenticated landing route', () => {

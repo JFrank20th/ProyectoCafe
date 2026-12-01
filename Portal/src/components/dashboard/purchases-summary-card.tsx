@@ -312,7 +312,12 @@ export function PurchasesSummaryCard({ data }: PurchasesSummaryCardProps) {
               {t('noTopFarmers')}
             </Typography>
           ) : (
-            <TableContainer sx={{ overflowX: 'auto', minWidth: 0 }}>
+            <TableContainer
+              tabIndex={0}
+              role="region"
+              aria-label={t('topFarmersTitle')}
+              sx={{ overflowX: 'auto', minWidth: 0 }}
+            >
               <Table size="small" aria-label={t('topFarmersTitle')} sx={{ minWidth: 340 }}>
                 <TableHead>
                   <TableRow>

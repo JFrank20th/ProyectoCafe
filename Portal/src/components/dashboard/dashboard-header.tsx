@@ -95,7 +95,16 @@ export function DashboardHeader({
               <ToggleButton
                 key={option}
                 value={option}
-                sx={{ px: { xs: 1.25, sm: 1.75 }, py: 0.5 }}
+                sx={{
+                  px: { xs: 1.25, sm: 1.75 },
+                  py: 0.5,
+                  color: 'text.secondary',
+                  '&.Mui-focusVisible': {
+                    outline: '2px solid',
+                    outlineColor: 'primary.main',
+                    outlineOffset: 2,
+                  },
+                }}
               >
                 {t(DASHBOARD_PERIOD_LABEL_KEYS[option])}
               </ToggleButton>

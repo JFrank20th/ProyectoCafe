@@ -1,0 +1,233 @@
+{
+  "fecha": "2026-12-01T01:44:57.935Z",
+  "periodo": {
+    "codigo": "90d",
+    "desde": "2026-09-03",
+    "hasta": "2026-12-01",
+    "comparativoDesde": "2026-06-05",
+    "comparativoHasta": "2026-09-02"
+  },
+  "api": {
+    "ventas": {
+      "autorizado": 200,
+      "sinPermiso": 403,
+      "sinSesion": 401,
+      "periodoInvalido": 400
+    },
+    "compras": {
+      "autorizado": 200,
+      "sinPermiso": 403,
+      "sinSesion": 401,
+      "periodoInvalido": 400
+    },
+    "inventario": {
+      "autorizado": 200,
+      "sinPermiso": 403,
+      "sinSesion": 401,
+      "periodoInvalido": 400
+    },
+    "inventario/movimientos": {
+      "autorizado": 200,
+      "sinPermiso": 403,
+      "sinSesion": 401,
+      "periodoInvalido": 400
+    },
+    "clientes": {
+      "autorizado": 200,
+      "sinPermiso": 403,
+      "sinSesion": 401,
+      "periodoInvalido": 400
+    }
+  },
+  "dashboard": {
+    "ventas": {
+      "montoVendido": {
+        "actual": 709000,
+        "anterior": 0,
+        "variacionPorcentaje": null
+      },
+      "cantidadVentas": 10,
+      "cartera": {
+        "monto": 655000,
+        "ventasConSaldo": 8,
+        "montoMayor30Dias": 637000,
+        "ventasMayor30Dias": 7
+      },
+      "cobrosPeriodo": 54000
+    },
+    "compras": {
+      "totalComprado": 2772900,
+      "cantidadCompras": 2,
+      "kgComprados": 145,
+      "secado": {
+        "pendientes": 0,
+        "kgPendientes": 0,
+        "completadas": 1,
+        "porcentajeCompletado": 100,
+        "items": []
+      }
+    },
+    "inventario": {
+      "totalPaquetes": 79,
+      "totalPesoNetoKg": 34.71,
+      "lotesActivos": 6,
+      "lotesAgotados": 0,
+      "lotesBloqueados": 0,
+      "lotesVencidos": 1,
+      "lotesPorVencer": 0
+    },
+    "movimientos": {
+      "periodo": {
+        "codigo": "90d",
+        "desde": "2026-09-03",
+        "hasta": "2026-12-01",
+        "comparativoDesde": "2026-06-05",
+        "comparativoHasta": "2026-09-02"
+      },
+      "ingresosKg": 43.866,
+      "salidasKg": 12.672,
+      "ajustesPositivosKg": 4.22,
+      "ajustesNegativosKg": 0.704,
+      "movimientosPorTipo": [
+        {
+          "tipo": 1,
+          "cantidad": 14,
+          "kg": 43.866
+        },
+        {
+          "tipo": 2,
+          "cantidad": 16,
+          "kg": 12.672
+        },
+        {
+          "tipo": 3,
+          "cantidad": 6,
+          "kg": 4.22
+        },
+        {
+          "tipo": 4,
+          "cantidad": 2,
+          "kg": 0.704
+        }
+      ],
+      "movimientosRecientes": [
+        {
+          "fecha": "2026-11-07T04:12:48.557158",
+          "lote": "LOTE2025522",
+          "presentacion": "454 g",
+          "tipoCafe": "Molido",
+          "tipoMovimiento": 3,
+          "paquetes": 2,
+          "kg": 0.908,
+          "referencia": "CANCELACION-VENTA-11"
+        },
+        {
+          "fecha": "2026-11-07T04:12:48.557158",
+          "lote": "LOTE2025522",
+          "presentacion": "454 g",
+          "tipoCafe": "Molido",
+          "tipoMovimiento": 3,
+          "paquetes": 3,
+          "kg": 1.362,
+          "referencia": "CANCELACION-VENTA-11"
+        },
+        {
+          "fecha": "2026-11-07T04:03:48.3752121",
+          "lote": "LOTE2025522",
+          "presentacion": "454 g",
+          "tipoCafe": "Molido",
+          "tipoMovimiento": 2,
+          "paquetes": 2,
+          "kg": 0.908,
+          "referencia": "VENTA-11"
+        },
+        {
+          "fecha": "2026-11-07T04:03:48.3752121",
+          "lote": "LOTE2025522",
+          "presentacion": "454 g",
+          "tipoCafe": "Molido",
+          "tipoMovimiento": 2,
+          "paquetes": 3,
+          "kg": 1.362,
+          "referencia": "VENTA-11"
+        },
+        {
+          "fecha": "2026-11-07T03:56:18.1897248",
+          "lote": "P284",
+          "presentacion": "300 g",
+          "tipoCafe": "Molido",
+          "tipoMovimiento": 3,
+          "paquetes": 2,
+          "kg": 0.6,
+          "referencia": "ajuste positivo"
+        },
+        {
+          "fecha": "2026-11-07T03:55:08.9387617",
+          "lote": "P284",
+          "presentacion": "300 g",
+          "tipoCafe": "Molido",
+          "tipoMovimiento": 3,
+          "paquetes": 2,
+          "kg": 0.6,
+          "referencia": "Ajuste-positivo"
+        },
+        {
+          "fecha": "2026-11-07T03:53:06.2962394",
+          "lote": "P284",
+          "presentacion": "250 g",
+          "tipoCafe": "Grano",
+          "tipoMovimiento": 1,
+          "paquetes": 2,
+          "kg": 0.5,
+          "referencia": null
+        },
+        {
+          "fecha": "2026-11-07T03:53:06.018301",
+          "lote": "P284",
+          "presentacion": "454 g",
+          "tipoCafe": "Molido",
+          "tipoMovimiento": 1,
+          "paquetes": 2,
+          "kg": 0.908,
+          "referencia": null
+        }
+      ]
+    },
+    "clientes": {
+      "periodo": {
+        "codigo": "90d",
+        "desde": "2026-09-03",
+        "hasta": "2026-12-01",
+        "comparativoDesde": "2026-06-05",
+        "comparativoHasta": "2026-09-02"
+      },
+      "activos": 3,
+      "nuevosPeriodo": 3
+    }
+  },
+  "calculadoDesdeModulos": {
+    "facturado": 709000,
+    "ventasRegistradas": 10,
+    "ventasCanceladasOAnuladas": 1,
+    "cartera": 655000,
+    "totalComprado": 2772900,
+    "kgComprados": 145,
+    "paquetes": 79,
+    "kgInventario": 34.71,
+    "clientesActivos": 3,
+    "clientesNuevos": 3
+  },
+  "checks": {
+    "ventasCoincide": true,
+    "carteraCoincide": true,
+    "canceladasYAnuladasExcluidas": true,
+    "comprasCoincide": true,
+    "inventarioCoincide": true,
+    "lotesEliminadosExcluidos": true,
+    "clientesCoincide": true,
+    "sinClientePresente": true,
+    "sinComparacionVentas": true,
+    "movimientosCoincide": true
+  },
+  "resultado": "OK"
+}

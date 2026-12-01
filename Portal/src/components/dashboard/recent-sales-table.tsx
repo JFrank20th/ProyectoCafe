@@ -81,7 +81,12 @@ export function RecentSalesTable({ rows }: RecentSalesTableProps) {
           <Typography variant="body2">{t('noRecentSales')}</Typography>
         </Stack>
       ) : (
-        <TableContainer sx={{ overflowX: 'auto', minWidth: 0 }}>
+        <TableContainer
+          tabIndex={0}
+          role="region"
+          aria-label={t('recentSalesTableAria')}
+          sx={{ overflowX: 'auto', minWidth: 0 }}
+        >
           <Table size="small" aria-label={t('recentSalesTableAria')} sx={{ minWidth: 720 }}>
             <TableHead>
               <TableRow>

@@ -826,7 +826,7 @@
     "recentSalesTitle": "Ventes récentes",
     "recentSalesSubtitle": "Dernières ventes enregistrées sur la période.",
     "recentSalesViewAll": "Voir l'historique",
-    "recentSalesViewAllAria": "Voir l'historique complet des ventes",
+    "recentSalesViewAllAria": "Voir l'historique : historique complet des ventes",
     "recentSalesTableAria": "Ventes récentes de la période",
     "saleNumberColumn": "Numéro",
     "dateColumn": "Date",
@@ -877,7 +877,7 @@
     "recentPurchasesTitle": "Achats récents",
     "recentPurchasesSubtitle": "Derniers achats enregistrés sur la période.",
     "recentPurchasesViewAll": "Voir les achats",
-    "recentPurchasesViewAllAria": "Voir la liste complète des achats de café",
+    "recentPurchasesViewAllAria": "Voir les achats : liste complète des achats de café",
     "recentPurchasesTableAria": "Achats récents de la période",
     "purchaseNumberColumn": "Numéro",
     "noRecentPurchases": "Aucun achat récent sur la période.",
@@ -895,7 +895,7 @@
     "expiringSubtitle": "Lots avec stock ; inclut les expirations des 30 prochains jours.",
     "expiringTooltip": "Règle : lots avec un stock supérieur à zéro, expirés ou expirant dans les 30 prochains jours. Aucun stock minimum n'est utilisé.",
     "expiringViewAll": "Voir le stock",
-    "expiringViewAllAria": "Voir le stock de café torréfié",
+    "expiringViewAllAria": "Voir le stock : café torréfié",
     "expiringTableAria": "Lots expirés et expirant avec stock",
     "lotCodeColumn": "Lot",
     "productionDateColumn": "Production",
@@ -928,7 +928,7 @@
     "clientsSummarySubtitle": "Répertoire clients ; n'inclut pas les montants des ventes.",
     "clientsNoAmountsNote": "Le top clients et les montants se trouvent dans Ventes.",
     "clientsViewAll": "Voir les clients",
-    "clientsViewAllAria": "Voir le module clients dans Ventes",
+    "clientsViewAllAria": "Voir les clients : module Ventes",
     "noRecentSales": "Aucune vente récente sur la période."
   }
 }

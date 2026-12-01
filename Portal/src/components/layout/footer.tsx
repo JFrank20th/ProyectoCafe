@@ -43,7 +43,7 @@ export function Footer() {
             {BRAND.tagline}
           </Typography>
         </Stack>
-        <Typography variant="caption" sx={{ color: 'text.secondary', opacity: 0.75, fontSize: '0.6875rem' }}>
+        <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.6875rem' }}>
           {t('version', { version: APP_VERSION })}
         </Typography>
       </Stack>

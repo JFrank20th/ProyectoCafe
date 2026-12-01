@@ -4,7 +4,7 @@
 
 ## Edición lista para impresión y PDF
 
-**Versión del documento:** 2.2<br/>
+**Versión del documento:** 2.3<br/>
 **Fecha de emisión:** 30 de noviembre de 2026<br/>
 **Formato recomendado:** A4 vertical<br/>
 **Margen recomendado:** 18 mm a 20 mm  
@@ -17,7 +17,7 @@
 | Documento fuente | MANUAL_USUARIO_SISTEMA.md |
 | Edición | Impresión / PDF |
 | Público objetivo | Usuarios administrativos y operativos |
-| Alcance | Administración, Inventario, Ventas y Compras |
+| Alcance | Administración, Inventario, Ventas, Compras y Dashboard |
 | Control editorial | Edición alineada con los módulos implementados en la API y el Portal |
 
 ## Recomendaciones de exportación
@@ -44,7 +44,7 @@ ProyectoCafe no incluye módulos de producción ni contabilidad. El inventario d
 3. Reglas generales de uso.
 4. Conceptos clave.
 5. Acceso al sistema.
-6. Navegación general.
+6. Navegación general y Dashboard.
 7. Módulo Administración.
 8. Módulo Inventario.
 9. Módulo Ventas.
@@ -66,6 +66,7 @@ ProyectoCafe está organizado en los siguientes componentes:
 | Inventario | Lotes de café tostado, existencias, movimientos y catálogos |
 | Ventas | Ventas, historial, precios, clientes, pagos y entregas |
 | Compras | Caficultores, tipos de compra con su liquidación, incentivos, compras y secado |
+| Dashboard | Resumen operativo de Ventas, Compras, Inventario y Clientes con datos reales |
 
 ### 2.1 Administración
 
@@ -106,11 +107,29 @@ El precio de la carga de 125 kg no se configura en un catálogo: se ingresa al r
 
 Las compras de café no crean existencias de café verde en Inventario. El inventario vigente sigue correspondiendo al café terminado.
 
-### 2.5 Acceso compartido
+### 2.5 Dashboard
+
+Es la pantalla de entrada del sistema. Resume el estado operativo sin reemplazar
+a los módulos: sirve para detectar qué revisar y desde allí abrir Ventas, Compras
+o Inventario.
+
+1. **Ventas**: facturado, número de ventas, ticket promedio, cartera y avance de
+   cobro del período.
+2. **Compras**: total comprado, kg recibidos, precio promedio por kg y avance del
+   secado.
+3. **Inventario**: existencias actuales, lotes por estado, vencimientos,
+   movimientos y lotes registrados por fecha de producción.
+4. **Clientes**: clientes activos y nuevos del período.
+5. **Alertas operativas**: vencimientos, bloqueos, secado pendiente, cartera con
+   más de 30 días, entregas abiertas y abonos parciales.
+
+El Dashboard solo muestra las secciones para las que el usuario tiene permiso.
+Si no tiene ninguno de los permisos de Ventas, Compras o Inventario, se muestra
+un mensaje y no se consultan datos.
+
+### 2.6 Acceso compartido
 
 Las pantallas de inicio de sesión y registro son infraestructura compartida. No son un módulo de negocio, pero condicionan el uso de todos los módulos.
-
-La pantalla **Dashboard** se conserva únicamente como pantalla de entrada vacía: no muestra indicadores ni funcionalidad.
 
 ## 3. Reglas generales de uso
 
@@ -119,7 +138,7 @@ Antes de trabajar en el sistema, tenga presentes estas reglas:
 1. Las opciones visibles en el menú dependen de los permisos del usuario. Si no ve una pantalla, normalmente significa que no tiene autorización para usarla.
 2. Toda cuenta nueva queda pendiente de activación hasta que un administrador la habilite.
 3. Un usuario activo sin rol asignado no puede acceder a las secciones protegidas del portal.
-4. Los permisos se agrupan por módulo y acción. Los módulos vigentes son los de Administración, Inventario, Ventas y Compras.
+4. Los permisos se agrupan por módulo y acción. Los módulos vigentes son los de Administración, Inventario, Ventas y Compras; el Dashboard resume los tres últimos según los permisos del usuario.
 5. El botón **Actualizar** recarga la información visible. Es útil después de activar usuarios, cambiar roles, modificar permisos o registrar movimientos.
 6. La eliminación de usuarios, roles y catálogos es lógica: el registro deja de mostrarse en las listas, pero conserva su historial.
 7. Las ventas no se eliminan: se **cancelan** o se **anulan** con un motivo, y el inventario se restituye cuando la operación lo permite.
@@ -253,7 +272,7 @@ Una nueva persona del equipo operativo se registra con su correo corporativo. Lu
 
 La navegación se realiza desde el menú lateral. El sistema agrupa las opciones en estas secciones:
 
-1. **Principal**: Dashboard (pantalla vacía).
+1. **Principal**: Dashboard (resumen operativo).
 2. **Inventario**: Café Tostado.
 3. **Compras**: Compras de café.
 4. **Ventas**: Ventas.
@@ -267,7 +286,7 @@ La navegación se realiza desde el menú lateral. El sistema agrupa las opciones
 
 ### 6.3 Elementos visibles más comunes
 
-1. Dashboard como pantalla de entrada, sin contenido.
+1. Dashboard como pantalla de entrada con indicadores del período.
 2. Botón **Actualizar** para recargar datos.
 3. Botones **Nuevo lote**, **Nueva venta**, **Nuevo rol**, según la pantalla.
 4. Listados en tabla con estado y acciones.
@@ -282,7 +301,68 @@ La navegación se realiza desde el menú lateral. El sistema agrupa las opciones
 4. Use **Actualizar** si necesita refrescar la información.
 5. Use las acciones disponibles según su nivel de permiso.
 
-### 6.5 Ejemplo práctico
+### 6.5 Dashboard
+
+**Propósito.** Ofrecer una lectura rápida del negocio con datos de los módulos
+existentes. No es un módulo de captura: todas las acciones se hacen en Ventas,
+Compras o Inventario.
+
+**Período.** El selector superior ofrece **7 d**, **30 d**, **90 d** y **Mes**.
+El período afecta a ventas, compras, movimientos, clientes nuevos y lotes
+registrados por producción. La cartera y las existencias son fotos actuales y no
+cambian con el selector. El rango exacto aparece bajo el título y el comparativo
+usa la ventana inmediatamente anterior de igual duración.
+
+**KPIs.**
+
+1. **Ventas**: total facturado de ventas registradas, número de ventas y ticket
+   promedio. No incluye ventas canceladas ni anuladas.
+2. **Cartera**: saldo pendiente de ventas registradas, ventas con saldo y monto
+   con más de 30 días. Es una foto actual.
+3. **Compras**: total pagado y kg recibidos de compras registradas o con secado
+   completado. La variación es informativa.
+4. **Inventario**: kg netos y paquetes disponibles de lotes no eliminados.
+5. **Clientes**: clientes activos y nuevos del período.
+
+Cuando no existe período anterior con base, el chip indica **Sin comparación**.
+No se muestran porcentajes inventados ni valores infinitos.
+
+**Alertas.** Se ordenan por severidad y enlazan al módulo correspondiente:
+lotes vencidos con stock, lotes por vencer en 30 días, lotes bloqueados con
+stock, compras pendientes de secado, cartera con más de 30 días, entregas
+abiertas y ventas con abono parcial. Si no hay condiciones, se muestra “Sin
+alertas operativas”.
+
+**Gráficos y tablas.** La evolución de ventas y compras es una comparación de
+montos de módulos distintos, no una utilidad ni un margen. Las tablas muestran
+ventas y compras recientes, top clientes, lotes vencidos o por vencer y
+movimientos recientes. Los enlaces “Ver…” abren el módulo para actuar.
+
+**Límites.** El Dashboard no muestra:
+
+- kg producidos ni eficiencia de producción, porque no existe un módulo de
+  Producción;
+- utilidad, margen, rentabilidad ni valor del inventario, porque no hay costos
+  por lote;
+- café verde comprado sumado al inventario, porque las compras no crean
+  existencias;
+- “stock bajo”, porque no hay stock mínimo configurado;
+- filtros propios ni exportación; para filtrar o actuar se usa el módulo.
+
+**Enlaces a módulos.**
+
+| Sección | Enlace |
+| --- | --- |
+| Ventas, cartera, top clientes y productos | `/dashboard/ventas` |
+| Clientes | `/dashboard/ventas` |
+| Compras y secado | `/compras/cafe` |
+| Inventario y vencimientos | `/inventario/CafeTostado` |
+| Movimientos | `/inventario/CafeTostado` |
+
+Si una sección falla, las demás siguen visibles y la sección afectada ofrece
+**Reintentar**. Si el usuario no tiene permisos, la sección se omite.
+
+### 6.6 Ejemplo práctico
 
 Un administrador abre **Administración > Usuarios**, detecta que hay cuentas activas sin rol y les asigna el rol correspondiente. Un operador abre **Inventario > Café Tostado** y consulta las existencias del lote que va a vender.
 
@@ -923,7 +1003,7 @@ Para no inducir a error, tenga en cuenta estos límites del alcance actual:
 
 1. El sistema no incluye módulos de producción ni contabilidad.
 2. El inventario corresponde a café terminado; las compras de café registran materia prima y no crean existencias de café verde.
-3. El Dashboard es una pantalla vacía, sin indicadores.
+3. El Dashboard es un resumen de lectura de Ventas, Compras, Inventario y Clientes; no incluye producción en kg, utilidad, margen, valor de inventario ni stock mínimo.
 4. Los usuarios se crean desde el registro del portal; la administración no crea cuentas manualmente.
 5. La recuperación de contraseña no forma parte de este manual.
 6. La eliminación de usuarios, roles y catálogos es lógica, no física.

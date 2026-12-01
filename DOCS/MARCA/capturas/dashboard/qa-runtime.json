@@ -1,0 +1,13 @@
+{
+  "partialError": {
+    "muestraErrorCompras": true,
+    "mantieneVentas": true,
+    "mantieneInventario": true,
+    "mantieneClientes": true
+  },
+  "noPermission": {
+    "muestraSinModulos": true,
+    "noMuestraIndicadores": true
+  },
+  "resultado": "OK"
+}

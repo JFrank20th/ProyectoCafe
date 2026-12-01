@@ -8,8 +8,10 @@ ProyectoCafe migra la funcionalidad de berry-free-react-admin-template a una arq
 > Este repo está en construcción: migración por módulos, evitando copiar la estructura legacy.
 >
 > Alcance funcional actual: **Administración** (usuarios, roles y permisos),
-> **Inventario** de café terminado, **Ventas** y **Compras de café** (materia
-> prima). La pantalla **Dashboard** se mantiene vacía, sin funcionalidad.
+> **Inventario** de café terminado, **Ventas**, **Compras de café** (materia
+> prima) y **Dashboard** operativo. El Dashboard resume Ventas, Compras,
+> Inventario y Clientes con datos reales de esos módulos. No incluye Producción
+> ni Contabilidad.
 
 ## Módulos y pantallas vigentes
 
@@ -19,7 +21,14 @@ ProyectoCafe migra la funcionalidad de berry-free-react-admin-template a una arq
 | Inventario | `/inventario/CafeTostado` | Implementado |
 | Ventas | `/dashboard/ventas` | Implementado |
 | Compras | `/compras/cafe` | Implementado |
-| Dashboard | `/dashboard` | Pantalla vacía, sin funcionalidad |
+| Dashboard | `/dashboard` | Implementado: resumen operativo de Ventas, Compras, Inventario y Clientes |
+
+El **Dashboard** es la entrada autenticada del Portal. Muestra KPIs, alertas,
+tendencias y tablas del período seleccionado (`7d`, `30d`, `90d` o `mes`) y
+oculta las secciones para las que el usuario no tiene permiso. Las cifras se
+calculan en la API a partir de Ventas, Compras e Inventario; el Portal solo las
+formatea. No muestra producción en kg, utilidad, margen, valor de inventario ni
+stock mínimo porque el sistema no registra esas métricas.
 
 **Inventario**, **Ventas** y **Compras** no están retirados: tienen endpoints en
 `ProyectoCafe.API/Endpoints`, migraciones en `ProyectoCafe.Infrastructure` y

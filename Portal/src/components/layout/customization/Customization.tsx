@@ -60,9 +60,7 @@ export function Customization() {
           }}
           aria-label={t('liveCustomize')}
         >
-          <IconButton color="inherit" size="large" disableRipple aria-label={t('liveCustomize')}>
-            <IconSettings />
-          </IconButton>
+          <IconSettings />
         </Fab>
       </Tooltip>
 

@@ -75,7 +75,12 @@ export function ExpiringLotsTable({ vencidos, porVencer }: ExpiringLotsTableProp
         </Stack>
       ) : (
         <>
-          <TableContainer sx={{ overflowX: 'auto', minWidth: 0 }}>
+          <TableContainer
+            tabIndex={0}
+            role="region"
+            aria-label={t('expiringTableAria')}
+            sx={{ overflowX: 'auto', minWidth: 0 }}
+          >
             <Table size="small" aria-label={t('expiringTableAria')} sx={{ minWidth: 760 }}>
               <TableHead>
                 <TableRow>

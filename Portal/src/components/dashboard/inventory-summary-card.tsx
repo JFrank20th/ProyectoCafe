@@ -200,7 +200,7 @@ export function InventorySummaryCard({ data }: InventorySummaryCardProps) {
                 )} ${t('lotsShort')}`;
 
                 return (
-                  <Tooltip key={row.fecha} title={tooltip} arrow>
+                  <Tooltip key={row.fecha} title={tooltip} arrow describeChild>
                     <Box
                       sx={{
                         flex: '1 1 0',

@@ -104,6 +104,7 @@ export function SectionCard({
         title={
           <Typography
             variant="subtitle2"
+            component="h2"
             color="text.secondary"
             sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}
           >

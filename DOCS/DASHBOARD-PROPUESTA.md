@@ -1,19 +1,20 @@
 # Dashboard principal de Grieta — análisis y propuesta
 
-> **Estado:** propuesta de diseño y arquitectura. No implementada todavía.
+> **Estado:** implementado. Fases 1–6 completadas y aprobadas.
 > **Fecha:** 30 de noviembre de 2026.
 > **Alcance:** Dashboard de `/dashboard` para los módulos vigentes:
-> Administración, Inventario, Ventas y Compras de café.
-> **Regla principal:** todos los valores deben salir de datos reales del sistema.
+> Administración, Inventario, Ventas y Compras de café. El Dashboard resume
+> Ventas, Compras, Inventario y Clientes; no incluye Producción ni Contabilidad.
+> **Regla principal:** todos los valores salen de datos reales del sistema.
 > No se admiten cifras, series, clientes, productos ni alertas de demostración.
 
 ---
 
 ## 1. Resumen ejecutivo
 
-El Portal ya tiene módulos operativos de Inventario, Ventas y Compras, pero el
-Dashboard es una pantalla vacía (`Portal/src/app/dashboard/page.tsx` devuelve
-`null`). La propuesta convierte esa entrada en un panel operativo que responde,
+El Portal ya tenía módulos operativos de Inventario, Ventas y Compras, pero el
+Dashboard era una pantalla vacía (`Portal/src/app/dashboard/page.tsx` devolvía
+`null`). La propuesta convirtió esa entrada en un panel operativo que responde,
 en menos de una pantalla, cuatro preguntas:
 
 1. **¿Cuánto se vendió y cuánto falta por cobrar?**
@@ -68,7 +69,7 @@ Convenciones relevantes:
 | Inventario | `/inventario/CafeTostado` | Implementado | Lotes, existencias, movimientos, catálogos |
 | Ventas | `/dashboard/ventas` | Implementado | Ventas, pagos, entregas, precios, clientes |
 | Compras | `/compras/cafe` | Implementado | Caficultores, compras, liquidación, secado |
-| Dashboard | `/dashboard` | **Vacío** | Ninguno |
+| Dashboard | `/dashboard` | **Implementado** | Resumen de Ventas, Compras, Inventario y Clientes |
 
 ### 2.3 Modelo de datos disponible
 
@@ -105,14 +106,20 @@ pero cada endpoint debe exigir sus políticas.
 
 ### 2.5 Estado actual del Dashboard
 
-- `Portal/src/app/dashboard/page.tsx` es un componente que devuelve `null`.
-- `Portal/src/app/dashboard/layout.tsx` exige sesión, pero no permisos.
-- `Portal/src/lib/navigation.ts` ya expone Dashboard como entrada principal
+- `Portal/src/app/dashboard/page.tsx` renderiza `<DashboardView />`; ya no
+  devuelve `null`.
+- `Portal/src/app/dashboard/layout.tsx` exige sesión. Los permisos se aplican en
+  cada endpoint y en la selección de secciones del frontend.
+- `Portal/src/lib/navigation.ts` expone Dashboard como entrada principal
   autenticada.
-- `Portal/src/tests/dashboard.test.ts` afirma explícitamente que el Dashboard es
-  un placeholder vacío. Esa prueba debe actualizarse en la fase 3.
-- `DOCS/PORTAL_VISUAL_GUIDE.md` y `DOCS/MANUAL_USUARIO_SISTEMA.md` también
-  documentan que el Dashboard está vacío. Deben actualizarse en la fase 6.
+- `Portal/src/tests/dashboard.test.ts` verifica que el Dashboard está
+  implementado, que sigue dentro del shell autenticado y que los cuatro idiomas
+  comparten el namespace `dashboard`.
+- Los endpoints viven en `/api/v1/dashboard` y reutilizan los permisos de
+  Ventas, Compras e Inventario. El detalle de contratos, fórmulas y pruebas está
+  en este documento.
+- La documentación de usuario y la guía visual describen el Dashboard operativo
+  desde la fase 6.
 
 ### 2.6 Límites reales del sistema que condicionan la propuesta
 
@@ -883,6 +890,11 @@ Herramientas: xUnit, `ProyectoCafeApiFactory` para integración InMemory y
 
 Los prompts completos, con contexto, archivos, criterios de aceptación y pruebas,
 están en [`DOCS/PROMPTS-DASHBOARD.md`](PROMPTS-DASHBOARD.md).
+
+**Estado de las fases:** las seis fases están implementadas. La fase 6 cerró el
+MVP con QA funcional, visual y de datos, documentación y capturas en
+`DOCS/MARCA/capturas/dashboard/`. Las decisiones y los límites de las secciones
+2.6, 7 y 11 se mantienen vigentes.
 
 ---
 

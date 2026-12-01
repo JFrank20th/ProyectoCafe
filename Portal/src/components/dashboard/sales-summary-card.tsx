@@ -7,6 +7,7 @@ import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import type { Theme } from '@mui/material/styles';
 
 import { IconCash } from '@tabler/icons-react';
@@ -101,6 +102,7 @@ function PaymentStatusDonut({
   const t = useTranslations('dashboard');
   const locale = useLocale();
   const theme = useTheme();
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true });
 
   const statuses = orderPaymentStatuses(rows);
   const totalVentas = statuses.reduce((total, row) => total + row.cantidad, 0);
@@ -134,6 +136,7 @@ function PaymentStatusDonut({
         <PieChart
           height={180}
           hideLegend
+          skipAnimation={reduceMotion}
           margin={{ top: 4, bottom: 4, left: 4, right: 4 }}
           series={[
             {
@@ -358,7 +361,7 @@ export function SalesSummaryCard({ data }: SalesSummaryCardProps) {
             pl: { md: 2 },
           }}
         >
-          <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+          <Typography variant="subtitle2" component="h3" sx={{ fontWeight: 600, mb: 0.5 }}>
             {t('paymentStatusTitle')}
           </Typography>
           <PaymentStatusDonut rows={data.ventasPorEstadoPago} />

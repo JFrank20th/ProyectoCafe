@@ -2,16 +2,85 @@
 
 ## Alcance
 
-El portal vigente cubre los módulos **Administración**, **Inventario**, **Ventas**
-y **Compras de café**. La guía describe cómo comunicar visualmente los
-indicadores de usuarios, roles, permisos, lotes, existencias, movimientos,
-ventas, pagos, entregas y compras de materia prima.
+El portal vigente cubre los módulos **Administración**, **Inventario**, **Ventas**,
+**Compras de café** y el **Dashboard** operativo. La guía describe cómo comunicar
+visualmente los indicadores de usuarios, roles, permisos, lotes, existencias,
+movimientos, ventas, pagos, entregas, compras de materia prima y el resumen del
+Dashboard.
 
 La interfaz usa la identidad **Grieta** (`Café · Encuentro · Origen`).
 `ProyectoCafe` queda como nombre interno del repositorio y de los identificadores
 técnicos; no debe aparecer en textos visibles.
 
-La pantalla **Dashboard** se mantiene como pantalla de entrada vacía, sin componentes ni indicadores.
+## Semántica del Dashboard
+
+El Dashboard es un resumen de lectura de los módulos vigentes. No crea datos ni
+métricas nuevas: presenta cifras calculadas por la API y enlaza al módulo donde
+se actúa.
+
+### KPIs
+
+- **Ventas del período** (`primary`): total facturado de ventas registradas.
+  Incluye cantidad de ventas y ticket promedio. Excluye canceladas y anuladas.
+- **Cartera** (`warning`): saldo pendiente de ventas registradas. Es una foto
+  actual, no del período; un aumento no se pinta como éxito. Muestra ventas con
+  saldo y monto con más de 30 días.
+- **Compras del período** (`warning`, variación neutra): total pagado y kg
+  recibidos de compras registradas o con secado completado. La variación es
+  informativa: no significa mejor o peor desempeño.
+- **Inventario** (`secondary`): kg netos y paquetes disponibles de lotes no
+  eliminados. Es una foto actual y no se compara contra el período anterior.
+- **Clientes** (`info`): clientes activos y nuevos del período. No muestra montos
+  de ventas; esos datos viven en la sección de Ventas.
+- Sin base comparable se muestra el chip **Sin comparación**; nunca `0 %`, `∞`
+  ni una variación inventada.
+
+### Alertas
+
+Las alertas son hechos objetivos, no umbrales de stock mínimo:
+
+- **Error**: lotes vencidos con stock.
+- **Warning**: lotes por vencer en 30 días, lotes bloqueados con stock, compras
+  pendientes de secado y cartera con más de 30 días.
+- **Info**: entregas abiertas y ventas con abono parcial.
+- **Success**: “Sin alertas operativas” cuando hay secciones disponibles y
+  ninguna condición se cumple.
+
+Cada alerta usa texto, icono y color, y enlaza al módulo correspondiente. Las
+secciones sin permiso no generan alertas.
+
+### Gráficos
+
+- **Evolución de ventas y compras**: líneas con montos diarios en COP. Ventas usa
+  Oliva y compras Ocre; la leyenda y el resumen textual distinguen las series sin
+  depender del color. El texto aclara que no es utilidad ni margen.
+- **Estados de pago**: dona con leyenda textual (pendiente, abono parcial,
+  pagada); el estado también se escribe en tablas y alertas.
+- **Barras horizontales** de productos, compras por tipo y existencias por
+  presentación: cada barra acompaña etiqueta y cifra, por lo que el color no es
+  el único portador de significado.
+- Los gráficos tienen `aria-label` con el resumen de valores y altura fija para
+  evitar saltos de layout.
+
+### Tablas
+
+- **Ventas recientes** y **compras recientes**: número, fecha, cliente o
+  caficultor, montos y estado.
+- **Top clientes**, **lotes vencidos/por vencer** y **movimientos recientes**.
+- Usan `size="small"`, encabezados con `scope="col"`, scroll horizontal contenido
+  en móvil y enlaces “Ver…” al módulo. No incluyen filtros propios del Dashboard.
+
+### Modo oscuro y accesibilidad
+
+- Los mismos significados y tokens semánticos aplican en claro y oscuro; cambian
+  las superficies, no el color de los estados.
+- El foco visible usa Oliva (Oliva claro en oscuro); los chips de período,
+  botones, enlaces y celdas son navegables por teclado.
+- `prefers-reduced-motion` desactiva la animación de los gráficos y las
+  transiciones decorativas.
+- Las tablas y los estados vacíos mantienen altura estable; los skeletons de KPIs
+  y secciones reservan el mismo espacio que el contenido final.
+
 
 ## Semántica de administración
 
@@ -85,6 +154,7 @@ La pantalla **Dashboard** se mantiene como pantalla de entrada vacía, sin compo
 ## QA visual y rendimiento
 
 - Capturas finales en `DOCS/MARCA/capturas/etapa-6/`: 7 pantallas × 2 temas × 3 anchos (320/768/1440).
+- Capturas del Dashboard en `DOCS/MARCA/capturas/dashboard/`: claro y oscuro en 320, 768 y 1440 px.
 - El informe `DOCS/MARCA/06-QA-CIERRE.md` registra contraste, foco, teclado, CLS/LCP, fuentes, patrones, metadatos y limpieza.
 - Las fuentes son locales con `display: 'swap'`; solo Montserrat se precarga. Fraunces y Bricolage usan `preload: false` y `adjustFontFallback`.
 - El patrón `grieta.svg` se carga solo en login/registro; no se sirve en las pantallas operativas.
@@ -101,8 +171,14 @@ La pantalla **Dashboard** se mantiene como pantalla de entrada vacía, sin compo
 - `Portal/src/app/administracion/roles/page.tsx`
 - `Portal/src/app/inventario/CafeTostado/page.tsx`
 - `Portal/src/app/dashboard/ventas/page.tsx`
+- `Portal/src/app/dashboard/page.tsx`
+- `Portal/src/app/dashboard/layout.tsx`
 - `Portal/src/app/compras/cafe/page.tsx`
 - `Portal/src/components/inventario/`
 - `Portal/src/components/ventas/`
+- `Portal/src/components/dashboard/`
+- `Portal/src/lib/dashboard/`
+- `Portal/src/hooks/useDashboardData.ts`
 - `Portal/src/app/globals.css`
 - `DOCS/MARCA/06-QA-CIERRE.md`
+- `DOCS/MARCA/capturas/dashboard/`

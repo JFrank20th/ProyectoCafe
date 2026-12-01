@@ -46,7 +46,7 @@ export function SectionError({
           <Box aria-hidden="true" sx={{ color: 'error.main', display: 'flex' }}>
             <ErrorOutlineIcon fontSize="small" />
           </Box>
-          <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+          <Typography variant="subtitle2" component="h2" sx={{ fontWeight: 600 }}>
             {title}
           </Typography>
         </Stack>

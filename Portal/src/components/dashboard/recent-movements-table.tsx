@@ -60,7 +60,12 @@ export function RecentMovementsTable({ rows }: RecentMovementsTableProps) {
           <Typography variant="body2">{t('noRecentMovements')}</Typography>
         </Stack>
       ) : (
-        <TableContainer sx={{ overflowX: 'auto', minWidth: 0 }}>
+        <TableContainer
+          tabIndex={0}
+          role="region"
+          aria-label={t('recentMovementsTableAria')}
+          sx={{ overflowX: 'auto', minWidth: 0 }}
+        >
           <Table size="small" aria-label={t('recentMovementsTableAria')} sx={{ minWidth: 860 }}>
             <TableHead>
               <TableRow>

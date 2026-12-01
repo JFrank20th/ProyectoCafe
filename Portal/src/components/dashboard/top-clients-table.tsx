@@ -49,8 +49,13 @@ export function TopClientsTable({ rows }: TopClientsTableProps) {
           <Typography variant="body2">{t('noTopClients')}</Typography>
         </Stack>
       ) : (
-        <TableContainer sx={{ overflowX: 'auto', minWidth: 0 }}>
-          <Table size="small" sx={{ minWidth: 420 }}>
+        <TableContainer
+          tabIndex={0}
+          role="region"
+          aria-label={t('topClientsTitle')}
+          sx={{ overflowX: 'auto', minWidth: 0 }}
+        >
+          <Table size="small" aria-label={t('topClientsTitle')} sx={{ minWidth: 420 }}>
             <TableHead>
               <TableRow>
                 <TableCell scope="col">{t('clientColumn')}</TableCell>
