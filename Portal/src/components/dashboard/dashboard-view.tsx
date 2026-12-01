@@ -18,6 +18,7 @@ import {
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { useDashboardData } from '@/hooks/useDashboardData';
 import { useAuth } from '@/lib/auth/AuthProvider';
+import { buildDashboardAlerts } from '@/lib/dashboard/alerts';
 import {
   formatCop,
   formatCopCompact,
@@ -33,10 +34,19 @@ import {
 import { DEFAULT_DASHBOARD_PERIOD } from '@/lib/dashboard/period';
 import type { DashboardPeriod } from '@/lib/dashboard/types';
 
+import { ClientsSummaryCard } from './clients-summary-card';
+import { DashboardAlerts } from './dashboard-alerts';
 import { DashboardHeader } from './dashboard-header';
 import { DashboardKpiSkeleton, DashboardSectionSkeleton } from './dashboard-skeletons';
 import { EmptyState } from './empty-state';
+import { ExpiringLotsTable } from './expiring-lots-table';
+import { InventoryByPresentationChart } from './inventory-by-presentation-chart';
+import { InventorySummaryCard } from './inventory-summary-card';
 import { KpiCard } from './kpi-card';
+import { PurchasesByTypeChart } from './purchases-by-type-chart';
+import { PurchasesSummaryCard } from './purchases-summary-card';
+import { RecentMovementsTable } from './recent-movements-table';
+import { RecentPurchasesTable } from './recent-purchases-table';
 import { RecentSalesTable } from './recent-sales-table';
 import { SalesSummaryCard } from './sales-summary-card';
 import { SalesTrendChart } from './sales-trend-chart';
@@ -382,6 +392,43 @@ export function DashboardView() {
   const salesLoading = !authLoading && sections.ventas && ventas.loading;
   const salesFailed = !authLoading && sections.ventas && !ventas.loading && Boolean(ventas.error);
 
+  const purchasesData =
+    !authLoading && sections.compras && !compras.loading && !compras.error && compras.data
+      ? compras.data
+      : null;
+  const purchasesLoading = !authLoading && sections.compras && compras.loading;
+
+  const inventoryData =
+    !authLoading && sections.inventario && !inventario.loading && !inventario.error && inventario.data
+      ? inventario.data
+      : null;
+  const inventoryLoading = !authLoading && sections.inventario && inventario.loading;
+
+  const movementsData =
+    !authLoading &&
+    sections.movimientos &&
+    !movimientos.loading &&
+    !movimientos.error &&
+    movimientos.data
+      ? movimientos.data
+      : null;
+  const movementsLoading = !authLoading && sections.movimientos && movimientos.loading;
+
+  const clientsData =
+    !authLoading && sections.clientes && !clientes.loading && !clientes.error && clientes.data
+      ? clientes.data
+      : null;
+
+  const alerts =
+    !authLoading && !isLoading
+      ? buildDashboardAlerts({
+          locale,
+          ventas: sections.ventas && !ventas.error ? ventas.data : null,
+          compras: sections.compras && !compras.error ? compras.data : null,
+          inventario: sections.inventario && !inventario.error ? inventario.data : null,
+        })
+      : [];
+
   return (
     <Stack spacing={2.5} sx={{ width: '100%', minWidth: 0 }}>
       <DashboardHeader
@@ -484,6 +531,41 @@ export function DashboardView() {
               ) : null}
             </Box>
           ) : null}
+
+          {alerts.length > 0 ? <DashboardAlerts alerts={alerts} /> : null}
+
+          {purchasesLoading ? <DashboardSectionSkeleton height={320} rows={4} /> : null}
+
+          {purchasesData ? (
+            <Stack spacing={2} sx={{ minWidth: 0 }}>
+              <PurchasesSummaryCard data={purchasesData} />
+              <PurchasesByTypeChart rows={purchasesData.comprasPorTipo} />
+              <RecentPurchasesTable rows={purchasesData.comprasRecientes} />
+            </Stack>
+          ) : null}
+
+          {inventoryLoading ? <DashboardSectionSkeleton height={320} rows={4} /> : null}
+
+          {inventoryData ? (
+            <Stack spacing={2} sx={{ minWidth: 0 }}>
+              <InventorySummaryCard data={inventoryData} />
+              <InventoryByPresentationChart rows={inventoryData.existenciasPorPresentacion} />
+              <ExpiringLotsTable
+                vencidos={inventoryData.lotesVencidos}
+                porVencer={inventoryData.lotesPorVencer}
+              />
+            </Stack>
+          ) : null}
+
+          {movementsLoading && !inventoryLoading ? (
+            <DashboardSectionSkeleton height={260} rows={3} />
+          ) : null}
+
+          {movementsData ? (
+            <RecentMovementsTable rows={movementsData.movimientosRecientes} />
+          ) : null}
+
+          {clientsData ? <ClientsSummaryCard data={clientsData} /> : null}
         </>
       )}
     </Stack>

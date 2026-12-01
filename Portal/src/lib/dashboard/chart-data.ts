@@ -7,7 +7,9 @@
  */
 
 import type {
+  CompraTipoDashboard,
   DashboardPeriodo,
+  ExistenciaPresentacionDashboard,
   SerieComprasDashboard,
   SerieVentasDashboard,
   TopClienteDashboard,
@@ -256,4 +258,89 @@ export function buildTopProductBars(
       relativePercent: relativePercentage(row.total, max),
     };
   });
+}
+
+export type PurchaseTypeBar = CompraTipoDashboard & {
+  key: string;
+  label: string;
+  relativePercent: number;
+};
+
+/** Conserva el orden de la API y calcula la barra relativa al mayor total. */
+export function buildPurchaseTypeBars(
+  rows: readonly CompraTipoDashboard[],
+): PurchaseTypeBar[] {
+  const max = rows.reduce((current, row) => Math.max(current, safeAmount(row.total)), 0);
+
+  return rows.map((row, index) => {
+    const label = row.tipo.trim();
+
+    return {
+      ...row,
+      tipo: label,
+      total: safeAmount(row.total),
+      kg: safeAmount(row.kg),
+      key: label ? `${label}::${index}` : `tipo-${index}`,
+      label,
+      relativePercent: relativePercentage(row.total, max),
+    };
+  });
+}
+
+export type PresentationBar = ExistenciaPresentacionDashboard & {
+  key: string;
+  label: string;
+  relativePercent: number;
+};
+
+/**
+ * Barras de existencias por presentación. La proporción es sobre los kg, no
+ * sobre un stock mínimo inexistente.
+ */
+export function buildPresentationBars(
+  rows: readonly ExistenciaPresentacionDashboard[],
+): PresentationBar[] {
+  const max = rows.reduce((current, row) => Math.max(current, safeAmount(row.kg)), 0);
+
+  return rows.map((row, index) => {
+    const label = row.presentacion.trim();
+
+    return {
+      ...row,
+      presentacion: label,
+      paquetes: Number.isFinite(row.paquetes) ? row.paquetes : 0,
+      kg: safeAmount(row.kg),
+      key: label ? `${label}::${index}` : `presentacion-${index}`,
+      label,
+      relativePercent: relativePercentage(row.kg, max),
+    };
+  });
+}
+
+export type DryingProgress = {
+  /** `null` cuando no hay compras que requieran secado. */
+  percentage: number | null;
+  completadas: number;
+  pendientes: number;
+  total: number;
+};
+
+/**
+ * Progreso real del secado: completadas / (completadas + pendientes). No usa
+ * una meta ni un denominador inventado.
+ */
+export function buildDryingProgress(
+  completadas: number,
+  pendientes: number,
+): DryingProgress {
+  const completed = Number.isFinite(completadas) ? Math.max(0, Math.trunc(completadas)) : 0;
+  const pending = Number.isFinite(pendientes) ? Math.max(0, Math.trunc(pendientes)) : 0;
+  const total = completed + pending;
+
+  return {
+    percentage: total > 0 ? (completed / total) * 100 : null,
+    completadas: completed,
+    pendientes: pending,
+    total,
+  };
 }
