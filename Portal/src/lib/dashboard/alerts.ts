@@ -38,7 +38,12 @@ export type DashboardAlertsInput = {
   locale: string;
   /** `null` cuando la sección no está permitida o no se pudo cargar. */
   ventas: Pick<VentasDashboard, 'cartera' | 'entregas' | 'ventasPorEstadoPago'> | null;
-  compras: Pick<ComprasDashboard, 'secado'> | null;
+  compras:
+    | Pick<
+        ComprasDashboard,
+        'secado' | 'comprasPendientesSecado' | 'kgPendientesSecado'
+      >
+    | null;
   inventario: Pick<
     InventarioDashboard,
     'lotesVencidos' | 'lotesPorVencer' | 'lotesBloqueadosConStock'
@@ -116,7 +121,11 @@ export function buildDashboardAlerts({
   }
 
   if (compras) {
-    const pendientes = safeCount(compras.secado.pendientes);
+    // La alerta usa el peso pendiente real que calcula la API
+    // (PesoInicialKg - suma de entradas de secado), no el estado de la compra.
+    const pendientes = safeCount(
+      compras.comprasPendientesSecado ?? compras.secado.pendientes,
+    );
 
     if (pendientes > 0) {
       alerts.push({
@@ -125,7 +134,10 @@ export function buildDashboardAlerts({
         messageKey: 'alertPendingDrying',
         params: {
           count: formatInteger(locale, pendientes),
-          kg: formatKg(locale, safeAmount(compras.secado.kgPendientes)),
+          kg: formatKg(
+            locale,
+            safeAmount(compras.kgPendientesSecado ?? compras.secado.kgPendientes),
+          ),
         },
         href: COMPRAS_CAFE_ROUTE,
       });

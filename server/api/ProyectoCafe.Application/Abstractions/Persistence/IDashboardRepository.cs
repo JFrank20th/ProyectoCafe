@@ -142,6 +142,21 @@ public sealed class DashboardComprasData
 
     public required int SecadoCompletadas { get; init; }
 
+    /// <summary>Compras que requieren secado y aún tienen peso pendiente real.</summary>
+    public required int ComprasPendientesSecado { get; init; }
+
+    /// <summary>Peso real pendiente de secado (PesoInicialKg - suma de entradas).</summary>
+    public required decimal KgPendientesSecado { get; init; }
+
+    /// <summary>Saldo actual de materia prima en el ledger de inventario por compra.</summary>
+    public required decimal KgMateriaPrimaDisponible { get; init; }
+
+    /// <summary>Consumos netos del período (ConsumoLote - ReversaConsumo).</summary>
+    public required decimal KgMateriaPrimaConsumidaPeriodo { get; init; }
+
+    /// <summary>Peso que entró a secado dentro del período (EntradaSecado).</summary>
+    public required decimal KgSecadosPeriodo { get; init; }
+
     public required IReadOnlyList<DashboardSecadoItemRow> SecadoItems { get; init; }
 
     public required IReadOnlyList<DashboardSerieComprasRow> Serie { get; init; }

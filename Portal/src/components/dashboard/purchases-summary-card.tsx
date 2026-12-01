@@ -16,7 +16,7 @@ import TableRow from '@mui/material/TableRow';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 
-import { IconDroplet, IconTruckDelivery, IconUsers } from '@tabler/icons-react';
+import { IconCoffee, IconDroplet, IconTruckDelivery, IconUsers } from '@tabler/icons-react';
 
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { buildDryingProgress } from '@/lib/dashboard/chart-data';
@@ -166,6 +166,67 @@ export function PurchasesSummaryCard({ data }: PurchasesSummaryCardProps) {
 
           <Box
             sx={{
+              borderTop: 1,
+              borderColor: 'divider',
+              pt: 2,
+              minWidth: 0,
+            }}
+          >
+            <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 1 }}>
+              <Box aria-hidden="true" sx={{ color: 'warning.main', display: 'flex' }}>
+                <IconCoffee size={18} />
+              </Box>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                {t('rawMaterialTitle')}
+              </Typography>
+            </Stack>
+
+            <Box
+              sx={{
+                display: 'grid',
+                gap: 1.25,
+                gridTemplateColumns: {
+                  xs: 'minmax(0, 1fr)',
+                  sm: 'repeat(2, minmax(0, 1fr))',
+                  lg: 'repeat(3, minmax(0, 1fr))',
+                },
+              }}
+            >
+              <StatBlock
+                label={t('rawMaterialAvailable')}
+                value={formatKg(locale, data.kgMateriaPrimaDisponible)}
+                fullValue={formatKg(locale, data.kgMateriaPrimaDisponible)}
+                hint={t('rawMaterialAvailableHint')}
+              />
+              <StatBlock
+                label={t('rawMaterialConsumed')}
+                value={formatKg(locale, data.kgMateriaPrimaConsumidaPeriodo)}
+                fullValue={formatKg(locale, data.kgMateriaPrimaConsumidaPeriodo)}
+                hint={t('rawMaterialConsumedHint')}
+              />
+              <StatBlock
+                label={t('rawMaterialDriedPeriod')}
+                value={formatKg(locale, data.kgSecadosPeriodo)}
+                fullValue={formatKg(locale, data.kgSecadosPeriodo)}
+                hint={t('rawMaterialDriedPeriodHint')}
+              />
+              <StatBlock
+                label={t('pendingDryingPurchases')}
+                value={formatInteger(locale, data.comprasPendientesSecado)}
+                fullValue={formatInteger(locale, data.comprasPendientesSecado)}
+                hint={t('pendingDryingPurchasesHint')}
+              />
+              <StatBlock
+                label={t('pendingDryingKg')}
+                value={formatKg(locale, data.kgPendientesSecado)}
+                fullValue={formatKg(locale, data.kgPendientesSecado)}
+                hint={t('pendingDryingKgHint')}
+              />
+            </Box>
+          </Box>
+
+          <Box
+            sx={{
               border: 1,
               borderColor: 'divider',
               borderRadius: 1,
@@ -281,7 +342,7 @@ export function PurchasesSummaryCard({ data }: PurchasesSummaryCardProps) {
           </Box>
 
           <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-            {t('purchasesNoGreenInventory')}
+            {t('rawMaterialNote')}
           </Typography>
         </Stack>
 

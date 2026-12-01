@@ -3,8 +3,10 @@ import test from 'node:test';
 
 import {
   OBSERVACION_MAX_LENGTH,
+  buildAjusteInventarioPayload,
   buildCompraCafePayload,
   buildSecadoCafePayload,
+  validateAjusteInventarioInput,
   validateCompraCafeInput,
   validateSecadoCafeInput,
   type CompraCafeFormValues,
@@ -18,6 +20,7 @@ function compra(patch: Partial<CompraCafeFormValues> = {}): CompraCafeFormValues
     caficultorId: '1',
     fechaCompra: today,
     tipoCompraCafeId: '2',
+    variedadCafeId: '4',
     pesoInicialKg: '250',
     precioCarga: '1000000',
     incentivoIds: [],
@@ -29,6 +32,7 @@ function compra(patch: Partial<CompraCafeFormValues> = {}): CompraCafeFormValues
 function secado(patch: Partial<SecadoCafeFormValues> = {}): SecadoCafeFormValues {
   return {
     fechaRecoleccion: '2026-11-25',
+    pesoEntradaKg: '250',
     pesoFinalKg: '200',
     fechaPesajeFinal: today,
     observacion: '',
@@ -44,7 +48,7 @@ test('purchase validation accepts a complete record with or without incentives',
   );
 });
 
-test('purchase validation requires farmer, date and type', () => {
+test('purchase validation requires farmer, date, type and variety', () => {
   assert.deepEqual(
     validateCompraCafeInput(compra({ caficultorId: '' }), today),
     { caficultorId: 'required' },
@@ -52,6 +56,10 @@ test('purchase validation requires farmer, date and type', () => {
   assert.deepEqual(
     validateCompraCafeInput(compra({ tipoCompraCafeId: '0' }), today),
     { tipoCompraCafeId: 'required' },
+  );
+  assert.deepEqual(
+    validateCompraCafeInput(compra({ variedadCafeId: '0' }), today),
+    { variedadCafeId: 'required' },
   );
   assert.deepEqual(validateCompraCafeInput(compra({ fechaCompra: '' }), today), {
     fechaCompra: 'required',
@@ -145,7 +153,7 @@ test('drying validation checks weight, dates and order', () => {
   );
   assert.deepEqual(
     validateSecadoCafeInput(secado({ pesoFinalKg: '251' }), 250, today),
-    { pesoFinalKg: 'greaterThanInitial' },
+    { pesoFinalKg: 'greaterThanEntry' },
   );
   assert.deepEqual(
     validateSecadoCafeInput(secado({ pesoFinalKg: '1.2345' }), 250, today),
@@ -184,10 +192,61 @@ test('drying validation checks weight, dates and order', () => {
 test('drying validation accepts the backend default of today when weighing date is empty', () => {
   assert.deepEqual(
     validateSecadoCafeInput(secado({ fechaPesajeFinal: '' }), {
-      pesoInicialKg: 250,
+      pesoPendienteKg: 250,
       todayIso: today,
     }),
     {},
+  );
+});
+
+test('drying validation rejects an entry weight above the pending weight', () => {
+  assert.deepEqual(
+    validateSecadoCafeInput(secado({ pesoEntradaKg: '251' }), {
+      pesoPendienteKg: 250,
+      todayIso: today,
+    }),
+    { pesoEntradaKg: 'greaterThanPending' },
+  );
+  assert.deepEqual(
+    validateSecadoCafeInput(secado({ pesoEntradaKg: '0' }), {
+      pesoPendienteKg: 250,
+      todayIso: today,
+    }),
+    { pesoEntradaKg: 'invalidWeight' },
+  );
+  assert.deepEqual(
+    validateSecadoCafeInput(secado({ pesoEntradaKg: '1.2345' }), {
+      pesoPendienteKg: 250,
+      todayIso: today,
+    }),
+    { pesoEntradaKg: 'tooManyDecimals' },
+  );
+});
+
+test('inventory adjustment validates type, weight, balance and reason', () => {
+  assert.deepEqual(
+    validateAjusteInventarioInput(
+      { tipoMovimiento: '5', pesoKg: '10', observacion: 'Corrección' },
+      { pesoDisponibleKg: 25 },
+    ),
+    {},
+  );
+  assert.deepEqual(
+    validateAjusteInventarioInput(
+      { tipoMovimiento: '6', pesoKg: '30', observacion: 'Merma' },
+      { pesoDisponibleKg: 25 },
+    ),
+    { pesoKg: 'greaterThanAvailable' },
+  );
+  assert.deepEqual(
+    validateAjusteInventarioInput(
+      { tipoMovimiento: '1', pesoKg: '10', observacion: '' },
+      { pesoDisponibleKg: 25 },
+    ),
+    {
+      tipoMovimiento: 'invalidType',
+      observacion: 'required',
+    },
   );
 });
 
@@ -197,6 +256,7 @@ test('purchase payload converts values and normalizes optional fields', () => {
       compra({
         caficultorId: '7',
         tipoCompraCafeId: '3',
+        variedadCafeId: '5',
         pesoInicialKg: '125,5',
         precioCarga: '1000000',
         incentivoIds: ['1', 2, '2'],
@@ -207,6 +267,7 @@ test('purchase payload converts values and normalizes optional fields', () => {
       caficultorId: 7,
       fechaCompra: today,
       tipoCompraCafeId: 3,
+      variedadCafeId: 5,
       pesoInicialKg: 125.5,
       precioCarga: 1_000_000,
       incentivoIds: [1, 2],
@@ -227,9 +288,25 @@ test('drying payload converts the weight and normalizes the optional date', () =
     ),
     {
       fechaRecoleccion: '2026-11-25',
+      pesoEntradaKg: 250,
       pesoFinalKg: 200.5,
       fechaPesajeFinal: null,
       observacion: 'Secado',
+    },
+  );
+});
+
+test('inventory adjustment payload converts type and weight', () => {
+  assert.deepEqual(
+    buildAjusteInventarioPayload({
+      tipoMovimiento: '6',
+      pesoKg: '1,5',
+      observacion: '  Merma  ',
+    }),
+    {
+      tipoMovimiento: 6,
+      pesoKg: 1.5,
+      observacion: 'Merma',
     },
   );
 });

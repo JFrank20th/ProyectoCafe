@@ -231,6 +231,21 @@ public sealed class ComprasDashboardDto
 
     public decimal PrecioPromedioKg { get; set; }
 
+    /// <summary>Saldo actual de materia prima disponible (kg).</summary>
+    public decimal KgMateriaPrimaDisponible { get; set; }
+
+    /// <summary>Materia prima consumida por lotes en el período (neto de reversas).</summary>
+    public decimal KgMateriaPrimaConsumidaPeriodo { get; set; }
+
+    /// <summary>Compras que requieren secado y aún tienen peso pendiente real.</summary>
+    public int ComprasPendientesSecado { get; set; }
+
+    /// <summary>Peso real pendiente de secado (no depende del estado de la compra).</summary>
+    public decimal KgPendientesSecado { get; set; }
+
+    /// <summary>Peso que entró a secado dentro del período.</summary>
+    public decimal KgSecadosPeriodo { get; set; }
+
     public List<CompraTipoDashboardDto> ComprasPorTipo { get; set; } = new();
 
     public List<TopCaficultorDashboardDto> TopCaficultores { get; set; } = new();

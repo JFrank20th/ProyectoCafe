@@ -339,15 +339,14 @@ public sealed class VentaConcurrenciaSqlTests : IClassFixture<ProyectoCafeSqlInt
         string codigo,
         int cantidad)
     {
-        var loteCatalogs = await _factory.SeedLoteCafeCatalogsAsync();
+        var compra = await _factory.SeedCompraCafeConSaldoAsync();
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = codigo,
             fechaProduccion = DateTime.UtcNow.AddDays(-1),
             observacion = "Lote de prueba",
-            variedadCafeId = loteCatalogs.VariedadCafeId,
-            tipoTuesteCafeId = loteCatalogs.TipoTuesteCafeId,
-            tipoProcesoCafeId = loteCatalogs.TipoProcesoCafeId,
+            tipoTuesteCafeId = compra.TipoTuesteCafeId,
+            consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
         });
         loteResponse.EnsureSuccessStatusCode();
         var loteId = (await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];

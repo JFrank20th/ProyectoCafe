@@ -2,6 +2,7 @@ using ProyectoCafe.Application.Abstractions.Persistence;
 using ProyectoCafe.Application.Common;
 using ProyectoCafe.Application.DTOs.Inventario;
 using ProyectoCafe.Domain.Entities;
+using ProyectoCafe.Domain.Rules;
 
 namespace ProyectoCafe.Application.Services;
 
@@ -13,11 +14,17 @@ namespace ProyectoCafe.Application.Services;
 public sealed class LoteCafeService(
     ILoteCafeRepository lotes,
     ICatalogoCafeRepository catalogos,
+    IVariedadCafeRepository variedades,
+    ITipoCompraCafeRepository tiposCompra,
+    IInventarioCompraCafeRepository inventarios,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
 {
     private readonly ILoteCafeRepository _lotes = lotes;
     private readonly ICatalogoCafeRepository _catalogos = catalogos;
+    private readonly IVariedadCafeRepository _variedades = variedades;
+    private readonly ITipoCompraCafeRepository _tiposCompra = tiposCompra;
+    private readonly IInventarioCompraCafeRepository _inventarios = inventarios;
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
     private readonly TimeProvider _timeProvider = timeProvider;
 
@@ -39,12 +46,93 @@ public sealed class LoteCafeService(
             return OperationResult<int>.Validation(catalogErrors);
         }
 
+        try
+        {
+            return await _unitOfWork.ExecuteInTransactionAsync(
+                token => CreateLoteInTransactionAsync(data, now, token),
+                ct);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return OperationResult<int>.Conflict();
+        }
+    }
+
+    private async Task<OperationResult<int>> CreateLoteInTransactionAsync(
+        LoteNormalizado data,
+        DateTime now,
+        CancellationToken ct)
+    {
         if (await _lotes.CodigoExistsAsync(data.CodigoLote, ct))
         {
             return OperationResult<int>.Validation(Error(
                 nameof(CreateLoteCafeRequest.CodigoLote),
                 "Ya existe un lote con ese código."));
         }
+
+        var errors = new Dictionary<string, string[]>();
+        var comprasConsumidas = new List<(
+            ConsumoNormalizado Consumo,
+            InventarioCompraCafe Inventario)>();
+
+        foreach (var consumo in data.Consumos)
+        {
+            var inventario = await _inventarios.FindByCompraIdAsync(
+                consumo.CompraCafeId,
+                ct);
+
+            if (inventario?.CompraCafe is null)
+            {
+                AddError(
+                    errors,
+                    nameof(CreateLoteCafeRequest.Consumos),
+                    $"La compra {consumo.CompraCafeId} no existe o no tiene inventario de materia prima.");
+                continue;
+            }
+
+            if (inventario.PesoDisponibleKg <=
+                InventarioCompraCafeReglas.ToleranciaKg)
+            {
+                AddError(
+                    errors,
+                    nameof(CreateLoteCafeRequest.Consumos),
+                    $"La compra {inventario.CompraCafe.NumeroCompra} no tiene saldo disponible.");
+                continue;
+            }
+
+            if (consumo.PesoKg > inventario.PesoDisponibleKg)
+            {
+                AddError(
+                    errors,
+                    nameof(CreateLoteCafeRequest.Consumos),
+                    $"El consumo de la compra {inventario.CompraCafe.NumeroCompra} supera el saldo disponible de {CompraCafeReglas.RedondearPeso(inventario.PesoDisponibleKg)} kg.");
+                continue;
+            }
+
+            comprasConsumidas.Add((consumo, inventario));
+        }
+
+        if (errors.Count > 0)
+        {
+            return OperationResult<int>.Validation(errors);
+        }
+
+        var variedades = comprasConsumidas
+            .Select(x => x.Inventario.CompraCafe!.VariedadCafeId)
+            .Distinct()
+            .ToArray();
+        var tiposCompra = comprasConsumidas
+            .Select(x => x.Inventario.CompraCafe!.TipoCompraCafeId)
+            .Distinct()
+            .ToArray();
+        var esMezcla = variedades.Length > 1 || tiposCompra.Length > 1;
+
+        var pesoMateriaPrima = CompraCafeReglas.RedondearPeso(
+            comprasConsumidas.Sum(x => x.Consumo.PesoKg));
+        var pesoProducido = CompraCafeReglas.RedondearPeso(
+            data.Ingresos.Sum(x => CalcularPesoNetoKg(
+                x.CantidadPaquetes,
+                x.PesoUnitarioGramos)));
 
         var lote = new LoteCafeTerminado
         {
@@ -53,41 +141,97 @@ public sealed class LoteCafeService(
             FechaEnvasado = data.FechaEnvasado,
             FechaVencimiento = data.FechaVencimiento,
             Observacion = data.Observacion,
-            VariedadCafeId = data.VariedadCafeId,
+            VariedadCafeId = esMezcla ? null : variedades[0],
             TipoTuesteCafeId = data.TipoTuesteCafeId,
-            TipoProcesoCafeId = data.TipoProcesoCafeId,
+            TipoCompraCafeId = esMezcla ? null : tiposCompra[0],
+            EsMezcla = esMezcla,
+            PesoMateriaPrimaKg = pesoMateriaPrima,
+            PesoProducidoKg = pesoProducido,
             Estado = EstadoLoteCafe.Activo,
             CreadoEn = now,
         };
 
-        try
+        await _lotes.AddLoteAsync(lote, ct);
+
+        foreach (var (consumo, inventario) in comprasConsumidas)
         {
-            await _lotes.AddLoteAsync(lote, ct);
-            await _unitOfWork.SaveChangesAsync(ct);
-            return OperationResult<int>.Success(lote.LoteCafeId);
+            var compra = inventario.CompraCafe!;
+
+            inventario.PesoDisponibleKg = CompraCafeReglas.RedondearPeso(
+                inventario.PesoDisponibleKg - consumo.PesoKg);
+            inventario.PesoConsumidoKg = CompraCafeReglas.RedondearPeso(
+                inventario.PesoConsumidoKg + consumo.PesoKg);
+            inventario.ActualizadoEn = now;
+            compra.ActualizadoEn = now;
+
+            compra.MovimientosInventario.Add(new MovimientoInventarioCompraCafe
+            {
+                CompraCafeId = compra.CompraCafeId,
+                LoteCafe = lote,
+                TipoMovimiento = TipoMovimientoInventarioCompraCafe.ConsumoLote,
+                PesoKg = consumo.PesoKg,
+                FechaMovimiento = now,
+                Referencia = $"LOTE-{data.CodigoLote}",
+                Observacion = "Consumo de materia prima al crear el lote.",
+                CreadoEn = now,
+            });
         }
-        catch (ConcurrencyConflictException)
+
+        foreach (var ingreso in data.Ingresos)
         {
-            return OperationResult<int>.Conflict();
+            var existencia = new LoteCafeExistencia
+            {
+                LoteCafe = lote,
+                PresentacionCafeId = ingreso.PresentacionCafeId,
+                TipoCafeId = ingreso.TipoCafeId,
+                CantidadPaquetes = ingreso.CantidadPaquetes,
+                PesoUnitarioGramos = ingreso.PesoUnitarioGramos,
+                CreadoEn = now,
+            };
+
+            await _lotes.AddExistenciaAsync(existencia, ct);
+            await _lotes.AddMovimientoAsync(new MovimientoLoteCafe
+            {
+                LoteCafeExistencia = existencia,
+                TipoMovimiento = TipoMovimientoLoteCafe.Ingreso,
+                OrigenMovimiento = OrigenMovimientoLoteCafe.ProduccionInicial,
+                CantidadPaquetes = ingreso.CantidadPaquetes,
+                PesoNetoKg = CalcularPesoNetoKg(
+                    ingreso.CantidadPaquetes,
+                    ingreso.PesoUnitarioGramos),
+                FechaMovimiento = now,
+                Observacion = "Producción inicial del lote.",
+                CreadoEn = now,
+            }, ct);
         }
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        return OperationResult<int>.Success(lote.LoteCafeId);
     }
 
     public async Task<IReadOnlyList<LoteCafeResumenDto>> GetLotesAsync(CancellationToken ct)
     {
         var rows = await _lotes.ListLotesAsync(ct);
-        var variedades = await _catalogos.ListVariedadesAsync(ct);
+        var variedades = await _variedades.ListAsync(ct);
         var tiposTueste = await _catalogos.ListTiposTuesteAsync(ct);
-        var tiposProceso = await _catalogos.ListTiposProcesoAsync(ct);
+        var tiposCompra = await _tiposCompra.ListAsync(ct);
+        var consumos = await _lotes.ListConsumosAsync(
+            rows.Select(x => x.LoteCafeId).ToArray(),
+            ct);
 
         var variedadNames = variedades.ToDictionary(x => x.VariedadCafeId, x => x.Nombre);
         var tipoTuesteNames = tiposTueste.ToDictionary(x => x.TipoTuesteCafeId, x => x.Nombre);
-        var tipoProcesoNames = tiposProceso.ToDictionary(x => x.TipoProcesoCafeId, x => x.Nombre);
+        var tipoCompraNames = tiposCompra.ToDictionary(x => x.TipoCompraCafeId, x => x.Nombre);
+        var consumosPorLote = consumos
+            .GroupBy(x => x.LoteCafeId)
+            .ToDictionary(x => x.Key, x => (IReadOnlyList<LoteCafeConsumoRow>)x.ToArray());
 
         return rows.Select(row => MapResumen(
             row,
             variedadNames,
             tipoTuesteNames,
-            tipoProcesoNames)).ToArray();
+            tipoCompraNames,
+            consumosPorLote.GetValueOrDefault(row.LoteCafeId) ?? [])).ToArray();
     }
 
     public async Task<OperationResult<LoteCafeDetalleDto>> GetLoteAsync(
@@ -101,16 +245,29 @@ public sealed class LoteCafeService(
         }
 
         var existencias = await _lotes.ListExistenciasAsync(loteCafeId, ct);
+        var consumos = await _lotes.ListConsumosAsync([loteCafeId], ct);
+        var puedeEliminarse = !await _lotes.TieneMovimientosNoProduccionInicialAsync(
+            loteCafeId,
+            ct);
 
         var variedad = lote.VariedadCafeId.HasValue
-            ? await _catalogos.FindVariedadAsync(lote.VariedadCafeId.Value, ct)
+            ? await _variedades.FindAsync(lote.VariedadCafeId.Value, ct)
             : null;
         var tipoTueste = lote.TipoTuesteCafeId.HasValue
             ? await _catalogos.FindTipoTuesteAsync(lote.TipoTuesteCafeId.Value, ct)
             : null;
-        var tipoProceso = lote.TipoProcesoCafeId.HasValue
-            ? await _catalogos.FindTipoProcesoAsync(lote.TipoProcesoCafeId.Value, ct)
+        var tipoCompra = lote.TipoCompraCafeId.HasValue
+            ? await _tiposCompra.FindAsync(lote.TipoCompraCafeId.Value, ct)
             : null;
+
+        var variedades = DeriveVariedades(
+            consumos,
+            lote.VariedadCafeId,
+            variedad?.Nombre);
+        var tipos = DeriveTiposCompra(
+            consumos,
+            lote.TipoCompraCafeId,
+            tipoCompra?.Nombre);
 
         return OperationResult<LoteCafeDetalleDto>.Success(new LoteCafeDetalleDto
         {
@@ -127,8 +284,23 @@ public sealed class LoteCafeService(
             VariedadCafeNombre = variedad?.Nombre,
             TipoTuesteCafeId = lote.TipoTuesteCafeId,
             TipoTuesteCafeNombre = tipoTueste?.Nombre,
-            TipoProcesoCafeId = lote.TipoProcesoCafeId,
-            TipoProcesoCafeNombre = tipoProceso?.Nombre,
+            TipoCompraCafeId = lote.TipoCompraCafeId,
+            TipoCompraCafeNombre = tipoCompra?.Nombre,
+            EsMezcla = lote.EsMezcla,
+            PesoMateriaPrimaKg = lote.PesoMateriaPrimaKg,
+            PesoProducidoKg = lote.PesoProducidoKg,
+            RendimientoPorcentaje = CalcularRendimiento(
+                lote.PesoMateriaPrimaKg,
+                lote.PesoProducidoKg),
+            TrazabilidadCompleta = EsTrazabilidadCompleta(
+                lote.PesoMateriaPrimaKg,
+                consumos),
+            TrazabilidadRegularizadaEn = lote.TrazabilidadRegularizadaEn,
+            RegularizadoPorUsuarioId = lote.RegularizadoPorUsuarioId,
+            PuedeEliminarse = puedeEliminarse,
+            Variedades = variedades,
+            TiposCompra = tipos,
+            Consumos = consumos.Select(MapConsumo).ToList(),
             TotalPaquetes = existencias.Sum(x => x.CantidadPaquetes),
             TotalPesoNetoKg = Redondear(existencias.Sum(
                 x => CalcularPesoNetoKg(x.CantidadPaquetes, x.PesoUnitarioGramos))),
@@ -201,6 +373,15 @@ public sealed class LoteCafeService(
         if (lote is null)
         {
             return OperationResult<MovimientoCafeDto>.NotFound();
+        }
+
+        var consumos = await _lotes.ListConsumosAsync([loteCafeId], ct);
+        if (!EsTrazabilidadCompleta(lote.PesoMateriaPrimaKg, consumos))
+        {
+            AddError(
+                errors,
+                "Trazabilidad",
+                "El lote no tiene trazabilidad de materia prima. Regulice su trazabilidad antes de registrar movimientos.");
         }
 
         if (lote.Estado == EstadoLoteCafe.Bloqueado)
@@ -305,6 +486,11 @@ public sealed class LoteCafeService(
         {
             LoteCafeExistencia = existencia,
             TipoMovimiento = data.TipoMovimiento,
+            OrigenMovimiento = data.TipoMovimiento is
+                TipoMovimientoLoteCafe.AjustePositivo or
+                TipoMovimientoLoteCafe.AjusteNegativo
+                ? OrigenMovimientoLoteCafe.Ajuste
+                : OrigenMovimientoLoteCafe.Otro,
             CantidadPaquetes = data.CantidadPaquetes,
             PesoNetoKg = CalcularPesoNetoKg(data.CantidadPaquetes, presentacion.PesoUnitarioGramos),
             FechaMovimiento = data.FechaMovimiento,
@@ -343,6 +529,321 @@ public sealed class LoteCafeService(
         return OperationResult<MovimientoCafeDto>.Success(
             MapMovimiento(movimiento, loteCafeId, presentacion, tipoCafe));
     }
+
+    /// <summary>
+    /// Completa la trazabilidad de un lote histórico. Descuenta saldo actual de
+    /// las compras seleccionadas y deja auditoría de la regularización.
+    /// </summary>
+    public async Task<OperationResult<LoteCafeDetalleDto>> RegularizarTrazabilidadAsync(
+        int loteCafeId,
+        RegularizarTrazabilidadLoteCafeRequest request,
+        int? usuarioId,
+        CancellationToken ct)
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+
+        if (!TryNormalizeConsumos(request.Consumos, out var consumos, out var errors))
+        {
+            return OperationResult<LoteCafeDetalleDto>.Validation(errors);
+        }
+
+        try
+        {
+            var result = await _unitOfWork.ExecuteInTransactionAsync(
+                token => RegularizarTrazabilidadInTransactionAsync(
+                    loteCafeId,
+                    consumos,
+                    usuarioId,
+                    now,
+                    token),
+                ct);
+
+            if (!result.IsSuccess)
+            {
+                return MapFailure<LoteCafeDetalleDto>(result);
+            }
+
+            return await GetLoteAsync(result.Value, ct);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return OperationResult<LoteCafeDetalleDto>.Conflict();
+        }
+    }
+
+    private async Task<OperationResult<int>> RegularizarTrazabilidadInTransactionAsync(
+        int loteCafeId,
+        IReadOnlyList<ConsumoNormalizado> consumos,
+        int? usuarioId,
+        DateTime now,
+        CancellationToken ct)
+    {
+        var lote = await _lotes.FindLoteAsync(loteCafeId, ct);
+        if (lote is null)
+        {
+            return OperationResult<int>.NotFound();
+        }
+
+        var consumosExistentes = await _lotes.ListConsumosAsync([loteCafeId], ct);
+        if (EsTrazabilidadCompleta(lote.PesoMateriaPrimaKg, consumosExistentes))
+        {
+            return OperationResult<int>.Validation(Error(
+                nameof(RegularizarTrazabilidadLoteCafeRequest.Consumos),
+                "El lote ya tiene trazabilidad completa y no requiere regularización."));
+        }
+
+        var errors = new Dictionary<string, string[]>();
+        var compras = new List<(
+            ConsumoNormalizado Consumo,
+            InventarioCompraCafe Inventario)>();
+
+        foreach (var consumo in consumos)
+        {
+            var inventario = await _inventarios.FindByCompraIdAsync(
+                consumo.CompraCafeId,
+                ct);
+
+            if (inventario?.CompraCafe is null)
+            {
+                AddError(
+                    errors,
+                    nameof(RegularizarTrazabilidadLoteCafeRequest.Consumos),
+                    $"La compra {consumo.CompraCafeId} no existe o no tiene inventario de materia prima.");
+                continue;
+            }
+
+            if (inventario.PesoDisponibleKg <=
+                InventarioCompraCafeReglas.ToleranciaKg)
+            {
+                AddError(
+                    errors,
+                    nameof(RegularizarTrazabilidadLoteCafeRequest.Consumos),
+                    $"La compra {inventario.CompraCafe.NumeroCompra} no tiene saldo disponible para regularizar.");
+                continue;
+            }
+
+            if (consumo.PesoKg > inventario.PesoDisponibleKg)
+            {
+                AddError(
+                    errors,
+                    nameof(RegularizarTrazabilidadLoteCafeRequest.Consumos),
+                    $"El consumo de la compra {inventario.CompraCafe.NumeroCompra} supera el saldo disponible de {CompraCafeReglas.RedondearPeso(inventario.PesoDisponibleKg)} kg.");
+                continue;
+            }
+
+            compras.Add((consumo, inventario));
+        }
+
+        if (errors.Count > 0)
+        {
+            return OperationResult<int>.Validation(errors);
+        }
+
+        var variedades = compras
+            .Select(x => x.Inventario.CompraCafe!.VariedadCafeId)
+            .Distinct()
+            .ToArray();
+        var tiposCompra = compras
+            .Select(x => x.Inventario.CompraCafe!.TipoCompraCafeId)
+            .Distinct()
+            .ToArray();
+        var esMezcla = variedades.Length > 1 || tiposCompra.Length > 1;
+
+        var pesoMateriaPrima = CompraCafeReglas.RedondearPeso(
+            compras.Sum(x => x.Consumo.PesoKg));
+
+        foreach (var (consumo, inventario) in compras)
+        {
+            var compra = inventario.CompraCafe!;
+
+            inventario.PesoDisponibleKg = CompraCafeReglas.RedondearPeso(
+                inventario.PesoDisponibleKg - consumo.PesoKg);
+            inventario.PesoConsumidoKg = CompraCafeReglas.RedondearPeso(
+                inventario.PesoConsumidoKg + consumo.PesoKg);
+            inventario.ActualizadoEn = now;
+            compra.ActualizadoEn = now;
+
+            await _inventarios.AddMovimientoAsync(new MovimientoInventarioCompraCafe
+            {
+                CompraCafeId = compra.CompraCafeId,
+                LoteCafeId = loteCafeId,
+                TipoMovimiento = TipoMovimientoInventarioCompraCafe.ConsumoLote,
+                PesoKg = consumo.PesoKg,
+                FechaMovimiento = lote.FechaProduccion,
+                Referencia = $"REGULARIZACION-LOTE-{lote.CodigoLote}",
+                Observacion = "Regularización de trazabilidad del lote histórico.",
+                UsuarioId = usuarioId,
+                CreadoEn = now,
+            }, ct);
+        }
+
+        var pesoProducido = lote.PesoProducidoKg ??
+            CompraCafeReglas.RedondearPeso(
+                await _lotes.SumarPesoProduccionInicialAsync(loteCafeId, ct));
+
+        lote.PesoMateriaPrimaKg = pesoMateriaPrima;
+        lote.PesoProducidoKg = pesoProducido;
+        lote.EsMezcla = esMezcla;
+        lote.VariedadCafeId = esMezcla ? null : variedades[0];
+        lote.TipoCompraCafeId = esMezcla ? null : tiposCompra[0];
+        lote.TrazabilidadRegularizadaEn = now;
+        lote.RegularizadoPorUsuarioId = usuarioId;
+        lote.ActualizadoEn = now;
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        return OperationResult<int>.Success(lote.LoteCafeId);
+    }
+
+    /// <summary>
+    /// Elimina lógicamente un lote sin ventas ni movimientos posteriores a la
+    /// producción inicial. Revierte cada consumo de materia prima.
+    /// </summary>
+    public async Task<OperationResult> DeleteLoteAsync(
+        int loteCafeId,
+        int? usuarioId,
+        CancellationToken ct)
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+
+        try
+        {
+            return await _unitOfWork.ExecuteInTransactionAsync(async token =>
+            {
+                await _lotes.LockLoteAsync(loteCafeId, token);
+
+                var lote = await _lotes.FindLoteAsync(loteCafeId, token);
+                if (lote is null)
+                {
+                    return OperationResult.NotFound();
+                }
+
+                if (await _lotes.TieneMovimientosNoProduccionInicialAsync(
+                    loteCafeId,
+                    token))
+                {
+                    return OperationResult.Validation(Error(
+                        "Lote",
+                        "El lote tiene ventas o movimientos posteriores a su producción inicial. No se puede eliminar sin afectar el historial."));
+                }
+
+                var consumos = await _inventarios.ListConsumosLoteAsync(
+                    loteCafeId,
+                    token);
+
+                foreach (var consumo in consumos)
+                {
+                    var inventario = consumo.CompraCafe?.Inventario;
+                    if (inventario is null)
+                    {
+                        return OperationResult.Validation(Error(
+                            "Consumos",
+                            "No se pudo identificar el inventario de una compra consumida por el lote."));
+                    }
+
+                    inventario.PesoDisponibleKg = CompraCafeReglas.RedondearPeso(
+                        inventario.PesoDisponibleKg + consumo.PesoKg);
+                    inventario.PesoConsumidoKg = Math.Max(
+                        0m,
+                        CompraCafeReglas.RedondearPeso(
+                            inventario.PesoConsumidoKg - consumo.PesoKg));
+                    inventario.ActualizadoEn = now;
+                    consumo.CompraCafe!.ActualizadoEn = now;
+
+                    await _inventarios.AddMovimientoAsync(
+                        new MovimientoInventarioCompraCafe
+                        {
+                            CompraCafeId = consumo.CompraCafeId,
+                            LoteCafeId = loteCafeId,
+                            TipoMovimiento =
+                                TipoMovimientoInventarioCompraCafe.ReversaConsumo,
+                            PesoKg = consumo.PesoKg,
+                            FechaMovimiento = now,
+                            Referencia = $"REVERSA-LOTE-{lote.CodigoLote}",
+                            Observacion =
+                                "Reversa de consumo por eliminación del lote.",
+                            UsuarioId = usuarioId,
+                            CreadoEn = now,
+                        },
+                        token);
+                }
+
+                lote.Estado = EstadoLoteCafe.Eliminado;
+                lote.ActualizadoEn = now;
+
+                await _unitOfWork.SaveChangesAsync(token);
+                return OperationResult.Success();
+            }, ct);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return OperationResult.Conflict();
+        }
+    }
+
+    private static bool TryNormalizeConsumos(
+        IReadOnlyList<ConsumoLoteCafeRequest>? consumos,
+        out List<ConsumoNormalizado> normalized,
+        out Dictionary<string, string[]> errors)
+    {
+        normalized = new List<ConsumoNormalizado>();
+        errors = new Dictionary<string, string[]>();
+        var key = nameof(RegularizarTrazabilidadLoteCafeRequest.Consumos);
+
+        if (consumos is null || consumos.Count == 0)
+        {
+            AddError(errors, key,
+                "El lote debe consumir al menos una compra de materia prima.");
+            return false;
+        }
+
+        var compras = new HashSet<int>();
+        foreach (var consumo in consumos)
+        {
+            if (consumo.CompraCafeId <= 0)
+            {
+                AddError(errors, key, "La compra de materia prima es requerida.");
+                continue;
+            }
+
+            if (!compras.Add(consumo.CompraCafeId))
+            {
+                AddError(errors, key,
+                    "No se puede repetir una compra en la misma regularización.");
+                continue;
+            }
+
+            if (consumo.PesoKg <= 0m)
+            {
+                AddError(errors, key, "El peso consumido debe ser mayor que cero.");
+                continue;
+            }
+
+            if (CompraCafeReglas.RedondearPeso(consumo.PesoKg) != consumo.PesoKg)
+            {
+                AddError(errors, key,
+                    "El peso consumido no puede tener más de 3 decimales.");
+                continue;
+            }
+
+            normalized.Add(new ConsumoNormalizado
+            {
+                CompraCafeId = consumo.CompraCafeId,
+                PesoKg = consumo.PesoKg,
+            });
+        }
+
+        return errors.Count == 0;
+    }
+
+    private static OperationResult<T> MapFailure<T>(OperationResult result) =>
+        result.Status switch
+        {
+            OperationStatus.NotFound => OperationResult<T>.NotFound(),
+            OperationStatus.ValidationFailed => OperationResult<T>.Validation(
+                result.Errors.ToDictionary(x => x.Key, x => x.Value)),
+            OperationStatus.Conflict => OperationResult<T>.Conflict(),
+            _ => OperationResult<T>.Conflict(),
+        };
 
     private static bool TryNormalizeLote(
         CreateLoteCafeRequest request,
@@ -416,16 +917,6 @@ public sealed class LoteCafeService(
             data.Observacion = observacion;
         }
 
-        if (!request.VariedadCafeId.HasValue || request.VariedadCafeId.Value <= 0)
-        {
-            AddError(errors, nameof(CreateLoteCafeRequest.VariedadCafeId),
-                "La variedad es requerida.");
-        }
-        else
-        {
-            data.VariedadCafeId = request.VariedadCafeId.Value;
-        }
-
         if (!request.TipoTuesteCafeId.HasValue || request.TipoTuesteCafeId.Value <= 0)
         {
             AddError(errors, nameof(CreateLoteCafeRequest.TipoTuesteCafeId),
@@ -436,14 +927,100 @@ public sealed class LoteCafeService(
             data.TipoTuesteCafeId = request.TipoTuesteCafeId.Value;
         }
 
-        if (!request.TipoProcesoCafeId.HasValue || request.TipoProcesoCafeId.Value <= 0)
+        var consumos = request.Consumos ?? [];
+        if (consumos.Count == 0)
         {
-            AddError(errors, nameof(CreateLoteCafeRequest.TipoProcesoCafeId),
-                "El tipo de proceso es requerido.");
+            AddError(errors, nameof(CreateLoteCafeRequest.Consumos),
+                "El lote debe consumir al menos una compra de materia prima.");
         }
         else
         {
-            data.TipoProcesoCafeId = request.TipoProcesoCafeId.Value;
+            var compras = new HashSet<int>();
+            foreach (var consumo in consumos)
+            {
+                if (consumo.CompraCafeId <= 0)
+                {
+                    AddError(errors, nameof(CreateLoteCafeRequest.Consumos),
+                        "La compra de materia prima es requerida.");
+                    continue;
+                }
+
+                if (!compras.Add(consumo.CompraCafeId))
+                {
+                    AddError(errors, nameof(CreateLoteCafeRequest.Consumos),
+                        "No se puede repetir una compra en el mismo lote.");
+                    continue;
+                }
+
+                if (consumo.PesoKg <= 0m)
+                {
+                    AddError(errors, nameof(CreateLoteCafeRequest.Consumos),
+                        "El peso consumido debe ser mayor que cero.");
+                    continue;
+                }
+
+                if (CompraCafeReglas.RedondearPeso(consumo.PesoKg) != consumo.PesoKg)
+                {
+                    AddError(errors, nameof(CreateLoteCafeRequest.Consumos),
+                        "El peso consumido no puede tener más de 3 decimales.");
+                    continue;
+                }
+
+                data.Consumos.Add(new ConsumoNormalizado
+                {
+                    CompraCafeId = consumo.CompraCafeId,
+                    PesoKg = consumo.PesoKg,
+                });
+            }
+        }
+
+        var ingresos = request.Ingresos ?? [];
+        var combinaciones = new Dictionary<(int PresentacionCafeId, int TipoCafeId), int>();
+        foreach (var ingreso in ingresos)
+        {
+            if (ingreso.PresentacionCafeId <= 0)
+            {
+                AddError(errors, nameof(CreateLoteCafeRequest.Ingresos),
+                    "La presentación del ingreso es requerida.");
+                continue;
+            }
+
+            if (ingreso.TipoCafeId <= 0)
+            {
+                AddError(errors, nameof(CreateLoteCafeRequest.Ingresos),
+                    "El tipo de café del ingreso es requerido.");
+                continue;
+            }
+
+            if (ingreso.CantidadPaquetes <= 0)
+            {
+                AddError(errors, nameof(CreateLoteCafeRequest.Ingresos),
+                    "La cantidad de paquetes del ingreso debe ser mayor que cero.");
+                continue;
+            }
+
+            var key = (ingreso.PresentacionCafeId, ingreso.TipoCafeId);
+            var cantidad = (long)ingreso.CantidadPaquetes +
+                (combinaciones.TryGetValue(key, out var actual) ? actual : 0);
+
+            if (cantidad > int.MaxValue)
+            {
+                AddError(errors, nameof(CreateLoteCafeRequest.Ingresos),
+                    "La cantidad de paquetes del ingreso excede el máximo permitido.");
+                continue;
+            }
+
+            combinaciones[key] = (int)cantidad;
+        }
+
+        foreach (var (key, cantidad) in combinaciones)
+        {
+            data.Ingresos.Add(new IngresoNormalizado
+            {
+                PresentacionCafeId = key.PresentacionCafeId,
+                TipoCafeId = key.TipoCafeId,
+                CantidadPaquetes = cantidad,
+            });
         }
 
         return errors.Count == 0;
@@ -454,16 +1031,6 @@ public sealed class LoteCafeService(
         Dictionary<string, string[]> errors,
         CancellationToken ct)
     {
-        if (data.VariedadCafeId.HasValue)
-        {
-            var variedad = await _catalogos.FindVariedadAsync(data.VariedadCafeId.Value, ct);
-            if (variedad is null || variedad.Estado != EstadoCatalogoCafe.Activo)
-            {
-                AddError(errors, nameof(CreateLoteCafeRequest.VariedadCafeId),
-                    "La variedad no existe o no está activa.");
-            }
-        }
-
         if (data.TipoTuesteCafeId.HasValue)
         {
             var tipoTueste = await _catalogos.FindTipoTuesteAsync(data.TipoTuesteCafeId.Value, ct);
@@ -474,14 +1041,30 @@ public sealed class LoteCafeService(
             }
         }
 
-        if (data.TipoProcesoCafeId.HasValue)
+        foreach (var ingreso in data.Ingresos)
         {
-            var tipoProceso = await _catalogos.FindTipoProcesoAsync(data.TipoProcesoCafeId.Value, ct);
-            if (tipoProceso is null || tipoProceso.Estado != EstadoCatalogoCafe.Activo)
+            var presentacion = await _catalogos.FindPresentacionAsync(
+                ingreso.PresentacionCafeId,
+                ct);
+            if (presentacion is null ||
+                presentacion.Estado != EstadoCatalogoCafe.Activo)
             {
-                AddError(errors, nameof(CreateLoteCafeRequest.TipoProcesoCafeId),
-                    "El tipo de proceso no existe o no está activo.");
+                AddError(errors, nameof(CreateLoteCafeRequest.Ingresos),
+                    "La presentación del ingreso no existe o no está activa.");
+                continue;
             }
+
+            var tipoCafe = await _catalogos.FindTipoCafeAsync(
+                ingreso.TipoCafeId,
+                ct);
+            if (tipoCafe is null || tipoCafe.Estado != EstadoCatalogoCafe.Activo)
+            {
+                AddError(errors, nameof(CreateLoteCafeRequest.Ingresos),
+                    "El tipo de café del ingreso no existe o no está activo.");
+                continue;
+            }
+
+            ingreso.PesoUnitarioGramos = presentacion.PesoUnitarioGramos;
         }
     }
 
@@ -581,8 +1164,19 @@ public sealed class LoteCafeService(
         LoteCafeResumenRow row,
         IReadOnlyDictionary<int, string> variedadNames,
         IReadOnlyDictionary<int, string> tipoTuesteNames,
-        IReadOnlyDictionary<int, string> tipoProcesoNames) =>
-        new()
+        IReadOnlyDictionary<int, string> tipoCompraNames,
+        IReadOnlyList<LoteCafeConsumoRow> consumos)
+    {
+        var variedadNombre = row.VariedadCafeId.HasValue &&
+            variedadNames.TryGetValue(row.VariedadCafeId.Value, out var nombreVariedad)
+            ? nombreVariedad
+            : null;
+        var tipoCompraNombre = row.TipoCompraCafeId.HasValue &&
+            tipoCompraNames.TryGetValue(row.TipoCompraCafeId.Value, out var nombreTipo)
+            ? nombreTipo
+            : null;
+
+        return new LoteCafeResumenDto
         {
             LoteCafeId = row.LoteCafeId,
             CodigoLote = row.CodigoLote,
@@ -594,23 +1188,130 @@ public sealed class LoteCafeService(
             CreadoEn = row.CreadoEn,
             ActualizadoEn = row.ActualizadoEn,
             VariedadCafeId = row.VariedadCafeId,
-            VariedadCafeNombre = row.VariedadCafeId.HasValue &&
-                variedadNames.TryGetValue(row.VariedadCafeId.Value, out var variedadNombre)
-                ? variedadNombre
-                : null,
+            VariedadCafeNombre = variedadNombre,
             TipoTuesteCafeId = row.TipoTuesteCafeId,
             TipoTuesteCafeNombre = row.TipoTuesteCafeId.HasValue &&
                 tipoTuesteNames.TryGetValue(row.TipoTuesteCafeId.Value, out var tipoTuesteNombre)
                 ? tipoTuesteNombre
                 : null,
-            TipoProcesoCafeId = row.TipoProcesoCafeId,
-            TipoProcesoCafeNombre = row.TipoProcesoCafeId.HasValue &&
-                tipoProcesoNames.TryGetValue(row.TipoProcesoCafeId.Value, out var tipoProcesoNombre)
-                ? tipoProcesoNombre
-                : null,
+            TipoCompraCafeId = row.TipoCompraCafeId,
+            TipoCompraCafeNombre = tipoCompraNombre,
+            EsMezcla = row.EsMezcla,
+            PesoMateriaPrimaKg = row.PesoMateriaPrimaKg,
+            PesoProducidoKg = row.PesoProducidoKg,
+            RendimientoPorcentaje = CalcularRendimiento(
+                row.PesoMateriaPrimaKg,
+                row.PesoProducidoKg),
+            TrazabilidadCompleta = EsTrazabilidadCompleta(
+                row.PesoMateriaPrimaKg,
+                consumos),
+            TrazabilidadRegularizadaEn = row.TrazabilidadRegularizadaEn,
+            RegularizadoPorUsuarioId = row.RegularizadoPorUsuarioId,
+            PuedeEliminarse = row.PuedeEliminarse,
+            Variedades = DeriveVariedades(
+                consumos,
+                row.VariedadCafeId,
+                variedadNombre),
+            TiposCompra = DeriveTiposCompra(
+                consumos,
+                row.TipoCompraCafeId,
+                tipoCompraNombre),
+            Consumos = consumos.Select(MapConsumo).ToList(),
             TotalPaquetes = row.TotalPaquetes,
             TotalPesoNetoKg = Redondear(row.TotalPesoNetoKg),
         };
+    }
+
+    private static LoteCafeConsumoDto MapConsumo(LoteCafeConsumoRow row) =>
+        new()
+        {
+            MovimientoInventarioCompraCafeId = row.MovimientoInventarioCompraCafeId,
+            CompraCafeId = row.CompraCafeId,
+            NumeroCompra = row.NumeroCompra,
+            CaficultorNombreAplicado = row.CaficultorNombreAplicado,
+            VariedadCafeId = row.VariedadCafeId,
+            VariedadNombreAplicado = row.VariedadNombreAplicado,
+            TipoCompraCafeId = row.TipoCompraCafeId,
+            TipoCompraNombreAplicado = row.TipoCompraNombreAplicado,
+            PesoKg = Redondear(row.PesoKg),
+            FechaMovimiento = row.FechaMovimiento,
+        };
+
+    private static List<LoteCafeVariedadDto> DeriveVariedades(
+        IReadOnlyList<LoteCafeConsumoRow> consumos,
+        int? variedadCafeId,
+        string? variedadNombre)
+    {
+        var variedades = consumos
+            .Where(x => x.VariedadCafeId.HasValue)
+            .GroupBy(x => x.VariedadCafeId!.Value)
+            .Select(x => new LoteCafeVariedadDto
+            {
+                VariedadCafeId = x.Key,
+                Nombre = x.Select(y => y.VariedadNombreAplicado)
+                    .FirstOrDefault(y => !string.IsNullOrWhiteSpace(y)) ?? string.Empty,
+            })
+            .ToList();
+
+        if (variedades.Count == 0 && variedadCafeId.HasValue)
+        {
+            variedades.Add(new LoteCafeVariedadDto
+            {
+                VariedadCafeId = variedadCafeId.Value,
+                Nombre = variedadNombre ?? string.Empty,
+            });
+        }
+
+        return variedades;
+    }
+
+    private static List<LoteCafeTipoCompraDto> DeriveTiposCompra(
+        IReadOnlyList<LoteCafeConsumoRow> consumos,
+        int? tipoCompraCafeId,
+        string? tipoCompraNombre)
+    {
+        var tipos = consumos
+            .GroupBy(x => x.TipoCompraCafeId)
+            .Select(x => new LoteCafeTipoCompraDto
+            {
+                TipoCompraCafeId = x.Key,
+                Nombre = x.Select(y => y.TipoCompraNombreAplicado)
+                    .FirstOrDefault(y => !string.IsNullOrWhiteSpace(y)) ?? string.Empty,
+            })
+            .ToList();
+
+        if (tipos.Count == 0 && tipoCompraCafeId.HasValue)
+        {
+            tipos.Add(new LoteCafeTipoCompraDto
+            {
+                TipoCompraCafeId = tipoCompraCafeId.Value,
+                Nombre = tipoCompraNombre ?? string.Empty,
+            });
+        }
+
+        return tipos;
+    }
+
+    private static bool EsTrazabilidadCompleta(
+        decimal? pesoMateriaPrimaKg,
+        IReadOnlyList<LoteCafeConsumoRow> consumos) =>
+        consumos.Count > 0 ||
+        (pesoMateriaPrimaKg.HasValue && pesoMateriaPrimaKg.Value > 0m);
+
+    private static decimal? CalcularRendimiento(
+        decimal? pesoMateriaPrimaKg,
+        decimal? pesoProducidoKg)
+    {
+        if (pesoMateriaPrimaKg is null or <= 0m || pesoProducidoKg is null)
+        {
+            return null;
+        }
+
+        return Math.Round(
+            pesoProducidoKg.Value / pesoMateriaPrimaKg.Value * 100m,
+            2,
+            MidpointRounding.AwayFromZero);
+    }
 
     private static ExistenciaCafeDto MapExistencia(ExistenciaCafeRow row) =>
         new()
@@ -638,6 +1339,7 @@ public sealed class LoteCafeService(
             LoteCafeExistenciaId = row.LoteCafeExistenciaId,
             LoteCafeId = row.LoteCafeId,
             TipoMovimiento = row.TipoMovimiento,
+            OrigenMovimiento = row.OrigenMovimiento,
             CantidadPaquetes = row.CantidadPaquetes,
             PesoNetoKg = Redondear(row.PesoNetoKg),
             FechaMovimiento = row.FechaMovimiento,
@@ -664,6 +1366,7 @@ public sealed class LoteCafeService(
             LoteCafeExistenciaId = movimiento.LoteCafeExistenciaId,
             LoteCafeId = loteCafeId,
             TipoMovimiento = movimiento.TipoMovimiento,
+            OrigenMovimiento = movimiento.OrigenMovimiento,
             CantidadPaquetes = movimiento.CantidadPaquetes,
             PesoNetoKg = Redondear(movimiento.PesoNetoKg),
             FechaMovimiento = movimiento.FechaMovimiento,
@@ -718,9 +1421,23 @@ public sealed class LoteCafeService(
         public DateTime? FechaEnvasado { get; set; }
         public DateTime? FechaVencimiento { get; set; }
         public string? Observacion { get; set; }
-        public int? VariedadCafeId { get; set; }
         public int? TipoTuesteCafeId { get; set; }
-        public int? TipoProcesoCafeId { get; set; }
+        public List<ConsumoNormalizado> Consumos { get; } = new();
+        public List<IngresoNormalizado> Ingresos { get; } = new();
+    }
+
+    private sealed class ConsumoNormalizado
+    {
+        public int CompraCafeId { get; set; }
+        public decimal PesoKg { get; set; }
+    }
+
+    private sealed class IngresoNormalizado
+    {
+        public int PresentacionCafeId { get; set; }
+        public int TipoCafeId { get; set; }
+        public int CantidadPaquetes { get; set; }
+        public int PesoUnitarioGramos { get; set; }
     }
 
     private sealed class MovimientoNormalizado

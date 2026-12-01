@@ -20,9 +20,7 @@ public static class InventarioCafeEndpoints
         MapMovimientos(group);
         MapPresentaciones(group);
         MapTiposCafe(group);
-        MapVariedades(group);
         MapTiposTueste(group);
-        MapTiposProceso(group);
 
         return endpoints;
     }
@@ -70,6 +68,57 @@ public static class InventarioCafeEndpoints
         .RequireAuthorization(Permissions.Policy(
             Permissions.Modulos.InventarioLotes,
             Permissions.Actions.Crear));
+
+        group.MapPost("/lotes/{id:int}/regularizar-trazabilidad", async (
+            int id,
+            [FromBody] RegularizarTrazabilidadLoteCafeRequest request,
+            [FromServices] LoteCafeService service,
+            HttpContext http,
+            CancellationToken ct) =>
+        {
+            var uid = http.User.FindFirst("uid")?.Value;
+            if (!int.TryParse(uid, out var usuarioId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var result = await service.RegularizarTrazabilidadAsync(
+                id,
+                request,
+                usuarioId,
+                ct);
+
+            return result.IsSuccess ? Results.Ok(result.Value) : Failure(result);
+        })
+        .RequireAuthorization(
+            Permissions.Policy(
+                Permissions.Modulos.InventarioLotes,
+                Permissions.Actions.Editar),
+            Permissions.Policy(
+                Permissions.Modulos.ComprasInventario,
+                Permissions.Actions.Ver),
+            Permissions.Policy(
+                Permissions.Modulos.ComprasInventario,
+                Permissions.Actions.Crear));
+
+        group.MapDelete("/lotes/{id:int}", async (
+            int id,
+            [FromServices] LoteCafeService service,
+            HttpContext http,
+            CancellationToken ct) =>
+        {
+            var uid = http.User.FindFirst("uid")?.Value;
+            if (!int.TryParse(uid, out var usuarioId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var result = await service.DeleteLoteAsync(id, usuarioId, ct);
+            return result.IsSuccess ? Results.NoContent() : Failure(result);
+        })
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.InventarioLotes,
+            Permissions.Actions.Eliminar));
     }
 
     private static void MapExistencias(IEndpointRouteBuilder group)
@@ -199,76 +248,6 @@ public static class InventarioCafeEndpoints
             Permissions.Actions.Eliminar));
     }
 
-    private static void MapVariedades(IEndpointRouteBuilder group)
-    {
-        group.MapGet("/variedades", async (
-            [FromServices] CatalogoCafeService service,
-            CancellationToken ct) =>
-        {
-            var variedades = await service.GetVariedadesAsync(ct);
-            return Results.Ok(variedades);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.InventarioVariedades,
-            Permissions.Actions.Ver));
-
-        group.MapGet("/variedades/{id:int}", async (
-            int id,
-            [FromServices] CatalogoCafeService service,
-            CancellationToken ct) =>
-        {
-            var result = await service.GetVariedadAsync(id, ct);
-            return result.IsSuccess ? Results.Ok(result.Value) : Failure(result);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.InventarioVariedades,
-            Permissions.Actions.Ver));
-
-        group.MapPost("/variedades", async (
-            [FromBody] UpsertVariedadCafeRequest request,
-            [FromServices] CatalogoCafeService service,
-            CancellationToken ct) =>
-        {
-            var result = await service.CreateVariedadAsync(request, ct);
-            if (!result.IsSuccess)
-            {
-                return Failure(result);
-            }
-
-            return Results.Created(
-                $"/api/v1/inventario/variedades/{result.Value}",
-                new { variedadCafeId = result.Value });
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.InventarioVariedades,
-            Permissions.Actions.Crear));
-
-        group.MapPut("/variedades/{id:int}", async (
-            int id,
-            [FromBody] UpsertVariedadCafeRequest request,
-            [FromServices] CatalogoCafeService service,
-            CancellationToken ct) =>
-        {
-            var result = await service.UpdateVariedadAsync(id, request, ct);
-            return result.IsSuccess ? Results.NoContent() : Failure(result);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.InventarioVariedades,
-            Permissions.Actions.Editar));
-
-        group.MapDelete("/variedades/{id:int}", async (
-            int id,
-            [FromServices] CatalogoCafeService service,
-            CancellationToken ct) =>
-        {
-            var result = await service.DeleteVariedadAsync(id, ct);
-            return result.IsSuccess ? Results.NoContent() : Failure(result);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.InventarioVariedades,
-            Permissions.Actions.Eliminar));
-    }
-
     private static void MapTiposTueste(IEndpointRouteBuilder group)
     {
         group.MapGet("/tipos-tueste", async (
@@ -336,76 +315,6 @@ public static class InventarioCafeEndpoints
         })
         .RequireAuthorization(Permissions.Policy(
             Permissions.Modulos.InventarioTiposTueste,
-            Permissions.Actions.Eliminar));
-    }
-
-    private static void MapTiposProceso(IEndpointRouteBuilder group)
-    {
-        group.MapGet("/tipos-proceso", async (
-            [FromServices] CatalogoCafeService service,
-            CancellationToken ct) =>
-        {
-            var tiposProceso = await service.GetTiposProcesoAsync(ct);
-            return Results.Ok(tiposProceso);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.InventarioTiposProceso,
-            Permissions.Actions.Ver));
-
-        group.MapGet("/tipos-proceso/{id:int}", async (
-            int id,
-            [FromServices] CatalogoCafeService service,
-            CancellationToken ct) =>
-        {
-            var result = await service.GetTipoProcesoAsync(id, ct);
-            return result.IsSuccess ? Results.Ok(result.Value) : Failure(result);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.InventarioTiposProceso,
-            Permissions.Actions.Ver));
-
-        group.MapPost("/tipos-proceso", async (
-            [FromBody] UpsertTipoProcesoCafeRequest request,
-            [FromServices] CatalogoCafeService service,
-            CancellationToken ct) =>
-        {
-            var result = await service.CreateTipoProcesoAsync(request, ct);
-            if (!result.IsSuccess)
-            {
-                return Failure(result);
-            }
-
-            return Results.Created(
-                $"/api/v1/inventario/tipos-proceso/{result.Value}",
-                new { tipoProcesoCafeId = result.Value });
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.InventarioTiposProceso,
-            Permissions.Actions.Crear));
-
-        group.MapPut("/tipos-proceso/{id:int}", async (
-            int id,
-            [FromBody] UpsertTipoProcesoCafeRequest request,
-            [FromServices] CatalogoCafeService service,
-            CancellationToken ct) =>
-        {
-            var result = await service.UpdateTipoProcesoAsync(id, request, ct);
-            return result.IsSuccess ? Results.NoContent() : Failure(result);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.InventarioTiposProceso,
-            Permissions.Actions.Editar));
-
-        group.MapDelete("/tipos-proceso/{id:int}", async (
-            int id,
-            [FromServices] CatalogoCafeService service,
-            CancellationToken ct) =>
-        {
-            var result = await service.DeleteTipoProcesoAsync(id, ct);
-            return result.IsSuccess ? Results.NoContent() : Failure(result);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.InventarioTiposProceso,
             Permissions.Actions.Eliminar));
     }
 

@@ -1,5 +1,5 @@
 import { ApiError } from '@/lib/api/client';
-
+import type { InventarioCompraCafeResumen } from '@/lib/compras/cafe';
 import {
   isCatalogoActivo,
   type EstadoLoteCafe,
@@ -20,9 +20,7 @@ export type LoteFormValues = {
   fechaEnvasado: string;
   fechaVencimiento: string;
   observacion: string;
-  variedadCafeId: string;
   tipoTuesteCafeId: string;
-  tipoProcesoCafeId: string;
 };
 
 export type LoteFieldError =
@@ -35,15 +33,61 @@ export type LoteFieldError =
 
 export type LoteFieldErrors = Partial<Record<keyof LoteFormValues, LoteFieldError>>;
 
+export type ConsumoLotePayload = {
+  compraCafeId: number;
+  pesoKg: number;
+};
+
+export type IngresoLotePayload = {
+  presentacionCafeId: number;
+  tipoCafeId: number;
+  cantidadPaquetes: number;
+};
+
 export type CreateLotePayload = {
   codigoLote: string;
   fechaProduccion: string;
   fechaEnvasado: string | null;
   fechaVencimiento: string | null;
   observacion: string | null;
-  variedadCafeId: number | null;
   tipoTuesteCafeId: number | null;
-  tipoProcesoCafeId: number | null;
+  consumos: ConsumoLotePayload[];
+  ingresos: IngresoLotePayload[];
+};
+
+export type RegularizarTrazabilidadPayload = {
+  consumos: ConsumoLotePayload[];
+};
+
+export type ConsumoLineaInput = {
+  id: string;
+  compraCafeId: string;
+  pesoKg: string;
+};
+
+export type ConsumoLineaFieldError =
+  | 'purchaseRequired'
+  | 'purchaseUnavailable'
+  | 'weightRequired'
+  | 'weightInvalid'
+  | 'insufficient'
+  | 'duplicate';
+
+export type ConsumoLineaFieldErrors = {
+  compraCafeId?: ConsumoLineaFieldError;
+  pesoKg?: ConsumoLineaFieldError;
+};
+
+export type ConsumoLineaResolved = {
+  id: string;
+  inventario: InventarioCompraCafeResumen;
+  pesoKg: number;
+};
+
+export type ConsumoLineasResolution = {
+  errors: Record<string, ConsumoLineaFieldErrors>;
+  lines: ConsumoLineaResolved[];
+  totalPesoKg: number;
 };
 
 export type IngresoLineaInput = {
@@ -107,7 +151,7 @@ export type MovimientoFormValues = {
 };
 
 export type MovimientoFieldErrors = {
-  lote?: 'blocked';
+  lote?: 'blocked' | 'sinTrazabilidad';
   presentacionCafeId?: IngresoLineaFieldError;
   tipoCafeId?: IngresoLineaFieldError;
   cantidad?: IngresoLineaFieldError | 'insufficient';
@@ -132,8 +176,11 @@ export type InventoryErrorMessages = {
   notFound?: string;
 };
 
-export function buildCreateLotePayload(input: LoteFormValues): CreateLotePayload {
-  const observacion = input.observacion.trim();
+export function buildCreateLotePayload(
+  input: LoteFormValues,
+  consumos: readonly ConsumoLineaResolved[] = [],
+  ingresos: readonly IngresoLineaResolved[] = [],
+): CreateLotePayload {  const observacion = input.observacion.trim();
 
   function parseOptionalId(value: string): number | null {
     const trimmed = value.trim();
@@ -148,9 +195,27 @@ export function buildCreateLotePayload(input: LoteFormValues): CreateLotePayload
     fechaEnvasado: input.fechaEnvasado.trim() || null,
     fechaVencimiento: calcularFechaVencimiento(input.fechaProduccion) || null,
     observacion: observacion || null,
-    variedadCafeId: parseOptionalId(input.variedadCafeId),
     tipoTuesteCafeId: parseOptionalId(input.tipoTuesteCafeId),
-    tipoProcesoCafeId: parseOptionalId(input.tipoProcesoCafeId),
+    consumos: consumos.map((line) => ({
+      compraCafeId: line.inventario.compraCafeId,
+      pesoKg: line.pesoKg,
+    })),
+    ingresos: ingresos.map((line) => ({
+      presentacionCafeId: line.presentacion.presentacionCafeId,
+      tipoCafeId: line.tipoCafe.tipoCafeId,
+      cantidadPaquetes: line.cantidadPaquetes,
+    })),
+  };
+}
+
+export function buildRegularizarTrazabilidadPayload(
+  consumos: readonly ConsumoLineaResolved[],
+): RegularizarTrazabilidadPayload {
+  return {
+    consumos: consumos.map((line) => ({
+      compraCafeId: line.inventario.compraCafeId,
+      pesoKg: line.pesoKg,
+    })),
   };
 }
 
@@ -203,17 +268,68 @@ export function validateCreateLoteInput(
     errors.observacion = 'maxLength';
   }
 
-  if (!input.variedadCafeId.trim()) {
-    errors.variedadCafeId = 'required';
-  }
   if (!input.tipoTuesteCafeId.trim()) {
     errors.tipoTuesteCafeId = 'required';
   }
-  if (!input.tipoProcesoCafeId.trim()) {
-    errors.tipoProcesoCafeId = 'required';
-  }
 
   return errors;
+}
+
+export function resolveConsumoLineas(
+  lineas: readonly ConsumoLineaInput[],
+  inventarios: readonly InventarioCompraCafeResumen[],
+): ConsumoLineasResolution {
+  const errors: Record<string, ConsumoLineaFieldErrors> = {};
+  const lines: ConsumoLineaResolved[] = [];
+  const comprasUsadas = new Set<number>();
+
+  for (const linea of lineas) {
+    const lineErrors: ConsumoLineaFieldErrors = {};
+    const compraId = Number(linea.compraCafeId);
+    const inventario =
+      Number.isInteger(compraId) && compraId > 0
+        ? inventarios.find((item) => item.compraCafeId === compraId) ?? null
+        : null;
+    const pesoKg = parsePesoKg(linea.pesoKg);
+
+    if (!linea.compraCafeId.trim()) {
+      lineErrors.compraCafeId = 'purchaseRequired';
+    } else if (!inventario || inventario.pesoDisponibleKg <= 0) {
+      lineErrors.compraCafeId = 'purchaseUnavailable';
+    } else if (comprasUsadas.has(inventario.compraCafeId)) {
+      lineErrors.compraCafeId = 'duplicate';
+    }
+
+    if (!linea.pesoKg.trim()) {
+      lineErrors.pesoKg = 'weightRequired';
+    } else if (pesoKg === null) {
+      lineErrors.pesoKg = 'weightInvalid';
+    } else if (inventario && pesoKg > inventario.pesoDisponibleKg) {
+      lineErrors.pesoKg = 'insufficient';
+    }
+
+    if (Object.keys(lineErrors).length > 0) {
+      errors[linea.id] = lineErrors;
+      continue;
+    }
+
+    if (!inventario || pesoKg === null) {
+      continue;
+    }
+
+    comprasUsadas.add(inventario.compraCafeId);
+    lines.push({
+      id: linea.id,
+      inventario,
+      pesoKg,
+    });
+  }
+
+  return {
+    errors,
+    lines,
+    totalPesoKg: round3(lines.reduce((total, line) => total + line.pesoKg, 0)),
+  };
 }
 
 export function resolveIngresoLineas(
@@ -280,6 +396,7 @@ export function validateMovimientoInput(
     tiposCafe: readonly TipoCafe[];
     existencias: readonly ExistenciaCafe[];
     loteEstado: EstadoLoteCafe;
+    trazabilidadCompleta?: boolean;
   },
 ): MovimientoValidation {
   const errors: MovimientoFieldErrors = {};
@@ -303,6 +420,8 @@ export function validateMovimientoInput(
 
   if (options.loteEstado === 3) {
     errors.lote = 'blocked';
+  } else if (options.trazabilidadCompleta === false) {
+    errors.lote = 'sinTrazabilidad';
   }
 
   if (!input.presentacionCafeId.trim()) {
@@ -480,6 +599,14 @@ function findActiveTipoCafe(tiposCafe: readonly TipoCafe[], value: string): Tipo
       (tipoCafe) => tipoCafe.tipoCafeId === id && isCatalogoActivo(tipoCafe.estado),
     ) ?? null
   );
+}
+
+function parsePesoKg(value: string): number | null {
+  const normalized = value.trim().replace(',', '.');
+  if (!/^\d+(?:\.\d{1,3})?$/.test(normalized)) return null;
+
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
 function isIsoDate(value: string): boolean {

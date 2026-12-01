@@ -10,19 +10,26 @@ Requiere .NET SDK 10; todos los proyectos apuntan a `net10.0`.
 - `ProyectoCafe.Application` — DTOs, casos de uso y puertos de salida. Contiene
   `AuthenticationService`, `AdministrationService`, `CatalogoCafeService`,
   `LoteCafeService`, `PrecioVentaService`, `ClienteService`, `VentaService`,
-  `PagoVentaService`, `CaficultorService`, `CompraCafeCatalogoService` y
-  `CompraCafeService`, además de las interfaces `IUsuarioRepository`,
+  `PagoVentaService`, `CaficultorService`, `CompraCafeCatalogoService`,
+  `CompraCafeService` e `InventarioCompraCafeService`, además de las interfaces
+  `IUsuarioRepository`,
   `IRolRepository`, `IUnitOfWork`, `IPermissionCatalog`, `ILoginRateLimiter`,
   `ISecurityBootstrapStore` y los repositorios de inventario, ventas y compras
   de café. `CompraCafeCatalogoService` administra los tipos de compra (incluidos
-  el porcentaje sobre el precio de la carga y el valor adicional por kg) y los
-  incentivos; el precio de la carga llega en `CreateCompraCafeRequest` y se
-  guarda en cada compra. No referencia EF Core ni ASP.NET Core.
+  el porcentaje sobre el precio de la carga, el valor adicional por kg y la
+  bandera de secado), las variedades y los incentivos; el precio de la carga
+  llega en `CreateCompraCafeRequest` y se guarda junto con la variedad y sus
+  snapshots en cada compra. `CatalogoCafeService` conserva solo presentaciones,
+  tipos de café y tipos de tueste. No referencia EF Core ni ASP.NET Core.
 - `ProyectoCafe.Infrastructure` — Implementación de persistencia: `DbContext`,
   configuraciones de EF Core, migraciones y repositorios. Depende de Application
   y Domain. Incluye los repositorios de compras de café
   `CaficultorRepository`, `TipoCompraCafeRepository`,
-  `IncentivoCompraCafeRepository` y `CompraCafeRepository`.
+  `VariedadCafeRepository`, `IncentivoCompraCafeRepository`,
+  `CompraCafeRepository` e `InventarioCompraCafeRepository`. `VariedadCafe` se
+  mapea a `Compras.VariedadesCafe`
+  (se movió desde `Inventario`) y `TiposCompraCafe` es el único catálogo de
+  proceso/tipo de compra.
 - `ProyectoCafe.API` — Minimal APIs, composición de dependencias, autenticación
   JWT por cookie, CSRF, CORS y el catálogo de permisos construido a partir de
   los endpoints. Expone autenticación, administración, inventario, ventas y
@@ -49,6 +56,115 @@ API ──────────────► Application ──────
 - La API conserva únicamente detalles de transporte y seguridad perimetral
   (JWT, cookies HttpOnly, CSRF, CORS, autorización por políticas y catálogo de
   permisos de los endpoints).
+
+## Catálogos de Compras de café
+
+Los catálogos de proceso/tipo y variedad se exponen en Compras:
+
+- `GET/POST/PUT/DELETE /api/v1/compras/tipos-compra` — catálogo único de
+  `TipoCompraCafe` (código, nombre, `RequiereSecado`, porcentaje y valor
+  adicional).
+- `GET/POST/PUT/DELETE /api/v1/compras/variedades` — catálogo de
+  `VariedadCafe` (`Compras.VariedadesCafe`).
+- `GET/POST/PUT/DELETE /api/v1/compras/incentivos` y `/caficultores`.
+
+Ya no existen `/api/v1/inventario/variedades` ni
+`/api/v1/inventario/tipos-proceso`. Los permisos son `Compras.Tipos` y
+`Compras.Variedades`; la migración
+`UnificarCatalogoProcesosYVariedades` mueve las filas equivalentes de
+`Seguridad.RolesPermisos`.
+
+`CreateCompraCafeRequest` exige `VariedadCafeId` activo. La compra guarda
+`VariedadCodigoAplicado` y `VariedadNombreAplicado` además del id. Los lotes de
+café tostado usan `TipoCompraCafeId`; los lotes históricos se backfillearon por
+código/nombre desde el catálogo anterior.
+
+## Inventario de materia prima y secado por etapas
+
+Cada compra tiene una fila en `Compras.InventarioCompraCafe` y su historial en
+`Compras.MovimientosInventarioCompraCafe`:
+
+- `EntradaCompra`: compras sin secado requerido, por el peso inicial.
+- `EntradaSecado`: cada etapa de secado, por su peso final.
+- `AjustePositivo` y `AjusteNegativo`: ajustes auditados con motivo.
+- `ConsumoLote`: consumo de un lote tostado, registrado en la misma transacción
+  que crea el lote.
+- `ReversaConsumo`: devolución de saldo cuando se elimina un lote elegible.
+
+Endpoints:
+
+- `GET /api/v1/compras/inventario` (`Compras.Inventario:Ver`).
+- `GET /api/v1/compras/inventario/{compraCafeId}` (`Compras.Inventario:Ver`).
+- `GET /api/v1/compras/inventario/{compraCafeId}/movimientos`
+  (`Compras.Inventario:Ver`).
+- `POST /api/v1/compras/inventario/{compraCafeId}/ajustes`
+  (`Compras.Inventario:Crear`).
+- `POST /api/v1/compras/compras/{id}/secado` acepta múltiples etapas con
+  `pesoEntradaKg` y `pesoFinalKg`.
+
+Reglas principales:
+
+- La suma de `PesoEntradaKg` de las etapas no puede superar `PesoInicialKg`
+  (tolerancia 0.001 kg).
+- Cada etapa libera su `PesoFinalKg` en el saldo disponible.
+- Un ajuste negativo no puede dejar el saldo negativo y exige observación.
+- El saldo y el ledger se actualizan en la misma transacción y con
+  `RowVersion`.
+- El Dashboard calcula el secado pendiente con
+  `PesoInicialKg - suma(PesoEntradaKg)`, no con el estado de la compra.
+
+La migración `AgregarInventarioMateriaPrimaYSecadoPorEtapas` backfillea el
+inventario histórico y su conciliación está documentada en
+`DOCS/MIGRACION-INVENTARIO-MATERIA-PRIMA.md`.
+
+## Trazabilidad de lotes de café tostado
+
+El alta de lote es transaccional y recibe `consumos` e `ingresos`:
+
+- `POST /api/v1/inventario/lotes` (`Inventario.Lotes:Crear`) valida el lote,
+  el tueste, la observación, al menos un consumo y al menos un ingreso; descuenta
+  el saldo de cada compra y registra `ConsumoLote` en la misma transacción.
+- `GET /api/v1/inventario/lotes/{id}` (`Inventario.Lotes:Ver`) devuelve
+  `EsMezcla`, `PesoMateriaPrimaKg`, `PesoProducidoKg`,
+  `RendimientoPorcentaje`, `TrazabilidadCompleta`, `PuedeEliminarse`, las listas
+  de variedades/tipos y los consumos.
+- `POST /api/v1/inventario/lotes/{id}/regularizar-trazabilidad`
+  (`Inventario.Lotes:Editar` + `Compras.Inventario:Ver/Crear`) regulariza un
+  lote histórico con consumos y saldo actual.
+- `DELETE /api/v1/inventario/lotes/{id}` (`Inventario.Lotes:Eliminar`) elimina
+  lógicamente un lote sin ventas ni movimientos posteriores a la producción
+  inicial, registra `ReversaConsumo` por cada consumo y devuelve el saldo.
+
+Reglas principales:
+
+- Cada consumo exige una compra existente, con saldo y sin repetir en la misma
+  solicitud; el peso debe ser positivo y no superar el disponible.
+- `PesoMateriaPrimaKg` es la suma de consumos; `PesoProducidoKg` es la suma de
+  los ingresos iniciales; `RendimientoPorcentaje` es su cociente por 100.
+- `EsMezcla` es verdadero si hay más de una variedad o más de un tipo/proceso.
+  En mezcla, el lote no guarda una variedad/tipo único y muestra las listas.
+- Un lote sin `PesoMateriaPrimaKg` ni consumos tiene `TrazabilidadCompleta =
+  false`: no admite movimientos ni ventas nuevas hasta regularizarse.
+- La regularización descuenta saldo actual y deja auditoría en el lote y en el
+  ledger; si no alcanza el saldo, falla y el lote sigue bloqueado.
+- La eliminación conserva existencias, movimientos, consumos y reversas; el lote
+  queda `Estado = Eliminado` y deja de mostrarse.
+- El reintento de un alta de lote no duplica el consumo porque `CodigoLote` es
+  único; la concurrencia se protege con transacción y `RowVersion`.
+
+Endpoints retirados (ya no existen):
+
+- `GET/POST/PUT/DELETE /api/v1/inventario/variedades`.
+- `GET/POST/PUT/DELETE /api/v1/inventario/tipos-proceso`.
+
+Los permisos vigentes son `Compras.Tipos`, `Compras.Variedades`,
+`Compras.Inventario`, `Inventario.Lotes` (con `Editar` y `Eliminar`),
+`Inventario.Existencias`, `Inventario.Movimientos`, `Inventario.Presentaciones`,
+`Inventario.TiposCafe` e `Inventario.TiposTueste`.
+
+La conciliación y el smoke test de la Fase 6 están en
+`DOCS/CIERRE-FASE-6-TRAZABILIDAD.md`; las consultas reutilizables están en
+`DOCS/CONCILIACION-TRAZABILIDAD.sql`.
 
 ## Build y pruebas
 

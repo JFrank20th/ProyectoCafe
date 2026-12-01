@@ -60,9 +60,13 @@ public sealed class CompraCafeRepository(ProyectoCafeDbContext db) : ICompraCafe
         return db.Set<CompraCafe>()
             .Include(x => x.Caficultor)
             .Include(x => x.TipoCompraCafe)
+            .Include(x => x.VariedadCafe)
             .Include(x => x.Incentivos)
                 .ThenInclude(x => x.IncentivoCompraCafe)
-            .Include(x => x.Secado)
+            .Include(x => x.Secados)
+            .Include(x => x.Inventario)
+            .Include(x => x.MovimientosInventario)
+                .ThenInclude(x => x.LoteCafe)
             .Include(x => x.Eventos)
             .FirstOrDefaultAsync(x => x.CompraCafeId == compraCafeId, ct);
     }

@@ -31,6 +31,32 @@ public sealed class InventarioCafeModelTests
     }
 
     [Fact]
+    public void Model_UnificaCatalogoDeProcesosYMueveVariedadesACompras()
+    {
+        using var db = CreateContext();
+        var model = db.Model;
+
+        Assert.Null(model.FindEntityType("ProyectoCafe.Domain.Entities.TipoProcesoCafe"));
+
+        var variedad = Assert.IsAssignableFrom<IEntityType>(
+            model.FindEntityType(typeof(VariedadCafe)));
+        Assert.Equal("Compras", variedad.GetSchema());
+        Assert.Equal("VariedadesCafe", variedad.GetTableName());
+
+        var lote = Assert.IsAssignableFrom<IEntityType>(
+            model.FindEntityType(typeof(LoteCafeTerminado)));
+        Assert.Null(lote.FindProperty("TipoProcesoCafeId"));
+
+        var tipoCompra = Assert.IsAssignableFrom<IProperty>(
+            lote.FindProperty(nameof(LoteCafeTerminado.TipoCompraCafeId)));
+        Assert.True(tipoCompra.IsNullable);
+        Assert.Contains(
+            lote.GetForeignKeys(),
+            fk => fk.Properties.Any(p => p.Name == nameof(LoteCafeTerminado.TipoCompraCafeId)) &&
+                  fk.PrincipalEntityType.ClrType == typeof(TipoCompraCafe));
+    }
+
+    [Fact]
     public void Existencia_HasUniqueCombinationPerLotePresentacionTipo()
     {
         using var db = CreateContext();

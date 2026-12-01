@@ -19,9 +19,34 @@ public sealed class LoteCafeResumenRow
     public DateTime? ActualizadoEn { get; set; }
     public int? VariedadCafeId { get; set; }
     public int? TipoTuesteCafeId { get; set; }
-    public int? TipoProcesoCafeId { get; set; }
+    public int? TipoCompraCafeId { get; set; }
+    public bool EsMezcla { get; set; }
+    public decimal? PesoMateriaPrimaKg { get; set; }
+    public decimal? PesoProducidoKg { get; set; }
+    public DateTime? TrazabilidadRegularizadaEn { get; set; }
+    public int? RegularizadoPorUsuarioId { get; set; }
+    public bool PuedeEliminarse { get; set; }
     public int TotalPaquetes { get; set; }
     public decimal TotalPesoNetoKg { get; set; }
+}
+
+/// <summary>
+/// Fila de lectura de un consumo de materia prima asociado a un lote, con los
+/// datos de la compra que lo origin�.
+/// </summary>
+public sealed class LoteCafeConsumoRow
+{
+    public required int MovimientoInventarioCompraCafeId { get; set; }
+    public required int LoteCafeId { get; set; }
+    public required int CompraCafeId { get; set; }
+    public required int NumeroCompra { get; set; }
+    public required string CaficultorNombreAplicado { get; set; }
+    public int? VariedadCafeId { get; set; }
+    public string? VariedadNombreAplicado { get; set; }
+    public required int TipoCompraCafeId { get; set; }
+    public required string TipoCompraNombreAplicado { get; set; }
+    public required decimal PesoKg { get; set; }
+    public required DateTime FechaMovimiento { get; set; }
 }
 
 /// <summary>
@@ -54,6 +79,7 @@ public sealed class MovimientoCafeRow
     public required int LoteCafeExistenciaId { get; set; }
     public required int LoteCafeId { get; set; }
     public required TipoMovimientoLoteCafe TipoMovimiento { get; set; }
+    public required OrigenMovimientoLoteCafe OrigenMovimiento { get; set; }
     public required int CantidadPaquetes { get; set; }
     public required decimal PesoNetoKg { get; set; }
     public required DateTime FechaMovimiento { get; set; }
@@ -79,6 +105,10 @@ public interface ILoteCafeRepository
 
     Task<IReadOnlyList<LoteCafeResumenRow>> ListLotesAsync(CancellationToken ct);
 
+    Task<IReadOnlyList<LoteCafeConsumoRow>> ListConsumosAsync(
+        IReadOnlyCollection<int> loteCafeIds,
+        CancellationToken ct);
+
     Task<IReadOnlyList<ExistenciaCafeRow>> ListExistenciasAsync(int loteCafeId, CancellationToken ct);
 
     Task<LoteCafeExistencia?> FindExistenciaAsync(
@@ -99,4 +129,23 @@ public interface ILoteCafeRepository
         CancellationToken ct = default);
 
     Task<int> GetTotalPaquetesAsync(int loteCafeId, CancellationToken ct);
+
+    Task<bool> TieneConsumosAsync(int loteCafeId, CancellationToken ct);
+
+    /// <summary>
+    /// Toma un bloqueo de actualización sobre el lote dentro de la transacción
+    /// actual. Serializa la eliminación del lote con ventas concurrentes.
+    /// </summary>
+    Task LockLoteAsync(int loteCafeId, CancellationToken ct);
+
+    /// <summary>
+    /// Indica si el lote tiene movimientos de café terminado con un origen
+    /// distinto a la producción inicial (ventas, cancelaciones, ajustes, otros).
+    /// </summary>
+    Task<bool> TieneMovimientosNoProduccionInicialAsync(
+        int loteCafeId,
+        CancellationToken ct);
+
+    /// <summary>Suma los kg de los ingresos de producción inicial del lote.</summary>
+    Task<decimal> SumarPesoProduccionInicialAsync(int loteCafeId, CancellationToken ct);
 }

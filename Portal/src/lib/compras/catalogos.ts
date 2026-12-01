@@ -6,6 +6,7 @@ import {
   type IncentivoCompraCafe,
   type ModalidadIncentivoCompraCafe,
   type TipoCompraCafe,
+  type VariedadCafe,
 } from '@/lib/compras/cafe';
 
 export const CATALOGO_CODIGO_MAX_LENGTH = 20;
@@ -19,11 +20,16 @@ export const FINCA_MAX_LENGTH = 120;
 
 export const CAFICULTORES_PATH = '/api/v1/compras/caficultores';
 export const TIPOS_COMPRA_CAFE_PATH = '/api/v1/compras/tipos-compra';
+export const VARIEDADES_CAFE_PATH = '/api/v1/compras/variedades';
 export const INCENTIVOS_COMPRA_CAFE_PATH = '/api/v1/compras/incentivos';
 
 export const MAX_DECIMALES_PARAMETROS_TIPO = 4;
 
-export type CatalogoCompraCafeKind = 'caficultor' | 'tipoCompra' | 'incentivo';
+export type CatalogoCompraCafeKind =
+  | 'caficultor'
+  | 'tipoCompra'
+  | 'variedad'
+  | 'incentivo';
 
 export type EstadoCatalogoCafeEditable = 1 | 2;
 
@@ -87,6 +93,22 @@ export type UpsertTipoCompraCafePayload = {
   estado: EstadoCatalogoCafe;
 };
 
+export type VariedadCafeFormValues = {
+  codigo: string;
+  nombre: string;
+  estado: EstadoCatalogoCafeEditable;
+};
+
+export type VariedadCafeFieldErrors = Partial<
+  Record<keyof VariedadCafeFormValues, CatalogoCompraCafeFieldError>
+>;
+
+export type UpsertVariedadCafePayload = {
+  codigo: string;
+  nombre: string;
+  estado: EstadoCatalogoCafe;
+};
+
 export type IncentivoCompraCafeFormValues = {
   codigo: string;
   nombre: string;
@@ -133,6 +155,16 @@ export function toTipoCompraCafeRow(item: TipoCompraCafe): CatalogoCompraCafeRow
   };
 }
 
+export function toVariedadCafeRow(item: VariedadCafe): CatalogoCompraCafeRow {
+  return {
+    id: item.variedadCafeId,
+    codigo: item.codigo,
+    nombre: item.nombre,
+    estado: item.estado,
+    actualizadoEn: item.actualizadoEn,
+  };
+}
+
 export function toIncentivoCompraCafeRow(
   item: IncentivoCompraCafe,
 ): CatalogoCompraCafeRow {
@@ -153,6 +185,8 @@ export function catalogoCompraCafePath(kind: CatalogoCompraCafeKind): string {
       return CAFICULTORES_PATH;
     case 'tipoCompra':
       return TIPOS_COMPRA_CAFE_PATH;
+    case 'variedad':
+      return VARIEDADES_CAFE_PATH;
     case 'incentivo':
       return INCENTIVOS_COMPRA_CAFE_PATH;
   }
@@ -265,6 +299,30 @@ export function buildTipoCompraCafePayload(
 }
 
 export const buildUpsertTipoCompraCafePayload = buildTipoCompraCafePayload;
+
+export function validateVariedadCafeInput(
+  input: VariedadCafeFormValues,
+): VariedadCafeFieldErrors {
+  const errors: VariedadCafeFieldErrors = {};
+
+  assignTextError(errors, 'codigo', input.codigo, CATALOGO_CODIGO_MAX_LENGTH);
+  assignTextError(errors, 'nombre', input.nombre, CATALOGO_NOMBRE_MAX_LENGTH);
+
+  const stateError = estadoError(input.estado);
+  if (stateError) errors.estado = stateError;
+
+  return errors;
+}
+
+export function buildVariedadCafePayload(
+  input: VariedadCafeFormValues,
+): UpsertVariedadCafePayload {
+  return {
+    codigo: input.codigo.trim().toUpperCase(),
+    nombre: input.nombre.trim(),
+    estado: input.estado,
+  };
+}
 
 export function validateIncentivoCompraCafeInput(
   input: IncentivoCompraCafeFormValues,

@@ -33,7 +33,11 @@ function makeVentas(overrides: Partial<VentasInput> = {}): VentasInput {
   };
 }
 
-function makeCompras(pendientes = 0, kgPendientes = 0): ComprasInput {
+function makeCompras(
+  pendientes = 0,
+  kgPendientes = 0,
+  overrides: Partial<ComprasInput> = {},
+): ComprasInput {
   return {
     secado: {
       pendientes,
@@ -42,6 +46,9 @@ function makeCompras(pendientes = 0, kgPendientes = 0): ComprasInput {
       porcentajeCompletado: 0,
       items: [],
     },
+    comprasPendientesSecado: pendientes,
+    kgPendientesSecado: kgPendientes,
+    ...overrides,
   };
 }
 
@@ -157,6 +164,30 @@ test('cada alerta usa cifras reales y enlaza al módulo existente', () => {
   assert.equal(byId.get('ventas-entregas-abiertas')?.params.count, '5');
   // Solo el estado 2 (abono parcial) cuenta para esta alerta.
   assert.equal(byId.get('ventas-abono-parcial')?.params.count, '6');
+});
+
+test('la alerta de secado usa el pendiente real del KPI, no solo el estado', () => {
+  const alerts = buildDashboardAlerts({
+    locale: 'es-CO',
+    ventas: null,
+    inventario: null,
+    compras: makeCompras(2, 30, {
+      secado: {
+        pendientes: 9,
+        kgPendientes: 999,
+        completadas: 0,
+        porcentajeCompletado: 0,
+        items: [],
+      },
+      comprasPendientesSecado: 2,
+      kgPendientesSecado: 30,
+    }),
+  });
+
+  const alert = alerts.find((item) => item.id === 'compras-secado-pendiente');
+  assert.ok(alert);
+  assert.equal(alert.params.count, '2');
+  assert.equal(normalized(alert.params.kg), '30 kg');
 });
 
 test('omite las alertas de secciones sin permiso o no disponibles', () => {

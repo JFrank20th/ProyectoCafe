@@ -8,10 +8,10 @@ ProyectoCafe migra la funcionalidad de berry-free-react-admin-template a una arq
 > Este repo está en construcción: migración por módulos, evitando copiar la estructura legacy.
 >
 > Alcance funcional actual: **Administración** (usuarios, roles y permisos),
-> **Inventario** de café terminado, **Ventas**, **Compras de café** (materia
-> prima) y **Dashboard** operativo. El Dashboard resume Ventas, Compras,
-> Inventario y Clientes con datos reales de esos módulos. No incluye Producción
-> ni Contabilidad.
+> **Inventario** de café terminado con trazabilidad de materia prima, **Ventas**,
+> **Compras de café** (materia prima, secado por etapas e inventario por compra) y
+> **Dashboard** operativo. El Dashboard resume Ventas, Compras, Inventario y
+> Clientes con datos reales de esos módulos. No incluye Producción ni Contabilidad.
 
 ## Módulos y pantallas vigentes
 
@@ -27,8 +27,10 @@ El **Dashboard** es la entrada autenticada del Portal. Muestra KPIs, alertas,
 tendencias y tablas del período seleccionado (`7d`, `30d`, `90d` o `mes`) y
 oculta las secciones para las que el usuario no tiene permiso. Las cifras se
 calculan en la API a partir de Ventas, Compras e Inventario; el Portal solo las
-formatea. No muestra producción en kg, utilidad, margen, valor de inventario ni
-stock mínimo porque el sistema no registra esas métricas.
+formatea. No muestra producción agregada en kg, utilidad, margen, valor de
+inventario ni stock mínimo porque el sistema no registra esas métricas; el
+rendimiento se consulta por lote y los kg de materia prima se muestran como KPI
+separado.
 
 **Inventario**, **Ventas** y **Compras** no están retirados: tienen endpoints en
 `ProyectoCafe.API/Endpoints`, migraciones en `ProyectoCafe.Infrastructure` y
@@ -56,6 +58,31 @@ En **Compras de café** el precio de la carga de 125 kg se captura al registrar
 cada compra y queda guardado en ella; no existe un catálogo de precios de compra.
 Cada tipo de compra configura su liquidación con un porcentaje sobre el precio de
 la carga y un valor adicional por kilogramo.
+
+El catálogo **Tipos** de Compras es el único catálogo de proceso/tipo de compra
+(con `RequiereSecado` y liquidación). El catálogo **Variedades** también se
+administra en Compras y la tabla vive en el esquema `Compras`. Cada compra nueva
+exige variedad y guarda sus snapshots; las compras históricas se muestran como
+**No especificado**. Los lotes históricos conservan su proceso mediante el mapeo
+a `TipoCompraCafe`; la tabla anterior queda como
+`Compras.TiposProcesoCafeLegacy` para auditoría.
+
+Cada compra mantiene un inventario de materia prima en
+`Compras.InventarioCompraCafe` y un ledger en
+`Compras.MovimientosInventarioCompraCafe`. Las compras sin secado reciben su peso
+inicial de inmediato; las que requieren secado liberan saldo por etapas, cada una
+con `PesoEntradaKg` y `PesoFinalKg`. La pestaña **Inventario** de
+`/compras/cafe` muestra kg comprados, secados, consumidos, ajustados y disponibles,
+y el detalle permite consultar etapas, movimientos y ajustes auditados.
+
+El alta de un lote en **Inventario > Café Tostado** consume materia prima en la
+misma transacción: descuenta el saldo de una o varias compras, registra
+`ConsumoLote`, calcula mezcla y rendimiento y no crea el lote si falta saldo. Los
+lotes históricos sin consumos quedan bloqueados para movimientos y ventas hasta
+una regularización auditada. La eliminación de un lote elegible revierte sus
+consumos con `ReversaConsumo` y devuelve el saldo a las compras. El Dashboard
+resume kg de materia prima disponible, consumidos en el período y pendientes de
+secado.
 
 ## Arquitectura del backend
 
@@ -134,6 +161,23 @@ base existente (sin `-CreateDatabaseIfMissing`). En `Production` la API no
 aplica migraciones; el workflow de despliegue aplica el mismo script idempotente
 antes de actualizar `pc-api`. Procedimiento completo:
 [`DOCS/ENV.md`](DOCS/ENV.md) y [`DOCS/DESPLIEGUE-AZURE.md`](DOCS/DESPLIEGUE-AZURE.md).
+
+La iniciativa de trazabilidad se implementó completa (fases 1–5) y la Fase 6
+dejó la validación integral. Los documentos de cierre son:
+
+- [`DOCS/CIERRE-FASE-6-TRAZABILIDAD.md`](DOCS/CIERRE-FASE-6-TRAZABILIDAD.md):
+  resultados de build, pruebas, migración, conciliación, smoke test y rollback.
+- [`DOCS/PLAN-DESPLIEGUE-TRAZABILIDAD.md`](DOCS/PLAN-DESPLIEGUE-TRAZABILIDAD.md):
+  ventana de mantenimiento, backup, orden de despliegue y rollback.
+- [`DOCS/CONCILIACION-TRAZABILIDAD.sql`](DOCS/CONCILIACION-TRAZABILIDAD.sql):
+  consultas de conciliación posteriores a la migración.
+- [`DOCS/MIGRACION-UNIFICAR-CATALOGOS.md`](DOCS/MIGRACION-UNIFICAR-CATALOGOS.md)
+  y [`DOCS/MIGRACION-INVENTARIO-MATERIA-PRIMA.md`](DOCS/MIGRACION-INVENTARIO-MATERIA-PRIMA.md):
+  detalle de las migraciones de datos.
+
+La migración retira columnas y endpoints de la versión anterior. **El rollback
+real requiere restaurar un backup completo**; el `Down` de EF solo se usa en
+copias de ensayo.
 
 # Validación local
 

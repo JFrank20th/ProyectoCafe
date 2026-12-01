@@ -5,15 +5,20 @@ import {
   PESO_CARGA_CAFE_KG,
   calcularLiquidacionCompra,
   calcularMontoIncentivo,
+  calcularPendienteSecado,
   calcularPrecioFinalPorKg,
   calcularReduccionSecado,
   calcularValorBase,
   estadoCompraColor,
   estadoCompraKey,
+  estadoInventarioColor,
+  estadoInventarioKey,
   formatCop,
   formatKg,
   formatPorcentaje,
   modalidadIncentivoKey,
+  movimientoInventarioEsEntrada,
+  movimientoInventarioKey,
   ordenarEventosCompra,
   redondearMoneda,
   redondearPorcentaje,
@@ -142,6 +147,28 @@ test('state and incentive helpers expose translation keys', () => {
   assert.equal(modalidadIncentivoKey(2), 'incentivePercentage');
   assert.equal(tipoEventoCompraKey(1), 'eventRegistered');
   assert.equal(tipoEventoCompraKey(2), 'eventDryingRegistered');
+});
+
+test('inventory states and movements expose translation keys and colors', () => {
+  assert.equal(estadoInventarioKey(1), 'inventoryStatePendingDrying');
+  assert.equal(estadoInventarioKey(2), 'inventoryStateDrying');
+  assert.equal(estadoInventarioKey(3), 'inventoryStateDried');
+  assert.equal(estadoInventarioKey(4), 'inventoryStatePartiallyUsed');
+  assert.equal(estadoInventarioKey(5), 'inventoryStateDepleted');
+  assert.equal(estadoInventarioColor(1), 'warning');
+  assert.equal(estadoInventarioColor(3), 'success');
+  assert.equal(estadoInventarioColor(5), 'default');
+  assert.equal(movimientoInventarioKey(1), 'movementPurchaseEntry');
+  assert.equal(movimientoInventarioKey(2), 'movementDryingEntry');
+  assert.equal(movimientoInventarioKey(6), 'movementNegativeAdjustment');
+  assert.equal(movimientoInventarioEsEntrada(2), true);
+  assert.equal(movimientoInventarioEsEntrada(6), false);
+});
+
+test('pending drying uses the same three-decimal tolerance', () => {
+  assert.equal(calcularPendienteSecado(250, 100), 150);
+  assert.equal(calcularPendienteSecado(250, 250), 0);
+  assert.equal(calcularPendienteSecado(250, 250.001), 0);
 });
 
 test('traceability events are ordered chronologically with a stable tie-breaker', () => {

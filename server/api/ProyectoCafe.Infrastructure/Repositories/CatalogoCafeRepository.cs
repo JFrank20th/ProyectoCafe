@@ -103,42 +103,6 @@ public sealed class CatalogoCafeRepository(ProyectoCafeDbContext db) : ICatalogo
             e => e.TipoCafeId == tipoCafeId && e.CantidadPaquetes > 0,
             ct);
 
-    public async Task<IReadOnlyList<VariedadCafe>> ListVariedadesAsync(CancellationToken ct) =>
-        await _db.VariedadesCafe
-            .AsNoTracking()
-            .Where(v => v.Estado != EstadoCatalogoCafe.Eliminado)
-            .OrderBy(v => v.Nombre)
-            .ToListAsync(ct);
-
-    public Task<VariedadCafe?> FindVariedadAsync(int variedadCafeId, CancellationToken ct) =>
-        _db.VariedadesCafe.FirstOrDefaultAsync(
-            v => v.VariedadCafeId == variedadCafeId && v.Estado != EstadoCatalogoCafe.Eliminado,
-            ct);
-
-    public Task<bool> VariedadCodigoExistsAsync(
-        string codigo,
-        int? excludeVariedadCafeId,
-        CancellationToken ct) =>
-        _db.VariedadesCafe.AnyAsync(
-            v => v.Codigo == codigo &&
-                 (!excludeVariedadCafeId.HasValue || v.VariedadCafeId != excludeVariedadCafeId.Value),
-            ct);
-
-    public Task<bool> VariedadNombreExistsAsync(
-        string nombre,
-        int? excludeVariedadCafeId,
-        CancellationToken ct) =>
-        _db.VariedadesCafe.AnyAsync(
-            v => v.Nombre == nombre &&
-                 (!excludeVariedadCafeId.HasValue || v.VariedadCafeId != excludeVariedadCafeId.Value),
-            ct);
-
-    public Task AddVariedadAsync(VariedadCafe variedadCafe, CancellationToken ct)
-    {
-        _db.VariedadesCafe.Add(variedadCafe);
-        return Task.CompletedTask;
-    }
-
     public async Task<IReadOnlyList<TipoTuesteCafe>> ListTiposTuesteAsync(CancellationToken ct) =>
         await _db.TiposTuesteCafe
             .AsNoTracking()
@@ -175,39 +139,4 @@ public sealed class CatalogoCafeRepository(ProyectoCafeDbContext db) : ICatalogo
         return Task.CompletedTask;
     }
 
-    public async Task<IReadOnlyList<TipoProcesoCafe>> ListTiposProcesoAsync(CancellationToken ct) =>
-        await _db.TiposProcesoCafe
-            .AsNoTracking()
-            .Where(t => t.Estado != EstadoCatalogoCafe.Eliminado)
-            .OrderBy(t => t.Nombre)
-            .ToListAsync(ct);
-
-    public Task<TipoProcesoCafe?> FindTipoProcesoAsync(int tipoProcesoCafeId, CancellationToken ct) =>
-        _db.TiposProcesoCafe.FirstOrDefaultAsync(
-            t => t.TipoProcesoCafeId == tipoProcesoCafeId && t.Estado != EstadoCatalogoCafe.Eliminado,
-            ct);
-
-    public Task<bool> TipoProcesoCodigoExistsAsync(
-        string codigo,
-        int? excludeTipoProcesoCafeId,
-        CancellationToken ct) =>
-        _db.TiposProcesoCafe.AnyAsync(
-            t => t.Codigo == codigo &&
-                 (!excludeTipoProcesoCafeId.HasValue || t.TipoProcesoCafeId != excludeTipoProcesoCafeId.Value),
-            ct);
-
-    public Task<bool> TipoProcesoNombreExistsAsync(
-        string nombre,
-        int? excludeTipoProcesoCafeId,
-        CancellationToken ct) =>
-        _db.TiposProcesoCafe.AnyAsync(
-            t => t.Nombre == nombre &&
-                 (!excludeTipoProcesoCafeId.HasValue || t.TipoProcesoCafeId != excludeTipoProcesoCafeId.Value),
-            ct);
-
-    public Task AddTipoProcesoAsync(TipoProcesoCafe tipoProcesoCafe, CancellationToken ct)
-    {
-        _db.TiposProcesoCafe.Add(tipoProcesoCafe);
-        return Task.CompletedTask;
-    }
 }

@@ -171,6 +171,14 @@ public sealed class VentaService(
                             "El lote no existe o no está activo."));
                     }
 
+                    var consumos = await _lotes.ListConsumosAsync([loteCafeId], token);
+                    if (!EsTrazabilidadCompleta(lote.PesoMateriaPrimaKg, consumos))
+                    {
+                        return OperationResult<int>.Validation(Error(
+                            nameof(CreateVentaDetalleRequest.LoteCafeId),
+                            "El lote no tiene trazabilidad de materia prima. Regulice su trazabilidad antes de venderlo."));
+                    }
+
                     var existencia = await _lotes.FindExistenciaAsync(
                         loteCafeId,
                         detalle.PresentacionCafeId,
@@ -191,6 +199,7 @@ public sealed class VentaService(
                     {
                         LoteCafeExistencia = existencia,
                         TipoMovimiento = TipoMovimientoLoteCafe.Salida,
+                        OrigenMovimiento = OrigenMovimientoLoteCafe.Venta,
                         CantidadPaquetes = detalle.CantidadPaquetes,
                         PesoNetoKg = Math.Round(
                             (decimal)detalle.CantidadPaquetes * existencia.PesoUnitarioGramos / 1000m,
@@ -212,7 +221,9 @@ public sealed class VentaService(
                     var lote = await _lotes.FindLoteAsync(loteId, token);
                     if (lote is null)
                     {
-                        continue;
+                        return OperationResult<int>.Validation(Error(
+                            nameof(CreateVentaDetalleRequest.LoteCafeId),
+                            "El lote fue eliminado o ya no está disponible. La venta no se registró."));
                     }
 
                     var totalPaquetes = await _lotes.GetTotalPaquetesAsync(loteId, token);
@@ -415,6 +426,9 @@ public sealed class VentaService(
                     {
                         LoteCafeExistencia = existencia,
                         TipoMovimiento = TipoMovimientoLoteCafe.AjustePositivo,
+                        OrigenMovimiento = referenciaPrefijo == "CANCELACION"
+                            ? OrigenMovimientoLoteCafe.CancelacionVenta
+                            : OrigenMovimientoLoteCafe.AnulacionVenta,
                         CantidadPaquetes = movimiento.CantidadPaquetes,
                         PesoNetoKg = movimiento.PesoNetoKg,
                         FechaMovimiento = now,
@@ -478,6 +492,12 @@ public sealed class VentaService(
         var normalized = (value ?? string.Empty).Trim();
         return normalized.Length == 0 ? null : normalized;
     }
+
+    private static bool EsTrazabilidadCompleta(
+        decimal? pesoMateriaPrimaKg,
+        IReadOnlyList<LoteCafeConsumoRow> consumos) =>
+        consumos.Count > 0 ||
+        (pesoMateriaPrimaKg.HasValue && pesoMateriaPrimaKg.Value > 0m);
 
     private static VentaDto Map(Venta venta) =>
         new()

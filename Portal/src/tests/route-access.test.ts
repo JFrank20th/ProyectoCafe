@@ -71,6 +71,15 @@ test('inventory route allows any inventory catalog read permission', () => {
     canAccessRoute(['perm:Inventario.TiposCafe:Ver'], INVENTARIO_CAFE_ROUTE),
     true,
   );
+  // Variedades y tipos viven en Compras y no dan acceso a Café tostado.
+  assert.equal(
+    canAccessRoute(['perm:Compras.Variedades:Ver'], INVENTARIO_CAFE_ROUTE),
+    false,
+  );
+  assert.equal(
+    canAccessRoute(['perm:Compras.Tipos:Ver'], INVENTARIO_CAFE_ROUTE),
+    false,
+  );
   assert.equal(canAccessRoute(['perm:Inventario.Existencias:Ver'], INVENTARIO_CAFE_ROUTE), false);
 });
 
@@ -86,15 +95,21 @@ test('coffee purchases route allows any purchases catalog read permission', () =
     access.access === 'protected' ? access.permissions : null,
     [
       'perm:Compras.Compras:Ver',
+      'perm:Compras.Inventario:Ver',
       'perm:Compras.Caficultores:Ver',
       'perm:Compras.Incentivos:Ver',
       'perm:Compras.Tipos:Ver',
+      'perm:Compras.Variedades:Ver',
     ],
   );
 
   assert.deepEqual(getRouteAccess('/compras/cafe/123'), access);
   assert.deepEqual(getRouteAccess('/compras/cafex'), { access: 'protected' });
   assert.equal(canAccessRoute(['perm:Compras.Compras:Ver'], COMPRAS_CAFE_ROUTE), true);
+  assert.equal(
+    canAccessRoute(['perm:Compras.Inventario:Ver'], COMPRAS_CAFE_ROUTE),
+    true,
+  );
   assert.equal(
     canAccessRoute(['PERM:COMPRAS.CAFICULTORES:VER'], COMPRAS_CAFE_ROUTE),
     true,
@@ -105,6 +120,10 @@ test('coffee purchases route allows any purchases catalog read permission', () =
   );
   assert.equal(
     canAccessRoute(['perm:Compras.Tipos:Ver'], COMPRAS_CAFE_ROUTE),
+    true,
+  );
+  assert.equal(
+    canAccessRoute(['perm:Compras.Variedades:Ver'], COMPRAS_CAFE_ROUTE),
     true,
   );
   assert.equal(

@@ -10,7 +10,8 @@ public interface ICompraCafeRepository
         CancellationToken ct);
 
     /// <summary>
-    /// Carga la compra con caficultor, tipo, precio, incentivos, secado y eventos.
+    /// Carga la compra con caficultor, tipo, variedad, incentivos, etapas de
+    /// secado, inventario de materia prima, movimientos y eventos.
     /// </summary>
     Task<CompraCafe?> FindAsync(int compraCafeId, CancellationToken ct);
 

@@ -8,7 +8,7 @@ namespace ProyectoCafe.Tests.Infrastructure;
 /// </summary>
 internal static class CatalogoCafeTestData
 {
-    public static async Task<(int VariedadCafeId, int TipoTuesteCafeId, int TipoProcesoCafeId)>
+    public static async Task<(int VariedadCafeId, int TipoTuesteCafeId, int TipoCompraCafeId)>
         SeedLoteCafeAsync(ProyectoCafeDbContext db)
     {
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
@@ -28,19 +28,22 @@ internal static class CatalogoCafeTestData
             Estado = EstadoCatalogoCafe.Activo,
             CreadoEn = now,
         };
-        var proceso = new TipoProcesoCafe
+        var tipoCompra = new TipoCompraCafe
         {
             Codigo = $"PRO-{suffix}",
             Nombre = $"Proceso {suffix}",
+            RequiereSecado = true,
+            PorcentajePrecioCarga = 100m,
+            ValorAdicionalPorKg = 0m,
             Estado = EstadoCatalogoCafe.Activo,
             CreadoEn = now,
         };
 
         db.VariedadesCafe.Add(variedad);
         db.TiposTuesteCafe.Add(tueste);
-        db.TiposProcesoCafe.Add(proceso);
+        db.TiposCompraCafe.Add(tipoCompra);
         await db.SaveChangesAsync();
 
-        return (variedad.VariedadCafeId, tueste.TipoTuesteCafeId, proceso.TipoProcesoCafeId);
+        return (variedad.VariedadCafeId, tueste.TipoTuesteCafeId, tipoCompra.TipoCompraCafeId);
     }
 }

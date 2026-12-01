@@ -300,6 +300,14 @@ En `Production` la API **no** aplica migraciones (`MigrateAsync` solo se ejecuta
 en Development). El esquema debe estar al día antes de desplegar una nueva
 versión de `pc-api`.
 
+> **Release de trazabilidad (fases 1–5):** aplica el script en una ventana de
+> mantenimiento, con la API y el Portal sin tráfico y con un backup verificado.
+> La migración retira columnas y endpoints de la versión anterior; el rollback
+> seguro es restaurar el backup y desplegar las imágenes previas. No hay
+> variables de entorno nuevas ni feature flag de bloqueo de lotes históricos en
+> esta release. Procedimiento completo:
+> [`PLAN-DESPLIEGUE-TRAZABILIDAD.md`](PLAN-DESPLIEGUE-TRAZABILIDAD.md).
+
 El job `deploy` de `.github/workflows/ci.yml` aplica automáticamente el script
 idempotente antes de actualizar la API, leyendo la cadena de Azure SQL desde Key
 Vault. El procedimiento manual siguiente se mantiene para la primera puesta en

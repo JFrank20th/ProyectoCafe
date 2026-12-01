@@ -23,6 +23,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<CaficultorService>();
         services.AddScoped<CompraCafeCatalogoService>();
         services.AddScoped<CompraCafeService>();
+        services.AddScoped<InventarioCompraCafeService>();
         services.AddScoped<DashboardService>();
 
         services.TryAddSingleton(TimeProvider.System);

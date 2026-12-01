@@ -47,8 +47,15 @@ import { CaficultoresPanel } from '@/components/compras/caficultores-panel';
 import { CompraCafeDetalleDialog } from '@/components/compras/compra-cafe-detalle-dialog';
 import { CompraCafeFormDialog } from '@/components/compras/compra-cafe-form-dialog';
 import { CompraCatalogoPanel } from '@/components/compras/compra-catalogo-panel';
+import { InventarioMateriaPrimaPanel } from '@/components/compras/inventario-materia-prima-panel';
 
-type ComprasTab = 'compras' | 'caficultores' | 'incentivos' | 'tipos';
+type ComprasTab =
+  | 'compras'
+  | 'inventario'
+  | 'caficultores'
+  | 'incentivos'
+  | 'variedades'
+  | 'tipos';
 
 export default function ComprasCafePage() {
   const nav = useTranslations('navigation');
@@ -61,6 +68,9 @@ export default function ComprasCafePage() {
 
   const canViewCompras = has('Compras.Compras', 'Ver');
   const canCreateCompras = has('Compras.Compras', 'Crear');
+  const canViewInventario = has('Compras.Inventario', 'Ver');
+  const canAdjustInventario = has('Compras.Inventario', 'Crear');
+  const canRegisterSecado = has('Compras.Secado', 'Crear');
   const canViewCaficultores = has('Compras.Caficultores', 'Ver');
   const canCreateCaficultores = has('Compras.Caficultores', 'Crear');
   const canEditCaficultores = has('Compras.Caficultores', 'Editar');
@@ -73,14 +83,20 @@ export default function ComprasCafePage() {
   const canCreateTipos = has('Compras.Tipos', 'Crear');
   const canEditTipos = has('Compras.Tipos', 'Editar');
   const canDeleteTipos = has('Compras.Tipos', 'Eliminar');
+  const canViewVariedades = has('Compras.Variedades', 'Ver');
+  const canCreateVariedades = has('Compras.Variedades', 'Crear');
+  const canEditVariedades = has('Compras.Variedades', 'Editar');
+  const canDeleteVariedades = has('Compras.Variedades', 'Eliminar');
 
   const canAccessCompras =
     canViewCompras ||
+    canViewInventario ||
     canViewCaficultores ||
     canViewIncentivos ||
+    canViewVariedades ||
     canViewTipos;
   const canRegisterCompra =
-    canCreateCompras && canViewCaficultores && canViewTipos;
+    canCreateCompras && canViewCaficultores && canViewTipos && canViewVariedades;
 
   const [activeTab, setActiveTab] = useState<ComprasTab | null>(null);
   const [items, setItems] = useState<CompraCafeResumen[]>([]);
@@ -103,14 +119,18 @@ export default function ComprasCafePage() {
   const availableTabs = useMemo<ComprasTab[]>(() => {
     const tabs: ComprasTab[] = [];
     if (canViewCompras) tabs.push('compras');
+    if (canViewInventario) tabs.push('inventario');
     if (canViewCaficultores) tabs.push('caficultores');
     if (canViewIncentivos) tabs.push('incentivos');
+    if (canViewVariedades) tabs.push('variedades');
     if (canViewTipos) tabs.push('tipos');
     return tabs;
   }, [
     canViewCompras,
+    canViewInventario,
     canViewCaficultores,
     canViewIncentivos,
+    canViewVariedades,
     canViewTipos,
   ]);
 
@@ -285,11 +305,17 @@ export default function ComprasCafePage() {
             allowScrollButtonsMobile
           >
             {canViewCompras ? <Tab value="compras" label={tco('tabCompras')} /> : null}
+            {canViewInventario ? (
+              <Tab value="inventario" label={tco('tabInventario')} />
+            ) : null}
             {canViewCaficultores ? (
               <Tab value="caficultores" label={tco('tabCaficultores')} />
             ) : null}
             {canViewIncentivos ? (
               <Tab value="incentivos" label={tco('tabIncentivos')} />
+            ) : null}
+            {canViewVariedades ? (
+              <Tab value="variedades" label={tco('tabVariedades')} />
             ) : null}
             {canViewTipos ? <Tab value="tipos" label={tco('tabTipos')} /> : null}
           </Tabs>
@@ -461,13 +487,14 @@ export default function ComprasCafePage() {
                 </Alert>
               ) : (
                 <TableContainer>
-                  <Table size="small" sx={{ minWidth: 1180 }}>
+                  <Table size="small" sx={{ minWidth: 1300 }}>
                     <TableHead>
                       <TableRow>
                         <TableCell>{tco('tableNumero')}</TableCell>
                         <TableCell>{tco('tableFecha')}</TableCell>
                         <TableCell>{tco('tableCaficultor')}</TableCell>
                         <TableCell>{tco('tableTipo')}</TableCell>
+                        <TableCell>{tco('tableVariedad')}</TableCell>
                         <TableCell align="right">{tco('tablePesoInicial')}</TableCell>
                         <TableCell align="right">{tco('tableValorBase')}</TableCell>
                         <TableCell align="right">{tco('tableIncentivos')}</TableCell>
@@ -506,6 +533,18 @@ export default function ComprasCafePage() {
                                 <Typography variant="caption" color="text.secondary">
                                   {item.tipoCompraCodigoAplicado}
                                 </Typography>
+                              </Stack>
+                            </TableCell>
+                            <TableCell>
+                              <Stack spacing={0.25}>
+                                <Typography variant="body2">
+                                  {item.variedadNombreAplicado ?? tco('notSpecified')}
+                                </Typography>
+                                {item.variedadCodigoAplicado ? (
+                                  <Typography variant="caption" color="text.secondary">
+                                    {item.variedadCodigoAplicado}
+                                  </Typography>
+                                ) : null}
                               </Stack>
                             </TableCell>
                             <TableCell align="right">
@@ -553,6 +592,14 @@ export default function ComprasCafePage() {
         </>
       ) : null}
 
+      {effectiveTab === 'inventario' ? (
+        <InventarioMateriaPrimaPanel
+          canView={canViewInventario}
+          canAdjust={canAdjustInventario}
+          refreshToken={refreshToken}
+        />
+      ) : null}
+
       {effectiveTab === 'caficultores' ? (
         <CaficultoresPanel
           canView={canViewCaficultores}
@@ -574,6 +621,17 @@ export default function ComprasCafePage() {
         />
       ) : null}
 
+      {effectiveTab === 'variedades' ? (
+        <CompraCatalogoPanel
+          kind="variedad"
+          canView={canViewVariedades}
+          canCreate={canCreateVariedades}
+          canEdit={canEditVariedades}
+          canDelete={canDeleteVariedades}
+          refreshToken={refreshToken}
+        />
+      ) : null}
+
       {effectiveTab === 'tipos' ? (
         <CompraCatalogoPanel
           kind="tipoCompra"
@@ -591,16 +649,22 @@ export default function ComprasCafePage() {
         onCreated={onCompraCreated}
         canLoadCaficultores={canViewCaficultores}
         canLoadTipos={canViewTipos}
+        canLoadVariedades={canViewVariedades}
         canLoadIncentivos={canViewIncentivos}
       />
 
       <CompraCafeDetalleDialog
         open={detailOpen}
         compraId={selectedCompraId}
-        canRegisterSecado={has('Compras.Secado', 'Crear')}
+        canRegisterSecado={canRegisterSecado}
+        canAdjustInventario={canAdjustInventario}
         onClose={() => setDetailOpen(false)}
         onSecadoRegistered={() => {
           setSuccess(tco('dryingRegisteredSuccess'));
+          void loadCompras();
+        }}
+        onInventoryAdjusted={() => {
+          setSuccess(tco('inventoryAdjustmentSuccess'));
           void loadCompras();
         }}
       />

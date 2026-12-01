@@ -10,15 +10,19 @@ import {
   buildCaficultorPayload,
   buildIncentivoCompraCafePayload,
   buildTipoCompraCafePayload,
+  buildVariedadCafePayload,
   catalogoCompraCafePath,
   toIncentivoCompraCafeRow,
   toTipoCompraCafeRow,
+  toVariedadCafeRow,
   validateCaficultorInput,
   validateIncentivoCompraCafeInput,
   validateTipoCompraCafeInput,
+  validateVariedadCafeInput,
   type CaficultorFormValues,
   type IncentivoCompraCafeFormValues,
   type TipoCompraCafeFormValues,
+  type VariedadCafeFormValues,
 } from '@/lib/compras/catalogos';
 
 function caficultor(
@@ -46,6 +50,17 @@ function tipo(
     requiereSecado: true,
     porcentajePrecioCarga: '50',
     valorAdicionalPorKg: '0',
+    estado: 1,
+    ...patch,
+  };
+}
+
+function variedad(
+  patch: Partial<VariedadCafeFormValues> = {},
+): VariedadCafeFormValues {
+  return {
+    codigo: 'castillo',
+    nombre: 'Castillo',
     estado: 1,
     ...patch,
   };
@@ -168,6 +183,26 @@ test('type validation checks the additional value per kg', () => {
   );
 });
 
+test('variety validation requires code, name and a valid state', () => {
+  assert.deepEqual(validateVariedadCafeInput(variedad()), {});
+  assert.deepEqual(validateVariedadCafeInput(variedad({ codigo: ' ' })), {
+    codigo: 'required',
+  });
+  assert.deepEqual(validateVariedadCafeInput(variedad({ nombre: '' })), {
+    nombre: 'required',
+  });
+  assert.deepEqual(
+    validateVariedadCafeInput(
+      variedad({ codigo: 'X'.repeat(CATALOGO_CODIGO_MAX_LENGTH + 1) }),
+    ),
+    { codigo: 'maxLength' },
+  );
+  assert.deepEqual(
+    validateVariedadCafeInput(variedad({ estado: 3 as 1 | 2 })),
+    { estado: 'invalidState' },
+  );
+});
+
 test('incentive validation checks mode, positive value and percentage limit', () => {
   assert.deepEqual(validateIncentivoCompraCafeInput(incentivo()), {});
   assert.deepEqual(
@@ -236,6 +271,16 @@ test('catalog payloads trim, normalize codes and convert numeric fields', () => 
     },
   );
   assert.deepEqual(
+    buildVariedadCafePayload(
+      variedad({ codigo: ' castillo ', nombre: ' Castillo ', estado: 2 }),
+    ),
+    {
+      codigo: 'CASTILLO',
+      nombre: 'Castillo',
+      estado: 2,
+    },
+  );
+  assert.deepEqual(
     buildIncentivoCompraCafePayload(
       incentivo({ codigo: ' bono ', nombre: ' Bono ', valor: '12,5' }),
     ),
@@ -273,6 +318,17 @@ test('catalog row mappers expose the fields used by the purchase panels', () => 
     },
   );
 
+  const variedadRow = toVariedadCafeRow({
+    variedadCafeId: 8,
+    codigo: 'CASTILLO',
+    nombre: 'Castillo',
+    estado: 1,
+    creadoEn: '2026-11-01T00:00:00',
+  });
+  assert.equal(variedadRow.id, 8);
+  assert.equal(variedadRow.codigo, 'CASTILLO');
+  assert.equal(variedadRow.nombre, 'Castillo');
+
   const incentivo = toIncentivoCompraCafeRow({
     incentivoCompraCafeId: 3,
     codigo: 'BONO',
@@ -290,5 +346,6 @@ test('catalog row mappers expose the fields used by the purchase panels', () => 
 test('catalog paths follow the HTTP contract', () => {
   assert.equal(catalogoCompraCafePath('caficultor'), '/api/v1/compras/caficultores');
   assert.equal(catalogoCompraCafePath('tipoCompra'), '/api/v1/compras/tipos-compra');
+  assert.equal(catalogoCompraCafePath('variedad'), '/api/v1/compras/variedades');
   assert.equal(catalogoCompraCafePath('incentivo'), '/api/v1/compras/incentivos');
 });

@@ -255,6 +255,17 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<decimal>("ValorIncentivos")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<int?>("VariedadCafeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("VariedadCodigoAplicado")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("VariedadNombreAplicado")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
                     b.HasKey("CompraCafeId");
 
                     b.HasIndex("CaficultorId")
@@ -274,6 +285,9 @@ namespace ProyectoCafe.Infrastructure.Migrations
 
                     b.HasIndex("TipoCompraCafeId")
                         .HasDatabaseName("IX_Compras_ComprasCafe_TipoCompraCafeId");
+
+                    b.HasIndex("VariedadCafeId")
+                        .HasDatabaseName("IX_Compras_ComprasCafe_VariedadCafeId");
 
                     b.ToTable("ComprasCafe", "Compras", t =>
                         {
@@ -444,6 +458,51 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.InventarioCompraCafe", b =>
+                {
+                    b.Property<int>("InventarioCompraCafeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("InventarioCompraCafeId"));
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<int>("CompraCafeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysdatetime()");
+
+                    b.Property<decimal>("PesoConsumidoKg")
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<decimal>("PesoDisponibleKg")
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("InventarioCompraCafeId");
+
+                    b.HasIndex("CompraCafeId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Compras_InventarioCompraCafe_CompraCafeId");
+
+                    b.ToTable("InventarioCompraCafe", "Compras", t =>
+                        {
+                            t.HasCheckConstraint("CK_Compras_InventarioCompraCafe_PesoConsumidoKg", "[PesoConsumidoKg] >= 0");
+
+                            t.HasCheckConstraint("CK_Compras_InventarioCompraCafe_PesoDisponibleKg", "[PesoDisponibleKg] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.LoteCafeExistencia", b =>
                 {
                     b.Property<int>("LoteCafeExistenciaId")
@@ -528,6 +587,11 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         .HasColumnType("datetime2(7)")
                         .HasDefaultValueSql("sysdatetime()");
 
+                    b.Property<bool>("EsMezcla")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<int>("Estado")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
@@ -546,17 +610,29 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
+                    b.Property<decimal?>("PesoMateriaPrimaKg")
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<decimal?>("PesoProducidoKg")
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<int?>("RegularizadoPorUsuarioId")
+                        .HasColumnType("int");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
-                    b.Property<int?>("TipoProcesoCafeId")
+                    b.Property<int?>("TipoCompraCafeId")
                         .HasColumnType("int");
 
                     b.Property<int?>("TipoTuesteCafeId")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("TrazabilidadRegularizadaEn")
+                        .HasColumnType("datetime2(7)");
 
                     b.Property<int?>("VariedadCafeId")
                         .HasColumnType("int");
@@ -567,8 +643,10 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("UQ_Inventario_LotesCafeTerminado_CodigoLote");
 
-                    b.HasIndex("TipoProcesoCafeId")
-                        .HasDatabaseName("IX_Inventario_LotesCafeTerminado_TipoProcesoCafeId");
+                    b.HasIndex("RegularizadoPorUsuarioId");
+
+                    b.HasIndex("TipoCompraCafeId")
+                        .HasDatabaseName("IX_Inventario_LotesCafeTerminado_TipoCompraCafeId");
 
                     b.HasIndex("TipoTuesteCafeId")
                         .HasDatabaseName("IX_Inventario_LotesCafeTerminado_TipoTuesteCafeId");
@@ -582,6 +660,79 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.ToTable("LotesCafeTerminado", "Inventario", t =>
                         {
                             t.HasCheckConstraint("CK_Inventario_LotesCafeTerminado_Fechas", "[FechaVencimiento] IS NULL OR [FechaVencimiento] >= [FechaProduccion]");
+
+                            t.HasCheckConstraint("CK_Inventario_LotesCafeTerminado_Pesos", "([PesoMateriaPrimaKg] IS NULL OR [PesoMateriaPrimaKg] >= 0) AND ([PesoProducidoKg] IS NULL OR [PesoProducidoKg] >= 0)");
+                        });
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.MovimientoInventarioCompraCafe", b =>
+                {
+                    b.Property<int>("MovimientoInventarioCompraCafeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("MovimientoInventarioCompraCafeId"));
+
+                    b.Property<int>("CompraCafeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysdatetime()");
+
+                    b.Property<DateTime>("FechaMovimiento")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysdatetime()");
+
+                    b.Property<int?>("LoteCafeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Observacion")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<decimal>("PesoKg")
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<string>("Referencia")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("SecadoCompraCafeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TipoMovimiento")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("MovimientoInventarioCompraCafeId");
+
+                    b.HasIndex("SecadoCompraCafeId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Compras_MovimientosInventarioCompraCafe_Secado")
+                        .HasFilter("[TipoMovimiento] = 2");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("CompraCafeId", "FechaMovimiento")
+                        .HasDatabaseName("IX_Compras_MovimientosInventarioCompraCafe_CompraFecha");
+
+                    b.HasIndex("LoteCafeId", "CompraCafeId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Compras_MovimientosInventarioCompraCafe_ConsumoLote")
+                        .HasFilter("[TipoMovimiento] = 3");
+
+                    b.ToTable("MovimientosInventarioCompraCafe", "Compras", t =>
+                        {
+                            t.HasCheckConstraint("CK_Compras_MovimientosInventarioCompraCafe_ConsumoLote", "[TipoMovimiento] NOT IN (3, 4) OR [LoteCafeId] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_Compras_MovimientosInventarioCompraCafe_EntradaSecado", "[TipoMovimiento] <> 2 OR [SecadoCompraCafeId] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_Compras_MovimientosInventarioCompraCafe_PesoKg", "[PesoKg] > 0");
                         });
                 });
 
@@ -613,6 +764,11 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
+                    b.Property<int>("OrigenMovimiento")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(6);
+
                     b.Property<decimal>("PesoNetoKg")
                         .HasColumnType("decimal(18,3)");
 
@@ -632,6 +788,9 @@ namespace ProyectoCafe.Infrastructure.Migrations
 
                     b.HasIndex("LoteCafeExistenciaId", "FechaMovimiento")
                         .HasDatabaseName("IX_Inventario_MovimientosLoteCafe_ExistenciaFecha");
+
+                    b.HasIndex("LoteCafeExistenciaId", "OrigenMovimiento")
+                        .HasDatabaseName("IX_Inventario_MovimientosLoteCafe_ExistenciaOrigen");
 
                     b.ToTable("MovimientosLoteCafe", "Inventario", t =>
                         {
@@ -867,6 +1026,9 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
+                    b.Property<decimal>("PesoEntradaKg")
+                        .HasColumnType("decimal(18,3)");
+
                     b.Property<decimal>("PesoFinalKg")
                         .HasColumnType("decimal(18,3)");
 
@@ -888,14 +1050,17 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.HasKey("SecadoCompraCafeId");
 
                     b.HasIndex("CompraCafeId")
-                        .IsUnique()
-                        .HasDatabaseName("UQ_Compras_SecadosCompraCafe_CompraCafeId");
+                        .HasDatabaseName("IX_Compras_SecadosCompraCafe_CompraCafeId");
 
                     b.HasIndex("RegistradoPorUsuarioId");
 
                     b.ToTable("SecadosCompraCafe", "Compras", t =>
                         {
+                            t.HasCheckConstraint("CK_Compras_SecadosCompraCafe_PesoEntradaKg", "[PesoEntradaKg] > 0");
+
                             t.HasCheckConstraint("CK_Compras_SecadosCompraCafe_PesoFinalKg", "[PesoFinalKg] > 0");
+
+                            t.HasCheckConstraint("CK_Compras_SecadosCompraCafe_PesoFinalNoMayorEntrada", "[PesoFinalKg] <= [PesoEntradaKg]");
 
                             t.HasCheckConstraint("CK_Compras_SecadosCompraCafe_ReduccionKg", "[ReduccionKg] >= 0");
 
@@ -1015,56 +1180,6 @@ namespace ProyectoCafe.Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_Compras_TiposCompraCafe_ValorAdicionalPorKg", "[ValorAdicionalPorKg] >= 0");
                         });
-                });
-
-            modelBuilder.Entity("ProyectoCafe.Domain.Entities.TipoProcesoCafe", b =>
-                {
-                    b.Property<int>("TipoProcesoCafeId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("TipoProcesoCafeId"));
-
-                    b.Property<DateTime?>("ActualizadoEn")
-                        .HasColumnType("datetime2(7)");
-
-                    b.Property<string>("Codigo")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
-                    b.Property<DateTime>("CreadoEn")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
-
-                    b.Property<int>("Estado")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(1);
-
-                    b.Property<string>("Nombre")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("nvarchar(80)");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
-                    b.HasKey("TipoProcesoCafeId");
-
-                    b.HasIndex("Codigo")
-                        .IsUnique()
-                        .HasDatabaseName("UQ_Inventario_TiposProcesoCafe_Codigo");
-
-                    b.HasIndex("Nombre")
-                        .IsUnique()
-                        .HasDatabaseName("UQ_Inventario_TiposProcesoCafe_Nombre");
-
-                    b.ToTable("TiposProcesoCafe", "Inventario");
                 });
 
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.TipoTuesteCafe", b =>
@@ -1234,13 +1349,13 @@ namespace ProyectoCafe.Infrastructure.Migrations
 
                     b.HasIndex("Codigo")
                         .IsUnique()
-                        .HasDatabaseName("UQ_Inventario_VariedadesCafe_Codigo");
+                        .HasDatabaseName("UQ_Compras_VariedadesCafe_Codigo");
 
                     b.HasIndex("Nombre")
                         .IsUnique()
-                        .HasDatabaseName("UQ_Inventario_VariedadesCafe_Nombre");
+                        .HasDatabaseName("UQ_Compras_VariedadesCafe_Nombre");
 
-                    b.ToTable("VariedadesCafe", "Inventario");
+                    b.ToTable("VariedadesCafe", "Compras");
                 });
 
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.Venta", b =>
@@ -1395,9 +1510,16 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ProyectoCafe.Domain.Entities.VariedadCafe", "VariedadCafe")
+                        .WithMany()
+                        .HasForeignKey("VariedadCafeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Caficultor");
 
                     b.Navigation("TipoCompraCafe");
+
+                    b.Navigation("VariedadCafe");
                 });
 
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.CompraCafeEvento", b =>
@@ -1435,6 +1557,17 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Navigation("IncentivoCompraCafe");
                 });
 
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.InventarioCompraCafe", b =>
+                {
+                    b.HasOne("ProyectoCafe.Domain.Entities.CompraCafe", "CompraCafe")
+                        .WithOne("Inventario")
+                        .HasForeignKey("ProyectoCafe.Domain.Entities.InventarioCompraCafe", "CompraCafeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CompraCafe");
+                });
+
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.LoteCafeExistencia", b =>
                 {
                     b.HasOne("ProyectoCafe.Domain.Entities.LoteCafeTerminado", "LoteCafe")
@@ -1464,9 +1597,14 @@ namespace ProyectoCafe.Infrastructure.Migrations
 
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.LoteCafeTerminado", b =>
                 {
-                    b.HasOne("ProyectoCafe.Domain.Entities.TipoProcesoCafe", null)
+                    b.HasOne("ProyectoCafe.Domain.Entities.Usuario", null)
                         .WithMany()
-                        .HasForeignKey("TipoProcesoCafeId")
+                        .HasForeignKey("RegularizadoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ProyectoCafe.Domain.Entities.TipoCompraCafe", null)
+                        .WithMany()
+                        .HasForeignKey("TipoCompraCafeId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("ProyectoCafe.Domain.Entities.TipoTuesteCafe", null)
@@ -1478,6 +1616,38 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("VariedadCafeId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.MovimientoInventarioCompraCafe", b =>
+                {
+                    b.HasOne("ProyectoCafe.Domain.Entities.CompraCafe", "CompraCafe")
+                        .WithMany("MovimientosInventario")
+                        .HasForeignKey("CompraCafeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ProyectoCafe.Domain.Entities.LoteCafeTerminado", "LoteCafe")
+                        .WithMany()
+                        .HasForeignKey("LoteCafeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ProyectoCafe.Domain.Entities.SecadoCompraCafe", "SecadoCompraCafe")
+                        .WithMany()
+                        .HasForeignKey("SecadoCompraCafeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ProyectoCafe.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CompraCafe");
+
+                    b.Navigation("LoteCafe");
+
+                    b.Navigation("SecadoCompraCafe");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.MovimientoLoteCafe", b =>
@@ -1532,8 +1702,8 @@ namespace ProyectoCafe.Infrastructure.Migrations
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.SecadoCompraCafe", b =>
                 {
                     b.HasOne("ProyectoCafe.Domain.Entities.CompraCafe", "CompraCafe")
-                        .WithOne("Secado")
-                        .HasForeignKey("ProyectoCafe.Domain.Entities.SecadoCompraCafe", "CompraCafeId")
+                        .WithMany("Secados")
+                        .HasForeignKey("CompraCafeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -1625,7 +1795,11 @@ namespace ProyectoCafe.Infrastructure.Migrations
 
                     b.Navigation("Incentivos");
 
-                    b.Navigation("Secado");
+                    b.Navigation("Inventario");
+
+                    b.Navigation("MovimientosInventario");
+
+                    b.Navigation("Secados");
                 });
 
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.LoteCafeExistencia", b =>

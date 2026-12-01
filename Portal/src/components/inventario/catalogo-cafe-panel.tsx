@@ -55,45 +55,27 @@ export function CatalogoCafePanel({
   const locale = useLocale();
 
   const isPresentacion = kind === 'presentacion';
-  const isVariedad = kind === 'variedad';
   const isTipoTueste = kind === 'tipoTueste';
-  const isTipoProceso = kind === 'tipoProceso';
   const title = isPresentacion
     ? ti('presentacionesTitle')
-    : isVariedad
-      ? ti('variedadesTitle')
-      : isTipoTueste
-        ? ti('tiposTuesteTitle')
-        : isTipoProceso
-          ? ti('tiposProcesoTitle')
-          : ti('tiposCafeTitle');
+    : isTipoTueste
+      ? ti('tiposTuesteTitle')
+      : ti('tiposCafeTitle');
   const countLabel = isPresentacion
     ? ti('presentacionesCount', { count: items.length })
-    : isVariedad
-      ? ti('variedadesCount', { count: items.length })
-      : isTipoTueste
-        ? ti('tiposTuesteCount', { count: items.length })
-        : isTipoProceso
-          ? ti('tiposProcesoCount', { count: items.length })
-          : ti('tiposCafeCount', { count: items.length });
+    : isTipoTueste
+      ? ti('tiposTuesteCount', { count: items.length })
+      : ti('tiposCafeCount', { count: items.length });
   const createLabel = isPresentacion
     ? ti('newPresentacion')
-    : isVariedad
-      ? ti('newVariedad')
-      : isTipoTueste
-        ? ti('newTipoTueste')
-        : isTipoProceso
-          ? ti('newTipoProceso')
-          : ti('newTipoCafe');
+    : isTipoTueste
+      ? ti('newTipoTueste')
+      : ti('newTipoCafe');
   const emptyMessage = isPresentacion
     ? ti('noPresentaciones')
-    : isVariedad
-      ? ti('noVariedades')
-      : isTipoTueste
-        ? ti('noTiposTueste')
-        : isTipoProceso
-          ? ti('noTiposProceso')
-          : ti('noTiposCafe');
+    : isTipoTueste
+      ? ti('noTiposTueste')
+      : ti('noTiposCafe');
   const hasActions = canEdit || canDelete;
 
   return (

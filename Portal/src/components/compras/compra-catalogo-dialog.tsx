@@ -26,14 +26,17 @@ import {
   CATALOGO_NOMBRE_MAX_LENGTH,
   buildIncentivoCompraCafePayload,
   buildTipoCompraCafePayload,
+  buildVariedadCafePayload,
   catalogoCompraCafePath,
   validateIncentivoCompraCafeInput,
   validateTipoCompraCafeInput,
+  validateVariedadCafeInput,
   type CatalogoCompraCafeFieldError,
   type CatalogoCompraCafeKind,
   type CatalogoCompraCafeRow,
   type IncentivoCompraCafeFormValues,
   type TipoCompraCafeFormValues,
+  type VariedadCafeFormValues,
 } from '@/lib/compras/catalogos';
 import { resolveInventoryError } from '@/lib/inventario/operations';
 
@@ -63,6 +66,7 @@ export function CompraCatalogoDialog({
   const tco = useTranslations('compras');
 
   const isTipo = kind === 'tipoCompra';
+  const isVariedad = kind === 'variedad';
   const isIncentivo = kind === 'incentivo';
   const editing = item !== null;
 
@@ -86,6 +90,11 @@ export function CompraCatalogoDialog({
     valorAdicionalPorKg,
     estado,
   };
+  const variedadValues: VariedadCafeFormValues = {
+    codigo,
+    nombre,
+    estado,
+  };
   const incentivoValues: IncentivoCompraCafeFormValues = {
     codigo,
     nombre,
@@ -95,6 +104,8 @@ export function CompraCatalogoDialog({
   };
 
   const tipoErrors = submitted && isTipo ? validateTipoCompraCafeInput(tipoValues) : {};
+  const variedadErrors =
+    submitted && isVariedad ? validateVariedadCafeInput(variedadValues) : {};
   const incentivoErrors =
     submitted && isIncentivo ? validateIncentivoCompraCafeInput(incentivoValues) : {};
 
@@ -179,13 +190,15 @@ export function CompraCatalogoDialog({
   }
 
   function codeErrorText(): string | undefined {
-    return tipoErrors.codigo || incentivoErrors.codigo
+    return tipoErrors.codigo || variedadErrors.codigo || incentivoErrors.codigo
       ? tco('codeRequired')
       : undefined;
   }
 
   function codeLengthErrorText(): string | undefined {
-    return tipoErrors.codigo === 'maxLength' || incentivoErrors.codigo === 'maxLength'
+    return tipoErrors.codigo === 'maxLength' ||
+      variedadErrors.codigo === 'maxLength' ||
+      incentivoErrors.codigo === 'maxLength'
       ? tco('fieldTooLong', { max: CATALOGO_CODIGO_MAX_LENGTH })
       : undefined;
   }
@@ -198,7 +211,9 @@ export function CompraCatalogoDialog({
 
     const currentErrors = isTipo
       ? validateTipoCompraCafeInput(tipoValues)
-      : validateIncentivoCompraCafeInput(incentivoValues);
+      : isVariedad
+        ? validateVariedadCafeInput(variedadValues)
+        : validateIncentivoCompraCafeInput(incentivoValues);
 
     if (Object.keys(currentErrors).length > 0) {
       setDialogError(tco('validationErrorSummary'));
@@ -234,6 +249,26 @@ export function CompraCatalogoDialog({
             created: true,
           });
         }
+      } else if (isVariedad) {
+        const payload = buildVariedadCafePayload(variedadValues);
+
+        if (item) {
+          await apiFetch<void>(`${path}/${item.id}`, {
+            method: 'PUT',
+            body: JSON.stringify(payload),
+          });
+          onSaved({ id: item.id, nombre: payload.nombre, created: false });
+        } else {
+          const created = await apiFetch<{ variedadCafeId: number }>(path, {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+          onSaved({
+            id: created.variedadCafeId,
+            nombre: payload.nombre,
+            created: true,
+          });
+        }
       } else {
         const payload = buildIncentivoCompraCafePayload(incentivoValues);
 
@@ -261,7 +296,13 @@ export function CompraCatalogoDialog({
       setDialogError(
         resolveInventoryError(
           error,
-          tco(isTipo ? 'errorSavingTipoCompra' : 'errorSavingIncentivo'),
+          tco(
+            isTipo
+              ? 'errorSavingTipoCompra'
+              : isVariedad
+                ? 'errorSavingVariedad'
+                : 'errorSavingIncentivo',
+          ),
           errorMessages,
         ),
       );
@@ -274,9 +315,13 @@ export function CompraCatalogoDialog({
     ? editing
       ? tco('editTipoCompraTitle')
       : tco('newTipoCompraTitle')
-    : editing
-      ? tco('editIncentivoTitle')
-      : tco('newIncentivoTitle');
+    : isVariedad
+      ? editing
+        ? tco('editVariedadTitle')
+        : tco('newVariedadTitle')
+      : editing
+        ? tco('editIncentivoTitle')
+        : tco('newIncentivoTitle');
 
   return (
     <Dialog open={open} onClose={closeDialog} fullWidth maxWidth="sm">
@@ -292,7 +337,9 @@ export function CompraCatalogoDialog({
             value={codigo}
             onChange={(event) => setCodigo(event.target.value)}
             error={
-              Boolean(tipoErrors.codigo) || Boolean(incentivoErrors.codigo)
+              Boolean(tipoErrors.codigo) ||
+              Boolean(variedadErrors.codigo) ||
+              Boolean(incentivoErrors.codigo)
             }
             helperText={
               codeLengthErrorText() ??
@@ -309,11 +356,13 @@ export function CompraCatalogoDialog({
             value={nombre}
             onChange={(event) => setNombre(event.target.value)}
             error={
-              Boolean(tipoErrors.nombre) || Boolean(incentivoErrors.nombre)
+              Boolean(tipoErrors.nombre) ||
+              Boolean(variedadErrors.nombre) ||
+              Boolean(incentivoErrors.nombre)
             }
             helperText={
               fieldErrorText(
-                tipoErrors.nombre ?? incentivoErrors.nombre,
+                tipoErrors.nombre ?? variedadErrors.nombre ?? incentivoErrors.nombre,
                 'nombre',
               ) ?? tco('nameHelp', { max: CATALOGO_NOMBRE_MAX_LENGTH })
             }
@@ -433,7 +482,7 @@ export function CompraCatalogoDialog({
           ) : null}
 
           <FormControl fullWidth error={Boolean(
-            tipoErrors.estado ?? incentivoErrors.estado,
+            tipoErrors.estado ?? variedadErrors.estado ?? incentivoErrors.estado,
           )} disabled={saving}>
             <InputLabel id={`compra-${kind}-estado-label`}>{tf('status')}</InputLabel>
             <Select
@@ -449,7 +498,7 @@ export function CompraCatalogoDialog({
             </Select>
             <FormHelperText>
               {fieldErrorText(
-                tipoErrors.estado ?? incentivoErrors.estado,
+                tipoErrors.estado ?? variedadErrors.estado ?? incentivoErrors.estado,
                 'estado',
               ) ?? tco('catalogStateHelp')}
             </FormHelperText>

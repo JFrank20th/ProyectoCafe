@@ -132,12 +132,23 @@ export function VentaFormDialog({
     [lotes],
   );
 
+  const blockedLoteIds = useMemo(
+    () =>
+      new Set(
+        lotes
+          .filter((lote) => lote.trazabilidadCompleta === false)
+          .map((lote) => lote.loteCafeId),
+      ),
+    [lotes],
+  );
+
   function lotesForLine(presentacionId: string, tipoId: string) {
     const ids = new Set(
       existencias
         .filter(
           (existencia) =>
             existencia.cantidadPaquetes > 0 &&
+            !blockedLoteIds.has(existencia.loteCafeId) &&
             String(existencia.presentacionCafeId) === presentacionId &&
             String(existencia.tipoCafeId) === tipoId,
         )
@@ -280,6 +291,7 @@ export function VentaFormDialog({
         !!linea.presentacionCafeId &&
         !!linea.tipoCafeId &&
         !!linea.loteCafeId &&
+        !blockedLoteIds.has(Number(linea.loteCafeId)) &&
         existencias.some(
           (existencia) =>
             existencia.loteCafeId === Number(linea.loteCafeId) &&
@@ -326,7 +338,7 @@ export function VentaFormDialog({
     }
 
     return errors;
-  }, [lineas, existencias, stockByLotSku, requestedByLot, activePrecios]);
+  }, [lineas, existencias, stockByLotSku, requestedByLot, activePrecios, blockedLoteIds]);
 
   const hasErrors = Object.keys(lineErrors).length > 0 || lineas.length === 0;
 
@@ -391,15 +403,28 @@ export function VentaFormDialog({
   }
 
   const activePresentaciones = useMemo(() => {
-    const ids = new Set(existencias.filter((e) => e.cantidadPaquetes > 0).map((e) => e.presentacionCafeId));
+    const ids = new Set(
+      existencias
+        .filter(
+          (existencia) =>
+            existencia.cantidadPaquetes > 0 &&
+            !blockedLoteIds.has(existencia.loteCafeId),
+        )
+        .map((existencia) => existencia.presentacionCafeId),
+    );
     return presentaciones.filter((presentacion) => ids.has(presentacion.presentacionCafeId));
-  }, [existencias, presentaciones]);
+  }, [existencias, presentaciones, blockedLoteIds]);
 
   function tiposForPresentacion(presentacionId: string) {
     const ids = new Set(
       existencias
-        .filter((e) => e.cantidadPaquetes > 0 && String(e.presentacionCafeId) === presentacionId)
-        .map((e) => e.tipoCafeId),
+        .filter(
+          (existencia) =>
+            existencia.cantidadPaquetes > 0 &&
+            !blockedLoteIds.has(existencia.loteCafeId) &&
+            String(existencia.presentacionCafeId) === presentacionId,
+        )
+        .map((existencia) => existencia.tipoCafeId),
     );
     return tiposCafe.filter((tipo) => ids.has(tipo.tipoCafeId));
   }
@@ -414,6 +439,11 @@ export function VentaFormDialog({
       <DialogContent dividers>
         <Stack spacing={2} sx={{ pt: 1 }}>
           {loadError ? <Alert severity="error">{loadError}</Alert> : null}
+          {blockedLoteIds.size > 0 ? (
+            <Alert severity="warning">
+              {ts('blockedLotsWarning', { count: blockedLoteIds.size })}
+            </Alert>
+          ) : null}
           {dialogError ? <Alert severity="error">{dialogError}</Alert> : null}
           {success ? <Alert severity="success">{success}</Alert> : null}
 

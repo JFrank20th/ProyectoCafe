@@ -26,16 +26,16 @@ public static class Permissions
         public const string ComprasCaficultores = "Compras.Caficultores";
         public const string ComprasCompras = "Compras.Compras";
         public const string ComprasIncentivos = "Compras.Incentivos";
+        public const string ComprasInventario = "Compras.Inventario";
         public const string ComprasSecado = "Compras.Secado";
         public const string ComprasTipos = "Compras.Tipos";
+        public const string ComprasVariedades = "Compras.Variedades";
         public const string InventarioLotes = "Inventario.Lotes";
         public const string InventarioExistencias = "Inventario.Existencias";
         public const string InventarioMovimientos = "Inventario.Movimientos";
         public const string InventarioPresentaciones = "Inventario.Presentaciones";
         public const string InventarioTiposCafe = "Inventario.TiposCafe";
-        public const string InventarioVariedades = "Inventario.Variedades";
         public const string InventarioTiposTueste = "Inventario.TiposTueste";
-        public const string InventarioTiposProceso = "Inventario.TiposProceso";
         public const string VentasVentas = "Ventas.Ventas";
         public const string VentasPrecios = "Ventas.Precios";
         public const string VentasClientes = "Ventas.Clientes";
@@ -47,16 +47,16 @@ public static class Permissions
             ComprasCaficultores,
             ComprasCompras,
             ComprasIncentivos,
+            ComprasInventario,
             ComprasSecado,
             ComprasTipos,
+            ComprasVariedades,
             InventarioLotes,
             InventarioExistencias,
             InventarioMovimientos,
             InventarioPresentaciones,
             InventarioTiposCafe,
-            InventarioVariedades,
             InventarioTiposTueste,
-            InventarioTiposProceso,
             VentasVentas,
             VentasPrecios,
             VentasClientes,

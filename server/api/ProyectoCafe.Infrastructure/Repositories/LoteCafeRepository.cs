@@ -42,12 +42,54 @@ public sealed class LoteCafeRepository(ProyectoCafeDbContext db) : ILoteCafeRepo
                 ActualizadoEn = l.ActualizadoEn,
                 VariedadCafeId = l.VariedadCafeId,
                 TipoTuesteCafeId = l.TipoTuesteCafeId,
-                TipoProcesoCafeId = l.TipoProcesoCafeId,
+                TipoCompraCafeId = l.TipoCompraCafeId,
+                EsMezcla = l.EsMezcla,
+                PesoMateriaPrimaKg = l.PesoMateriaPrimaKg,
+                PesoProducidoKg = l.PesoProducidoKg,
+                TrazabilidadRegularizadaEn = l.TrazabilidadRegularizadaEn,
+                RegularizadoPorUsuarioId = l.RegularizadoPorUsuarioId,
+                PuedeEliminarse = !l.Existencias
+                    .SelectMany(e => e.Movimientos)
+                    .Any(m => m.OrigenMovimiento != OrigenMovimientoLoteCafe.ProduccionInicial),
                 TotalPaquetes = l.Existencias.Sum(e => (int?)e.CantidadPaquetes) ?? 0,
                 TotalPesoNetoKg = l.Existencias.Sum(
                     e => (decimal?)((decimal)e.CantidadPaquetes * e.PesoUnitarioGramos / 1000m)) ?? 0m,
             })
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<LoteCafeConsumoRow>> ListConsumosAsync(
+        IReadOnlyCollection<int> loteCafeIds,
+        CancellationToken ct)
+    {
+        if (loteCafeIds.Count == 0)
+        {
+            return [];
+        }
+
+        return await _db.MovimientosInventarioCompraCafe
+            .AsNoTracking()
+            .Where(m =>
+                m.LoteCafeId.HasValue &&
+                loteCafeIds.Contains(m.LoteCafeId.Value) &&
+                m.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote)
+            .OrderBy(m => m.FechaMovimiento)
+            .ThenBy(m => m.MovimientoInventarioCompraCafeId)
+            .Select(m => new LoteCafeConsumoRow
+            {
+                MovimientoInventarioCompraCafeId = m.MovimientoInventarioCompraCafeId,
+                LoteCafeId = m.LoteCafeId!.Value,
+                CompraCafeId = m.CompraCafeId,
+                NumeroCompra = m.CompraCafe!.NumeroCompra,
+                CaficultorNombreAplicado = m.CompraCafe!.CaficultorNombreAplicado,
+                VariedadCafeId = m.CompraCafe!.VariedadCafeId,
+                VariedadNombreAplicado = m.CompraCafe!.VariedadNombreAplicado,
+                TipoCompraCafeId = m.CompraCafe!.TipoCompraCafeId,
+                TipoCompraNombreAplicado = m.CompraCafe!.TipoCompraNombreAplicado,
+                PesoKg = m.PesoKg,
+                FechaMovimiento = m.FechaMovimiento,
+            })
+            .ToListAsync(ct);
+    }
 
     public async Task<IReadOnlyList<ExistenciaCafeRow>> ListExistenciasAsync(
         int loteCafeId,
@@ -112,6 +154,7 @@ public sealed class LoteCafeRepository(ProyectoCafeDbContext db) : ILoteCafeRepo
                 LoteCafeExistenciaId = m.LoteCafeExistenciaId,
                 LoteCafeId = m.LoteCafeExistencia!.LoteCafeId,
                 TipoMovimiento = m.TipoMovimiento,
+                OrigenMovimiento = m.OrigenMovimiento,
                 CantidadPaquetes = m.CantidadPaquetes,
                 PesoNetoKg = m.PesoNetoKg,
                 FechaMovimiento = m.FechaMovimiento,
@@ -148,4 +191,46 @@ public sealed class LoteCafeRepository(ProyectoCafeDbContext db) : ILoteCafeRepo
         await _db.LotesCafeExistencias
             .Where(e => e.LoteCafeId == loteCafeId)
             .SumAsync(e => (int?)e.CantidadPaquetes, ct) ?? 0;
+
+    public Task<bool> TieneConsumosAsync(int loteCafeId, CancellationToken ct) =>
+        _db.MovimientosInventarioCompraCafe.AnyAsync(
+            m => m.LoteCafeId == loteCafeId &&
+                 m.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote,
+            ct);
+
+    public async Task LockLoteAsync(int loteCafeId, CancellationToken ct)
+    {
+        if (string.Equals(
+                _db.Database.ProviderName,
+                "Microsoft.EntityFrameworkCore.InMemory",
+                StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        await _db.LotesCafeTerminado
+            .FromSql($"""
+                SELECT *
+                FROM [Inventario].[LotesCafeTerminado] WITH (UPDLOCK, ROWLOCK)
+                WHERE [LoteCafeId] = {loteCafeId}
+                """)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public Task<bool> TieneMovimientosNoProduccionInicialAsync(
+        int loteCafeId,
+        CancellationToken ct) =>
+        _db.MovimientosLoteCafe.AnyAsync(
+            m => m.LoteCafeExistencia!.LoteCafeId == loteCafeId &&
+                 m.OrigenMovimiento != OrigenMovimientoLoteCafe.ProduccionInicial,
+            ct);
+
+    public async Task<decimal> SumarPesoProduccionInicialAsync(
+        int loteCafeId,
+        CancellationToken ct) =>
+        await _db.MovimientosLoteCafe
+            .Where(m => m.LoteCafeExistencia!.LoteCafeId == loteCafeId &&
+                        m.OrigenMovimiento == OrigenMovimientoLoteCafe.ProduccionInicial)
+            .SumAsync(m => (decimal?)m.PesoNetoKg, ct) ?? 0m;
 }

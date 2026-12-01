@@ -88,6 +88,13 @@ Las migraciones se aplican **después** de construir las imágenes y **antes** d
 actualizar la API. El script es idempotente y el despliegue se detiene si falla.
 No se ejecutan migraciones automáticas desde la API en `Production`.
 
+> **Release de trazabilidad (fases 1–5):** la migración retira columnas y
+> endpoints que la versión anterior usa. No es una release de cero downtime.
+> Programa una ventana de mantenimiento, verifica el backup y sigue
+> [`PLAN-DESPLIEGUE-TRAZABILIDAD.md`](PLAN-DESPLIEGUE-TRAZABILIDAD.md) antes de
+> ejecutar el job. El workflow aplica el script, pero no detiene el tráfico ni
+> crea el backup.
+
 Cada build publica dos tags: `:<sha-corto>` y `:latest`. El despliegue usa
 siempre el tag con SHA; `latest` queda como referencia de la última imagen
 construida y no se usa para actualizar las Container Apps.
@@ -848,31 +855,48 @@ Comprueba, en orden:
 9. Portal: `/login`, `/dashboard` y las pantallas protegidas sin redirección a
    `/login`/`acceso-denegado`.
 
-### Verificación manual del módulo Compras
+### Verificación manual de Compras y trazabilidad
 
-El smoke automatizado no crea datos de negocio. Después del despliegue, con un
-usuario que tenga permisos de Compras, valide el módulo en el Portal:
+El smoke automatizado de infraestructura no crea datos de negocio. Después del
+despliegue, con un usuario que tenga permisos de Compras e Inventario, valide el
+flujo completo:
 
-1. Abra `/compras/cafe` y confirme que aparecen las pestañas **Compras**,
-   **Caficultores**, **Incentivos** y **Tipos** según los permisos.
-2. Cree un caficultor de prueba con identificación única.
-3. Configure un tipo de compra con **Requiere secado = Sí**, **porcentaje sobre
-   el precio de la carga = 50 %** y **valor adicional por kg = 0**, y un
-   incentivo porcentual.
-4. Registre una compra de 250 kg, capture manualmente el precio de la carga
-   (por ejemplo, 1.000.000) y seleccione el incentivo. Verifique que la vista
-   previa use la condición del tipo y que el servidor recalcule la liquidación.
-5. Abra **Ver detalle** y confirme el precio por carga aplicado, el porcentaje y
-   el valor adicional por kg aplicados, la liquidación y el evento **Registro**
-   en la trazabilidad.
-6. Registre el secado con un peso final menor. Verifique la reducción en kg y
-   porcentaje, el estado **Secado completado** y que el total a pagar no cambió.
-7. Edite el tipo o registre otra compra con un precio distinto y confirme que
-   la compra anterior conserva sus snapshots y su total.
-8. Confirme que la pestaña **Inventario > Café Tostado** no recibió existencias
-   de café verde por esta compra.
-9. Repita el acceso con un usuario sin permisos de Compras y confirme que la
-   opción no aparece y que la API responde `403` si se invoca directamente.
+1. Abra `/compras/cafe` y confirme las pestañas **Compras**, **Inventario**,
+   **Caficultores**, **Incentivos**, **Variedades** y **Tipos** según los
+   permisos.
+2. Cree un caficultor de prueba con identificación única, una variedad y dos
+   tipos: uno sin secado y otro con **Requiere secado = Sí**, porcentaje 50 % y
+   valor adicional 0.
+3. Registre una compra de 100 kg con el tipo sin secado, variedad y precio de
+   la carga. Verifique que la pestaña **Inventario** muestra 100 kg disponibles
+   y estado **Secado completado**.
+4. Registre una compra de 200 kg con el tipo con secado. Verifique saldo 0 y
+   pendiente 200 kg. Registre dos etapas (por ejemplo, 120→90 kg y 80→60 kg) y
+   confirme saldo 150 kg, pendiente 0 y dos etapas.
+5. Registre un ajuste positivo y uno negativo sobre la primera compra. Verifique
+   que el saldo cambia y que ambos movimientos quedan auditados con motivo.
+6. Cree un lote en **Inventario > Café Tostado** consumiendo parte de una compra
+   y agréguele ingresos. Verifique kg de materia prima, kg producidos y
+   rendimiento.
+7. Cree un segundo lote combinando compras de distinta variedad y tipo.
+   Verifique **Mezcla**, las listas de variedades/tipos y el rendimiento.
+8. Intente consumir más que el saldo disponible. La API debe responder `400` y
+   no debe crear el lote.
+9. Inserte o localice un lote histórico sin consumos. Verifique **Sin
+   trazabilidad**, intente venderlo (debe rechazarse), regularícelo con saldo
+   actual y confirme que después se puede vender.
+10. Elimine un lote sin ventas ni movimientos posteriores. Verifique que el
+    saldo de materia prima se devuelve y que el historial conserva consumo y
+    reversa.
+11. Abra el Dashboard y confirme los KPIs de materia prima disponible,
+    consumida en el período y pendiente de secado.
+12. Repita el acceso con un usuario sin permisos de Compras y confirme que la
+    opción no aparece y que la API responde `403` si se invoca directamente.
+
+El procedimiento completo, con backup, ventana de mantenimiento y rollback,
+está en [`PLAN-DESPLIEGUE-TRAZABILIDAD.md`](PLAN-DESPLIEGUE-TRAZABILIDAD.md).
+La evidencia de la validación está en
+[`CIERRE-FASE-6-TRAZABILIDAD.md`](CIERRE-FASE-6-TRAZABILIDAD.md).
 
 Códigos de salida: `0` correcto, `2` argumentos o dependencias, `3` health,
 `4` CORS, `5` login, `6` cookies, `7` sesión (`/me`), `8` CSRF, `9`
@@ -1031,6 +1055,13 @@ datos. Procedimiento detallado: [`infra/README.md`](../infra/README.md#rollback)
 Las migraciones son forward-only. No hagas rollback de la imagen si el esquema
 nuevo es incompatible con la versión anterior: aplica una migración correctiva o
 restaura la base según el procedimiento de Azure SQL.
+
+Para la release de trazabilidad de Compras → Café tostado, el rollback seguro es
+**restaurar el backup y desplegar las imágenes anteriores**, porque la migración
+retira columnas y endpoints de la versión previa. No ejecutes el `Down` de EF en
+producción: elimina inventario de materia prima, consumos, reversas y
+regularizaciones. El runbook con la ventana, el backup y los pasos exactos está
+en [`PLAN-DESPLIEGUE-TRAZABILIDAD.md`](PLAN-DESPLIEGUE-TRAZABILIDAD.md).
 
 
 ## Troubleshooting

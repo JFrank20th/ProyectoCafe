@@ -37,11 +37,13 @@ import {
   type CompraCafeDetalle,
   type IncentivoCompraCafe,
   type TipoCompraCafe,
+  type VariedadCafe,
 } from '@/lib/compras/cafe';
 import {
   CAFICULTORES_PATH,
   INCENTIVOS_COMPRA_CAFE_PATH,
   TIPOS_COMPRA_CAFE_PATH,
+  VARIEDADES_CAFE_PATH,
 } from '@/lib/compras/catalogos';
 import {
   buildCompraCafePayload as buildPayload,
@@ -58,6 +60,7 @@ export type CompraCafeFormDialogProps = {
   onCreated: (compra: CompraCafeDetalle) => void;
   canLoadCaficultores: boolean;
   canLoadTipos: boolean;
+  canLoadVariedades: boolean;
   canLoadIncentivos: boolean;
 };
 
@@ -67,6 +70,7 @@ export function CompraCafeFormDialog({
   onCreated,
   canLoadCaficultores,
   canLoadTipos,
+  canLoadVariedades,
   canLoadIncentivos,
 }: CompraCafeFormDialogProps) {
   const tc = useTranslations('common');
@@ -76,6 +80,7 @@ export function CompraCafeFormDialog({
 
   const [caficultores, setCaficultores] = useState<Caficultor[]>([]);
   const [tipos, setTipos] = useState<TipoCompraCafe[]>([]);
+  const [variedades, setVariedades] = useState<VariedadCafe[]>([]);
   const [incentivos, setIncentivos] = useState<IncentivoCompraCafe[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
@@ -83,6 +88,7 @@ export function CompraCafeFormDialog({
   const [caficultorId, setCaficultorId] = useState('');
   const [fechaCompra, setFechaCompra] = useState(todayIsoUtc());
   const [tipoCompraCafeId, setTipoCompraCafeId] = useState('');
+  const [variedadCafeId, setVariedadCafeId] = useState('');
   const [pesoInicialKg, setPesoInicialKg] = useState('');
   const [precioCarga, setPrecioCarga] = useState('');
   const [incentivoIds, setIncentivoIds] = useState<string[]>([]);
@@ -96,6 +102,7 @@ export function CompraCafeFormDialog({
     caficultorId,
     fechaCompra,
     tipoCompraCafeId,
+    variedadCafeId,
     pesoInicialKg,
     precioCarga,
     incentivoIds,
@@ -110,6 +117,10 @@ export function CompraCafeFormDialog({
   const activeTipos = useMemo(
     () => tipos.filter((item) => item.estado === 1),
     [tipos],
+  );
+  const activeVariedades = useMemo(
+    () => variedades.filter((item) => item.estado === 1),
+    [variedades],
   );
   const activeIncentivos = useMemo(
     () => incentivos.filter((item) => item.estado === 1),
@@ -172,6 +183,11 @@ export function CompraCafeFormDialog({
           apiFetch<TipoCompraCafe[]>(TIPOS_COMPRA_CAFE_PATH).then(setTipos),
         );
       }
+      if (canLoadVariedades) {
+        tasks.push(
+          apiFetch<VariedadCafe[]>(VARIEDADES_CAFE_PATH).then(setVariedades),
+        );
+      }
       if (canLoadIncentivos) {
         tasks.push(
           apiFetch<IncentivoCompraCafe[]>(INCENTIVOS_COMPRA_CAFE_PATH).then(
@@ -200,6 +216,7 @@ export function CompraCafeFormDialog({
     setCaficultorId('');
     setFechaCompra(todayIsoUtc());
     setTipoCompraCafeId('');
+    setVariedadCafeId('');
     setPesoInicialKg('');
     setPrecioCarga('');
     setIncentivoIds([]);
@@ -226,6 +243,7 @@ export function CompraCafeFormDialog({
       case 'required':
         if (field === 'caficultorId') return tco('caficultorRequired');
         if (field === 'tipoCompraCafeId') return tco('tipoCompraRequired');
+        if (field === 'variedadCafeId') return tco('variedadRequired');
         if (field === 'fechaCompra') return tco('fechaCompraRequired');
         if (field === 'pesoInicialKg') return tco('pesoRequired');
         if (field === 'precioCarga') return tco('priceRequired');
@@ -294,7 +312,8 @@ export function CompraCafeFormDialog({
     catalogLoading ||
     !precioCargaValido ||
     activeCaficultores.length === 0 ||
-    activeTipos.length === 0;
+    activeTipos.length === 0 ||
+    activeVariedades.length === 0;
 
   return (
     <Dialog open={open} onClose={closeDialog} fullWidth maxWidth="md">
@@ -378,6 +397,26 @@ export function CompraCafeFormDialog({
             <FormHelperText>
               {fieldErrorText('tipoCompraCafeId', errors.tipoCompraCafeId) ??
                 (activeTipos.length === 0 ? tco('noActiveTipos') : undefined)}
+            </FormHelperText>
+          </FormControl>
+
+          <FormControl fullWidth error={Boolean(errors.variedadCafeId)} disabled={saving}>
+            <InputLabel id="compra-variedad-label">{tco('variedad')}</InputLabel>
+            <Select
+              labelId="compra-variedad-label"
+              label={tco('variedad')}
+              value={variedadCafeId}
+              onChange={(event: SelectChangeEvent) => setVariedadCafeId(event.target.value)}
+            >
+              {activeVariedades.map((item) => (
+                <MenuItem key={item.variedadCafeId} value={String(item.variedadCafeId)}>
+                  {item.nombre} ({item.codigo})
+                </MenuItem>
+              ))}
+            </Select>
+            <FormHelperText>
+              {fieldErrorText('variedadCafeId', errors.variedadCafeId) ??
+                (activeVariedades.length === 0 ? tco('noActiveVariedades') : undefined)}
             </FormHelperText>
           </FormControl>
 

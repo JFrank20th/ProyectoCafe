@@ -125,17 +125,20 @@ pero cada endpoint debe exigir sus políticas.
 
 Estos límites son importantes para no inventar métricas:
 
-1. **No existe un módulo de Producción.** Hay lotes de café terminado con
-   `FechaProduccion`, pero no una entidad de producción, rendimiento, merma ni
-   consumo de materia prima. Por eso no se mostrará “kg producidos” ni
-   “eficiencia de producción”. Se mostrarán “lotes registrados por fecha de
-   producción” e “ingresos a inventario”, con etiquetas precisas.
+1. **No existe un módulo de Producción agregado.** Hay lotes de café terminado
+   con `FechaProduccion` y, desde la iniciativa de trazabilidad, consumos de
+   materia prima y rendimiento por lote. El Dashboard no agrega “kg producidos”
+   ni “eficiencia de producción” global; muestra “lotes registrados por fecha de
+   producción”, “ingresos a inventario” y los KPIs de materia prima, con
+   etiquetas precisas.
 2. **No existe contabilidad ni costo por lote.** No hay costo unitario del café
    terminado, costo de producción ni margen. No se mostrará utilidad, margen ni
    rentabilidad. Se puede comparar valor vendido contra valor comprado, pero
    **no** es margen: son magnitudes de módulos distintos.
-3. **Las compras no crean inventario de café verde.** El inventario vigente es
-   café terminado. No se debe sumar el café comprado al inventario disponible.
+3. **La materia prima y el café terminado son inventarios separados.** Las
+   compras crean inventario de materia prima por compra, no existencias de café
+   terminado. El Dashboard muestra ambos por separado y no suma la materia prima
+   al inventario disponible para la venta.
 4. **El precio de compra se congela en cada compra.** No hay catálogo histórico
    de precios de compra; el cálculo se hace con los valores aplicados guardados
    en la compra.

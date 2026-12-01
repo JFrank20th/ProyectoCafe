@@ -31,14 +31,14 @@ public sealed class VentasEndpointTests
 
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
 
+        var compra = await factory.SeedCompraCafeConSaldoAsync();
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-VENTA",
             fechaProduccion = DateTime.UtcNow.AddDays(-1),
             observacion = "Lote de prueba",
-            variedadCafeId = catalogs.VariedadCafeId,
-            tipoTuesteCafeId = catalogs.TipoTuesteCafeId,
-            tipoProcesoCafeId = catalogs.TipoProcesoCafeId,
+            tipoTuesteCafeId = compra.TipoTuesteCafeId,
+            consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
         });
         loteResponse.EnsureSuccessStatusCode();
         var loteBody = await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>();
@@ -131,14 +131,14 @@ public sealed class VentasEndpointTests
 
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
 
+        var compra = await factory.SeedCompraCafeConSaldoAsync();
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-INSUF",
             fechaProduccion = DateTime.UtcNow.AddDays(-1),
             observacion = "Lote de prueba",
-            variedadCafeId = catalogs.VariedadCafeId,
-            tipoTuesteCafeId = catalogs.TipoTuesteCafeId,
-            tipoProcesoCafeId = catalogs.TipoProcesoCafeId,
+            tipoTuesteCafeId = compra.TipoTuesteCafeId,
+            consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
         });
         loteResponse.EnsureSuccessStatusCode();
         var loteBody = await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>();
@@ -207,14 +207,14 @@ public sealed class VentasEndpointTests
 
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
 
+        var compra = await factory.SeedCompraCafeConSaldoAsync();
         var lote1Response = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-FIFO-1",
             fechaProduccion = DateTime.UtcNow.AddDays(-2),
             observacion = "Lote de prueba",
-            variedadCafeId = catalogs.VariedadCafeId,
-            tipoTuesteCafeId = catalogs.TipoTuesteCafeId,
-            tipoProcesoCafeId = catalogs.TipoProcesoCafeId,
+            tipoTuesteCafeId = compra.TipoTuesteCafeId,
+            consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
         });
         var lote1Id = (await lote1Response.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -223,9 +223,8 @@ public sealed class VentasEndpointTests
             codigoLote = "LOTE-FIFO-2",
             fechaProduccion = DateTime.UtcNow.AddDays(-1),
             observacion = "Lote de prueba",
-            variedadCafeId = catalogs.VariedadCafeId,
-            tipoTuesteCafeId = catalogs.TipoTuesteCafeId,
-            tipoProcesoCafeId = catalogs.TipoProcesoCafeId,
+            tipoTuesteCafeId = compra.TipoTuesteCafeId,
+            consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
         });
         var lote2Id = (await lote2Response.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -322,14 +321,14 @@ public sealed class VentasEndpointTests
 
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
 
+        var compra = await factory.SeedCompraCafeConSaldoAsync();
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-SECOND",
             fechaProduccion = DateTime.UtcNow.AddDays(-1),
             observacion = "Lote de prueba",
-            variedadCafeId = catalogs.VariedadCafeId,
-            tipoTuesteCafeId = catalogs.TipoTuesteCafeId,
-            tipoProcesoCafeId = catalogs.TipoProcesoCafeId,
+            tipoTuesteCafeId = compra.TipoTuesteCafeId,
+            consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
         });
         var loteId = (await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -414,14 +413,14 @@ public sealed class VentasEndpointTests
 
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
 
+        var compra = await factory.SeedCompraCafeConSaldoAsync();
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-MISSING",
             fechaProduccion = DateTime.UtcNow.AddDays(-1),
             observacion = "Lote de prueba",
-            variedadCafeId = catalogs.VariedadCafeId,
-            tipoTuesteCafeId = catalogs.TipoTuesteCafeId,
-            tipoProcesoCafeId = catalogs.TipoProcesoCafeId,
+            tipoTuesteCafeId = compra.TipoTuesteCafeId,
+            consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
         });
         var loteId = (await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -487,14 +486,14 @@ public sealed class VentasEndpointTests
 
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
 
+        var compra = await factory.SeedCompraCafeConSaldoAsync();
         var lote1Response = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-PARTIAL-1",
             fechaProduccion = DateTime.UtcNow.AddDays(-2),
             observacion = "Lote de prueba",
-            variedadCafeId = catalogs.VariedadCafeId,
-            tipoTuesteCafeId = catalogs.TipoTuesteCafeId,
-            tipoProcesoCafeId = catalogs.TipoProcesoCafeId,
+            tipoTuesteCafeId = compra.TipoTuesteCafeId,
+            consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
         });
         var lote1Id = (await lote1Response.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -503,9 +502,8 @@ public sealed class VentasEndpointTests
             codigoLote = "LOTE-PARTIAL-2",
             fechaProduccion = DateTime.UtcNow.AddDays(-1),
             observacion = "Lote de prueba",
-            variedadCafeId = catalogs.VariedadCafeId,
-            tipoTuesteCafeId = catalogs.TipoTuesteCafeId,
-            tipoProcesoCafeId = catalogs.TipoProcesoCafeId,
+            tipoTuesteCafeId = compra.TipoTuesteCafeId,
+            consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
         });
         var lote2Id = (await lote2Response.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -587,14 +585,14 @@ public sealed class VentasEndpointTests
 
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
 
+        var compra = await factory.SeedCompraCafeConSaldoAsync();
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-CANCEL-ENDPOINT",
             fechaProduccion = DateTime.UtcNow.AddDays(-1),
             observacion = "Lote de prueba",
-            variedadCafeId = catalogs.VariedadCafeId,
-            tipoTuesteCafeId = catalogs.TipoTuesteCafeId,
-            tipoProcesoCafeId = catalogs.TipoProcesoCafeId,
+            tipoTuesteCafeId = compra.TipoTuesteCafeId,
+            consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
         });
         var loteId = (await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -669,14 +667,14 @@ public sealed class VentasEndpointTests
 
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
 
+        var compra = await factory.SeedCompraCafeConSaldoAsync();
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-ANULATE-ENDPOINT",
             fechaProduccion = DateTime.UtcNow.AddDays(-1),
             observacion = "Lote de prueba",
-            variedadCafeId = catalogs.VariedadCafeId,
-            tipoTuesteCafeId = catalogs.TipoTuesteCafeId,
-            tipoProcesoCafeId = catalogs.TipoProcesoCafeId,
+            tipoTuesteCafeId = compra.TipoTuesteCafeId,
+            consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
         });
         var loteId = (await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -1014,14 +1012,14 @@ public sealed class VentasEndpointTests
     {
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
 
+        var compra = await factory.SeedCompraCafeConSaldoAsync();
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = $"LC{Guid.NewGuid():N}",
             fechaProduccion = DateTime.UtcNow.AddDays(-1),
             observacion = "Lote de prueba",
-            variedadCafeId = catalogs.VariedadCafeId,
-            tipoTuesteCafeId = catalogs.TipoTuesteCafeId,
-            tipoProcesoCafeId = catalogs.TipoProcesoCafeId,
+            tipoTuesteCafeId = compra.TipoTuesteCafeId,
+            consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
         });
         loteResponse.EnsureSuccessStatusCode();
         var loteId = (await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];

@@ -76,6 +76,16 @@ test('finished coffee inventory is shown with any inventory catalog read permiss
     filterVisibleNavItems([], ['perm:Inventario.Existencias:Ver'], inventory.items),
     [],
   );
+
+  // Variedades y tipos de proceso se administran en Compras: no abren Café tostado.
+  assert.deepEqual(
+    filterVisibleNavItems([], ['perm:Compras.Variedades:Ver'], inventory.items),
+    [],
+  );
+  assert.deepEqual(
+    filterVisibleNavItems([], ['perm:Compras.Tipos:Ver'], inventory.items),
+    [],
+  );
 });
 
 test('coffee purchases are shown with any purchases read permission', () => {
@@ -86,9 +96,11 @@ test('coffee purchases are shown with any purchases read permission', () => {
 
   for (const permission of [
     'PERM:COMPRAS.COMPRAS:VER',
+    'perm:Compras.Inventario:Ver',
     'perm:Compras.Caficultores:Ver',
     'perm:Compras.Incentivos:Ver',
     'perm:Compras.Tipos:Ver',
+    'perm:Compras.Variedades:Ver',
   ]) {
     const visible = filterVisibleNavItems([], [permission], compras.items);
 

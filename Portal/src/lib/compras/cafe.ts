@@ -7,9 +7,14 @@ export const PESO_CARGA_CAFE_KG = 125;
 
 export const COMPRAS_CAFE_API_BASE = '/api/v1/compras';
 export const COMPRAS_CAFE_PATH = `${COMPRAS_CAFE_API_BASE}/compras`;
+export const INVENTARIO_CAFE_PATH = `${COMPRAS_CAFE_API_BASE}/inventario`;
 export const OBSERVACION_MAX_LENGTH = 250;
 
 export type EstadoCompraCafe = 1 | 2;
+
+export type EstadoInventarioCompraCafe = 1 | 2 | 3 | 4 | 5;
+
+export type TipoMovimientoInventarioCompraCafe = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type ModalidadIncentivoCompraCafe = 1 | 2;
 
@@ -41,6 +46,15 @@ export type TipoCompraCafe = {
   actualizadoEn?: string | null;
 };
 
+export type VariedadCafe = {
+  variedadCafeId: number;
+  codigo: string;
+  nombre: string;
+  estado: EstadoCatalogoCafe;
+  creadoEn: string;
+  actualizadoEn?: string | null;
+};
+
 export type IncentivoCompraCafe = {
   incentivoCompraCafeId: number;
   codigo: string;
@@ -66,6 +80,7 @@ export type SecadoCompraCafe = {
   secadoCompraCafeId: number;
   compraCafeId: number;
   fechaRecoleccion: string;
+  pesoEntradaKg: number;
   pesoFinalKg: number;
   fechaPesajeFinal?: string | null;
   reduccionKg: number;
@@ -73,6 +88,69 @@ export type SecadoCompraCafe = {
   observacion?: string | null;
   registradoPorUsuarioId?: number | null;
   creadoEn: string;
+};
+
+export type MovimientoInventarioCompraCafe = {
+  movimientoInventarioCompraCafeId: number;
+  compraCafeId: number;
+  tipoMovimiento: TipoMovimientoInventarioCompraCafe;
+  pesoKg: number;
+  fechaMovimiento: string;
+  secadoCompraCafeId?: number | null;
+  loteCafeId?: number | null;
+  referencia?: string | null;
+  observacion?: string | null;
+  usuarioId?: number | null;
+  creadoEn: string;
+};
+
+export type InventarioCompraCafeResumen = {
+  compraCafeId: number;
+  numeroCompra: number;
+  fechaCompra: string;
+  caficultorId: number;
+  caficultorNombreAplicado: string;
+  caficultorIdentificacionAplicada: string;
+  tipoCompraCafeId: number;
+  tipoCompraCodigoAplicado: string;
+  tipoCompraNombreAplicado: string;
+  variedadCafeId?: number | null;
+  variedadCodigoAplicado?: string | null;
+  variedadNombreAplicado?: string | null;
+  requiereSecadoAplicado: boolean;
+  pesoInicialKg: number;
+  pesoEntradaSecadoKg: number;
+  pesoFinalSecadoKg: number;
+  pesoPendienteSecadoKg: number;
+  pesoConsumidoKg: number;
+  pesoAjustadoKg: number;
+  pesoDisponibleKg: number;
+  estado: EstadoInventarioCompraCafe;
+  cantidadEtapasSecado: number;
+  creadoEn: string;
+  actualizadoEn?: string | null;
+};
+
+export type InventarioCompraCafeDetalle = {
+  inventario: InventarioCompraCafeResumen;
+  secados: SecadoCompraCafe[];
+  movimientos: MovimientoInventarioCompraCafe[];
+  eventos: CompraCafeEvento[];
+};
+
+export type InventarioCompraCafeFiltro = {
+  numeroCompra?: number | null;
+  caficultorId?: number | null;
+  variedadCafeId?: number | null;
+  tipoCompraCafeId?: number | null;
+  estado?: number | null;
+  soloDisponibles?: boolean | null;
+};
+
+export type AjusteInventarioCompraCafePayload = {
+  tipoMovimiento: TipoMovimientoInventarioCompraCafe;
+  pesoKg: number;
+  observacion: string;
 };
 
 export type CompraCafeEvento = {
@@ -93,6 +171,9 @@ export type CompraCafeResumen = {
   tipoCompraCafeId: number;
   tipoCompraCodigoAplicado: string;
   tipoCompraNombreAplicado: string;
+  variedadCafeId?: number | null;
+  variedadCodigoAplicado?: string | null;
+  variedadNombreAplicado?: string | null;
   requiereSecadoAplicado: boolean;
   pesoInicialKg: number;
   precioCargaAplicado: number;
@@ -107,11 +188,25 @@ export type CompraCafeResumen = {
   creadoEn: string;
 };
 
+export type CompraCafeConsumoLote = {
+  movimientoInventarioCompraCafeId: number;
+  loteCafeId: number;
+  codigoLote: string;
+  pesoKg: number;
+  fechaMovimiento: string;
+  esMezcla: boolean;
+  pesoMateriaPrimaKg?: number | null;
+  pesoProducidoKg?: number | null;
+};
+
 export type CompraCafeDetalle = CompraCafeResumen & {
   registradoPorUsuarioId?: number | null;
   actualizadoEn?: string | null;
   incentivos: CompraCafeIncentivo[];
-  secado: SecadoCompraCafe | null;
+  secados: SecadoCompraCafe[];
+  inventario: InventarioCompraCafeResumen | null;
+  movimientosInventario: MovimientoInventarioCompraCafe[];
+  consumosLote?: CompraCafeConsumoLote[];
   eventos: CompraCafeEvento[];
 };
 
@@ -128,6 +223,7 @@ export type CreateCompraCafePayload = {
   caficultorId: number;
   fechaCompra?: string | null;
   tipoCompraCafeId: number;
+  variedadCafeId: number;
   pesoInicialKg: number;
   precioCarga: number;
   incentivoIds: number[];
@@ -136,6 +232,7 @@ export type CreateCompraCafePayload = {
 
 export type RegistrarSecadoCompraCafePayload = {
   fechaRecoleccion: string;
+  pesoEntradaKg: number;
   pesoFinalKg: number;
   fechaPesajeFinal?: string | null;
   observacion?: string | null;
@@ -374,6 +471,69 @@ export function estadoCatalogoCompraKey(
 
 export function estadoCompraColor(estado: EstadoCompraCafe): ChipColor {
   return estado === 2 ? 'success' : 'info';
+}
+
+export function estadoInventarioKey(estado: EstadoInventarioCompraCafe): string {
+  switch (estado) {
+    case 1:
+      return 'inventoryStatePendingDrying';
+    case 2:
+      return 'inventoryStateDrying';
+    case 3:
+      return 'inventoryStateDried';
+    case 4:
+      return 'inventoryStatePartiallyUsed';
+    default:
+      return 'inventoryStateDepleted';
+  }
+}
+
+export function estadoInventarioColor(
+  estado: EstadoInventarioCompraCafe,
+): ChipColor {
+  switch (estado) {
+    case 1:
+      return 'warning';
+    case 2:
+      return 'info';
+    case 3:
+      return 'success';
+    case 4:
+      return 'info';
+    default:
+      return 'default';
+  }
+}
+
+export function movimientoInventarioKey(tipo: TipoMovimientoInventarioCompraCafe): string {
+  switch (tipo) {
+    case 2:
+      return 'movementDryingEntry';
+    case 3:
+      return 'movementLotConsumption';
+    case 4:
+      return 'movementConsumptionReversal';
+    case 5:
+      return 'movementPositiveAdjustment';
+    case 6:
+      return 'movementNegativeAdjustment';
+    default:
+      return 'movementPurchaseEntry';
+  }
+}
+
+export function movimientoInventarioEsEntrada(
+  tipo: TipoMovimientoInventarioCompraCafe,
+): boolean {
+  return tipo === 1 || tipo === 2 || tipo === 4 || tipo === 5;
+}
+
+/** Pendiente de secado con la misma tolerancia de 0.001 kg del backend. */
+export function calcularPendienteSecado(
+  pesoInicialKg: number,
+  pesoEntradaSecadoKg: number,
+): number {
+  return Math.max(0, redondearPeso(pesoInicialKg - pesoEntradaSecadoKg));
 }
 
 export function modalidadIncentivoKey(

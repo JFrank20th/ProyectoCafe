@@ -4,8 +4,8 @@
 
 ## Edición lista para impresión y PDF
 
-**Versión del documento:** 2.3<br/>
-**Fecha de emisión:** 30 de noviembre de 2026<br/>
+**Versión del documento:** 2.4<br/>
+**Fecha de emisión:** 1 de diciembre de 2026<br/>
 **Formato recomendado:** A4 vertical<br/>
 **Margen recomendado:** 18 mm a 20 mm  
 **Uso sugerido:** impresión física o exportación a PDF
@@ -35,7 +35,7 @@ Este manual explica cómo usar ProyectoCafe en su alcance actual: **Administraci
 
 El documento está pensado para usuarios no técnicos. Se enfoca en lo que el usuario ve en pantalla, qué debe hacer en cada paso y cómo validar que la información quedó correctamente registrada.
 
-ProyectoCafe no incluye módulos de producción ni contabilidad. El inventario disponible corresponde al café ya terminado, y las ventas se registran contra ese inventario y los precios configurados. Las compras de café registran la recepción de materia prima y su liquidación, pero en esta versión no crean existencias de café verde.
+ProyectoCafe no incluye módulos de producción ni contabilidad. El inventario de café terminado es el que se vende y se registra contra precios configurados. Las compras de café registran la recepción de materia prima, su liquidación y su propio inventario por compra; ese inventario es independiente del café terminado.
 
 ## Índice
 
@@ -77,12 +77,14 @@ Agrupa las pantallas que controlan quién puede entrar al sistema y qué puede h
 
 ### 2.2 Inventario
 
-Gestiona el café terminado disponible para la venta:
+Gestiona el café terminado disponible para la venta y su relación con la materia prima:
 
-1. **Lotes**: registro y consulta de lotes de café tostado, con fecha de tueste, envasado, vencimiento y atributos del café.
+1. **Lotes**: registro y consulta de lotes de café tostado, con fecha de tueste, envasado, vencimiento, mezcla, rendimiento y trazabilidad de la materia prima consumida.
 2. **Existencias**: paquetes disponibles por lote, gramaje y presentación, con su peso neto calculado.
 3. **Movimientos**: ingresos, salidas y ajustes positivos o negativos sobre las existencias de un lote.
-4. **Catálogos**: gramajes, presentaciones (tipos de café), variedades, tipos de tueste y tipos de proceso.
+4. **Catálogos**: gramajes, presentaciones (tipos de café) y tipos de tueste. Las variedades y los tipos de compra/proceso se administran en **Compras de café** y alimentan el consumo del lote.
+5. **Trazabilidad**: al crear un lote se seleccionan una o varias compras y los kilogramos a consumir. El sistema descuenta el saldo de materia prima en la misma operación, calcula la mezcla y el rendimiento y bloquea los lotes históricos hasta regularizarlos.
+6. **Regularización y eliminación**: un lote histórico sin consumos se puede regularizar con saldo actual. Un lote sin ventas ni movimientos posteriores a la producción inicial se puede eliminar revirtiendo su consumo.
 
 ### 2.3 Ventas
 
@@ -97,15 +99,16 @@ Registra la salida de inventario y su cobro:
 
 Registra la recepción de café en materia prima y su liquidación:
 
-1. **Compras**: registro de la compra con caficultor, tipo, peso inicial, precio de la carga capturado en la compra e incentivos, y consulta de su liquidación.
+1. **Compras**: registro de la compra con caficultor, variedad, tipo/proceso, peso inicial, precio de la carga capturado en la compra e incentivos, y consulta de su liquidación.
 2. **Caficultores**: datos del productor que entrega el café, independientes de los clientes de Ventas.
-3. **Tipos de compra**: clasificación del café recibido (por ejemplo, seco, lavado u oreado) con la bandera de si requiere secado, el porcentaje sobre el precio de la carga y el valor adicional por kg.
-4. **Incentivos**: valores fijos por kilogramo o porcentajes sobre el valor base.
-5. **Secado**: registro del peso final y la reducción de las compras cuyo tipo lo requiere.
+3. **Tipos**: único catálogo de proceso/tipo de compra. Clasifica el café recibido (por ejemplo, seco, lavado u oreado) con la bandera de si requiere secado, el porcentaje sobre el precio de la carga y el valor adicional por kg.
+4. **Variedades**: catálogo de variedades de café. Es obligatorio en las compras nuevas y también se usa al crear lotes de café tostado.
+5. **Incentivos**: valores fijos por kilogramo o porcentajes sobre el valor base.
+6. **Secado**: registro de etapas de secado para las compras cuyo tipo lo requiere. Cada etapa tiene peso de entrada, peso final y libera su peso final como saldo disponible.
 
 El precio de la carga de 125 kg no se configura en un catálogo: se ingresa al registrar cada compra y queda guardado en esa compra.
 
-Las compras de café no crean existencias de café verde en Inventario. El inventario vigente sigue correspondiendo al café terminado.
+Las compras de café crean inventario de materia prima por compra. Ese saldo se consulta en la pestaña **Inventario** de Compras, se ajusta con permiso y motivo, y es la fuente que consume el alta de lotes de **Inventario > Café Tostado**. El inventario de materia prima es independiente del inventario de café terminado: consumir materia prima no crea existencias de café terminado por sí solo.
 
 ### 2.5 Dashboard
 
@@ -147,7 +150,10 @@ Antes de trabajar en el sistema, tenga presentes estas reglas:
 10. Los ajustes de inventario requieren una observación.
 11. Una compra de café registrada es inmutable: no se edita ni se elimina.
 12. El pago de una compra se congela al registrarla; el secado no lo recalcula.
-13. Solo los tipos de compra que requieren secado permiten registrar ese paso, y solo una vez por compra.
+13. Solo los tipos de compra que requieren secado permiten registrar etapas de secado. Una compra puede tener varias etapas y cada una libera su propio peso final.
+14. Un lote nuevo debe consumir materia prima de una o varias compras y no se crea si la suma solicitada supera el saldo disponible.
+15. Un lote histórico sin consumos queda bloqueado: no admite movimientos ni ventas nuevas hasta que se regularice con saldo actual.
+16. Solo se puede eliminar un lote sin ventas ni movimientos distintos a su producción inicial; la eliminación devuelve el saldo consumido a las compras.
 
 ## 4. Conceptos clave
 
@@ -186,7 +192,16 @@ Es la operación permitida sobre un módulo. Las acciones disponibles son **Ver*
 
 ### 4.8 Lote de café tostado
 
-Es la unidad de producción y trazabilidad del café terminado. Tiene un código único, fechas de tueste, envasado y vencimiento, atributos de café y existencias asociadas.
+Es la unidad de producción y trazabilidad del café terminado. Tiene un código único, fechas de tueste, envasado y vencimiento, existencias asociadas y la materia prima consumida de una o varias compras.
+
+Un lote puede ser **simple** (una variedad y un tipo/proceso) o **mezcla** (varias variedades o tipos). El sistema calcula:
+
+1. **Kg de materia prima**: suma de los kilogramos consumidos de las compras.
+2. **Kg producidos**: suma de los ingresos iniciales del lote.
+3. **Rendimiento**: kg producidos ÷ kg de materia prima × 100.
+4. **Trazabilidad completa**: verdadera cuando el lote tiene consumos registrados o un peso de materia prima mayor que cero.
+
+Un lote **histórico** (creado antes de la trazabilidad) no tiene consumos y se muestra como **Sin trazabilidad**. Permanece bloqueado para movimientos y ventas hasta que se regularice.
 
 ### 4.9 Existencia
 
@@ -200,7 +215,7 @@ Es un registro que modifica las existencias de un lote: ingreso, salida, ajuste 
 
 1. **Gramaje**: empaque por peso (por ejemplo, 250 g o 454 g) con su peso unitario.
 2. **Presentación**: tipo de café ofrecido (por ejemplo, grano o molido).
-3. **Variedad**, **tipo de tueste** y **tipo de proceso**: atributos del café que se asocian al lote.
+3. **Variedad** y **tipo de compra/proceso**: se administran en Compras y se derivan de las compras consumidas por el lote. El **tipo de tueste** se selecciona al crear el lote.
 
 ### 4.12 Venta, pago y entrega
 
@@ -216,9 +231,11 @@ Es el productor que entrega café en materia prima. Tiene identificación única
 
 Es el registro inmutable de la recepción de café. La liquidación se calcula con el peso inicial, el precio de la carga de 125 kg capturado en la compra, el porcentaje y el valor adicional por kg del tipo, y los incentivos seleccionados. El total a pagar queda congelado al registrar la compra.
 
+Cada compra exige una variedad activa y guarda snapshots de caficultor, variedad, tipo y condiciones de liquidación. Al registrarse nace su **inventario de materia prima**: las compras sin secado reciben el peso inicial; las que requieren secado empiezan en cero y liberan saldo por cada etapa. El saldo se consulta en la pestaña **Inventario**, se ajusta con permiso y motivo y se consume al crear lotes de café tostado.
+
 ### 4.15 Secado
 
-Es el paso posterior a la compra para los tipos de café que lo requieren. Registra las fechas de recolección y pesaje, el peso final y la reducción resultante. No modifica los valores de la liquidación.
+Es el proceso posterior a la compra para los tipos de café que lo requieren. Se registra por **etapas**: cada etapa tiene peso de entrada, peso final, fechas y observación. La suma de pesos de entrada no puede superar el peso inicial de la compra y cada etapa libera su peso final como saldo disponible. El pendiente es el peso inicial menos la suma de entradas; no hay cierre manual. El secado no modifica los valores de la liquidación.
 
 ## 5. Acceso al sistema
 
@@ -320,7 +337,9 @@ usa la ventana inmediatamente anterior de igual duración.
 2. **Cartera**: saldo pendiente de ventas registradas, ventas con saldo y monto
    con más de 30 días. Es una foto actual.
 3. **Compras**: total pagado y kg recibidos de compras registradas o con secado
-   completado. La variación es informativa.
+   completado. La variación es informativa. Incluye kg de **materia prima
+   disponible** (foto actual), kg **consumidos por lotes en el período** y kg
+   **pendientes reales de secado**.
 4. **Inventario**: kg netos y paquetes disponibles de lotes no eliminados.
 5. **Clientes**: clientes activos y nuevos del período.
 
@@ -340,12 +359,12 @@ movimientos recientes. Los enlaces “Ver…” abren el módulo para actuar.
 
 **Límites.** El Dashboard no muestra:
 
-- kg producidos ni eficiencia de producción, porque no existe un módulo de
-  Producción;
+- kg producidos globales ni eficiencia de producción agregada; el rendimiento
+  se consulta en el detalle de cada lote y no existe un módulo de Producción;
 - utilidad, margen, rentabilidad ni valor del inventario, porque no hay costos
   por lote;
-- café verde comprado sumado al inventario, porque las compras no crean
-  existencias;
+- la materia prima sumada al inventario de café terminado: son inventarios
+  separados y el Dashboard los muestra por separado;
 - “stock bajo”, porque no hay stock mínimo configurado;
 - filtros propios ni exportación; para filtrar o actuar se usa el módulo.
 
@@ -449,9 +468,7 @@ Desde la opción **Permisos** se seleccionan acciones por módulo. El catálogo 
 | Inventario.Movimientos | Ver, Crear |
 | Inventario.Presentaciones | Ver, Crear, Editar, Eliminar |
 | Inventario.TiposCafe | Ver, Crear, Editar, Eliminar |
-| Inventario.Variedades | Ver, Crear, Editar, Eliminar |
 | Inventario.TiposTueste | Ver, Crear, Editar, Eliminar |
-| Inventario.TiposProceso | Ver, Crear, Editar, Eliminar |
 | Ventas.Ventas | Ver, Crear, Editar, Cancelar, Anular |
 | Ventas.Precios | Ver, Crear, Editar |
 | Ventas.Clientes | Ver, Crear, Editar |
@@ -459,6 +476,7 @@ Desde la opción **Permisos** se seleccionan acciones por módulo. El catálogo 
 | Compras.Secado | Crear |
 | Compras.Caficultores | Ver, Crear, Editar, Eliminar |
 | Compras.Tipos | Ver, Crear, Editar, Eliminar |
+| Compras.Variedades | Ver, Crear, Editar, Eliminar |
 | Compras.Incentivos | Ver, Crear, Editar, Eliminar |
 
 La acción **Eliminar** se usa en la interfaz como capacidad para retirar registros de las listas activas. Las acciones **Cancelar** y **Anular** aplican a ventas y exigen un motivo.
@@ -509,11 +527,12 @@ La pantalla principal está en **Inventario > Café Tostado**. Su contenido se o
 ### 8.2 Funcionalidades principales
 
 1. Consultar lotes de café tostado y filtrarlos.
-2. Crear lotes con sus líneas de ingreso.
+2. Crear lotes con sus consumos de materia prima y líneas de ingreso en una sola operación.
 3. Consultar las existencias de un lote.
 4. Registrar ingresos, salidas y ajustes.
-5. Consultar el historial de movimientos.
-6. Mantener los catálogos de gramajes, presentaciones, variedades, tipos de tueste y tipos de proceso.
+5. Consultar el historial de movimientos y los consumos de materia prima.
+6. Mantener los catálogos de gramajes, presentaciones y tipos de tueste. Las variedades y los tipos de compra/proceso se administran en Compras de café.
+7. Regularizar lotes históricos y eliminar lotes elegibles con reversa del consumo.
 
 ### 8.3 Pantalla Lotes
 
@@ -535,10 +554,13 @@ Permite localizar un lote, revisar sus atributos y abrir su detalle de existenci
 2. Fecha de tueste.
 3. Fecha de vencimiento.
 4. Estado.
-5. Atributos del lote (variedad, tipo de tueste y tipo de proceso).
-6. Total de paquetes.
-7. Peso neto total.
-8. Acción **Ver detalle**.
+5. Atributos del lote (variedad y tipo/proceso derivados, o **Mezcla**; tipo de tueste).
+6. Indicador **Sin trazabilidad** para lotes históricos bloqueados.
+7. Total de paquetes.
+8. Peso neto total.
+9. Acción **Ver detalle**.
+
+Los kg de materia prima, los kg producidos y el rendimiento se muestran en el detalle del lote, no en la tabla del listado.
 
 #### Flujo de uso paso a paso
 
@@ -556,7 +578,9 @@ Al seleccionar un lote, la pantalla muestra:
 1. **Existencias por presentación y tipo**: gramaje, presentación, paquetes, peso unitario, peso neto y fecha de actualización.
 2. **Historial de movimientos**: fecha, tipo de movimiento, gramaje, presentación, cantidad, peso neto, usuario, observación y referencia.
 
-Si un lote está **bloqueado**, aparece una advertencia y no se permite registrar movimientos. Si hay existencias asociadas a catálogos inactivos o eliminados, se muestran igualmente para conservar el historial.
+Si un lote está **bloqueado**, aparece una advertencia y no se permite registrar movimientos ni venderlo. Si hay existencias asociadas a catálogos inactivos o eliminados, se muestran igualmente para conservar el historial.
+
+El detalle muestra además los **consumos de materia prima** (compra, caficultor, variedad, tipo/proceso y kg), las listas de variedades y tipos si el lote es mezcla, los kg de materia prima, los kg producidos y el rendimiento. Para un lote histórico sin consumos, muestra **Sin trazabilidad** y la acción **Regularizar**.
 
 #### Registrar un movimiento
 
@@ -573,17 +597,20 @@ Para una salida o un ajuste negativo, el saldo disponible debe cubrir la cantida
 ### 8.5 Crear un lote
 
 1. En la pestaña **Lotes**, haga clic en **Nuevo lote**.
-2. Capture el código del lote.
-3. Indique la fecha de tueste. No puede ser futura.
-4. Indique la fecha de envasado. No puede ser anterior al tueste.
-5. Indique la fecha de vencimiento. No puede ser anterior a las fechas anteriores.
-6. Seleccione variedad, tipo de tueste y tipo de proceso.
-7. Agregue una observación si es necesario.
-8. Añada una o más líneas de ingreso: gramaje, presentación y cantidad de paquetes.
-9. Revise el total de paquetes y el peso neto estimado.
-10. Haga clic en **Crear lote**.
+2. Capture el código del lote. Debe ser único y se guarda en mayúsculas.
+3. Indique la fecha de producción (tueste). No puede ser futura.
+4. Indique la fecha de envasado si aplica. No puede ser anterior a la producción.
+5. La fecha de vencimiento la calcula el backend (producción + 3 meses); si se muestra, no puede ser anterior a las fechas anteriores.
+6. Seleccione el **tipo de tueste** activo.
+7. En la sección **Materia prima**, seleccione una o varias compras con saldo disponible e indique los kg a consumir. No se puede repetir una compra ni superar su saldo. Si necesita combinar variedades o tipos, el lote se marcará como **Mezcla**.
+8. Agregue una observación. Es obligatoria para el alta de lote, con máximo 250 caracteres.
+9. Añada una o más líneas de ingreso: presentación, tipo de café y cantidad de paquetes.
+10. Revise el total de paquetes, el peso producido, la materia prima y el rendimiento estimado.
+11. Haga clic en **Crear lote**.
 
-El resultado muestra cada línea creada y, si alguna falló, el motivo. Un lote puede crearse sin líneas de ingreso; en ese caso queda sin existencias hasta que se registre un movimiento.
+El alta es transaccional: si falla un consumo o un ingreso, no se crea el lote ni se descuenta materia prima. No se puede crear un lote sin consumos ni sin líneas de ingreso. Las variedades y los tipos/procesos no se seleccionan en el lote: se derivan de las compras consumidas.
+
+Si un lote combina más de una variedad o más de un tipo/proceso, queda marcado como **Mezcla** y muestra las listas. Si es simple, conserva la variedad y el tipo únicos. El rendimiento se calcula como kg producidos ÷ kg de materia prima × 100 y no se captura manualmente.
 
 ### 8.6 Catálogos del inventario
 
@@ -593,9 +620,9 @@ La pantalla incluye pestañas para mantener los catálogos que se usan en lotes,
 | --- | --- | --- |
 | **Gramajes** | Empaques por peso, con código, nombre, gramos por paquete y estado | Crear, editar, eliminar |
 | **Presentaciones** | Tipos de café, con código, nombre y estado | Crear, editar, eliminar |
-| **Variedades** | Variedades de café, con código, nombre y estado | Crear, editar, eliminar |
 | **Tipos de tueste** | Niveles o estilos de tueste, con código, nombre y estado | Crear, editar, eliminar |
-| **Tipos de proceso** | Procesos de café, con código, nombre y estado | Crear, editar, eliminar |
+
+Las variedades y los tipos de compra/proceso ya no se administran aquí: viven en **Compras de café**. Al crear un lote no se seleccionan variedad ni tipo/proceso: se derivan de las compras consumidas. El catálogo de tipos de tueste sí se selecciona en el lote.
 
 Reglas de los catálogos:
 
@@ -603,19 +630,22 @@ Reglas de los catálogos:
 2. La eliminación es lógica: el registro deja de mostrarse, pero se conserva para el historial.
 3. Un gramaje con existencias históricas no permite cambiar su peso.
 4. No se puede inactivar un gramaje o una presentación que tenga existencias disponibles.
-5. Las variedades y los tipos de tueste o proceso pueden inactivarse sin afectar las existencias.
+5. Los tipos de tueste pueden inactivarse sin afectar las existencias. Las variedades y los tipos de compra/proceso pueden inactivarse desde Compras sin afectar las existencias.
 6. El código se guarda en mayúsculas y no puede repetirse.
 7. Un catálogo asociado a existencias históricas se muestra con una etiqueta de inactivo o eliminado.
 
 ### 8.7 Flujo completo de ejemplo
 
-1. Un operador crea el gramaje **250 g** y la presentación **Grano** si no existen.
-2. Registra el lote **LOTE-2026-001** con fecha de tueste, variedad, tueste y proceso.
-3. Añade una línea de ingreso con 40 paquetes de 250 g de café en grano.
-4. El sistema crea la existencia y el movimiento de ingreso.
-5. Si se venden 5 paquetes, la venta descuenta la existencia y registra una salida.
-6. Si la venta se cancela, el sistema restituye los paquetes con un ajuste positivo.
-7. Si el lote se bloquea, ya no admite movimientos ni ventas.
+1. Un operador crea el gramaje **250 g**, la presentación **Grano** y el tipo de tueste **Medio** si no existen.
+2. En **Compras > Compras de café** verifica que haya compras con saldo de materia prima.
+3. Registra el lote **LOTE-2026-001** con fecha de producción, tipo de tueste y una observación.
+4. En **Materia prima**, selecciona una compra con saldo e indica los kg a consumir. Si usa dos compras de variedades o tipos distintos, el lote se marca como **Mezcla**.
+5. Añade una línea de ingreso con 40 paquetes de 250 g de café en grano.
+6. El sistema descuenta la materia prima, crea la existencia y el movimiento de ingreso en una sola transacción.
+7. El detalle muestra kg de materia prima, kg producidos, rendimiento y consumos.
+8. Si se venden 5 paquetes, la venta descuenta la existencia y registra una salida.
+9. Si la venta se cancela, el sistema restituye los paquetes con un ajuste positivo.
+10. Si el lote es histórico y no tiene trazabilidad, no admite movimientos ni ventas hasta regularizarlo. Si es elegible, se puede eliminar y el sistema devuelve la materia prima a las compras.
 
 <div style="page-break-after: always;"></div>
 
@@ -641,6 +671,8 @@ La venta consume existencias reales del inventario. Por eso, para registrar una 
 ### 9.3 Pestaña Ventas e inventario disponible
 
 Muestra las existencias disponibles para la venta y permite filtrarlas por lote, gramaje y presentación. Cada fila indica la cantidad de paquetes disponibles.
+
+Los lotes con trazabilidad incompleta (**Sin trazabilidad**) no se pueden seleccionar ni vender. El panel los oculta o los muestra deshabilitados con un aviso; la API también rechaza la venta aunque se intente por fuera del Portal. Después de regularizar el lote, vuelve a estar disponible para la venta.
 
 #### Registrar una venta
 
@@ -764,19 +796,26 @@ El número de identificación no puede repetirse. El cliente es opcional en la v
 
 ### 10.1 Descripción general del propósito
 
-El módulo **Compras** registra la recepción de café en materia prima, calcula su liquidación y conserva la trazabilidad de la compra y del secado. La pantalla está en **Compras > Compras de café** y se organiza en pestañas: **Compras**, **Caficultores**, **Incentivos** y **Tipos**. Solo aparecen las pestañas y acciones que el usuario puede ver según sus permisos.
+El módulo **Compras** registra la recepción de café en materia prima, calcula su liquidación y conserva la trazabilidad de la compra, del secado y de su inventario. La pantalla está en **Compras > Compras de café** y se organiza en pestañas: **Compras**, **Inventario**, **Caficultores**, **Incentivos**, **Variedades** y **Tipos**. Solo aparecen las pestañas y acciones que el usuario puede ver según sus permisos.
 
-Las compras de café **no crean existencias de café verde** ni modifican el inventario de café terminado. El inventario de la pestaña **Inventario > Café Tostado** sigue siendo el de café listo para la venta.
+La pestaña **Tipos** es el único catálogo de proceso/tipo de compra; **Variedades** es el único catálogo de variedades. Ambos se usan también al registrar lotes de café tostado.
+
+Las compras de café crean y mantienen un inventario de materia prima por compra. Ese inventario es independiente del inventario de café terminado de **Inventario > Café Tostado** y es la fuente que consumen los lotes al crearse. Consumir materia prima no crea existencias de café terminado por sí solo.
 
 ### 10.2 Funcionalidades principales
 
-1. Registrar y consultar compras de café con su liquidación.
+1. Registrar y consultar compras de café con su variedad, su liquidación y su tipo/proceso.
 2. Mantener los caficultores que entregan la materia prima.
-3. Configurar los tipos de compra, su liquidación y si requieren secado.
-4. Capturar el precio de la carga al registrar cada compra.
-5. Configurar incentivos fijos por kilogramo o porcentuales.
-6. Registrar el secado de las compras que lo requieren.
-7. Consultar el detalle y la trazabilidad de cada compra.
+3. Configurar los tipos de compra/proceso, su liquidación y si requieren secado.
+4. Mantener las variedades de café disponibles para compras y lotes.
+5. Capturar el precio de la carga al registrar cada compra.
+6. Configurar incentivos fijos por kilogramo o porcentuales.
+7. Registrar etapas de secado de las compras que lo requieren.
+8. Consultar el inventario de materia prima y sus movimientos por compra.
+9. Registrar ajustes positivos o negativos con motivo y permiso.
+10. Consultar el detalle y la trazabilidad de cada compra.
+11. Consultar los lotes que consumieron la compra y los kg consumidos o revertidos.
+12. Usar el saldo disponible como materia prima al crear lotes en **Inventario > Café Tostado**.
 
 ### 10.3 Regla de cálculo de la carga de 125 kg
 
@@ -823,7 +862,9 @@ El pago se congela al registrar la compra. El secado posterior no recalcula el v
 
 Solo los caficultores **activos** se pueden seleccionar en una compra nueva. La eliminación es lógica: el registro deja de estar disponible para nuevas compras, pero las compras históricas conservan los datos aplicados en el momento del registro.
 
-### 10.5 Configurar los tipos de compra
+### 10.5 Configurar los tipos de compra y proceso
+
+Este catálogo reemplaza al antiguo catálogo de tipos de proceso de Inventario. Un mismo registro define el tipo/proceso y cómo se liquida la compra.
 
 1. Entre a la pestaña **Tipos**.
 2. Haga clic en **Nuevo tipo**.
@@ -843,6 +884,15 @@ La pantalla explica la fórmula del valor base y muestra ambos parámetros en la
 
 Solo los tipos activos se pueden usar en compras nuevas. Si un tipo cambia después de una compra, el detalle histórico mantiene el código, el nombre, la bandera de secado y los parámetros de liquidación aplicados; los cambios no alteran compras anteriores.
 
+### 10.5.1 Configurar las variedades
+
+1. Entre a la pestaña **Variedades**.
+2. Haga clic en **Nueva variedad**.
+3. Capture un código y un nombre únicos. El código se guarda en mayúsculas.
+4. Seleccione el estado y guarde.
+
+Solo las variedades activas se pueden seleccionar en compras nuevas y en lotes de café tostado. La eliminación es lógica: las compras y lotes históricos conservan los datos aplicados.
+
 ### 10.6 Configurar los incentivos
 
 1. Entre a la pestaña **Incentivos**.
@@ -859,14 +909,15 @@ Se pueden seleccionar varios incentivos en una misma compra, sin repetir el mism
 1. Entre a la pestaña **Compras** y haga clic en **Nueva compra**.
 2. Seleccione un caficultor activo.
 3. Indique la fecha de compra. Por defecto es la fecha actual y no puede ser futura.
-4. Seleccione un tipo de compra activo. La pantalla indica si requiere secado y la condición de liquidación del tipo.
-5. Capture el peso inicial en kilogramos. Debe ser mayor que cero y admite máximo tres decimales.
-6. Capture el **precio por carga de 125 kg**. Es obligatorio, debe ser mayor que cero y admite máximo dos decimales. La pantalla muestra el equivalente por kilogramo.
-7. Seleccione los incentivos si aplica. La vista previa usa el precio ingresado y los parámetros del tipo seleccionado.
-8. Agregue una observación si es necesario.
-9. Haga clic en **Registrar compra**.
+4. Seleccione una variedad activa.
+5. Seleccione un tipo de compra/proceso activo. La pantalla indica si requiere secado y la condición de liquidación del tipo.
+6. Capture el peso inicial en kilogramos. Debe ser mayor que cero y admite máximo tres decimales.
+7. Capture el **precio por carga de 125 kg**. Es obligatorio, debe ser mayor que cero y admite máximo dos decimales. La pantalla muestra el equivalente por kilogramo.
+8. Seleccione los incentivos si aplica. La vista previa usa el precio ingresado y los parámetros del tipo seleccionado.
+9. Agregue una observación si es necesario.
+10. Haga clic en **Registrar compra**.
 
-El servidor vuelve a calcular la liquidación y esos valores son los definitivos. Al registrar, se asigna un número de compra, se guardan los datos aplicados de caficultor, tipo, precio de la carga, porcentaje sobre la carga, valor adicional por kg e incentivos, y se crea el evento de trazabilidad **Registro**.
+El servidor vuelve a calcular la liquidación y esos valores son los definitivos. Al registrar, se asigna un número de compra, se guardan los datos aplicados de caficultor, variedad, tipo, precio de la carga, porcentaje sobre la carga, valor adicional por kg e incentivos, y se crea el evento de trazabilidad **Registro**.
 
 El precio de la carga y las condiciones del tipo quedan guardados en esa compra. Cambiar el precio o editar el tipo después no altera las compras históricas.
 
@@ -874,53 +925,99 @@ Una compra registrada es **inmutable**: no se edita ni se elimina. La única ope
 
 ### 10.8 Consultar la liquidación y el detalle
 
-La pestaña **Compras** permite filtrar por número de compra, caficultor, tipo, estado y rango de fechas. La tabla muestra número, fecha, caficultor, tipo, peso inicial, valor base, incentivos, total y estado.
+La pestaña **Compras** permite filtrar por número de compra, caficultor, tipo, estado y rango de fechas. La tabla muestra número, fecha, caficultor, tipo, variedad, peso inicial, valor base, incentivos, total y estado. Las compras históricas sin variedad muestran **No especificado**.
 
 La acción **Ver detalle** abre:
 
-1. **Información general**: número, fecha, estado, caficultor y tipo con los datos aplicados, y si requiere secado.
+1. **Información general**: número, fecha, estado, caficultor, tipo y variedad con los datos aplicados, y si requiere secado.
 2. **Liquidación**: peso inicial, precio por carga aplicado, peso de carga aplicado (125 kg), porcentaje aplicado sobre el precio de la carga, valor adicional por kg aplicado, valor base, incentivos con modalidad, valor aplicado y monto, valor de incentivos y total a pagar. La pantalla aclara que el precio y las condiciones quedaron congelados al registrar la compra.
-3. **Secado**: fechas, peso final, reducción en kilogramos y porcentaje, observación y usuario que lo registró.
-4. **Trazabilidad**: eventos de la compra en orden cronológico.
+3. **Inventario de materia prima**: kg comprados, kg secados, pendiente de secado, kg consumidos, ajustes netos, kg disponibles y estado calculado.
+4. **Secado**: etapas registradas con fechas, peso de entrada, peso final, reducción en kilogramos y porcentaje, y usuario.
+5. **Movimientos de inventario**: entradas por compra o secado, consumos, reversas y ajustes, con fecha, peso, referencia, usuario y observación.
+6. **Trazabilidad**: eventos de la compra en orden cronológico.
 
-Los estados de una compra son **Registrada** y **Secado completado**. Un tipo que no requiere secado permanece en **Registrada** y el detalle indica **No requiere secado**.
+Los estados de la compra son **Registrada** y **Secado completado**. El estado del inventario es calculado y puede ser **Pendiente de secado**, **En secado**, **Secado completado**, **Parcialmente utilizada** o **Agotada**.
 
-### 10.9 Registrar el secado
+### 10.9 Consultar el inventario de materia prima
+
+La pestaña **Inventario** muestra una fila por compra con:
+
+1. Número, fecha, caficultor, tipo y variedad.
+2. Kg comprados, kg secados, kg consumidos, ajustes netos y kg disponibles.
+3. Estado calculado y pendiente de secado cuando aplica.
+
+Los filtros permiten acotar por caficultor, variedad, tipo, estado y disponibilidad. La acción **Ver inventario** abre el detalle de la compra con sus etapas y movimientos.
+
+### 10.10 Registrar una etapa de secado
 
 1. Abra el detalle de una compra que requiera secado.
-2. Haga clic en **Registrar secado**. La acción solo aparece con el permiso correspondiente.
+2. Haga clic en **Registrar secado** o **Registrar nueva etapa**. La acción solo aparece con el permiso correspondiente y cuando hay café pendiente.
 3. Indique la fecha de recolección. No puede ser futura.
 4. Indique la fecha de pesaje final. Por defecto es la fecha actual, no puede ser anterior a la recolección ni futura.
-5. Capture el peso final. Debe ser mayor que cero, no puede superar el peso inicial y admite máximo tres decimales.
-6. Revise la reducción estimada en kilogramos y porcentaje.
-7. Agregue una observación si aplica y confirme.
+5. Capture el **peso de entrada** de la porción. Debe ser mayor que cero, máximo tres decimales y no puede superar el pendiente de secado.
+6. Capture el **peso final**. Debe ser mayor que cero, máximo tres decimales y no puede superar el peso de entrada.
+7. Revise la reducción estimada en kilogramos y porcentaje.
+8. Agregue una observación si aplica y confirme.
 
-El sistema calcula la reducción como `pesoInicialKg - pesoFinalKg`, con el porcentaje sobre el peso inicial, cambia el estado a **Secado completado** y crea el evento **Secado registrado**.
+El sistema calcula `reduccionKg = pesoEntradaKg - pesoFinalKg`, con el porcentaje sobre el peso de entrada. La etapa libera su peso final como saldo disponible y crea un movimiento `EntradaSecado`.
 
-El secado se registra una sola vez por compra y **no recalcula el pago**. El valor base, los incentivos y el total a pagar permanecen iguales. Un tipo que no requiere secado no permite esta operación.
+Una compra puede tener varias etapas. El pendiente es `pesoInicialKg - suma(pesoEntradaKg)` y la compra pasa a **Secado completado** cuando llega a cero. El secado **no recalcula el pago**: el valor base, los incentivos y el total a pagar permanecen iguales.
 
-### 10.10 Revisar la trazabilidad
+### 10.11 Ajustar el inventario de una compra
+
+1. Abra el detalle o el inventario de la compra con permiso **Compras.Inventario:Crear**.
+2. Haga clic en **Ajustar inventario**.
+3. Seleccione **Ajuste positivo** o **Ajuste negativo**.
+4. Capture el peso. Un ajuste negativo no puede superar el saldo disponible.
+5. Escriba el motivo. Es obligatorio, máximo 250 caracteres.
+6. Confirme. El movimiento queda en el historial con el usuario que lo registró.
+
+Los ajustes solo operan sobre saldo disponible; no modifican el pendiente de secado ni la liquidación de la compra.
+
+### 10.12 Revisar la trazabilidad
 
 El detalle de la compra muestra los eventos en orden cronológico:
 
 1. **Registro**: creación de la compra con su liquidación congelada.
-2. **Secado registrado**: registro del peso final y la reducción, cuando aplica.
+2. **Secado registrado**: registro de cada etapa de secado.
 
-Cada evento muestra su fecha, descripción y usuario cuando está disponible. La trazabilidad no crea movimientos de inventario.
+Cada evento muestra su fecha, descripción y usuario cuando está disponible. El inventario de materia prima agrega su propio ledger de movimientos —entradas, consumos de lotes, reversas y ajustes— separado del inventario de café terminado. En el detalle también se ven los lotes que consumieron la compra y los kg correspondientes.
 
-### 10.11 Flujo completo de ejemplo
+### 10.13 Flujo completo de ejemplo
 
 1. Se crea el caficultor **Juan Pérez** con su identificación única.
 2. Se configura el tipo **Lavado** con **Requiere secado = Sí**, porcentaje de **50 %** y valor adicional por kg de **$0**.
 3. Se configuran dos incentivos: **Bono fijo** de 500 por kg y **Calidad** del 10 %.
-4. Se registra una compra de **250 kg** de café lavado con un precio manual de **1.000.000** por carga y ambos incentivos.
-5. La liquidación muestra valor base 1.000.000, incentivos por 225.000 (125.000 fijos y 100.000 porcentuales) y total 1.225.000.
-6. Se registra el secado con peso final de 200 kg: la reducción es 50 kg (20 %).
-7. El total a pagar sigue siendo 1.225.000 y la trazabilidad muestra **Registro** y **Secado registrado**.
+4. Se registra una compra de **250 kg** de café lavado, variedad **Castillo**, con un precio manual de **1.000.000** por carga y ambos incentivos.
+5. La liquidación muestra valor base 1.000.000, incentivos por 225.000 (125.000 fijos y 100.000 porcentuales) y total 1.225.000. El inventario nace en cero y pendiente de 250 kg.
+6. Se registra una primera etapa de 120 kg de entrada con 90 kg finales: el inventario disponible sube a 90 kg y quedan 130 kg pendientes.
+7. Se registra una segunda etapa de 130 kg de entrada con 100 kg finales: el disponible sube a 190 kg, el pendiente queda en cero y la compra pasa a **Secado completado**.
+8. El total a pagar sigue siendo 1.225.000 y la trazabilidad muestra **Registro** y las dos etapas de secado.
+9. En **Inventario > Café Tostado** se crea un lote que consume 100 kg de esa compra. El saldo de materia prima baja a 90 kg y el lote muestra 100 kg de materia prima, el peso producido y su rendimiento.
+10. Si el lote se elimina antes de tener ventas o movimientos posteriores, el sistema devuelve los 100 kg al saldo de la compra y conserva el historial de consumo y reversa.
+11. Un lote histórico sin consumos aparece como **Sin trazabilidad** y no se puede vender hasta regularizarlo con saldo actual.
 
-### 10.12 Permisos del módulo
+### 10.14 Regularizar un lote histórico
 
-Las pestañas y acciones dependen de los permisos **Compras.Compras**, **Compras.Caficultores**, **Compras.Incentivos**, **Compras.Tipos** y **Compras.Secado**. Para registrar una compra se requiere **Crear** en Compras.Compras y consulta de los catálogos necesarios. Para registrar el secado se requiere **Crear** en Compras.Secado.
+1. Abra **Inventario > Café Tostado** y localice un lote con el indicador **Sin trazabilidad**.
+2. Abra el detalle y haga clic en **Regularizar**. La acción requiere `Inventario.Lotes:Editar` y `Compras.Inventario:Ver/Crear`.
+3. Seleccione una o varias compras con saldo disponible e indique los kg consumidos. No repita compras ni supere el saldo.
+4. Confirme. El sistema descuenta el saldo actual, registra los consumos con la fecha del lote y completa kg de materia prima, mezcla, variedades/tipos, peso producido y auditoría.
+5. Si no hay saldo suficiente, la operación falla y el lote sigue bloqueado. No se modifican ventas ni movimientos históricos.
+
+### 10.15 Eliminar un lote con reversa
+
+1. Abra el detalle de un lote que muestre **Puede eliminarse**.
+2. Haga clic en **Eliminar lote** y confirme. La acción requiere `Inventario.Lotes:Eliminar`.
+3. El sistema solo permite la eliminación si el lote no tiene ventas ni movimientos distintos a su producción inicial.
+4. Por cada consumo registra una reversa y devuelve el saldo a la compra. El lote queda **Eliminado** y deja de mostrarse.
+5. El historial de la compra conserva el consumo original y la reversa. No se borran físicamente lotes, existencias ni movimientos.
+
+### 10.16 Permisos del módulo
+
+Las pestañas y acciones dependen de los permisos **Compras.Compras**, **Compras.Inventario**, **Compras.Caficultores**, **Compras.Incentivos**, **Compras.Tipos**, **Compras.Variedades** y **Compras.Secado**. Para registrar una compra se requiere **Crear** en Compras.Compras y consulta de los catálogos necesarios. Para registrar el secado se requiere **Crear** en Compras.Secado. Para consultar el inventario se requiere **Ver** en Compras.Inventario y para ajustarlo o regularizar un lote, **Crear** en Compras.Inventario.
+
+La regularización de un lote también requiere **Editar** en `Inventario.Lotes`; la eliminación requiere **Eliminar** en `Inventario.Lotes`. Las variedades se consultan y administran con **Compras.Variedades**.
 
 <div style="page-break-after: always;"></div>
 
@@ -993,7 +1090,8 @@ Después de un cambio de seguridad, conviene validar:
 13. Mantenga caficultores, tipos de compra e incentivos actualizados antes de registrar compras.
 14. Revise el porcentaje sobre el precio de la carga y el valor adicional por kg de cada tipo antes de usarlo en una compra nueva.
 15. Ingrese el precio de la carga al registrar cada compra; queda guardado en esa compra y no se toma de un catálogo.
-16. Registre el secado de las compras que lo requieren y recuerde que ese paso no altera el pago ni la liquidación.
+16. Registre las etapas de secado de las compras que lo requieren y recuerde que ese paso no altera el pago ni la liquidación.
+17. Revise el inventario de materia prima y registre ajustes solo con un motivo verificable.
 
 <div style="page-break-after: always;"></div>
 
@@ -1002,15 +1100,17 @@ Después de un cambio de seguridad, conviene validar:
 Para no inducir a error, tenga en cuenta estos límites del alcance actual:
 
 1. El sistema no incluye módulos de producción ni contabilidad.
-2. El inventario corresponde a café terminado; las compras de café registran materia prima y no crean existencias de café verde.
-3. El Dashboard es un resumen de lectura de Ventas, Compras, Inventario y Clientes; no incluye producción en kg, utilidad, margen, valor de inventario ni stock mínimo.
+2. El inventario de café terminado y el inventario de materia prima por compra son independientes. Consumir materia prima descuenta ese saldo, pero no crea existencias de café terminado por sí solo; el alta del lote crea sus ingresos en la misma transacción.
+3. El Dashboard es un resumen de lectura de Ventas, Compras, Inventario y Clientes; incluye los KPIs de materia prima, pero no producción agregada, utilidad, margen, valor de inventario ni stock mínimo.
 4. Los usuarios se crean desde el registro del portal; la administración no crea cuentas manualmente.
 5. La recuperación de contraseña no forma parte de este manual.
 6. La eliminación de usuarios, roles y catálogos es lógica, no física.
 7. Las ventas no se eliminan: se cancelan o se anulan con motivo.
-8. Las compras de café no se editan ni se eliminan; solo admiten el registro de secado cuando el tipo lo requiere.
+8. Las compras de café no se editan ni se eliminan; admiten etapas de secado y ajustes de inventario auditados. Las compras nuevas exigen variedad y las históricas se muestran como **No especificado**.
 9. El catálogo de permisos depende de los endpoints realmente expuestos por la API.
 10. Las ventas, los movimientos y las compras dependen de que sus catálogos estén configurados.
+11. El bloqueo de lotes históricos no tiene un interruptor de configuración en esta release. Para desbloquear un lote hay que regularizarlo con saldo actual.
+12. No se puede vender ni mover un lote sin trazabilidad; la API y el Portal lo impiden aunque se intente por fuera de la pantalla.
 
 <div style="page-break-after: always;"></div>
 
@@ -1026,7 +1126,10 @@ Para no inducir a error, tenga en cuenta estos límites del alcance actual:
 | Activación | Cambio de una cuenta pendiente a estado activo |
 | Eliminación lógica | Retiro de un registro de las listas activas sin borrar su historial |
 | Catálogo de permisos | Lista de módulos y acciones descubierta desde la API |
-| Lote | Conjunto de café tostado con código y fechas propias |
+| Lote | Conjunto de café tostado con código, fechas, existencias y trazabilidad de la materia prima consumida |
+| Lote histórico | Lote creado antes de la trazabilidad, sin consumos registrados; queda bloqueado hasta regularizarse |
+| Mezcla | Lote que consume más de una variedad o más de un tipo/proceso |
+| Rendimiento | Relación entre kg producidos y kg de materia prima consumida, en porcentaje |
 | Existencia | Paquetes disponibles de un lote para un gramaje y presentación |
 | Movimiento | Ingreso, salida o ajuste que modifica una existencia |
 | Gramaje | Empaque por peso, con su peso unitario |
@@ -1037,13 +1140,19 @@ Para no inducir a error, tenga en cuenta estos límites del alcance actual:
 | Cancelación | Cierre de una venta por una operación comercial no completada |
 | Anulación | Corrección administrativa de una venta registrada incorrectamente |
 | Caficultor | Productor que entrega café en materia prima |
-| Compra de café | Registro inmutable de recepción de materia prima y su liquidación |
+| Compra de café | Registro inmutable de recepción de materia prima, con variedad, tipo/proceso, liquidación e inventario propio |
+| Inventario de materia prima | Saldo de café por compra, con kg comprados, secados, consumidos, ajustados y disponibles |
+| Ledger de materia prima | Historial inmutable de entradas, consumos, reversas y ajustes que respalda el saldo de una compra |
+| Consumo de lote | Descuento de materia prima de una compra al crear un lote tostado |
+| Regularización | Registro auditado de consumos para desbloquear un lote histórico, descontando saldo actual |
+| Reversa de consumo | Devolución de materia prima a la compra al eliminar un lote elegible |
+| Variedad | Clasificación del café (por ejemplo, Castillo o Caturra); se administra en Compras |
 | Carga | Unidad de precio de la compra; equivale a 125 kg fijos |
 | Porcentaje sobre el precio de la carga | Parte del valor de la carga que se liquida para un tipo de compra |
 | Valor adicional por kg | Valor fijo en pesos por kilogramo que se suma a la liquidación de un tipo |
 | Incentivo | Valor fijo por kg o porcentaje que se suma al valor base de la compra |
-| Secado | Registro de peso final y reducción para compras que lo requieren |
-| Trazabilidad | Historial cronológico de eventos de una compra |
+| Secado | Proceso por etapas para compras que lo requieren; cada etapa registra peso de entrada, peso final y reducción, y libera su peso final como saldo |
+| Trazabilidad | Relación entre un lote tostado y las compras, consumos, mezcla y rendimiento que lo originaron; también el historial de eventos de una compra |
 
 <div style="page-break-after: always;"></div>
 
@@ -1057,7 +1166,10 @@ Si el usuario sigue este manual en el orden propuesto, podrá:
 4. Gestionar lotes, existencias, movimientos y catálogos de inventario.
 5. Registrar ventas, precios, clientes, pagos y entregas.
 6. Administrar caficultores, tipos de compra con su liquidación e incentivos.
-7. Registrar compras de café con su precio de carga, consultar su liquidación y registrar el secado.
-8. Verificar que cada usuario vea las pantallas autorizadas.
+7. Registrar compras de café con su precio de carga, consultar su liquidación y registrar el secado por etapas.
+8. Consultar y ajustar el inventario de materia prima de cada compra.
+9. Crear lotes consumiendo una o varias compras, verificar mezcla y rendimiento y rechazar consumos sin saldo.
+10. Regularizar lotes históricos, venderlos después y eliminar lotes elegibles con reversa del consumo.
+11. Verificar que cada usuario vea las pantallas autorizadas.
 
 La recomendación final es revisar la asignación de roles y permisos después de cada cambio de seguridad, y validar el inventario después de registrar ventas, cancelaciones o anulaciones. Para las compras de café, verifique el precio de la carga ingresado, la liquidación y la trazabilidad de cada operación.

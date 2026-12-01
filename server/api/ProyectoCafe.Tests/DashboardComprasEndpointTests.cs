@@ -41,6 +41,11 @@ public sealed class DashboardComprasEndpointTests
         Assert.Equal(0m, dto.CantidadCompras.Actual);
         Assert.Equal(0m, dto.KgComprados.Actual);
         Assert.Equal(0m, dto.PrecioPromedioKg);
+        Assert.Equal(0m, dto.KgMateriaPrimaDisponible);
+        Assert.Equal(0m, dto.KgMateriaPrimaConsumidaPeriodo);
+        Assert.Equal(0, dto.ComprasPendientesSecado);
+        Assert.Equal(0m, dto.KgPendientesSecado);
+        Assert.Equal(0m, dto.KgSecadosPeriodo);
         Assert.Empty(dto.ComprasPorTipo);
         Assert.Empty(dto.TopCaficultores);
         Assert.Equal(0, dto.Secado.Pendientes);
@@ -112,6 +117,8 @@ public sealed class DashboardComprasEndpointTests
         Assert.Equal(100m, dto.Secado.KgPendientes);
         Assert.Equal(1, dto.Secado.Completadas);
         Assert.Equal(50m, dto.Secado.PorcentajeCompletado);
+        Assert.Equal(dto.Secado.Pendientes, dto.ComprasPendientesSecado);
+        Assert.Equal(dto.Secado.KgPendientes, dto.KgPendientesSecado);
         var pendiente = Assert.Single(dto.Secado.Items);
         Assert.Equal(1, pendiente.Numero);
         Assert.Equal(EstadoCompraCafe.Registrada, pendiente.Estado);
@@ -152,6 +159,32 @@ public sealed class DashboardComprasEndpointTests
     }
 
     [Fact]
+    public async Task ComprasDashboard_UsaPesoPendienteRealYNoElEstado()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-compras-pendiente-real@test.local");
+
+        var caficultor = await SeedCaficultorAsync(factory, "Caficultor Parcial");
+        var lavado = await SeedTipoCompraAsync(factory, "Café lavado", requiereSecado: true);
+
+        // 100 kg comprados, 40 kg ya entraron a una etapa: quedan 60 pendientes
+        // aunque la compra siga en estado Registrada.
+        await SeedCompraAsync(
+            factory, 30, new DateTime(2026, 11, 12), caficultor, "Caficultor Parcial",
+            lavado, "Café lavado", 100m, 1000m, requiereSecado: true,
+            EstadoCompraCafe.Registrada, pesoEntradaSecado: 40m);
+
+        var dto = await GetComprasAsync(client);
+
+        Assert.Equal(1, dto.Secado.Pendientes);
+        Assert.Equal(60m, dto.Secado.KgPendientes);
+        Assert.Equal(0, dto.Secado.Completadas);
+        Assert.Equal(60m, Assert.Single(dto.Secado.Items).Kg);
+        Assert.Equal(1, dto.ComprasPendientesSecado);
+        Assert.Equal(60m, dto.KgPendientesSecado);
+    }
+
+    [Fact]
     public async Task ComprasDashboard_CalculaVariacionContraPeriodoAnterior()
     {
         await using var factory = CreateFactory();
@@ -180,6 +213,53 @@ public sealed class DashboardComprasEndpointTests
         Assert.Equal(100m, dto.KgComprados.Actual);
         Assert.Equal(50m, dto.KgComprados.Anterior);
         Assert.Equal(100m, dto.KgComprados.VariacionPorcentaje);
+    }
+
+    [Fact]
+    public async Task ComprasDashboard_KpisMateriaPrimaCuadranConElLedger()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(
+            factory,
+            "dashboard-compras-materia-prima@test.local");
+
+        var caficultor = await SeedCaficultorAsync(factory, "Caficultor Ledger");
+        var tipo = await SeedTipoCompraAsync(factory, "Café seco ledger", requiereSecado: false);
+        var compraId = await SeedCompraAsync(
+            factory, 40, new DateTime(2026, 11, 5), caficultor, "Caficultor Ledger",
+            tipo, "Café seco ledger", 100m, 1000m, requiereSecado: false,
+            EstadoCompraCafe.Registrada);
+
+        // Saldo actual: 40 kg disponibles de la compra.
+        await SeedInventarioMateriaPrimaAsync(factory, compraId, disponible: 40m, consumido: 60m);
+
+        // Ledger del período: 50 consumidos - 10 revertidos = 40 kg netos.
+        await SeedMovimientoMateriaPrimaAsync(
+            factory, compraId, TipoMovimientoInventarioCompraCafe.EntradaCompra,
+            100m, new DateTime(2026, 11, 5));
+        await SeedMovimientoMateriaPrimaAsync(
+            factory, compraId, TipoMovimientoInventarioCompraCafe.ConsumoLote,
+            50m, new DateTime(2026, 11, 10));
+        await SeedMovimientoMateriaPrimaAsync(
+            factory, compraId, TipoMovimientoInventarioCompraCafe.ReversaConsumo,
+            10m, new DateTime(2026, 11, 12));
+        await SeedMovimientoMateriaPrimaAsync(
+            factory, compraId, TipoMovimientoInventarioCompraCafe.EntradaSecado,
+            20m, new DateTime(2026, 11, 15));
+
+        // Movimiento fuera del período: no debe afectar los consumos del KPI.
+        await SeedMovimientoMateriaPrimaAsync(
+            factory, compraId, TipoMovimientoInventarioCompraCafe.ConsumoLote,
+            500m, new DateTime(2026, 9, 1));
+
+        var dto = await GetComprasAsync(client);
+
+        Assert.Equal(40m, dto.KgMateriaPrimaDisponible);
+        Assert.Equal(40m, dto.KgMateriaPrimaConsumidaPeriodo);
+        Assert.Equal(20m, dto.KgSecadosPeriodo);
+        // La compra no requiere secado: no suma al pendiente real.
+        Assert.Equal(0, dto.ComprasPendientesSecado);
+        Assert.Equal(0m, dto.KgPendientesSecado);
     }
 
     [Fact]
@@ -292,7 +372,7 @@ public sealed class DashboardComprasEndpointTests
         return tipo.TipoCompraCafeId;
     }
 
-    private static async Task SeedCompraAsync(
+    private static async Task<int> SeedCompraAsync(
         ProyectoCafeApiFactory factory,
         int numero,
         DateTime fecha,
@@ -303,7 +383,8 @@ public sealed class DashboardComprasEndpointTests
         decimal pesoKg,
         decimal total,
         bool requiereSecado,
-        EstadoCompraCafe estado)
+        EstadoCompraCafe estado,
+        decimal? pesoEntradaSecado = null)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
@@ -330,7 +411,65 @@ public sealed class DashboardComprasEndpointTests
             CreadoEn = Now.UtcDateTime,
         };
 
+        var entrada = pesoEntradaSecado ??
+            (requiereSecado && estado == EstadoCompraCafe.SecadoCompletado
+                ? pesoKg
+                : (decimal?)null);
+
+        if (entrada.HasValue)
+        {
+            compra.Secados.Add(new SecadoCompraCafe
+            {
+                FechaRecoleccion = fecha.Date.AddDays(-10),
+                FechaPesajeFinal = fecha.Date.AddDays(-1),
+                PesoEntradaKg = entrada.Value,
+                PesoFinalKg = Math.Round(entrada.Value * 0.7m, 3, MidpointRounding.AwayFromZero),
+                ReduccionKg = Math.Round(entrada.Value * 0.3m, 3, MidpointRounding.AwayFromZero),
+                ReduccionPorcentaje = 30m,
+                CreadoEn = Now.UtcDateTime,
+            });
+        }
+
         db.ComprasCafe.Add(compra);
+        await db.SaveChangesAsync();
+        return compra.CompraCafeId;
+    }
+
+    private static async Task SeedInventarioMateriaPrimaAsync(
+        ProyectoCafeApiFactory factory,
+        int compraCafeId,
+        decimal disponible,
+        decimal consumido)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        db.InventariosCompraCafe.Add(new InventarioCompraCafe
+        {
+            CompraCafeId = compraCafeId,
+            PesoDisponibleKg = disponible,
+            PesoConsumidoKg = consumido,
+            CreadoEn = Now.UtcDateTime,
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedMovimientoMateriaPrimaAsync(
+        ProyectoCafeApiFactory factory,
+        int compraCafeId,
+        TipoMovimientoInventarioCompraCafe tipo,
+        decimal pesoKg,
+        DateTime fechaMovimiento)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        db.MovimientosInventarioCompraCafe.Add(new MovimientoInventarioCompraCafe
+        {
+            CompraCafeId = compraCafeId,
+            TipoMovimiento = tipo,
+            PesoKg = pesoKg,
+            FechaMovimiento = fechaMovimiento,
+            CreadoEn = Now.UtcDateTime,
+        });
         await db.SaveChangesAsync();
     }
 

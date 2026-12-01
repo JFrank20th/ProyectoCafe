@@ -8,11 +8,13 @@ namespace ProyectoCafe.Application.Services;
 
 public sealed class CompraCafeCatalogoService(
     ITipoCompraCafeRepository tiposCompra,
+    IVariedadCafeRepository variedades,
     IIncentivoCompraCafeRepository incentivos,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
 {
     private readonly ITipoCompraCafeRepository _tiposCompra = tiposCompra;
+    private readonly IVariedadCafeRepository _variedades = variedades;
     private readonly IIncentivoCompraCafeRepository _incentivos = incentivos;
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
     private readonly TimeProvider _timeProvider = timeProvider;
@@ -147,6 +149,142 @@ public sealed class CompraCafeCatalogoService(
 
         tipo.Estado = EstadoCatalogoCafe.Eliminado;
         tipo.ActualizadoEn = _timeProvider.GetUtcNow().UtcDateTime;
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+            return OperationResult.Success();
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return OperationResult.Conflict();
+        }
+    }
+
+    public async Task<IReadOnlyList<VariedadCafeDto>> GetVariedadesAsync(CancellationToken ct)
+    {
+        var list = await _variedades.ListAsync(ct);
+        return list.Select(MapVariedad).ToArray();
+    }
+
+    public async Task<OperationResult<VariedadCafeDto>> GetVariedadAsync(
+        int variedadCafeId,
+        CancellationToken ct)
+    {
+        var variedad = await _variedades.FindAsync(variedadCafeId, ct);
+        return variedad is null
+            ? OperationResult<VariedadCafeDto>.NotFound()
+            : OperationResult<VariedadCafeDto>.Success(MapVariedad(variedad));
+    }
+
+    public async Task<OperationResult<int>> CreateVariedadAsync(
+        UpsertVariedadCafeRequest request,
+        CancellationToken ct)
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+
+        if (!TryNormalizeVariedad(request, out var data, out var errors))
+        {
+            return OperationResult<int>.Validation(errors);
+        }
+
+        if (await _variedades.CodigoExistsAsync(data.Codigo, null, ct))
+        {
+            return OperationResult<int>.Validation(Error(
+                nameof(UpsertVariedadCafeRequest.Codigo),
+                "Ya existe una variedad con ese código."));
+        }
+
+        if (await _variedades.NombreExistsAsync(data.Nombre, null, ct))
+        {
+            return OperationResult<int>.Validation(Error(
+                nameof(UpsertVariedadCafeRequest.Nombre),
+                "Ya existe una variedad con ese nombre."));
+        }
+
+        var variedad = new VariedadCafe
+        {
+            Codigo = data.Codigo,
+            Nombre = data.Nombre,
+            Estado = data.Estado ?? EstadoCatalogoCafe.Activo,
+            CreadoEn = now,
+        };
+
+        try
+        {
+            await _variedades.AddAsync(variedad, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+            return OperationResult<int>.Success(variedad.VariedadCafeId);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return OperationResult<int>.Conflict();
+        }
+    }
+
+    public async Task<OperationResult> UpdateVariedadAsync(
+        int variedadCafeId,
+        UpsertVariedadCafeRequest request,
+        CancellationToken ct)
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+
+        if (!TryNormalizeVariedad(request, out var data, out var errors))
+        {
+            return OperationResult.Validation(errors);
+        }
+
+        var variedad = await _variedades.FindAsync(variedadCafeId, ct);
+        if (variedad is null)
+        {
+            return OperationResult.NotFound();
+        }
+
+        if (await _variedades.CodigoExistsAsync(data.Codigo, variedadCafeId, ct))
+        {
+            return OperationResult.Validation(Error(
+                nameof(UpsertVariedadCafeRequest.Codigo),
+                "Ya existe una variedad con ese código."));
+        }
+
+        if (await _variedades.NombreExistsAsync(data.Nombre, variedadCafeId, ct))
+        {
+            return OperationResult.Validation(Error(
+                nameof(UpsertVariedadCafeRequest.Nombre),
+                "Ya existe una variedad con ese nombre."));
+        }
+
+        variedad.Codigo = data.Codigo;
+        variedad.Nombre = data.Nombre;
+        if (data.Estado is { } estado)
+        {
+            variedad.Estado = estado;
+        }
+        variedad.ActualizadoEn = now;
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+            return OperationResult.Success();
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return OperationResult.Conflict();
+        }
+    }
+
+    public async Task<OperationResult> DeleteVariedadAsync(
+        int variedadCafeId,
+        CancellationToken ct)
+    {
+        var variedad = await _variedades.FindAsync(variedadCafeId, ct);
+        if (variedad is null)
+        {
+            return OperationResult.NotFound();
+        }
+
+        variedad.Estado = EstadoCatalogoCafe.Eliminado;
+        variedad.ActualizadoEn = _timeProvider.GetUtcNow().UtcDateTime;
 
         try
         {
@@ -418,6 +556,60 @@ public sealed class CompraCafeCatalogoService(
         return errors.Count == 0;
     }
 
+    private static bool TryNormalizeVariedad(
+        UpsertVariedadCafeRequest request,
+        out VariedadNormalizada data,
+        out Dictionary<string, string[]> errors)
+    {
+        data = new VariedadNormalizada();
+        errors = new Dictionary<string, string[]>();
+
+        var codigo = NormalizeCode(request.Codigo);
+        if (string.IsNullOrWhiteSpace(codigo))
+        {
+            AddError(
+                errors,
+                nameof(UpsertVariedadCafeRequest.Codigo),
+                "El código de la variedad es requerido.");
+        }
+        else if (codigo.Length > 20)
+        {
+            AddError(
+                errors,
+                nameof(UpsertVariedadCafeRequest.Codigo),
+                "El código no puede exceder 20 caracteres.");
+        }
+        else
+        {
+            data.Codigo = codigo;
+        }
+
+        var nombre = NormalizeOptionalText(request.Nombre);
+        if (string.IsNullOrWhiteSpace(nombre))
+        {
+            AddError(
+                errors,
+                nameof(UpsertVariedadCafeRequest.Nombre),
+                "El nombre de la variedad es requerido.");
+        }
+        else if (nombre.Length > 80)
+        {
+            AddError(
+                errors,
+                nameof(UpsertVariedadCafeRequest.Nombre),
+                "El nombre no puede exceder 80 caracteres.");
+        }
+        else
+        {
+            data.Nombre = nombre;
+        }
+
+        ValidateEstado(request.Estado, errors, nameof(UpsertVariedadCafeRequest.Estado));
+        data.Estado = request.Estado;
+
+        return errors.Count == 0;
+    }
+
     private static bool TryNormalizeIncentivo(
         UpsertIncentivoCompraCafeRequest request,
         out IncentivoNormalizado data,
@@ -550,6 +742,17 @@ public sealed class CompraCafeCatalogoService(
             ActualizadoEn = tipo.ActualizadoEn,
         };
 
+    private static VariedadCafeDto MapVariedad(VariedadCafe variedad) =>
+        new()
+        {
+            VariedadCafeId = variedad.VariedadCafeId,
+            Codigo = variedad.Codigo,
+            Nombre = variedad.Nombre,
+            Estado = variedad.Estado,
+            CreadoEn = variedad.CreadoEn,
+            ActualizadoEn = variedad.ActualizadoEn,
+        };
+
     private static IncentivoCompraCafeDto MapIncentivo(IncentivoCompraCafe incentivo) =>
         new()
         {
@@ -587,6 +790,13 @@ public sealed class CompraCafeCatalogoService(
         public bool RequiereSecado { get; set; }
         public decimal PorcentajePrecioCarga { get; set; }
         public decimal ValorAdicionalPorKg { get; set; }
+        public EstadoCatalogoCafe? Estado { get; set; }
+    }
+
+    private sealed class VariedadNormalizada
+    {
+        public string Codigo { get; set; } = string.Empty;
+        public string Nombre { get; set; } = string.Empty;
         public EstadoCatalogoCafe? Estado { get; set; }
     }
 

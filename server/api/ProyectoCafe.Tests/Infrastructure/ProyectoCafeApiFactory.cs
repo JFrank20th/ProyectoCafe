@@ -9,7 +9,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ProyectoCafe.API.Auth;
+using ProyectoCafe.Application.DTOs.Compras;
 using ProyectoCafe.Application.Security;
+using ProyectoCafe.Application.Services;
 using ProyectoCafe.Domain.Entities;
 using ProyectoCafe.Infrastructure.Data;
 
@@ -323,7 +325,7 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
         int TipoMolidoId,
         int VariedadCafeId,
         int TipoTuesteCafeId,
-        int TipoProcesoCafeId)> SeedInventarioCafeCatalogsAsync()
+        int TipoCompraCafeId)> SeedInventarioCafeCatalogsAsync()
     {
         var presentacion250 = await SeedPresentacionCafeAsync("250G", "250 g", 250);
         var presentacion454 = await SeedPresentacionCafeAsync("454G", "454 g", 454);
@@ -338,15 +340,122 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
             tipoMolido,
             loteCatalogs.VariedadCafeId,
             loteCatalogs.TipoTuesteCafeId,
-            loteCatalogs.TipoProcesoCafeId);
+            loteCatalogs.TipoCompraCafeId);
     }
 
-    public async Task<(int VariedadCafeId, int TipoTuesteCafeId, int TipoProcesoCafeId)>
+    public async Task<(int VariedadCafeId, int TipoTuesteCafeId, int TipoCompraCafeId)>
         SeedLoteCafeCatalogsAsync()
     {
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
         return await CatalogoCafeTestData.SeedLoteCafeAsync(db);
+    }
+
+    /// <summary>
+    /// Crea una compra con inventario disponible para las pruebas de consumo
+    /// transaccional de lotes tostados.
+    /// </summary>
+    public async Task<(
+        int CompraCafeId,
+        int VariedadCafeId,
+        int TipoTuesteCafeId,
+        int TipoCompraCafeId)> SeedCompraCafeConSaldoAsync(
+        decimal pesoInicialKg = 1000m,
+        bool requiereSecado = false)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var now = DateTime.UtcNow;
+
+        var caficultor = new Caficultor
+        {
+            TipoIdentificacion = "CC",
+            NumeroIdentificacion = $"C-{suffix}",
+            Nombre = $"Caficultor {suffix}",
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = now,
+        };
+        var variedad = new VariedadCafe
+        {
+            Codigo = $"VAR-{suffix}",
+            Nombre = $"Variedad {suffix}",
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = now,
+        };
+        var tueste = new TipoTuesteCafe
+        {
+            Codigo = $"TUE-{suffix}",
+            Nombre = $"Tueste {suffix}",
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = now,
+        };
+        var tipoCompra = new TipoCompraCafe
+        {
+            Codigo = $"PRO-{suffix}",
+            Nombre = $"Proceso {suffix}",
+            RequiereSecado = requiereSecado,
+            PorcentajePrecioCarga = 100m,
+            ValorAdicionalPorKg = 0m,
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = now,
+        };
+
+        db.Caficultores.Add(caficultor);
+        db.VariedadesCafe.Add(variedad);
+        db.TiposTuesteCafe.Add(tueste);
+        db.TiposCompraCafe.Add(tipoCompra);
+        await db.SaveChangesAsync();
+
+        var service = scope.ServiceProvider.GetRequiredService<CompraCafeService>();
+        var result = await service.CreateCompraAsync(
+            new CreateCompraCafeRequest
+            {
+                CaficultorId = caficultor.CaficultorId,
+                FechaCompra = now.Date,
+                TipoCompraCafeId = tipoCompra.TipoCompraCafeId,
+                VariedadCafeId = variedad.VariedadCafeId,
+                PesoInicialKg = pesoInicialKg,
+                PrecioCarga = 1000m,
+                IncentivoIds = [],
+                Observacion = "Compra de prueba de trazabilidad.",
+            },
+            usuarioId: null,
+            CancellationToken.None);
+
+        if (!result.IsSuccess)
+        {
+            throw new InvalidOperationException(
+                $"No se pudo crear la compra de prueba: {string.Join("; ", result.Errors.SelectMany(x => x.Value))}");
+        }
+
+        if (requiereSecado)
+        {
+            var secado = await service.RegistrarSecadoAsync(
+                result.Value!.CompraCafeId,
+                new RegistrarSecadoCompraCafeRequest
+                {
+                    FechaRecoleccion = now.Date.AddDays(-2),
+                    PesoEntradaKg = pesoInicialKg,
+                    PesoFinalKg = pesoInicialKg,
+                    FechaPesajeFinal = now.Date.AddDays(-1),
+                    Observacion = "Secado de prueba.",
+                },
+                usuarioId: null,
+                CancellationToken.None);
+
+            if (!secado.IsSuccess)
+            {
+                throw new InvalidOperationException(
+                    $"No se pudo registrar el secado de prueba: {string.Join("; ", secado.Errors.SelectMany(x => x.Value))}");
+            }
+        }
+
+        return (
+            result.Value!.CompraCafeId,
+            variedad.VariedadCafeId,
+            tueste.TipoTuesteCafeId,
+            tipoCompra.TipoCompraCafeId);
     }
 
     public async Task SetLoteCafeEstadoAsync(int loteCafeId, EstadoLoteCafe estado)
@@ -356,6 +465,91 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
         var lote = await db.LotesCafeTerminado.SingleAsync(l => l.LoteCafeId == loteCafeId);
         lote.Estado = estado;
         await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Crea un lote histórico como los existentes antes de la trazabilidad:
+    /// sin materia prima vinculada, con su ingreso inicial de producto terminado.
+    /// </summary>
+    public async Task<(
+        int LoteCafeId,
+        int PresentacionCafeId,
+        int TipoCafeId)> SeedLoteCafeHistoricoAsync(
+        string codigoLote,
+        int cantidadPaquetes = 20,
+        int pesoUnitarioGramos = 250)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var now = DateTime.UtcNow;
+        var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+
+        var presentacion = new PresentacionCafe
+        {
+            Codigo = $"HIS-{suffix}",
+            Nombre = $"Presentación histórica {suffix}",
+            PesoUnitarioGramos = pesoUnitarioGramos,
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = now,
+        };
+        var tipoCafe = new TipoCafe
+        {
+            Codigo = $"HIST-{suffix}",
+            Nombre = $"Café histórico {suffix}",
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = now,
+        };
+
+        db.PresentacionesCafe.Add(presentacion);
+        db.TiposCafe.Add(tipoCafe);
+        await db.SaveChangesAsync();
+
+        var lote = new LoteCafeTerminado
+        {
+            CodigoLote = codigoLote.Trim().ToUpperInvariant(),
+            FechaProduccion = now.Date.AddDays(-10),
+            FechaVencimiento = now.Date.AddDays(-10).AddMonths(3),
+            Estado = EstadoLoteCafe.Activo,
+            Observacion = "Lote histórico sin trazabilidad.",
+            EsMezcla = false,
+            PesoMateriaPrimaKg = null,
+            PesoProducidoKg = null,
+            CreadoEn = now,
+        };
+
+        db.LotesCafeTerminado.Add(lote);
+        await db.SaveChangesAsync();
+
+        var existencia = new LoteCafeExistencia
+        {
+            LoteCafeId = lote.LoteCafeId,
+            PresentacionCafeId = presentacion.PresentacionCafeId,
+            TipoCafeId = tipoCafe.TipoCafeId,
+            CantidadPaquetes = cantidadPaquetes,
+            PesoUnitarioGramos = pesoUnitarioGramos,
+            CreadoEn = now,
+        };
+
+        db.LotesCafeExistencias.Add(existencia);
+        await db.SaveChangesAsync();
+
+        db.MovimientosLoteCafe.Add(new MovimientoLoteCafe
+        {
+            LoteCafeExistenciaId = existencia.LoteCafeExistenciaId,
+            TipoMovimiento = TipoMovimientoLoteCafe.Ingreso,
+            OrigenMovimiento = OrigenMovimientoLoteCafe.ProduccionInicial,
+            CantidadPaquetes = cantidadPaquetes,
+            PesoNetoKg = Math.Round(
+                cantidadPaquetes * (decimal)pesoUnitarioGramos / 1000m,
+                3,
+                MidpointRounding.AwayFromZero),
+            FechaMovimiento = lote.FechaProduccion,
+            Observacion = "Producción inicial del lote.",
+            CreadoEn = now,
+        });
+        await db.SaveChangesAsync();
+
+        return (lote.LoteCafeId, presentacion.PresentacionCafeId, tipoCafe.TipoCafeId);
     }
 
     public static string ReadCookie(HttpResponseMessage response, string cookieName)

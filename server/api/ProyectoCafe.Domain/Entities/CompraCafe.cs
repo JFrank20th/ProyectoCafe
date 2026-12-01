@@ -35,6 +35,14 @@ public sealed class CompraCafe
 
     public TipoCompraCafe? TipoCompraCafe { get; set; }
 
+    /// <summary>
+    /// Variedad de café comprada. Es obligatoria en compras nuevas; queda nula
+    /// en compras históricas registradas antes de la unificación de catálogos.
+    /// </summary>
+    public int? VariedadCafeId { get; set; }
+
+    public VariedadCafe? VariedadCafe { get; set; }
+
     public decimal PesoInicialKg { get; set; }
 
     public required string CaficultorNombreAplicado { get; set; }
@@ -44,6 +52,10 @@ public sealed class CompraCafe
     public required string TipoCompraCodigoAplicado { get; set; }
 
     public required string TipoCompraNombreAplicado { get; set; }
+
+    public string? VariedadCodigoAplicado { get; set; }
+
+    public string? VariedadNombreAplicado { get; set; }
 
     public bool RequiereSecadoAplicado { get; set; }
 
@@ -75,7 +87,16 @@ public sealed class CompraCafe
 
     public ICollection<CompraCafeIncentivo> Incentivos { get; set; } = new List<CompraCafeIncentivo>();
 
-    public SecadoCompraCafe? Secado { get; set; }
+    /// <summary>
+    /// Etapas de secado. Cada etapa representa una porción distinta de café y
+    /// libera su peso final como saldo disponible.
+    /// </summary>
+    public ICollection<SecadoCompraCafe> Secados { get; set; } = new List<SecadoCompraCafe>();
+
+    public InventarioCompraCafe? Inventario { get; set; }
+
+    public ICollection<MovimientoInventarioCompraCafe> MovimientosInventario { get; set; } =
+        new List<MovimientoInventarioCompraCafe>();
 
     public ICollection<CompraCafeEvento> Eventos { get; set; } = new List<CompraCafeEvento>();
 }

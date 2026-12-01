@@ -27,12 +27,16 @@ import {
   COMPRAS_CAFE_PATH,
   estadoCompraColor,
   estadoCompraKey,
+  estadoInventarioColor,
+  estadoInventarioKey,
   formatCop,
   formatFecha,
   formatFechaHora,
   formatKg,
   formatPorcentaje,
   modalidadIncentivoKey,
+  movimientoInventarioEsEntrada,
+  movimientoInventarioKey,
   ordenarEventosCompra,
   tipoEventoCompraKey,
   type ChipColor,
@@ -40,22 +44,27 @@ import {
 } from '@/lib/compras/cafe';
 import { resolveInventoryError } from '@/lib/inventario/operations';
 
+import { AjusteInventarioDialog } from './ajuste-inventario-dialog';
 import { SecadoDialog } from './secado-dialog';
 
 export type CompraCafeDetalleDialogProps = {
   open: boolean;
   compraId: number | null;
   canRegisterSecado: boolean;
+  canAdjustInventario?: boolean;
   onClose: () => void;
   onSecadoRegistered?: () => void;
+  onInventoryAdjusted?: () => void;
 };
 
 export function CompraCafeDetalleDialog({
   open,
   compraId,
   canRegisterSecado,
+  canAdjustInventario = false,
   onClose,
   onSecadoRegistered,
+  onInventoryAdjusted,
 }: CompraCafeDetalleDialogProps) {
   const tc = useTranslations('common');
   const tf = useTranslations('fields');
@@ -67,6 +76,7 @@ export function CompraCafeDetalleDialog({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [secadoOpen, setSecadoOpen] = useState(false);
+  const [ajusteOpen, setAjusteOpen] = useState(false);
 
   async function loadDetalle(showLoading = true): Promise<CompraCafeDetalle | null> {
     if (!compraId) return null;
@@ -101,6 +111,7 @@ export function CompraCafeDetalleDialog({
     setError(null);
     setSuccess(null);
     setSecadoOpen(false);
+    setAjusteOpen(false);
 
     if (!compraId) {
       setLoading(false);
@@ -117,6 +128,13 @@ export function CompraCafeDetalleDialog({
     setSuccess(tco('dryingRegisteredSuccess'));
     onSecadoRegistered?.();
     // El POST devuelve el detalle actualizado, pero se confirma contra el GET.
+    void loadDetalle(false);
+  }
+
+  function handleInventarioAjustado() {
+    setAjusteOpen(false);
+    setSuccess(tco('inventoryAdjustmentSuccess'));
+    onInventoryAdjusted?.();
     void loadDetalle(false);
   }
 
@@ -194,6 +212,18 @@ export function CompraCafeDetalleDialog({
                     <BoxInfo
                       label={tco('tipoCompra')}
                       value={`${detalle.tipoCompraNombreAplicado} (${detalle.tipoCompraCodigoAplicado})`}
+                    />
+                    <BoxInfo
+                      label={tco('variedad')}
+                      value={
+                        detalle.variedadNombreAplicado
+                          ? `${detalle.variedadNombreAplicado}${
+                              detalle.variedadCodigoAplicado
+                                ? ` (${detalle.variedadCodigoAplicado})`
+                                : ''
+                            }`
+                          : tco('notSpecified')
+                      }
                     />
                     <BoxInfo
                       label={tco('requiresDrying')}
@@ -325,12 +355,21 @@ export function CompraCafeDetalleDialog({
 
               <Card variant="outlined">
                 <CardContent>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 600 }} gutterBottom>
-                    {tco('detailDryingTitle')}
-                  </Typography>
+                  <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                      {tco('detailInventoryTitle')}
+                    </Typography>
+                    {detalle.inventario ? (
+                      <Chip
+                        size="small"
+                        color={estadoInventarioColor(detalle.inventario.estado)}
+                        label={tco(estadoInventarioKey(detalle.inventario.estado))}
+                      />
+                    ) : null}
+                  </Stack>
 
-                  {detalle.secado ? (
-                    <Stack spacing={2}>
+                  {detalle.inventario ? (
+                    <>
                       <Stack
                         direction={{ xs: 'column', sm: 'row' }}
                         spacing={3}
@@ -338,36 +377,181 @@ export function CompraCafeDetalleDialog({
                         flexWrap="wrap"
                       >
                         <BoxInfo
-                          label={tco('fechaRecoleccion')}
-                          value={formatFecha(locale, detalle.secado.fechaRecoleccion)}
+                          label={tco('inventoryPurchasedKg')}
+                          value={formatKg(locale, detalle.inventario.pesoInicialKg)}
                         />
                         <BoxInfo
-                          label={tco('fechaPesajeFinal')}
-                          value={formatFecha(locale, detalle.secado.fechaPesajeFinal)}
+                          label={tco('inventoryDriedKg')}
+                          value={formatKg(locale, detalle.inventario.pesoFinalSecadoKg)}
                         />
                         <BoxInfo
-                          label={tco('pesoFinalKg')}
-                          value={formatKg(locale, detalle.secado.pesoFinalKg)}
+                          label={tco('inventoryPendingDrying')}
+                          value={formatKg(locale, detalle.inventario.pesoPendienteSecadoKg)}
                         />
                         <BoxInfo
-                          label={tco('dryingReductionKg')}
-                          value={formatKg(locale, detalle.secado.reduccionKg)}
+                          label={tco('inventoryConsumedKg')}
+                          value={formatKg(locale, detalle.inventario.pesoConsumidoKg)}
                         />
                         <BoxInfo
-                          label={tco('dryingReductionPercentage')}
-                          value={formatPorcentaje(
-                            locale,
-                            detalle.secado.reduccionPorcentaje,
-                          )}
+                          label={tco('inventoryAdjustedKg')}
+                          value={formatKg(locale, detalle.inventario.pesoAjustadoKg)}
                         />
                         <BoxInfo
-                          label={tco('detailDryingRegisteredBy')}
-                          value={usuarioLabel(detalle.secado.registradoPorUsuarioId)}
+                          label={tco('inventoryAvailableKg')}
+                          value={formatKg(locale, detalle.inventario.pesoDisponibleKg)}
+                          bold
                         />
                       </Stack>
-                      {detalle.secado.observacion ? (
-                        <Alert severity="info">{detalle.secado.observacion}</Alert>
+                      {canAdjustInventario ? (
+                        <Button
+                          variant="outlined"
+                          sx={{ mt: 2 }}
+                          onClick={() => setAjusteOpen(true)}
+                        >
+                          {tco('inventoryAdjustAction')}
+                        </Button>
                       ) : null}
+                    </>
+                  ) : (
+                    <Alert severity="info">{tco('inventoryNotAvailable')}</Alert>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card variant="outlined">
+                <CardContent>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600 }} gutterBottom>
+                    {tco('detailAssociatedLotsTitle')}
+                  </Typography>
+
+                  {(detalle.consumosLote ?? []).length === 0 ? (
+                    <Alert severity="info">{tco('detailNoAssociatedLots')}</Alert>
+                  ) : (
+                    <TableContainer>
+                      <Table size="small" sx={{ minWidth: 640 }}>
+                        <TableHead>
+                          <TableRow>
+                            <TableCell>{tco('detailLotCode')}</TableCell>
+                            <TableCell align="right">{tco('detailMovementKg')}</TableCell>
+                            <TableCell>{tco('detailLotMix')}</TableCell>
+                            <TableCell>{tco('detailMovementDate')}</TableCell>
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {(detalle.consumosLote ?? []).map((consumo) => (
+                            <TableRow
+                              key={consumo.movimientoInventarioCompraCafeId}
+                              hover
+                            >
+                              <TableCell>{consumo.codigoLote || `#${consumo.loteCafeId}`}</TableCell>
+                              <TableCell align="right">
+                                {formatKg(locale, consumo.pesoKg)}
+                              </TableCell>
+                              <TableCell>
+                                {consumo.esMezcla ? (
+                                  <Chip
+                                    size="small"
+                                    color="info"
+                                    label={tco('detailLotMixYes')}
+                                  />
+                                ) : (
+                                  tco('detailLotMixNo')
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {formatFechaHora(locale, consumo.fechaMovimiento)}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card variant="outlined">
+                <CardContent>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600 }} gutterBottom>
+                    {tco('detailDryingTitle')}
+                  </Typography>
+
+                  {detalle.secados.length > 0 ? (
+                    <Stack spacing={2}>
+                      <TableContainer>
+                        <Table size="small" sx={{ minWidth: 720 }}>
+                          <TableHead>
+                            <TableRow>
+                              <TableCell>{tco('fechaRecoleccion')}</TableCell>
+                              <TableCell>{tco('fechaPesajeFinal')}</TableCell>
+                              <TableCell align="right">{tco('pesoEntradaKg')}</TableCell>
+                              <TableCell align="right">{tco('pesoFinalKg')}</TableCell>
+                              <TableCell align="right">
+                                {tco('dryingReductionKg')}
+                              </TableCell>
+                              <TableCell align="right">
+                                {tco('dryingReductionPercentage')}
+                              </TableCell>
+                              <TableCell>{tco('detailDryingRegisteredBy')}</TableCell>
+                            </TableRow>
+                          </TableHead>
+                          <TableBody>
+                            {detalle.secados.map((secado, index) => (
+                              <TableRow key={secado.secadoCompraCafeId} hover>
+                                <TableCell>
+                                  {formatFecha(locale, secado.fechaRecoleccion)}
+                                </TableCell>
+                                <TableCell>
+                                  {formatFecha(locale, secado.fechaPesajeFinal)}
+                                </TableCell>
+                                <TableCell align="right">
+                                  {formatKg(locale, secado.pesoEntradaKg)}
+                                </TableCell>
+                                <TableCell align="right">
+                                  {formatKg(locale, secado.pesoFinalKg)}
+                                </TableCell>
+                                <TableCell align="right">
+                                  {formatKg(locale, secado.reduccionKg)}
+                                </TableCell>
+                                <TableCell align="right">
+                                  {formatPorcentaje(locale, secado.reduccionPorcentaje)}
+                                </TableCell>
+                                <TableCell>
+                                  {usuarioLabel(secado.registradoPorUsuarioId)}
+                                  <Typography
+                                    variant="caption"
+                                    color="text.secondary"
+                                    sx={{ display: 'block' }}
+                                  >
+                                    {tco('dryingStageLabel', { number: index + 1 })}
+                                  </Typography>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </TableContainer>
+
+                      {(detalle.inventario?.pesoPendienteSecadoKg ?? 0) > 0.001 &&
+                      canRegisterSecado ? (
+                        <Stack spacing={1} alignItems="flex-start">
+                          <Alert severity="info">
+                            {tco('detailDryingPendingKg', {
+                              kg: formatKg(
+                                locale,
+                                detalle.inventario?.pesoPendienteSecadoKg ?? 0,
+                              ),
+                            })}
+                          </Alert>
+                          <Button
+                            variant="contained"
+                            onClick={() => setSecadoOpen(true)}
+                          >
+                            {tco('registerDryingStage')}
+                          </Button>
+                        </Stack>
+                      ) : null}
+
                       <Typography variant="caption" color="text.secondary">
                         {tco('paymentFrozenNote')}
                       </Typography>
@@ -390,6 +574,57 @@ export function CompraCafeDetalleDialog({
                         </Typography>
                       )}
                     </Stack>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card variant="outlined">
+                <CardContent>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600 }} gutterBottom>
+                    {tco('detailInventoryMovementsTitle')}
+                  </Typography>
+
+                  {detalle.movimientosInventario.length === 0 ? (
+                    <Alert severity="info">{tco('inventoryNoMovements')}</Alert>
+                  ) : (
+                    <TableContainer>
+                      <Table size="small" sx={{ minWidth: 760 }}>
+                        <TableHead>
+                          <TableRow>
+                            <TableCell>{tco('detailMovementType')}</TableCell>
+                            <TableCell>{tco('detailMovementDate')}</TableCell>
+                            <TableCell align="right">{tco('detailMovementKg')}</TableCell>
+                            <TableCell>{tco('detailMovementReference')}</TableCell>
+                            <TableCell>{tco('detailMovementUser')}</TableCell>
+                            <TableCell>{tf('observation')}</TableCell>
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {detalle.movimientosInventario.map((movimiento) => (
+                            <TableRow
+                              key={movimiento.movimientoInventarioCompraCafeId}
+                              hover
+                            >
+                              <TableCell>
+                                {tco(movimientoInventarioKey(movimiento.tipoMovimiento))}
+                              </TableCell>
+                              <TableCell>
+                                {formatFechaHora(locale, movimiento.fechaMovimiento)}
+                              </TableCell>
+                              <TableCell align="right">
+                                {movimientoInventarioEsEntrada(movimiento.tipoMovimiento)
+                                  ? '+'
+                                  : '−'}
+                                {formatKg(locale, movimiento.pesoKg)}
+                              </TableCell>
+                              <TableCell>{movimiento.referencia ?? '—'}</TableCell>
+                              <TableCell>{usuarioLabel(movimiento.usuarioId)}</TableCell>
+                              <TableCell>{movimiento.observacion ?? '—'}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
                   )}
                 </CardContent>
               </Card>
@@ -467,6 +702,13 @@ export function CompraCafeDetalleDialog({
         compra={detalle}
         onClose={() => setSecadoOpen(false)}
         onRegistered={handleSecadoRegistered}
+      />
+
+      <AjusteInventarioDialog
+        open={ajusteOpen}
+        compra={detalle}
+        onClose={() => setAjusteOpen(false)}
+        onAdjusted={handleInventarioAjustado}
       />
     </>
   );

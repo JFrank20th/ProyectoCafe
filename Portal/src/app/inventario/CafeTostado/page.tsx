@@ -17,25 +17,25 @@ import {
   formatKg,
   formatNumber,
   isCatalogoActivo,
+  origenMovimientoColor,
+  origenMovimientoKey,
   tipoMovimientoColor,
   tipoMovimientoKey,
   type EstadoLoteCafe,
   type EstadoLoteFiltro,
   type ExistenciaCafe,
+  type LoteCafeDetalle,
   type LoteCafeResumen,
   type MovimientoCafe,
   type PresentacionCafe,
   type TipoCafe,
-  type VariedadCafe,
   type TipoTuesteCafe,
-  type TipoProcesoCafe,
 } from '@/lib/inventario/cafe';
+import type { InventarioCompraCafeResumen } from '@/lib/compras/cafe';
 import {
   toPresentacionCafeRow,
   toTipoCafeRow,
-  toVariedadCafeRow,
   toTipoTuesteCafeRow,
-  toTipoProcesoCafeRow,
   type CatalogoCafeKind,
   type CatalogoCafeRow,
 } from '@/lib/inventario/catalogos';
@@ -51,7 +51,9 @@ import {
 } from '@/components/inventario/catalogo-cafe-dialog';
 import { CatalogoCafePanel } from '@/components/inventario/catalogo-cafe-panel';
 import { CreateLoteDialog } from '@/components/inventario/create-lote-dialog';
+import { EliminarLoteDialog } from '@/components/inventario/eliminar-lote-dialog';
 import { MovimientoDialog } from '@/components/inventario/movimiento-dialog';
+import { RegularizarTrazabilidadDialog } from '@/components/inventario/regularizar-trazabilidad-dialog';
 
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -79,7 +81,7 @@ import Typography from '@mui/material/Typography';
 
 const ESTADOS_LOTE: readonly EstadoLoteCafe[] = [1, 2, 3];
 
-type InventoryTab = 'lotes' | 'presentaciones' | 'tiposCafe' | 'variedades' | 'tiposTueste' | 'tiposProceso';
+type InventoryTab = 'lotes' | 'presentaciones' | 'tiposCafe' | 'tiposTueste';
 
 export default function InventarioCafePage() {
   const nav = useTranslations('navigation');
@@ -87,11 +89,14 @@ export default function InventarioCafePage() {
   const tf = useTranslations('fields');
   const tp = useTranslations('pages');
   const ti = useTranslations('inventory');
+  const tco = useTranslations('compras');
   const locale = useLocale();
 
   const { has } = useAuth();
   const canViewLotes = has('Inventario.Lotes', 'Ver');
   const canCreateLotes = has('Inventario.Lotes', 'Crear');
+  const canEditLotes = has('Inventario.Lotes', 'Editar');
+  const canDeleteLotes = has('Inventario.Lotes', 'Eliminar');
   const canViewExistencias = has('Inventario.Existencias', 'Ver');
   const canViewMovimientos = has('Inventario.Movimientos', 'Ver');
   const canCreateMovimientos = has('Inventario.Movimientos', 'Crear');
@@ -103,18 +108,14 @@ export default function InventarioCafePage() {
   const canCreateTiposCafe = has('Inventario.TiposCafe', 'Crear');
   const canEditTiposCafe = has('Inventario.TiposCafe', 'Editar');
   const canDeleteTiposCafe = has('Inventario.TiposCafe', 'Eliminar');
-  const canViewVariedades = has('Inventario.Variedades', 'Ver');
-  const canCreateVariedades = has('Inventario.Variedades', 'Crear');
-  const canEditVariedades = has('Inventario.Variedades', 'Editar');
-  const canDeleteVariedades = has('Inventario.Variedades', 'Eliminar');
+  const canViewComprasInventario = has('Compras.Inventario', 'Ver');
+  const canCreateComprasInventario = has('Compras.Inventario', 'Crear');
+  const canRegularize =
+    canEditLotes && canViewComprasInventario && canCreateComprasInventario;
   const canViewTiposTueste = has('Inventario.TiposTueste', 'Ver');
   const canCreateTiposTueste = has('Inventario.TiposTueste', 'Crear');
   const canEditTiposTueste = has('Inventario.TiposTueste', 'Editar');
   const canDeleteTiposTueste = has('Inventario.TiposTueste', 'Eliminar');
-  const canViewTiposProceso = has('Inventario.TiposProceso', 'Ver');
-  const canCreateTiposProceso = has('Inventario.TiposProceso', 'Crear');
-  const canEditTiposProceso = has('Inventario.TiposProceso', 'Editar');
-  const canDeleteTiposProceso = has('Inventario.TiposProceso', 'Eliminar');
   const canLoadCatalogos = canViewPresentaciones && canViewTiposCafe;
   const canAccessInventario =
     canViewLotes || canViewPresentaciones || canViewTiposCafe;
@@ -135,6 +136,8 @@ export default function InventarioCafePage() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [movementOpen, setMovementOpen] = useState(false);
+  const [regularizeOpen, setRegularizeOpen] = useState(false);
+  const [deleteLoteOpen, setDeleteLoteOpen] = useState(false);
 
   const [presentaciones, setPresentaciones] = useState<PresentacionCafe[]>([]);
   const [tiposCafe, setTiposCafe] = useState<TipoCafe[]>([]);
@@ -143,28 +146,24 @@ export default function InventarioCafePage() {
   const [tiposCafeLoading, setTiposCafeLoading] = useState(false);
   const [tiposCafeError, setTiposCafeError] = useState<string | null>(null);
 
-  const [variedades, setVariedades] = useState<VariedadCafe[]>([]);
-  const [variedadesLoading, setVariedadesLoading] = useState(false);
-  const [variedadesError, setVariedadesError] = useState<string | null>(null);
-
   const [tiposTueste, setTiposTueste] = useState<TipoTuesteCafe[]>([]);
   const [tiposTuesteLoading, setTiposTuesteLoading] = useState(false);
   const [tiposTuesteError, setTiposTuesteError] = useState<string | null>(null);
 
-  const [tiposProceso, setTiposProceso] = useState<TipoProcesoCafe[]>([]);
-  const [tiposProcesoLoading, setTiposProcesoLoading] = useState(false);
-  const [tiposProcesoError, setTiposProcesoError] = useState<string | null>(null);
+  const [inventarioCompras, setInventarioCompras] = useState<
+    InventarioCompraCafeResumen[]
+  >([]);
+  const [inventarioComprasLoading, setInventarioComprasLoading] = useState(false);
+  const [inventarioComprasError, setInventarioComprasError] = useState<string | null>(
+    null,
+  );
 
   const [presentacionDialogOpen, setPresentacionDialogOpen] = useState(false);
   const [editingPresentacion, setEditingPresentacion] = useState<CatalogoCafeRow | null>(null);
   const [tipoCafeDialogOpen, setTipoCafeDialogOpen] = useState(false);
   const [editingTipoCafe, setEditingTipoCafe] = useState<CatalogoCafeRow | null>(null);
-  const [variedadDialogOpen, setVariedadDialogOpen] = useState(false);
-  const [editingVariedad, setEditingVariedad] = useState<CatalogoCafeRow | null>(null);
   const [tipoTuesteDialogOpen, setTipoTuesteDialogOpen] = useState(false);
   const [editingTipoTueste, setEditingTipoTueste] = useState<CatalogoCafeRow | null>(null);
-  const [tipoProcesoDialogOpen, setTipoProcesoDialogOpen] = useState(false);
-  const [editingTipoProceso, setEditingTipoProceso] = useState<CatalogoCafeRow | null>(null);
   const [deleteCatalogOpen, setDeleteCatalogOpen] = useState(false);
   const [deleteCatalogKind, setDeleteCatalogKind] =
     useState<CatalogoCafeKind>('presentacion');
@@ -185,11 +184,9 @@ export default function InventarioCafePage() {
     if (canViewLotes) tabs.push('lotes');
     if (canViewPresentaciones) tabs.push('presentaciones');
     if (canViewTiposCafe) tabs.push('tiposCafe');
-    if (canViewVariedades) tabs.push('variedades');
     if (canViewTiposTueste) tabs.push('tiposTueste');
-    if (canViewTiposProceso) tabs.push('tiposProceso');
     return tabs;
-  }, [canViewLotes, canViewPresentaciones, canViewTiposCafe, canViewVariedades, canViewTiposTueste, canViewTiposProceso]);
+  }, [canViewLotes, canViewPresentaciones, canViewTiposCafe, canViewTiposTueste]);
 
   const effectiveTab =
     activeTab && availableTabs.includes(activeTab)
@@ -201,12 +198,14 @@ export default function InventarioCafePage() {
     [presentaciones],
   );
   const tipoCafeRows = useMemo(() => tiposCafe.map(toTipoCafeRow), [tiposCafe]);
-  const variedadRows = useMemo(() => variedades.map(toVariedadCafeRow), [variedades]);
   const tipoTuesteRows = useMemo(() => tiposTueste.map(toTipoTuesteCafeRow), [tiposTueste]);
-  const tipoProcesoRows = useMemo(() => tiposProceso.map(toTipoProcesoCafeRow), [tiposProceso]);
 
   const catalogsLoading = presentacionesLoading || tiposCafeLoading;
   const catalogsError = presentacionesError ?? tiposCafeError;
+  const loteCatalogsLoading =
+    catalogsLoading || tiposTuesteLoading || inventarioComprasLoading;
+  const loteCatalogsError =
+    catalogsError ?? tiposTuesteError ?? inventarioComprasError;
   const refreshLoading =
     effectiveTab === 'lotes'
       ? loading
@@ -317,24 +316,26 @@ export default function InventarioCafePage() {
     }
   }
 
-  async function loadVariedades(): Promise<boolean> {
-    if (!canViewVariedades) {
-      setVariedades([]);
-      setVariedadesError(null);
-      setVariedadesLoading(false);
+  async function loadInventarioCompras(): Promise<boolean> {
+    if (!canViewComprasInventario) {
+      setInventarioCompras([]);
+      setInventarioComprasError(null);
+      setInventarioComprasLoading(false);
       return false;
     }
 
-    setVariedadesLoading(true);
-    setVariedadesError(null);
+    setInventarioComprasLoading(true);
+    setInventarioComprasError(null);
 
     try {
-      const list = await apiFetch<VariedadCafe[]>('/api/v1/inventario/variedades');
-      setVariedades(list);
+      const list = await apiFetch<InventarioCompraCafeResumen[]>(
+        '/api/v1/compras/inventario?soloDisponibles=true',
+      );
+      setInventarioCompras(list);
       return true;
     } catch (error) {
-      setVariedadesError(
-        resolveInventoryError(error, ti('errorLoadingVariedades'), {
+      setInventarioComprasError(
+        resolveInventoryError(error, ti('errorLoadingMateriaPrima'), {
           conflict: ti('conflictError'),
           forbidden: ti('forbiddenError'),
           notFound: ti('catalogNotFoundError'),
@@ -342,7 +343,7 @@ export default function InventarioCafePage() {
       );
       return false;
     } finally {
-      setVariedadesLoading(false);
+      setInventarioComprasLoading(false);
     }
   }
 
@@ -372,35 +373,6 @@ export default function InventarioCafePage() {
       return false;
     } finally {
       setTiposTuesteLoading(false);
-    }
-  }
-
-  async function loadTiposProceso(): Promise<boolean> {
-    if (!canViewTiposProceso) {
-      setTiposProceso([]);
-      setTiposProcesoError(null);
-      setTiposProcesoLoading(false);
-      return false;
-    }
-
-    setTiposProcesoLoading(true);
-    setTiposProcesoError(null);
-
-    try {
-      const list = await apiFetch<TipoProcesoCafe[]>('/api/v1/inventario/tipos-proceso');
-      setTiposProceso(list);
-      return true;
-    } catch (error) {
-      setTiposProcesoError(
-        resolveInventoryError(error, ti('errorLoadingTiposProceso'), {
-          conflict: ti('conflictError'),
-          forbidden: ti('forbiddenError'),
-          notFound: ti('catalogNotFoundError'),
-        }),
-      );
-      return false;
-    } finally {
-      setTiposProcesoLoading(false);
     }
   }
 
@@ -435,19 +407,14 @@ export default function InventarioCafePage() {
   }, [canViewTiposCafe]);
 
   useEffect(() => {
-    void loadVariedades();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canViewVariedades]);
-
-  useEffect(() => {
     void loadTiposTueste();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canViewTiposTueste]);
 
   useEffect(() => {
-    void loadTiposProceso();
+    void loadInventarioCompras();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canViewTiposProceso]);
+  }, [canViewComprasInventario]);
 
   useEffect(() => {
     if (preferredLoteId) {
@@ -586,20 +553,8 @@ export default function InventarioCafePage() {
       return;
     }
 
-    if (effectiveTab === 'variedades') {
-      const ok = await loadVariedades();
-      if (ok) setSuccess(ti('refreshSuccess'));
-      return;
-    }
-
     if (effectiveTab === 'tiposTueste') {
       const ok = await loadTiposTueste();
-      if (ok) setSuccess(ti('refreshSuccess'));
-      return;
-    }
-
-    if (effectiveTab === 'tiposProceso') {
-      const ok = await loadTiposProceso();
       if (ok) setSuccess(ti('refreshSuccess'));
       return;
     }
@@ -612,15 +567,40 @@ export default function InventarioCafePage() {
     setCreateReport(null);
     setCreateOpen(true);
     void loadCatalogos();
+    void loadInventarioCompras();
   }
 
   function openMovementDialog() {
-    if (!selectedLote || !canCreateMovimientos || selectedLote.estado === 3) return;
+    if (
+      !selectedLote ||
+      !canCreateMovimientos ||
+      selectedLote.estado === 3 ||
+      selectedLote.trazabilidadCompleta === false
+    ) {
+      return;
+    }
 
     setSuccess(null);
     setCreateReport(null);
     setMovementOpen(true);
     void loadCatalogos();
+  }
+
+  function openRegularizeDialog() {
+    if (!selectedLote || !canRegularize || selectedLote.trazabilidadCompleta) return;
+
+    setSuccess(null);
+    setCreateReport(null);
+    setRegularizeOpen(true);
+    void loadInventarioCompras();
+  }
+
+  function openDeleteLoteDialog() {
+    if (!selectedLote || !canDeleteLotes || !selectedLote.puedeEliminarse) return;
+
+    setSuccess(null);
+    setCreateReport(null);
+    setDeleteLoteOpen(true);
   }
 
   function openPresentacionCreate() {
@@ -685,37 +665,6 @@ export default function InventarioCafePage() {
     void loadTiposCafe();
   }
 
-  function openVariedadCreate() {
-    if (!canCreateVariedades) return;
-
-    setSuccess(null);
-    setEditingVariedad(null);
-    setVariedadDialogOpen(true);
-  }
-
-  function openVariedadEdit(item: CatalogoCafeRow) {
-    if (!canEditVariedades) return;
-
-    setSuccess(null);
-    setEditingVariedad(item);
-    setVariedadDialogOpen(true);
-  }
-
-  function closeVariedadDialog() {
-    setVariedadDialogOpen(false);
-    setEditingVariedad(null);
-  }
-
-  function onVariedadSaved(result: CatalogoCafeSaved) {
-    setSuccess(
-      ti(result.created ? 'variedadCreated' : 'variedadUpdated', {
-        name: result.nombre,
-      }),
-    );
-    setRefreshToken((value) => value + 1);
-    void loadVariedades();
-  }
-
   function openTipoTuesteCreate() {
     if (!canCreateTiposTueste) return;
 
@@ -747,43 +696,10 @@ export default function InventarioCafePage() {
     void loadTiposTueste();
   }
 
-  function openTipoProcesoCreate() {
-    if (!canCreateTiposProceso) return;
-
-    setSuccess(null);
-    setEditingTipoProceso(null);
-    setTipoProcesoDialogOpen(true);
-  }
-
-  function openTipoProcesoEdit(item: CatalogoCafeRow) {
-    if (!canEditTiposProceso) return;
-
-    setSuccess(null);
-    setEditingTipoProceso(item);
-    setTipoProcesoDialogOpen(true);
-  }
-
-  function closeTipoProcesoDialog() {
-    setTipoProcesoDialogOpen(false);
-    setEditingTipoProceso(null);
-  }
-
-  function onTipoProcesoSaved(result: CatalogoCafeSaved) {
-    setSuccess(
-      ti(result.created ? 'tipoProcesoCreated' : 'tipoProcesoUpdated', {
-        name: result.nombre,
-      }),
-    );
-    setRefreshToken((value) => value + 1);
-    void loadTiposProceso();
-  }
-
   function openCatalogDelete(kind: CatalogoCafeKind, item: CatalogoCafeRow) {
     if (kind === 'presentacion' && !canDeletePresentaciones) return;
     if (kind === 'tipoCafe' && !canDeleteTiposCafe) return;
-    if (kind === 'variedad' && !canDeleteVariedades) return;
     if (kind === 'tipoTueste' && !canDeleteTiposTueste) return;
-    if (kind === 'tipoProceso' && !canDeleteTiposProceso) return;
 
     setSuccess(null);
     setDeleteCatalogKind(kind);
@@ -801,7 +717,9 @@ export default function InventarioCafePage() {
       ti(
         deleteCatalogKind === 'presentacion'
           ? 'presentacionDeleted'
-          : 'tipoCafeDeleted',
+          : deleteCatalogKind === 'tipoTueste'
+            ? 'tipoTuesteDeleted'
+            : 'tipoCafeDeleted',
         { name: item.nombre },
       ),
     );
@@ -810,12 +728,8 @@ export default function InventarioCafePage() {
       void loadPresentaciones();
     } else if (deleteCatalogKind === 'tipoCafe') {
       void loadTiposCafe();
-    } else if (deleteCatalogKind === 'variedad') {
-      void loadVariedades();
-    } else if (deleteCatalogKind === 'tipoTueste') {
-      void loadTiposTueste();
     } else {
-      void loadTiposProceso();
+      void loadTiposTueste();
     }
 
     setRefreshToken((value) => value + 1);
@@ -843,6 +757,25 @@ export default function InventarioCafePage() {
         type: ti(tipoMovimientoKey(movement.tipoMovimiento)),
       }),
     );
+    setRefreshToken((value) => value + 1);
+    void loadLotes();
+  }
+
+  function onTrazabilidadRegularizada(lote: LoteCafeDetalle) {
+    setRegularizeOpen(false);
+    setCreateReport(null);
+    setSuccess(ti('regularizeSuccess', { code: lote.codigoLote }));
+    setRefreshToken((value) => value + 1);
+    void loadLotes();
+    void loadInventarioCompras();
+  }
+
+  function onLoteEliminado(lote: LoteCafeResumen) {
+    setDeleteLoteOpen(false);
+    setCreateReport(null);
+    setSuccess(ti('deleteLoteSuccess', { code: lote.codigoLote }));
+    setSelectedLoteId(null);
+    setPreferredLoteId(null);
     setRefreshToken((value) => value + 1);
     void loadLotes();
   }
@@ -922,14 +855,8 @@ export default function InventarioCafePage() {
             {canViewTiposCafe ? (
               <Tab value="tiposCafe" label={ti('tabTiposCafe')} />
             ) : null}
-            {canViewVariedades ? (
-              <Tab value="variedades" label={ti('tabVariedades')} />
-            ) : null}
             {canViewTiposTueste ? (
               <Tab value="tiposTueste" label={ti('tabTiposTueste')} />
-            ) : null}
-            {canViewTiposProceso ? (
-              <Tab value="tiposProceso" label={ti('tabTiposProceso')} />
             ) : null}
           </Tabs>
         </Box>
@@ -1098,6 +1025,23 @@ export default function InventarioCafePage() {
                 <TableBody>
                   {filteredLotes.map((lote) => {
                     const selected = lote.loteCafeId === selectedLoteId;
+                    const variedades = lote.variedades
+                      ?.map((variedad) => variedad.nombre)
+                      .filter(Boolean);
+                    const tipos = lote.tiposCompra
+                      ?.map((tipo) => tipo.nombre)
+                      .filter(Boolean);
+                    const atributos = [
+                      variedades && variedades.length > 0
+                        ? variedades.join(', ')
+                        : lote.variedadCafeNombre,
+                      lote.tipoTuesteCafeNombre,
+                      tipos && tipos.length > 0
+                        ? tipos.join(', ')
+                        : lote.tipoCompraCafeNombre,
+                    ]
+                      .filter(Boolean)
+                      .join(' / ');
 
                     return (
                       <TableRow key={lote.loteCafeId} hover selected={selected}>
@@ -1116,13 +1060,24 @@ export default function InventarioCafePage() {
                           />
                         </TableCell>
                         <TableCell>
-                          {[
-                            lote.variedadCafeNombre,
-                            lote.tipoTuesteCafeNombre,
-                            lote.tipoProcesoCafeNombre,
-                          ]
-                            .filter(Boolean)
-                            .join(' / ') || '—'}
+                          {lote.esMezcla ? (
+                            <Chip
+                              size="small"
+                              color="info"
+                              variant="outlined"
+                              label={ti('mixLabel')}
+                              sx={{ mr: 1 }}
+                            />
+                          ) : null}
+                          {lote.trazabilidadCompleta === false ? (
+                            <Chip
+                              size="small"
+                              color="warning"
+                              label={ti('traceabilityIncompleteChip')}
+                              sx={{ mr: 1 }}
+                            />
+                          ) : null}
+                          {atributos || '—'}
                         </TableCell>
                         <TableCell align="right">
                           {formatNumber(locale, lote.totalPaquetes)}
@@ -1159,13 +1114,180 @@ export default function InventarioCafePage() {
             <Alert severity="info">{selectedLote.observacion}</Alert>
           ) : null}
 
+          {selectedLote.trazabilidadCompleta === false ? (
+            <Alert severity="warning">{ti('traceabilityIncompleteWarning')}</Alert>
+          ) : null}
+
+          <Card variant="outlined">
+            <CardHeader
+              title={ti('traceabilityTitle')}
+              action={
+                <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
+                  {selectedLote.esMezcla ? (
+                    <Chip size="small" color="info" label={ti('mixLabel')} />
+                  ) : null}
+                  {selectedLote.trazabilidadCompleta === false ? (
+                    <Chip
+                      size="small"
+                      color="warning"
+                      label={ti('traceabilityIncompleteChip')}
+                    />
+                  ) : null}
+                  {selectedLote.trazabilidadCompleta === false && canRegularize ? (
+                    <Button
+                      size="small"
+                      variant="contained"
+                      color="warning"
+                      onClick={openRegularizeDialog}
+                    >
+                      {ti('regularizeTraceability')}
+                    </Button>
+                  ) : null}
+                  {selectedLote.puedeEliminarse && canDeleteLotes ? (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color="error"
+                      onClick={openDeleteLoteDialog}
+                    >
+                      {ti('deleteLoteAction')}
+                    </Button>
+                  ) : null}
+                </Stack>
+              }
+            />
+            <CardContent sx={{ pt: 0 }}>
+              <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                spacing={3}
+                useFlexGap
+                flexWrap="wrap"
+                sx={{ mb: 2 }}
+              >
+                <Box sx={{ minWidth: 140 }}>
+                  <Typography variant="caption" color="text.secondary">
+                    {ti('rawMaterialKg')}
+                  </Typography>
+                  <Typography variant="h6">
+                    {selectedLote.pesoMateriaPrimaKg != null
+                      ? formatKg(locale, selectedLote.pesoMateriaPrimaKg)
+                      : '—'}
+                  </Typography>
+                </Box>
+                <Box sx={{ minWidth: 140 }}>
+                  <Typography variant="caption" color="text.secondary">
+                    {ti('producedKg')}
+                  </Typography>
+                  <Typography variant="h6">
+                    {selectedLote.pesoProducidoKg != null
+                      ? formatKg(locale, selectedLote.pesoProducidoKg)
+                      : '—'}
+                  </Typography>
+                </Box>
+                <Box sx={{ minWidth: 140 }}>
+                  <Typography variant="caption" color="text.secondary">
+                    {ti('yieldPercentage')}
+                  </Typography>
+                  <Typography variant="h6">
+                    {selectedLote.rendimientoPorcentaje != null
+                      ? `${new Intl.NumberFormat(locale, {
+                          minimumFractionDigits: 0,
+                          maximumFractionDigits: 2,
+                        }).format(selectedLote.rendimientoPorcentaje)} %`
+                      : '—'}
+                  </Typography>
+                </Box>
+                <Box sx={{ minWidth: 180 }}>
+                  <Typography variant="caption" color="text.secondary">
+                    {ti('variedadesLabel')}
+                  </Typography>
+                  <Typography variant="body2">
+                    {(selectedLote.variedades ?? [])
+                      .map((variedad) => variedad.nombre)
+                      .filter(Boolean)
+                      .join(', ') || selectedLote.variedadCafeNombre || '—'}
+                  </Typography>
+                </Box>
+                <Box sx={{ minWidth: 180 }}>
+                  <Typography variant="caption" color="text.secondary">
+                    {ti('tiposCompraLabel')}
+                  </Typography>
+                  <Typography variant="body2">
+                    {(selectedLote.tiposCompra ?? [])
+                      .map((tipo) => tipo.nombre)
+                      .filter(Boolean)
+                      .join(', ') || selectedLote.tipoCompraCafeNombre || '—'}
+                  </Typography>
+                </Box>
+              </Stack>
+
+              {selectedLote.trazabilidadRegularizadaEn ? (
+                <Alert severity="info" sx={{ mb: 2 }}>
+                  {ti('traceabilityRegularizedInfo', {
+                    date: formatDateTime(locale, selectedLote.trazabilidadRegularizadaEn),
+                    user:
+                      selectedLote.regularizadoPorUsuarioId != null
+                        ? ti('userNumber', {
+                            id: selectedLote.regularizadoPorUsuarioId,
+                          })
+                        : '—',
+                  })}
+                </Alert>
+              ) : null}
+
+              {(selectedLote.consumos ?? []).length === 0 ? (
+                <Alert severity="info">{ti('noConsumptions')}</Alert>
+              ) : (
+                <TableContainer>
+                  <Table size="small" sx={{ minWidth: 820 }}>
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>{ti('purchaseLabel')}</TableCell>
+                        <TableCell>{tco('caficultor')}</TableCell>
+                        <TableCell>{ti('variedadLabel')}</TableCell>
+                        <TableCell>{ti('tipoCompraLabel')}</TableCell>
+                        <TableCell align="right">{ti('consumedKg')}</TableCell>
+                        <TableCell>{tf('date')}</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {(selectedLote.consumos ?? []).map((consumo) => (
+                        <TableRow
+                          key={consumo.movimientoInventarioCompraCafeId}
+                          hover
+                        >
+                          <TableCell>#{consumo.numeroCompra}</TableCell>
+                          <TableCell>{consumo.caficultorNombreAplicado}</TableCell>
+                          <TableCell>
+                            {consumo.variedadNombreAplicado ?? '—'}
+                          </TableCell>
+                          <TableCell>{consumo.tipoCompraNombreAplicado}</TableCell>
+                          <TableCell align="right">
+                            {formatKg(locale, consumo.pesoKg)}
+                          </TableCell>
+                          <TableCell>
+                            {formatDateTime(locale, consumo.fechaMovimiento)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+            </CardContent>
+          </Card>
+
           <Card variant="outlined">
             <CardHeader
               title={ti('existenciasTitle')}
               subheader={`${ti('existenciasCount', { count: existencias.length })} · ${[
-                selectedLote.variedadCafeNombre,
+                (selectedLote.variedades ?? [])
+                  .map((variedad) => variedad.nombre)
+                  .join(', ') || selectedLote.variedadCafeNombre,
                 selectedLote.tipoTuesteCafeNombre,
-                selectedLote.tipoProcesoCafeNombre,
+                (selectedLote.tiposCompra ?? [])
+                  .map((tipo) => tipo.nombre)
+                  .join(', ') || selectedLote.tipoCompraCafeNombre,
               ]
                 .filter(Boolean)
                 .join(' / ') || '—'}`}
@@ -1180,7 +1302,11 @@ export default function InventarioCafePage() {
                     size="small"
                     variant="contained"
                     onClick={openMovementDialog}
-                    disabled={!canCreateMovimientos || selectedLote.estado === 3}
+                    disabled={
+                      !canCreateMovimientos ||
+                      selectedLote.estado === 3 ||
+                      selectedLote.trazabilidadCompleta === false
+                    }
                   >
                     {ti('registerMovement')}
                   </Button>
@@ -1320,6 +1446,7 @@ export default function InventarioCafePage() {
                       <TableRow>
                         <TableCell>{tf('date')}</TableCell>
                         <TableCell>{tf('movementType')}</TableCell>
+                        <TableCell>{ti('movementOriginLabel')}</TableCell>
                         <TableCell>{tf('presentation')}</TableCell>
                         <TableCell>{tf('coffeeType')}</TableCell>
                         <TableCell align="right">{tf('quantity')}</TableCell>
@@ -1339,6 +1466,14 @@ export default function InventarioCafePage() {
                               size="small"
                               color={tipoMovimientoColor(movimiento.tipoMovimiento)}
                               label={ti(tipoMovimientoKey(movimiento.tipoMovimiento))}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Chip
+                              size="small"
+                              variant="outlined"
+                              color={origenMovimientoColor(movimiento.origenMovimiento)}
+                              label={ti(origenMovimientoKey(movimiento.origenMovimiento))}
                             />
                           </TableCell>
                           <TableCell>
@@ -1427,21 +1562,6 @@ export default function InventarioCafePage() {
         />
       ) : null}
 
-      {effectiveTab === 'variedades' ? (
-        <CatalogoCafePanel
-          kind="variedad"
-          items={variedadRows}
-          loading={variedadesLoading}
-          error={variedadesError}
-          canCreate={canCreateVariedades}
-          canEdit={canEditVariedades}
-          canDelete={canDeleteVariedades}
-          onCreate={openVariedadCreate}
-          onEdit={openVariedadEdit}
-          onDelete={(item) => openCatalogDelete('variedad', item)}
-        />
-      ) : null}
-
       {effectiveTab === 'tiposTueste' ? (
         <CatalogoCafePanel
           kind="tipoTueste"
@@ -1457,34 +1577,19 @@ export default function InventarioCafePage() {
         />
       ) : null}
 
-      {effectiveTab === 'tiposProceso' ? (
-        <CatalogoCafePanel
-          kind="tipoProceso"
-          items={tipoProcesoRows}
-          loading={tiposProcesoLoading}
-          error={tiposProcesoError}
-          canCreate={canCreateTiposProceso}
-          canEdit={canEditTiposProceso}
-          canDelete={canDeleteTiposProceso}
-          onCreate={openTipoProcesoCreate}
-          onEdit={openTipoProcesoEdit}
-          onDelete={(item) => openCatalogDelete('tipoProceso', item)}
-        />
-      ) : null}
-
       <CreateLoteDialog
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         onCreated={onLoteCreated}
-        canCreateMovimiento={canCreateMovimientos}
         canLoadCatalogos={canLoadCatalogos}
+        canLoadTipoTueste={canViewTiposTueste}
+        canLoadInventario={canViewComprasInventario}
         presentaciones={presentaciones}
         tiposCafe={tiposCafe}
-        variedades={variedades}
         tiposTueste={tiposTueste}
-        tiposProceso={tiposProceso}
-        catalogsLoading={catalogsLoading}
-        catalogsError={catalogsError}
+        inventarioCompras={inventarioCompras}
+        catalogsLoading={loteCatalogsLoading}
+        catalogsError={loteCatalogsError}
       />
 
       {selectedLote ? (
@@ -1505,6 +1610,24 @@ export default function InventarioCafePage() {
         />
       ) : null}
 
+      <RegularizarTrazabilidadDialog
+        open={regularizeOpen}
+        onClose={() => setRegularizeOpen(false)}
+        lote={selectedLote}
+        inventarioCompras={inventarioCompras}
+        canLoadInventario={canViewComprasInventario}
+        loading={inventarioComprasLoading}
+        error={inventarioComprasError}
+        onRegularized={onTrazabilidadRegularizada}
+      />
+
+      <EliminarLoteDialog
+        open={deleteLoteOpen}
+        onClose={() => setDeleteLoteOpen(false)}
+        lote={selectedLote}
+        onDeleted={onLoteEliminado}
+      />
+
       <CatalogoCafeDialog
         kind="presentacion"
         open={presentacionDialogOpen}
@@ -1522,27 +1645,11 @@ export default function InventarioCafePage() {
       />
 
       <CatalogoCafeDialog
-        kind="variedad"
-        open={variedadDialogOpen}
-        item={editingVariedad}
-        onClose={closeVariedadDialog}
-        onSaved={onVariedadSaved}
-      />
-
-      <CatalogoCafeDialog
         kind="tipoTueste"
         open={tipoTuesteDialogOpen}
         item={editingTipoTueste}
         onClose={closeTipoTuesteDialog}
         onSaved={onTipoTuesteSaved}
-      />
-
-      <CatalogoCafeDialog
-        kind="tipoProceso"
-        open={tipoProcesoDialogOpen}
-        item={editingTipoProceso}
-        onClose={closeTipoProcesoDialog}
-        onSaved={onTipoProcesoSaved}
       />
 
       <CatalogoCafeDeleteDialog

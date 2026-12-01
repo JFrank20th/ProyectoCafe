@@ -1,0 +1,129 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using ProyectoCafe.Application.Common;
+using ProyectoCafe.Application.DTOs.Inventario;
+using ProyectoCafe.Application.Services;
+using ProyectoCafe.Domain.Entities;
+using ProyectoCafe.Infrastructure.Data;
+using ProyectoCafe.Tests.Infrastructure;
+
+namespace ProyectoCafe.Tests;
+
+/// <summary>
+/// Concurrencia real sobre SQL Server: dos altas de lote que intentan consumir
+/// la misma compra solo pueden confirmar una; la otra no deja saldo negativo ni
+/// consume dos veces.
+/// </summary>
+[Collection("SqlIntegration")]
+public sealed class LoteCafeConcurrenciaSqlTests
+    : IClassFixture<ProyectoCafeSqlIntegrationFactory>
+{
+    private readonly ProyectoCafeSqlIntegrationFactory _factory;
+
+    public LoteCafeConcurrenciaSqlTests(ProyectoCafeSqlIntegrationFactory factory)
+    {
+        _factory = factory;
+    }
+
+    [Fact]
+    public async Task DosAltasSimultaneas_SoloUnaConsumeLaCompra()
+    {
+        var compra = await _factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
+        var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var codigo1 = $"LOTE-CONCURRENTE-1-{suffix}";
+        var codigo2 = $"LOTE-CONCURRENTE-2-{suffix}";
+
+        using var scope1 = _factory.Services.CreateScope();
+        using var scope2 = _factory.Services.CreateScope();
+        var service1 = scope1.ServiceProvider.GetRequiredService<LoteCafeService>();
+        var service2 = scope2.ServiceProvider.GetRequiredService<LoteCafeService>();
+
+        var request1 = CreateRequest(
+            codigo1,
+            compra.TipoTuesteCafeId,
+            compra.CompraCafeId,
+            80m);
+        var request2 = CreateRequest(
+            codigo2,
+            compra.TipoTuesteCafeId,
+            compra.CompraCafeId,
+            80m);
+
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var task1 = RunAsync(
+            () => service1.CreateLoteAsync(request1, CancellationToken.None),
+            start);
+        var task2 = RunAsync(
+            () => service2.CreateLoteAsync(request2, CancellationToken.None),
+            start);
+
+        start.SetResult();
+        var results = await Task.WhenAll(task1, task2);
+
+        Assert.Equal(1, results.Count(x => x.IsSuccess));
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var inventario = await db.InventariosCompraCafe
+            .AsNoTracking()
+            .SingleAsync(x => x.CompraCafeId == compra.CompraCafeId);
+
+        Assert.Equal(20m, inventario.PesoDisponibleKg);
+        Assert.Equal(80m, inventario.PesoConsumidoKg);
+        Assert.True(inventario.PesoDisponibleKg >= 0m);
+        Assert.Equal(
+            1,
+            await db.MovimientosInventarioCompraCafe
+                .AsNoTracking()
+                .CountAsync(x =>
+                    x.CompraCafeId == compra.CompraCafeId &&
+                    x.TipoMovimiento ==
+                    TipoMovimientoInventarioCompraCafe.ConsumoLote));
+        Assert.Equal(
+            1,
+            await db.LotesCafeTerminado
+                .AsNoTracking()
+                .CountAsync(x =>
+                    x.CodigoLote == codigo1 ||
+                    x.CodigoLote == codigo2));
+    }
+
+    private static CreateLoteCafeRequest CreateRequest(
+        string codigoLote,
+        int tipoTuesteCafeId,
+        int compraCafeId,
+        decimal pesoKg) =>
+        new()
+        {
+            CodigoLote = codigoLote,
+            FechaProduccion = DateTime.UtcNow.Date.AddDays(-1),
+            Observacion = "Concurrencia de consumo.",
+            TipoTuesteCafeId = tipoTuesteCafeId,
+            Consumos =
+            [
+                new ConsumoLoteCafeRequest
+                {
+                    CompraCafeId = compraCafeId,
+                    PesoKg = pesoKg,
+                },
+            ],
+        };
+
+    private static Task<OperationResult<int>> RunAsync(
+        Func<Task<OperationResult<int>>> operation,
+        TaskCompletionSource start)
+    {
+        return Task.Run(async () =>
+        {
+            await start.Task;
+            try
+            {
+                return await operation();
+            }
+            catch (Exception)
+            {
+                return OperationResult<int>.Conflict();
+            }
+        });
+    }
+}

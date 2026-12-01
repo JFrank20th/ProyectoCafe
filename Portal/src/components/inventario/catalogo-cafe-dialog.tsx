@@ -26,9 +26,7 @@ import {
   catalogoCafePath,
   validatePresentacionCafeInput,
   validateTipoCafeInput,
-  validateVariedadCafeInput,
   validateTipoTuesteCafeInput,
-  validateTipoProcesoCafeInput,
   type CatalogoCafeFieldError,
   type CatalogoCafeFormValues,
   type CatalogoCafeKind,
@@ -71,9 +69,7 @@ export function CatalogoCafeDialog({
   const [dialogError, setDialogError] = useState<string | null>(null);
 
   const isPresentacion = kind === 'presentacion';
-  const isVariedad = kind === 'variedad';
   const isTipoTueste = kind === 'tipoTueste';
-  const isTipoProceso = kind === 'tipoProceso';
   const editing = item !== null;
   const values: CatalogoCafeFormValues = {
     codigo,
@@ -84,13 +80,9 @@ export function CatalogoCafeDialog({
   const errors = submitted
     ? isPresentacion
       ? validatePresentacionCafeInput(values)
-      : isVariedad
-        ? validateVariedadCafeInput(values)
-        : isTipoTueste
-          ? validateTipoTuesteCafeInput(values)
-          : isTipoProceso
-            ? validateTipoProcesoCafeInput(values)
-            : validateTipoCafeInput(values)
+      : isTipoTueste
+        ? validateTipoTuesteCafeInput(values)
+        : validateTipoCafeInput(values)
     : {};
 
   useEffect(() => {
@@ -144,13 +136,9 @@ export function CatalogoCafeDialog({
 
     const currentErrors = isPresentacion
       ? validatePresentacionCafeInput(values)
-      : isVariedad
-        ? validateVariedadCafeInput(values)
-        : isTipoTueste
-          ? validateTipoTuesteCafeInput(values)
-          : isTipoProceso
-            ? validateTipoProcesoCafeInput(values)
-            : validateTipoCafeInput(values);
+      : isTipoTueste
+        ? validateTipoTuesteCafeInput(values)
+        : validateTipoCafeInput(values);
 
     if (Object.keys(currentErrors).length > 0) {
       setDialogError(ti('validationErrorSummary'));
@@ -163,13 +151,9 @@ export function CatalogoCafeDialog({
     const fallback = ti(
       isPresentacion
         ? 'errorSavingPresentacion'
-        : isVariedad
-          ? 'errorSavingVariedad'
-          : isTipoTueste
-            ? 'errorSavingTipoTueste'
-            : isTipoProceso
-              ? 'errorSavingTipoProceso'
-              : 'errorSavingTipoCafe',
+        : isTipoTueste
+          ? 'errorSavingTipoTueste'
+          : 'errorSavingTipoCafe',
     );
     const errorMessages = {
       conflict: ti('conflictError'),
@@ -210,22 +194,16 @@ export function CatalogoCafeDialog({
         } else {
           const created = await apiFetch<{
             tipoCafeId?: number;
-            variedadCafeId?: number;
             tipoTuesteCafeId?: number;
-            tipoProcesoCafeId?: number;
           }>(path, {
             method: 'POST',
             body: JSON.stringify(payload),
           });
           onSaved({
             id:
-              (isVariedad
-                ? created.variedadCafeId
-                : isTipoTueste
-                  ? created.tipoTuesteCafeId
-                  : isTipoProceso
-                    ? created.tipoProcesoCafeId
-                    : created.tipoCafeId) ?? 0,
+              (isTipoTueste
+                ? created.tipoTuesteCafeId
+                : created.tipoCafeId) ?? 0,
             nombre: payload.nombre,
             created: true,
           });
@@ -244,21 +222,13 @@ export function CatalogoCafeDialog({
     ? editing
       ? ti('editPresentacionTitle')
       : ti('newPresentacionTitle')
-    : isVariedad
+    : isTipoTueste
       ? editing
-        ? ti('editVariedadTitle')
-        : ti('newVariedadTitle')
-      : isTipoTueste
-        ? editing
-          ? ti('editTipoTuesteTitle')
-          : ti('newTipoTuesteTitle')
-        : isTipoProceso
-          ? editing
-            ? ti('editTipoProcesoTitle')
-            : ti('newTipoProcesoTitle')
-          : editing
-            ? ti('editTipoCafeTitle')
-            : ti('newTipoCafeTitle');
+        ? ti('editTipoTuesteTitle')
+        : ti('newTipoTuesteTitle')
+      : editing
+        ? ti('editTipoCafeTitle')
+        : ti('newTipoCafeTitle');
 
   return (
     <Dialog open={open} onClose={closeDialog} fullWidth maxWidth="sm">
@@ -335,13 +305,9 @@ export function CatalogoCafeDialog({
             <Alert severity="info">
               {isPresentacion
                 ? ti('presentacionEditRestrictions')
-                : isVariedad
-                  ? ti('variedadEditRestrictions')
-                  : isTipoTueste
-                    ? ti('tipoTuesteEditRestrictions')
-                    : isTipoProceso
-                      ? ti('tipoProcesoEditRestrictions')
-                      : ti('tipoCafeEditRestrictions')}
+                : isTipoTueste
+                  ? ti('tipoTuesteEditRestrictions')
+                  : ti('tipoCafeEditRestrictions')}
             </Alert>
           ) : null}
         </Stack>

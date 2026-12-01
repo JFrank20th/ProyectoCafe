@@ -45,9 +45,11 @@ export const PERMISSION_ROUTES: readonly PermissionRoute[] = [
     permission: buildPermission('Compras.Compras', 'Ver'),
     permissions: [
       buildPermission('Compras.Compras', 'Ver'),
+      buildPermission('Compras.Inventario', 'Ver'),
       buildPermission('Compras.Caficultores', 'Ver'),
       buildPermission('Compras.Incentivos', 'Ver'),
       buildPermission('Compras.Tipos', 'Ver'),
+      buildPermission('Compras.Variedades', 'Ver'),
     ],
   },
   {

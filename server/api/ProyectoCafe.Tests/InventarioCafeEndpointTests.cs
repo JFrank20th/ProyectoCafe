@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
 using ProyectoCafe.API.Auth;
+using ProyectoCafe.Application.DTOs.Compras;
 using ProyectoCafe.Application.DTOs.Inventario;
 using ProyectoCafe.Domain.Entities;
 using ProyectoCafe.Tests.Infrastructure;
@@ -25,18 +26,18 @@ public sealed class InventarioCafeEndpointTests
         (Permissions.Modulos.InventarioTiposCafe, Permissions.Actions.Crear),
         (Permissions.Modulos.InventarioTiposCafe, Permissions.Actions.Editar),
         (Permissions.Modulos.InventarioTiposCafe, Permissions.Actions.Eliminar),
-        (Permissions.Modulos.InventarioVariedades, Permissions.Actions.Ver),
-        (Permissions.Modulos.InventarioVariedades, Permissions.Actions.Crear),
-        (Permissions.Modulos.InventarioVariedades, Permissions.Actions.Editar),
-        (Permissions.Modulos.InventarioVariedades, Permissions.Actions.Eliminar),
         (Permissions.Modulos.InventarioTiposTueste, Permissions.Actions.Ver),
         (Permissions.Modulos.InventarioTiposTueste, Permissions.Actions.Crear),
         (Permissions.Modulos.InventarioTiposTueste, Permissions.Actions.Editar),
         (Permissions.Modulos.InventarioTiposTueste, Permissions.Actions.Eliminar),
-        (Permissions.Modulos.InventarioTiposProceso, Permissions.Actions.Ver),
-        (Permissions.Modulos.InventarioTiposProceso, Permissions.Actions.Crear),
-        (Permissions.Modulos.InventarioTiposProceso, Permissions.Actions.Editar),
-        (Permissions.Modulos.InventarioTiposProceso, Permissions.Actions.Eliminar),
+        (Permissions.Modulos.ComprasVariedades, Permissions.Actions.Ver),
+        (Permissions.Modulos.ComprasVariedades, Permissions.Actions.Crear),
+        (Permissions.Modulos.ComprasVariedades, Permissions.Actions.Editar),
+        (Permissions.Modulos.ComprasVariedades, Permissions.Actions.Eliminar),
+        (Permissions.Modulos.ComprasTipos, Permissions.Actions.Ver),
+        (Permissions.Modulos.ComprasTipos, Permissions.Actions.Crear),
+        (Permissions.Modulos.ComprasTipos, Permissions.Actions.Editar),
+        (Permissions.Modulos.ComprasTipos, Permissions.Actions.Eliminar),
     ];
 
     [Fact]
@@ -45,7 +46,7 @@ public sealed class InventarioCafeEndpointTests
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateInventoryClientAsync(factory, "inventory-admin@test.local");
 
-        var loteId = await CreateLoteAsync(client, "lote-001");
+        var loteId = await CreateLoteAsync(client, factory, "lote-001");
 
         var lotes = await GetLotesAsync(client);
         var lote = Assert.Single(lotes);
@@ -58,14 +59,17 @@ public sealed class InventarioCafeEndpointTests
         Assert.Equal("LOTE-001", detail.CodigoLote);
         Assert.Equal(DateTime.UtcNow.AddDays(-1).AddMonths(3).Date, detail.FechaVencimiento!.Value.Date);
 
+        var duplicateCompra = await factory.SeedCompraCafeConSaldoAsync();
         var duplicate = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-001",
             fechaProduccion = DateTime.UtcNow.AddDays(-1),
             observacion = "Observación de prueba",
-            variedadCafeId = 1,
-            tipoTuesteCafeId = 1,
-            tipoProcesoCafeId = 1,
+            tipoTuesteCafeId = duplicateCompra.TipoTuesteCafeId,
+            consumos = new[]
+            {
+                new { compraCafeId = duplicateCompra.CompraCafeId, pesoKg = 1m },
+            },
         });
 
         await AssertValidationProblemAsync(duplicate, nameof(CreateLoteCafeRequest.CodigoLote));
@@ -77,7 +81,7 @@ public sealed class InventarioCafeEndpointTests
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateInventoryClientAsync(factory, "inventory-admin@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
-        var loteId = await CreateLoteAsync(client, "LOTE-ACUMULADO");
+        var loteId = await CreateLoteAsync(client, factory, "LOTE-ACUMULADO");
 
         var first = await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Ingreso,
@@ -112,7 +116,7 @@ public sealed class InventarioCafeEndpointTests
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateInventoryClientAsync(factory, "inventory-admin@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
-        var loteId = await CreateLoteAsync(client, "LOTE-COMBINADO");
+        var loteId = await CreateLoteAsync(client, factory, "LOTE-COMBINADO");
 
         Assert.Equal(HttpStatusCode.Created, (await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Ingreso,
@@ -155,7 +159,7 @@ public sealed class InventarioCafeEndpointTests
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateInventoryClientAsync(factory, "inventory-admin@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
-        var loteId = await CreateLoteAsync(client, "LOTE-SALIDAS");
+        var loteId = await CreateLoteAsync(client, factory, "LOTE-SALIDAS");
 
         await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Ingreso,
@@ -192,7 +196,7 @@ public sealed class InventarioCafeEndpointTests
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateInventoryClientAsync(factory, "inventory-admin@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
-        var loteId = await CreateLoteAsync(client, "LOTE-TRANSACCION");
+        var loteId = await CreateLoteAsync(client, factory, "LOTE-TRANSACCION");
 
         await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Ingreso,
@@ -248,7 +252,7 @@ public sealed class InventarioCafeEndpointTests
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateInventoryClientAsync(factory, "inventory-admin@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
-        var loteId = await CreateLoteAsync(client, "LOTE-AJUSTES");
+        var loteId = await CreateLoteAsync(client, factory, "LOTE-AJUSTES");
 
         await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Ingreso,
@@ -296,7 +300,7 @@ public sealed class InventarioCafeEndpointTests
         var tipoActivo = await factory.SeedTipoCafeAsync("GRANO", "Grano");
         var tipoInactivo = await factory.SeedTipoCafeAsync(
             "MOLIDO", "Molido", EstadoCatalogoCafe.Inactivo);
-        var loteId = await CreateLoteAsync(client, "LOTE-CATALOGOS");
+        var loteId = await CreateLoteAsync(client, factory, "LOTE-CATALOGOS");
 
         var presentacionInvalida = await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Ingreso,
@@ -339,7 +343,7 @@ public sealed class InventarioCafeEndpointTests
         await AssertValidationProblemAsync(
             envasadoInvalido, nameof(CreateLoteCafeRequest.FechaEnvasado));
 
-        var loteId = await CreateLoteAsync(client, "LOTE-FECHAS");
+        var loteId = await CreateLoteAsync(client, factory, "LOTE-FECHAS");
         var movimientoFuturo = await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Ingreso,
             catalogs.Presentacion250Id, catalogs.TipoGranoId, 1,
@@ -363,7 +367,7 @@ public sealed class InventarioCafeEndpointTests
 
         var presentacionId = await CreatePresentacionAsync(client, "250G", "250 g", 250);
         var tipoId = await CreateTipoCafeAsync(client, "GRANO", "Grano");
-        var loteId = await CreateLoteAsync(client, "LOTE-PRESENTACION");
+        var loteId = await CreateLoteAsync(client, factory, "LOTE-PRESENTACION");
 
         await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Ingreso,
@@ -419,7 +423,7 @@ public sealed class InventarioCafeEndpointTests
 
         var presentacionId = await factory.SeedPresentacionCafeAsync("250G", "250 g", 250);
         var tipoId = await CreateTipoCafeAsync(client, "GRANO", "Grano");
-        var loteId = await CreateLoteAsync(client, "LOTE-TIPO");
+        var loteId = await CreateLoteAsync(client, factory, "LOTE-TIPO");
 
         await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Ingreso,
@@ -505,7 +509,7 @@ public sealed class InventarioCafeEndpointTests
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateInventoryClientAsync(factory, "variedades-admin@test.local");
 
-        var create = await client.PostAsJsonAsync("/api/v1/inventario/variedades", new
+        var create = await client.PostAsJsonAsync("/api/v1/compras/variedades", new
         {
             codigo = "VAR-1",
             nombre = "Variedad 1",
@@ -514,7 +518,7 @@ public sealed class InventarioCafeEndpointTests
         var createdBody = await create.Content.ReadFromJsonAsync<Dictionary<string, int>>();
         var variedadId = createdBody!["variedadCafeId"];
 
-        var duplicate = await client.PostAsJsonAsync("/api/v1/inventario/variedades", new
+        var duplicate = await client.PostAsJsonAsync("/api/v1/compras/variedades", new
         {
             codigo = "VAR-1",
             nombre = "Otra variedad",
@@ -522,16 +526,29 @@ public sealed class InventarioCafeEndpointTests
         await AssertValidationProblemAsync(duplicate, nameof(UpsertVariedadCafeRequest.Codigo));
 
         var update = await client.PutAsJsonAsync(
-            $"/api/v1/inventario/variedades/{variedadId}",
+            $"/api/v1/compras/variedades/{variedadId}",
             new { codigo = "VAR-1", nombre = "Variedad Uno", estado = (int)EstadoCatalogoCafe.Inactivo });
         Assert.Equal(HttpStatusCode.NoContent, update.StatusCode);
 
-        var delete = await client.DeleteAsync($"/api/v1/inventario/variedades/{variedadId}");
+        var delete = await client.DeleteAsync($"/api/v1/compras/variedades/{variedadId}");
         Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
 
-        var list = await client.GetFromJsonAsync<VariedadCafeDto[]>("/api/v1/inventario/variedades");
+        var list = await client.GetFromJsonAsync<VariedadCafeDto[]>("/api/v1/compras/variedades");
         Assert.NotNull(list);
         Assert.DoesNotContain(list!, x => x.VariedadCafeId == variedadId);
+    }
+
+    [Fact]
+    public async Task CatalogosRetirados_YaNoExistenEnInventario()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateInventoryClientAsync(factory, "retirados@test.local");
+
+        var variedades = await client.GetAsync("/api/v1/inventario/variedades");
+        var tiposProceso = await client.GetAsync("/api/v1/inventario/tipos-proceso");
+
+        Assert.Equal(HttpStatusCode.NotFound, variedades.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, tiposProceso.StatusCode);
     }
 
     [Fact]
@@ -570,90 +587,47 @@ public sealed class InventarioCafeEndpointTests
     }
 
     [Fact]
-    public async Task TiposProceso_CreateListUpdateDeleteAndDuplicates_Work()
-    {
-        await using var factory = new ProyectoCafeApiFactory();
-        using var client = await CreateInventoryClientAsync(factory, "tipos-proceso-admin@test.local");
-
-        var create = await client.PostAsJsonAsync("/api/v1/inventario/tipos-proceso", new
-        {
-            codigo = "PROCESO-1",
-            nombre = "Lavado",
-        });
-        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
-        var createdBody = await create.Content.ReadFromJsonAsync<Dictionary<string, int>>();
-        var tipoProcesoId = createdBody!["tipoProcesoCafeId"];
-
-        var duplicate = await client.PostAsJsonAsync("/api/v1/inventario/tipos-proceso", new
-        {
-            codigo = "PROCESO-1",
-            nombre = "Otro proceso",
-        });
-        await AssertValidationProblemAsync(duplicate, nameof(UpsertTipoProcesoCafeRequest.Codigo));
-
-        var update = await client.PutAsJsonAsync(
-            $"/api/v1/inventario/tipos-proceso/{tipoProcesoId}",
-            new { codigo = "PROCESO-1", nombre = "Natural", estado = (int)EstadoCatalogoCafe.Inactivo });
-        Assert.Equal(HttpStatusCode.NoContent, update.StatusCode);
-
-        var delete = await client.DeleteAsync($"/api/v1/inventario/tipos-proceso/{tipoProcesoId}");
-        Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
-
-        var list = await client.GetFromJsonAsync<TipoProcesoCafeDto[]>("/api/v1/inventario/tipos-proceso");
-        Assert.NotNull(list);
-        Assert.DoesNotContain(list!, x => x.TipoProcesoCafeId == tipoProcesoId);
-    }
-
-    [Fact]
-    public async Task Lotes_CreateWithCatalogosOptionalFields_ReturnsIds()
+    public async Task Lotes_CreateWithConsumos_DerivaVariedadYProceso()
     {
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateInventoryClientAsync(factory, "lote-catalogos@test.local");
-
-        var variedadResponse = await client.PostAsJsonAsync("/api/v1/inventario/variedades", new
-        {
-            codigo = "VAR-LOTE",
-            nombre = "Variedad lote",
-        });
-        var variedadId = (await variedadResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["variedadCafeId"];
-
-        var tuesteResponse = await client.PostAsJsonAsync("/api/v1/inventario/tipos-tueste", new
-        {
-            codigo = "TUESTE-LOTE",
-            nombre = "Tueste lote",
-        });
-        var tuesteId = (await tuesteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["tipoTuesteCafeId"];
-
-        var procesoResponse = await client.PostAsJsonAsync("/api/v1/inventario/tipos-proceso", new
-        {
-            codigo = "PROCESO-LOTE",
-            nombre = "Proceso lote",
-        });
-        var procesoId = (await procesoResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["tipoProcesoCafeId"];
+        var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
 
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-CATALOGOS",
             fechaProduccion = DateTime.UtcNow.AddDays(-1),
             observacion = "Observación de prueba",
-            variedadCafeId = variedadId,
-            tipoTuesteCafeId = tuesteId,
-            tipoProcesoCafeId = procesoId,
+            tipoTuesteCafeId = compra.TipoTuesteCafeId,
+            consumos = new[]
+            {
+                new { compraCafeId = compra.CompraCafeId, pesoKg = 30m },
+            },
         });
         Assert.Equal(HttpStatusCode.Created, loteResponse.StatusCode);
         var loteId = (await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
         var detail = await GetLoteAsync(client, loteId);
-        Assert.Equal(variedadId, detail.VariedadCafeId);
-        Assert.Equal(tuesteId, detail.TipoTuesteCafeId);
-        Assert.Equal(procesoId, detail.TipoProcesoCafeId);
+        Assert.Equal(compra.VariedadCafeId, detail.VariedadCafeId);
+        Assert.Equal(compra.TipoTuesteCafeId, detail.TipoTuesteCafeId);
+        Assert.Equal(compra.TipoCompraCafeId, detail.TipoCompraCafeId);
+        Assert.False(detail.EsMezcla);
+        Assert.Equal(30m, detail.PesoMateriaPrimaKg);
+        Assert.True(detail.TrazabilidadCompleta);
+        Assert.Single(detail.Variedades);
+        Assert.Single(detail.TiposCompra);
+        Assert.Single(detail.Consumos);
 
-        var nullLoteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
+        var sinConsumos = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
-            codigoLote = "LOTE-SIN-CATALOGOS",
+            codigoLote = "LOTE-SIN-CONSUMOS",
             fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            observacion = "Sin materia prima",
+            tipoTuesteCafeId = compra.TipoTuesteCafeId,
         });
-        Assert.Equal(HttpStatusCode.BadRequest, nullLoteResponse.StatusCode);
+        await AssertValidationProblemAsync(
+            sinConsumos,
+            nameof(CreateLoteCafeRequest.Consumos));
     }
 
     private static async Task<HttpClient> CreateInventoryClientAsync(
@@ -664,74 +638,23 @@ public sealed class InventarioCafeEndpointTests
         return await factory.CreateAuthenticatedClientAsync(email);
     }
 
-    private static async Task<int> GetOrCreateVariedadAsync(HttpClient client)
+    private static async Task<int> CreateLoteAsync(
+        HttpClient client,
+        ProyectoCafeApiFactory factory,
+        string codigoLote)
     {
-        var list = await client.GetFromJsonAsync<VariedadCafeDto[]>("/api/v1/inventario/variedades");
-        if (list is { Length: > 0 })
-        {
-            return list[0].VariedadCafeId;
-        }
-
-        var response = await client.PostAsJsonAsync("/api/v1/inventario/variedades", new
-        {
-            codigo = "VAR",
-            nombre = "Variedad",
-        });
-        response.EnsureSuccessStatusCode();
-        var body = await response.Content.ReadFromJsonAsync<VariedadCreadaResponse>();
-        return body!.VariedadCafeId;
-    }
-
-    private static async Task<int> GetOrCreateTipoTuesteAsync(HttpClient client)
-    {
-        var list = await client.GetFromJsonAsync<TipoTuesteCafeDto[]>("/api/v1/inventario/tipos-tueste");
-        if (list is { Length: > 0 })
-        {
-            return list[0].TipoTuesteCafeId;
-        }
-
-        var response = await client.PostAsJsonAsync("/api/v1/inventario/tipos-tueste", new
-        {
-            codigo = "TUE",
-            nombre = "Tueste",
-        });
-        response.EnsureSuccessStatusCode();
-        var body = await response.Content.ReadFromJsonAsync<TipoTuesteCreadoResponse>();
-        return body!.TipoTuesteCafeId;
-    }
-
-    private static async Task<int> GetOrCreateTipoProcesoAsync(HttpClient client)
-    {
-        var list = await client.GetFromJsonAsync<TipoProcesoCafeDto[]>("/api/v1/inventario/tipos-proceso");
-        if (list is { Length: > 0 })
-        {
-            return list[0].TipoProcesoCafeId;
-        }
-
-        var response = await client.PostAsJsonAsync("/api/v1/inventario/tipos-proceso", new
-        {
-            codigo = "PRO",
-            nombre = "Proceso",
-        });
-        response.EnsureSuccessStatusCode();
-        var body = await response.Content.ReadFromJsonAsync<TipoProcesoCreadoResponse>();
-        return body!.TipoProcesoCafeId;
-    }
-
-    private static async Task<int> CreateLoteAsync(HttpClient client, string codigoLote)
-    {
-        var variedadId = await GetOrCreateVariedadAsync(client);
-        var tipoTuesteId = await GetOrCreateTipoTuesteAsync(client);
-        var tipoProcesoId = await GetOrCreateTipoProcesoAsync(client);
+        var compra = await factory.SeedCompraCafeConSaldoAsync();
 
         var response = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote,
             fechaProduccion = DateTime.UtcNow.AddDays(-1),
             observacion = "Observación de prueba",
-            variedadCafeId = variedadId,
-            tipoTuesteCafeId = tipoTuesteId,
-            tipoProcesoCafeId = tipoProcesoId,
+            tipoTuesteCafeId = compra.TipoTuesteCafeId,
+            consumos = new[]
+            {
+                new { compraCafeId = compra.CompraCafeId, pesoKg = 1m },
+            },
         });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -847,21 +770,6 @@ public sealed class InventarioCafeEndpointTests
     private sealed class LoteCreadoResponse
     {
         public int LoteCafeId { get; set; }
-    }
-
-    private sealed class VariedadCreadaResponse
-    {
-        public int VariedadCafeId { get; set; }
-    }
-
-    private sealed class TipoTuesteCreadoResponse
-    {
-        public int TipoTuesteCafeId { get; set; }
-    }
-
-    private sealed class TipoProcesoCreadoResponse
-    {
-        public int TipoProcesoCafeId { get; set; }
     }
 
     private sealed class PresentacionCreadaResponse

@@ -38,81 +38,33 @@ namespace ProyectoCafe.Infrastructure.Migrations
                 type: "decimal(18,4)",
                 nullable: true);
 
+            // Se usa SQL dinámico para que el script idempotente, que agrupa los
+            // comandos de la migración en un solo lote, compile las columnas
+            // recién agregadas en tiempo de ejecución.
             migrationBuilder.Sql(
-                "UPDATE [Compras].[TiposCompraCafe] SET [PorcentajePrecioCarga] = 100, [ValorAdicionalPorKg] = 0;");
-
-            migrationBuilder.Sql(
-                "UPDATE [Compras].[TiposCompraCafe] SET [PorcentajePrecioCarga] = 50, [ValorAdicionalPorKg] = 0 WHERE [Codigo] = N'LAVADO';");
-
-            migrationBuilder.Sql(
-                "UPDATE [Compras].[TiposCompraCafe] SET [PorcentajePrecioCarga] = 50, [ValorAdicionalPorKg] = 500 WHERE [Codigo] = N'OREADO';");
+                "EXEC(N'UPDATE [Compras].[TiposCompraCafe] SET [PorcentajePrecioCarga] = 100, [ValorAdicionalPorKg] = 0;');");
 
             migrationBuilder.Sql(
-                "UPDATE [Compras].[ComprasCafe] SET [PorcentajePrecioCargaAplicado] = 100, [ValorAdicionalPorKgAplicado] = 0;");
+                "EXEC(N'UPDATE [Compras].[TiposCompraCafe] SET [PorcentajePrecioCarga] = 50, [ValorAdicionalPorKg] = 0 WHERE [Codigo] = N''LAVADO'';');");
 
-            migrationBuilder.AlterColumn<decimal>(
-                name: "PorcentajePrecioCarga",
-                schema: "Compras",
-                table: "TiposCompraCafe",
-                type: "decimal(9,4)",
-                nullable: false,
-                oldClrType: typeof(decimal),
-                oldType: "decimal(9,4)",
-                oldNullable: true);
+            migrationBuilder.Sql(
+                "EXEC(N'UPDATE [Compras].[TiposCompraCafe] SET [PorcentajePrecioCarga] = 50, [ValorAdicionalPorKg] = 500 WHERE [Codigo] = N''OREADO'';');");
 
-            migrationBuilder.AlterColumn<decimal>(
-                name: "ValorAdicionalPorKg",
-                schema: "Compras",
-                table: "TiposCompraCafe",
-                type: "decimal(18,4)",
-                nullable: false,
-                oldClrType: typeof(decimal),
-                oldType: "decimal(18,4)",
-                oldNullable: true);
+            migrationBuilder.Sql(
+                "EXEC(N'UPDATE [Compras].[ComprasCafe] SET [PorcentajePrecioCargaAplicado] = 100, [ValorAdicionalPorKgAplicado] = 0;');");
 
-            migrationBuilder.AlterColumn<decimal>(
-                name: "PorcentajePrecioCargaAplicado",
-                schema: "Compras",
-                table: "ComprasCafe",
-                type: "decimal(9,4)",
-                nullable: false,
-                oldClrType: typeof(decimal),
-                oldType: "decimal(9,4)",
-                oldNullable: true);
+            migrationBuilder.Sql(
+                """
+                EXEC(N'ALTER TABLE [Compras].[TiposCompraCafe] ALTER COLUMN [PorcentajePrecioCarga] decimal(9,4) NOT NULL;');
+                EXEC(N'ALTER TABLE [Compras].[TiposCompraCafe] ALTER COLUMN [ValorAdicionalPorKg] decimal(18,4) NOT NULL;');
+                EXEC(N'ALTER TABLE [Compras].[ComprasCafe] ALTER COLUMN [PorcentajePrecioCargaAplicado] decimal(9,4) NOT NULL;');
+                EXEC(N'ALTER TABLE [Compras].[ComprasCafe] ALTER COLUMN [ValorAdicionalPorKgAplicado] decimal(18,4) NOT NULL;');
 
-            migrationBuilder.AlterColumn<decimal>(
-                name: "ValorAdicionalPorKgAplicado",
-                schema: "Compras",
-                table: "ComprasCafe",
-                type: "decimal(18,4)",
-                nullable: false,
-                oldClrType: typeof(decimal),
-                oldType: "decimal(18,4)",
-                oldNullable: true);
-
-            migrationBuilder.AddCheckConstraint(
-                name: "CK_Compras_TiposCompraCafe_PorcentajePrecioCarga",
-                schema: "Compras",
-                table: "TiposCompraCafe",
-                sql: "[PorcentajePrecioCarga] > 0 AND [PorcentajePrecioCarga] <= 100");
-
-            migrationBuilder.AddCheckConstraint(
-                name: "CK_Compras_TiposCompraCafe_ValorAdicionalPorKg",
-                schema: "Compras",
-                table: "TiposCompraCafe",
-                sql: "[ValorAdicionalPorKg] >= 0");
-
-            migrationBuilder.AddCheckConstraint(
-                name: "CK_Compras_ComprasCafe_PorcentajePrecioCargaAplicado",
-                schema: "Compras",
-                table: "ComprasCafe",
-                sql: "[PorcentajePrecioCargaAplicado] > 0 AND [PorcentajePrecioCargaAplicado] <= 100");
-
-            migrationBuilder.AddCheckConstraint(
-                name: "CK_Compras_ComprasCafe_ValorAdicionalPorKgAplicado",
-                schema: "Compras",
-                table: "ComprasCafe",
-                sql: "[ValorAdicionalPorKgAplicado] >= 0");
+                EXEC(N'ALTER TABLE [Compras].[TiposCompraCafe] ADD CONSTRAINT [CK_Compras_TiposCompraCafe_PorcentajePrecioCarga] CHECK ([PorcentajePrecioCarga] > 0 AND [PorcentajePrecioCarga] <= 100);');
+                EXEC(N'ALTER TABLE [Compras].[TiposCompraCafe] ADD CONSTRAINT [CK_Compras_TiposCompraCafe_ValorAdicionalPorKg] CHECK ([ValorAdicionalPorKg] >= 0);');
+                EXEC(N'ALTER TABLE [Compras].[ComprasCafe] ADD CONSTRAINT [CK_Compras_ComprasCafe_PorcentajePrecioCargaAplicado] CHECK ([PorcentajePrecioCargaAplicado] > 0 AND [PorcentajePrecioCargaAplicado] <= 100);');
+                EXEC(N'ALTER TABLE [Compras].[ComprasCafe] ADD CONSTRAINT [CK_Compras_ComprasCafe_ValorAdicionalPorKgAplicado] CHECK ([ValorAdicionalPorKgAplicado] >= 0);');
+                """);
         }
 
         /// <inheritdoc />

@@ -54,6 +54,11 @@ public sealed class ThrowingLoteCafeRepository : ILoteCafeRepository
     public Task<IReadOnlyList<LoteCafeResumenRow>> ListLotesAsync(CancellationToken ct) =>
         _inner.ListLotesAsync(ct);
 
+    public Task<IReadOnlyList<LoteCafeConsumoRow>> ListConsumosAsync(
+        IReadOnlyCollection<int> loteCafeIds,
+        CancellationToken ct) =>
+        _inner.ListConsumosAsync(loteCafeIds, ct);
+
     public Task<IReadOnlyList<ExistenciaCafeRow>> ListExistenciasAsync(int loteCafeId, CancellationToken ct) =>
         _inner.ListExistenciasAsync(loteCafeId, ct);
 
@@ -86,4 +91,20 @@ public sealed class ThrowingLoteCafeRepository : ILoteCafeRepository
 
     public Task<int> GetTotalPaquetesAsync(int loteCafeId, CancellationToken ct) =>
         _inner.GetTotalPaquetesAsync(loteCafeId, ct);
+
+    public Task<bool> TieneConsumosAsync(int loteCafeId, CancellationToken ct) =>
+        _inner.TieneConsumosAsync(loteCafeId, ct);
+
+    public Task LockLoteAsync(int loteCafeId, CancellationToken ct) =>
+        _inner.LockLoteAsync(loteCafeId, ct);
+
+    public Task<bool> TieneMovimientosNoProduccionInicialAsync(
+        int loteCafeId,
+        CancellationToken ct) =>
+        _inner.TieneMovimientosNoProduccionInicialAsync(loteCafeId, ct);
+
+    public Task<decimal> SumarPesoProduccionInicialAsync(
+        int loteCafeId,
+        CancellationToken ct) =>
+        _inner.SumarPesoProduccionInicialAsync(loteCafeId, ct);
 }

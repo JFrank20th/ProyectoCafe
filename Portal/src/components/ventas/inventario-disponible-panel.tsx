@@ -10,6 +10,10 @@ import {
   type PresentacionCafe,
   type TipoCafe,
 } from '@/lib/inventario/cafe';
+import {
+  countLotesSinTrazabilidad,
+  filterLotesVendibles,
+} from '@/lib/ventas/ventas';
 
 
 import Alert from '@mui/material/Alert';
@@ -76,10 +80,13 @@ export function InventarioDisponiblePanel({
       const lotesList = await apiFetch<LoteCafeResumen[]>('/api/v1/inventario/lotes');
       setLotes(lotesList);
 
+      const traceableLotes = lotesList.filter(
+        (lote) => lote.trazabilidadCompleta !== false,
+      );
       const selectedLotes =
         loteFiltro === 'all'
-          ? lotesList
-          : lotesList.filter((lote) => String(lote.loteCafeId) === loteFiltro);
+          ? traceableLotes
+          : traceableLotes.filter((lote) => String(lote.loteCafeId) === loteFiltro);
 
       const responses = await Promise.all(
         selectedLotes.map(async (lote) => {
@@ -128,9 +135,26 @@ export function InventarioDisponiblePanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canLoadCatalogs]);
 
+  const blockedLotes = useMemo(
+    () => lotes.filter((lote) => lote.trazabilidadCompleta === false),
+    [lotes],
+  );
+
+  const traceableLotes = useMemo(
+    () => filterLotesVendibles(lotes),
+    [lotes],
+  );
+
+  const blockedLotesCount = useMemo(
+    () => countLotesSinTrazabilidad(lotes),
+    [lotes],
+  );
+
   const filteredExistencias = useMemo(() => {
+    const blockedIds = new Set(blockedLotes.map((lote) => lote.loteCafeId));
     return existencias.filter((existencia) => {
       if (existencia.cantidadPaquetes <= 0) return false;
+      if (blockedIds.has(existencia.loteCafeId)) return false;
       if (presentacionFiltro !== 'all' && String(existencia.presentacionCafeId) !== presentacionFiltro) {
         return false;
       }
@@ -139,7 +163,7 @@ export function InventarioDisponiblePanel({
       }
       return true;
     });
-  }, [existencias, presentacionFiltro, tipoCafeFiltro]);
+  }, [existencias, presentacionFiltro, tipoCafeFiltro, blockedLotes]);
 
   function clearFilters() {
     setLoteFiltro('all');
@@ -172,6 +196,11 @@ export function InventarioDisponiblePanel({
       <CardContent sx={{ pt: 0 }}>
         <Stack spacing={2}>
           {error ? <Alert severity="error">{error}</Alert> : null}
+          {blockedLotesCount > 0 ? (
+            <Alert severity="warning">
+              {ts('inventoryBlockedLotsWarning', { count: blockedLotesCount })}
+            </Alert>
+          ) : null}
 
           <Stack
             direction={{ xs: 'column', md: 'row' }}
@@ -189,7 +218,7 @@ export function InventarioDisponiblePanel({
                 onChange={(event: SelectChangeEvent) => setLoteFiltro(event.target.value)}
               >
                 <MenuItem value="all">{ts('allLots')}</MenuItem>
-                {lotes.map((lote) => (
+                {traceableLotes.map((lote) => (
                   <MenuItem key={lote.loteCafeId} value={String(lote.loteCafeId)}>
                     {lote.codigoLote}
                   </MenuItem>

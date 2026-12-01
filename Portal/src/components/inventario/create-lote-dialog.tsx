@@ -30,6 +30,7 @@ import Typography from '@mui/material/Typography';
 
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
+import type { InventarioCompraCafeResumen } from '@/lib/compras/cafe';
 import {
   formatGrams,
   formatKg,
@@ -37,19 +38,20 @@ import {
   isCatalogoActivo,
   type PresentacionCafe,
   type TipoCafe,
-  type VariedadCafe,
   type TipoTuesteCafe,
-  type TipoProcesoCafe,
 } from '@/lib/inventario/cafe';
 import {
   buildCreateLotePayload,
   calcularFechaVencimiento,
   LOTE_CODE_MAX_LENGTH,
   OBSERVACION_MAX_LENGTH,
+  resolveConsumoLineas,
   resolveIngresoLineas,
   resolveInventoryError,
   todayIsoUtc,
   validateCreateLoteInput,
+  type ConsumoLineaFieldError,
+  type ConsumoLineaInput,
   type CreateLoteOperationResult,
   type IngresoLineaFieldError,
   type IngresoLineaInput,
@@ -59,6 +61,7 @@ import {
 } from '@/lib/inventario/operations';
 
 let nextLineId = 1;
+let nextConsumoLineId = 1;
 
 function createEmptyLine(): IngresoLineaInput {
   const id = `ingreso-${nextLineId}`;
@@ -72,17 +75,28 @@ function createEmptyLine(): IngresoLineaInput {
   };
 }
 
+function createEmptyConsumoLine(): ConsumoLineaInput {
+  const id = `consumo-${nextConsumoLineId}`;
+  nextConsumoLineId += 1;
+
+  return {
+    id,
+    compraCafeId: '',
+    pesoKg: '',
+  };
+}
+
 export type CreateLoteDialogProps = {
   open: boolean;
   onClose: () => void;
   onCreated: (result: CreateLoteOperationResult) => void;
-  canCreateMovimiento: boolean;
   canLoadCatalogos: boolean;
+  canLoadTipoTueste: boolean;
+  canLoadInventario: boolean;
   presentaciones: readonly PresentacionCafe[];
   tiposCafe: readonly TipoCafe[];
-  variedades: readonly VariedadCafe[];
   tiposTueste: readonly TipoTuesteCafe[];
-  tiposProceso: readonly TipoProcesoCafe[];
+  inventarioCompras: readonly InventarioCompraCafeResumen[];
   catalogsLoading: boolean;
   catalogsError: string | null;
 };
@@ -91,13 +105,13 @@ export function CreateLoteDialog({
   open,
   onClose,
   onCreated,
-  canCreateMovimiento,
   canLoadCatalogos,
+  canLoadTipoTueste,
+  canLoadInventario,
   presentaciones,
   tiposCafe,
-  variedades,
   tiposTueste,
-  tiposProceso,
+  inventarioCompras,
   catalogsLoading,
   catalogsError,
 }: CreateLoteDialogProps) {
@@ -112,9 +126,8 @@ export function CreateLoteDialog({
   const fechaEnvasado = '';
   const fechaVencimiento = calcularFechaVencimiento(fechaProduccion);
   const [observacion, setObservacion] = useState('');
-  const [variedadCafeId, setVariedadCafeId] = useState('');
   const [tipoTuesteCafeId, setTipoTuesteCafeId] = useState('');
-  const [tipoProcesoCafeId, setTipoProcesoCafeId] = useState('');
+  const [consumoLineas, setConsumoLineas] = useState<ConsumoLineaInput[]>([]);
   const [lineas, setLineas] = useState<IngresoLineaInput[]>([]);
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -130,43 +143,45 @@ export function CreateLoteDialog({
     () => tiposCafe.filter((tipoCafe) => isCatalogoActivo(tipoCafe.estado)),
     [tiposCafe],
   );
-  const activeVariedades = useMemo(
-    () => variedades.filter((variedad) => isCatalogoActivo(variedad.estado)),
-    [variedades],
-  );
   const activeTiposTueste = useMemo(
     () => tiposTueste.filter((tipoTueste) => isCatalogoActivo(tipoTueste.estado)),
     [tiposTueste],
   );
-  const activeTiposProceso = useMemo(
-    () => tiposProceso.filter((tipoProceso) => isCatalogoActivo(tipoProceso.estado)),
-    [tiposProceso],
+  const activeCompras = useMemo(
+    () => inventarioCompras.filter((compra) => compra.pesoDisponibleKg > 0),
+    [inventarioCompras],
   );
   const hasInactiveCatalogs =
     activePresentaciones.length !== presentaciones.length ||
     activeTiposCafe.length !== tiposCafe.length;
   const catalogsReady =
     canLoadCatalogos &&
+    canLoadTipoTueste &&
     !catalogsLoading &&
     !catalogsError &&
     activePresentaciones.length > 0 &&
-    activeTiposCafe.length > 0;
-  const canUseLines = canCreateMovimiento && catalogsReady;
-
+    activeTiposCafe.length > 0 &&
+    activeTiposTueste.length > 0;
   const values: LoteFormValues = {
     codigoLote,
     fechaProduccion,
     fechaEnvasado,
     fechaVencimiento,
     observacion,
-    variedadCafeId,
     tipoTuesteCafeId,
-    tipoProcesoCafeId,
   };
   const lotErrors = submitted ? validateCreateLoteInput(values, todayIso) : {};
+  const consumoResolution = useMemo(
+    () =>
+      resolveConsumoLineas(
+        canLoadInventario ? consumoLineas : [],
+        inventarioCompras,
+      ),
+    [canLoadInventario, consumoLineas, inventarioCompras],
+  );
   const lineResolution = useMemo(
-    () => resolveIngresoLineas(canUseLines ? lineas : [], presentaciones, tiposCafe),
-    [canUseLines, lineas, presentaciones, tiposCafe],
+    () => resolveIngresoLineas(catalogsReady ? lineas : [], presentaciones, tiposCafe),
+    [catalogsReady, lineas, presentaciones, tiposCafe],
   );
 
   useEffect(() => {
@@ -177,10 +192,9 @@ export function CreateLoteDialog({
     // setFechaEnvasado('');
     // fechaVencimiento se calcula automáticamente.
     setObservacion('');
-    setVariedadCafeId('');
     setTipoTuesteCafeId('');
-    setTipoProcesoCafeId('');
-    setLineas(canCreateMovimiento && canLoadCatalogos ? [createEmptyLine()] : []);
+    setConsumoLineas(canLoadInventario ? [createEmptyConsumoLine()] : []);
+    setLineas(catalogsReady ? [createEmptyLine()] : []);
     setSubmitted(false);
     setSaving(false);
     setDialogError(null);
@@ -190,6 +204,21 @@ export function CreateLoteDialog({
   function closeDialog() {
     if (saving) return;
     onClose();
+  }
+
+  function updateConsumoLine(id: string, patch: Partial<ConsumoLineaInput>) {
+    setConsumoLineas((current) =>
+      current.map((linea) => (linea.id === id ? { ...linea, ...patch } : linea)),
+    );
+  }
+
+  function addConsumoLine() {
+    if (!canLoadInventario) return;
+    setConsumoLineas((current) => [...current, createEmptyConsumoLine()]);
+  }
+
+  function removeConsumoLine(id: string) {
+    setConsumoLineas((current) => current.filter((linea) => linea.id !== id));
   }
 
   function updateLine(id: string, patch: Partial<IngresoLineaInput>) {
@@ -215,9 +244,7 @@ export function CreateLoteDialog({
         if (field === 'codigoLote') return ti('lotCodeRequired');
         if (field === 'fechaProduccion') return ti('productionDateRequired');
         if (field === 'observacion') return ti('observationRequired');
-        if (field === 'variedadCafeId') return ti('variedadRequired');
         if (field === 'tipoTuesteCafeId') return ti('tipoTuesteRequired');
-        if (field === 'tipoProcesoCafeId') return ti('tipoProcesoRequired');
         return undefined;
       case 'maxLength':
         return field === 'observacion'
@@ -255,6 +282,25 @@ export function CreateLoteDialog({
     }
   }
 
+  function consumoHelperText(error?: ConsumoLineaFieldError): string | undefined {
+    if (!error) return undefined;
+
+    switch (error) {
+      case 'purchaseRequired':
+        return ti('purchaseRequired');
+      case 'purchaseUnavailable':
+        return ti('purchaseUnavailable');
+      case 'duplicate':
+        return ti('purchaseDuplicate');
+      case 'weightRequired':
+        return ti('consumptionWeightRequired');
+      case 'insufficient':
+        return ti('insufficientPurchaseBalance');
+      default:
+        return ti('consumptionWeightInvalid');
+    }
+  }
+
   async function submit() {
     if (saving) return;
 
@@ -262,14 +308,20 @@ export function CreateLoteDialog({
     setDialogError(null);
 
     const currentLotErrors = validateCreateLoteInput(values, todayIso);
+    const currentConsumoResolution = resolveConsumoLineas(
+      canLoadInventario ? consumoLineas : [],
+      inventarioCompras,
+    );
     const currentLineResolution = resolveIngresoLineas(
-      canUseLines ? lineas : [],
+      catalogsReady ? lineas : [],
       presentaciones,
       tiposCafe,
     );
 
     if (
       Object.keys(currentLotErrors).length > 0 ||
+      Object.keys(currentConsumoResolution.errors).length > 0 ||
+      currentConsumoResolution.lines.length === 0 ||
       Object.keys(currentLineResolution.errors).length > 0
     ) {
       setDialogError(ti('validationErrorSummary'));
@@ -278,7 +330,11 @@ export function CreateLoteDialog({
 
     setSaving(true);
 
-    const payload = buildCreateLotePayload(values);
+    const payload = buildCreateLotePayload(
+      values,
+      currentConsumoResolution.lines,
+      currentLineResolution.lines,
+    );
     const conflictMessage = ti('conflictError');
     const forbiddenMessage = ti('forbiddenError');
     const notFoundMessage = ti('notFoundError');
@@ -289,49 +345,13 @@ export function CreateLoteDialog({
         body: JSON.stringify(payload),
       });
 
-      const lineResults: IngresoLineaResult[] = [];
-
-      if (canUseLines) {
-        for (const line of currentLineResolution.lines) {
-          try {
-            await apiFetch<unknown>(
-              `/api/v1/inventario/lotes/${created.loteCafeId}/movimientos`,
-              {
-                method: 'POST',
-                body: JSON.stringify({
-                  tipoMovimiento: 1,
-                  presentacionCafeId: line.presentacion.presentacionCafeId,
-                  tipoCafeId: line.tipoCafe.tipoCafeId,
-                  cantidadPaquetes: line.cantidadPaquetes,
-                  referencia: null,
-                  observacion: payload.observacion,
-                }),
-              },
-            );
-
-            lineResults.push({
-              id: line.id,
-              presentacionNombre: line.presentacion.nombre,
-              tipoCafeNombre: line.tipoCafe.nombre,
-              cantidadPaquetes: line.cantidadPaquetes,
-              success: true,
-            });
-          } catch (error) {
-            lineResults.push({
-              id: line.id,
-              presentacionNombre: line.presentacion.nombre,
-              tipoCafeNombre: line.tipoCafe.nombre,
-              cantidadPaquetes: line.cantidadPaquetes,
-              success: false,
-              error: resolveInventoryError(error, ti('lineErrorFallback'), {
-                conflict: conflictMessage,
-                forbidden: forbiddenMessage,
-                notFound: notFoundMessage,
-              }),
-            });
-          }
-        }
-      }
+      const lineResults: IngresoLineaResult[] = currentLineResolution.lines.map((line) => ({
+        id: line.id,
+        presentacionNombre: line.presentacion.nombre,
+        tipoCafeNombre: line.tipoCafe.nombre,
+        cantidadPaquetes: line.cantidadPaquetes,
+        success: true,
+      }));
 
       onCreated({
         loteCafeId: created.loteCafeId,
@@ -352,8 +372,15 @@ export function CreateLoteDialog({
     }
   }
 
+  const canSubmit =
+    !saving &&
+    !catalogsLoading &&
+    canLoadInventario &&
+    canLoadCatalogos &&
+    canLoadTipoTueste;
+
   return (
-    <Dialog open={open} onClose={closeDialog} fullWidth maxWidth="md">
+    <Dialog open={open} onClose={closeDialog} fullWidth maxWidth="lg">
       <DialogTitle>{ti('newLoteTitle')}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2} sx={{ pt: 1 }}>
@@ -395,43 +422,6 @@ export function CreateLoteDialog({
               slotProps={{ inputLabel: { shrink: true } }}
               inputProps={{ readOnly: true }}
             />
-          </Stack>
-
-          <TextField
-            label={tf('observation')}
-            value={observacion}
-            onChange={(event) => setObservacion(event.target.value)}
-            error={Boolean(lotErrors.observacion)}
-            helperText={
-              lotHelperText('observacion', lotErrors.observacion) ??
-              `${observacion.length}/${OBSERVACION_MAX_LENGTH}`
-            }
-            fullWidth
-            multiline
-            minRows={2}
-            slotProps={{ htmlInput: { maxLength: OBSERVACION_MAX_LENGTH } }}
-          />
-
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-            <FormControl size="small" fullWidth error={Boolean(lotErrors.variedadCafeId)}>
-              <InputLabel id="variedad-lote-label">{ti('variedadLabel')}</InputLabel>
-              <Select
-                labelId="variedad-lote-label"
-                label={ti('variedadLabel')}
-                value={variedadCafeId}
-                onChange={(event: SelectChangeEvent) => setVariedadCafeId(event.target.value)}
-              >
-                <MenuItem value="">{tc('noneOption')}</MenuItem>
-                {activeVariedades.map((variedad) => (
-                  <MenuItem key={variedad.variedadCafeId} value={String(variedad.variedadCafeId)}>
-                    {variedad.nombre}
-                  </MenuItem>
-                ))}
-              </Select>
-              {lotErrors.variedadCafeId ? (
-                <FormHelperText>{lotHelperText('variedadCafeId', lotErrors.variedadCafeId)}</FormHelperText>
-              ) : null}
-            </FormControl>
 
             <FormControl size="small" fullWidth error={Boolean(lotErrors.tipoTuesteCafeId)}>
               <InputLabel id="tipo-tueste-lote-label">{ti('tipoTuesteLabel')}</InputLabel>
@@ -452,33 +442,180 @@ export function CreateLoteDialog({
                 <FormHelperText>{lotHelperText('tipoTuesteCafeId', lotErrors.tipoTuesteCafeId)}</FormHelperText>
               ) : null}
             </FormControl>
-
-            <FormControl size="small" fullWidth error={Boolean(lotErrors.tipoProcesoCafeId)}>
-              <InputLabel id="tipo-proceso-lote-label">{ti('tipoProcesoLabel')}</InputLabel>
-              <Select
-                labelId="tipo-proceso-lote-label"
-                label={ti('tipoProcesoLabel')}
-                value={tipoProcesoCafeId}
-                onChange={(event: SelectChangeEvent) => setTipoProcesoCafeId(event.target.value)}
-              >
-                <MenuItem value="">{tc('noneOption')}</MenuItem>
-                {activeTiposProceso.map((tipoProceso) => (
-                  <MenuItem key={tipoProceso.tipoProcesoCafeId} value={String(tipoProceso.tipoProcesoCafeId)}>
-                    {tipoProceso.nombre}
-                  </MenuItem>
-                ))}
-              </Select>
-              {lotErrors.tipoProcesoCafeId ? (
-                <FormHelperText>{lotHelperText('tipoProcesoCafeId', lotErrors.tipoProcesoCafeId)}</FormHelperText>
-              ) : null}
-            </FormControl>
           </Stack>
+
+          <TextField
+            label={tf('observation')}
+            value={observacion}
+            onChange={(event) => setObservacion(event.target.value)}
+            error={Boolean(lotErrors.observacion)}
+            helperText={
+              lotHelperText('observacion', lotErrors.observacion) ??
+              `${observacion.length}/${OBSERVACION_MAX_LENGTH}`
+            }
+            fullWidth
+            multiline
+            minRows={2}
+            slotProps={{ htmlInput: { maxLength: OBSERVACION_MAX_LENGTH } }}
+          />
+
+          <Typography variant="subtitle2">{ti('materialTitle')}</Typography>
+
+          {!canLoadInventario ? (
+            <Alert severity="info">{ti('noInventoryPermission')}</Alert>
+          ) : catalogsLoading ? (
+            <Typography variant="body2" color="text.secondary">
+              {tc('loading')}
+            </Typography>
+          ) : catalogsError ? (
+            <Alert severity="error">{catalogsError}</Alert>
+          ) : activeCompras.length === 0 ? (
+            <Alert severity="warning">{ti('noInventoryAvailable')}</Alert>
+          ) : (
+            <Stack spacing={2}>
+              {consumoLineas.length === 0 ? (
+                <Alert severity="info">{ti('noConsumptionLines')}</Alert>
+              ) : (
+                <Card variant="outlined">
+                  <TableContainer>
+                    <Table size="small" sx={{ minWidth: 860 }}>
+                      <TableHead>
+                        <TableRow>
+                          <TableCell>{ti('purchaseLabel')}</TableCell>
+                          <TableCell align="right">{ti('availableKg')}</TableCell>
+                          <TableCell>{tf('coffeeType')}</TableCell>
+                          <TableCell align="right">{ti('consumeKg')}</TableCell>
+                          <TableCell align="right">{tf('actions')}</TableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {consumoLineas.map((linea) => {
+                          const lineErrors = submitted
+                            ? consumoResolution.errors[linea.id]
+                            : undefined;
+                          const selected = activeCompras.find(
+                            (compra) =>
+                              compra.compraCafeId === Number(linea.compraCafeId),
+                          );
+
+                          return (
+                            <TableRow key={linea.id}>
+                              <TableCell sx={{ minWidth: 320 }}>
+                                <FormControl
+                                  size="small"
+                                  fullWidth
+                                  error={Boolean(lineErrors?.compraCafeId)}
+                                >
+                                  <InputLabel id={`compra-${linea.id}`}>
+                                    {ti('purchaseLabel')}
+                                  </InputLabel>
+                                  <Select
+                                    labelId={`compra-${linea.id}`}
+                                    label={ti('purchaseLabel')}
+                                    value={linea.compraCafeId}
+                                    onChange={(event: SelectChangeEvent) =>
+                                      updateConsumoLine(linea.id, {
+                                        compraCafeId: event.target.value,
+                                      })
+                                    }
+                                  >
+                                    {activeCompras.map((compra) => (
+                                      <MenuItem
+                                        key={compra.compraCafeId}
+                                        value={String(compra.compraCafeId)}
+                                      >
+                                        #{compra.numeroCompra} · {compra.caficultorNombreAplicado} ·{' '}
+                                        {compra.variedadNombreAplicado ?? ti('notSpecified')} ·{' '}
+                                        {compra.tipoCompraNombreAplicado}
+                                      </MenuItem>
+                                    ))}
+                                  </Select>
+                                  {lineErrors?.compraCafeId ? (
+                                    <FormHelperText>
+                                      {consumoHelperText(lineErrors.compraCafeId)}
+                                    </FormHelperText>
+                                  ) : null}
+                                </FormControl>
+                              </TableCell>
+                              <TableCell align="right">
+                                {selected ? formatKg(locale, selected.pesoDisponibleKg) : '—'}
+                              </TableCell>
+                              <TableCell>
+                                {selected
+                                  ? `${selected.variedadNombreAplicado ?? ti('notSpecified')} / ${selected.tipoCompraNombreAplicado}`
+                                  : '—'}
+                              </TableCell>
+                              <TableCell sx={{ minWidth: 150 }}>
+                                <TextField
+                                  size="small"
+                                  type="number"
+                                  label={ti('consumeKg')}
+                                  value={linea.pesoKg}
+                                  onChange={(event) =>
+                                    updateConsumoLine(linea.id, { pesoKg: event.target.value })
+                                  }
+                                  error={Boolean(lineErrors?.pesoKg)}
+                                  helperText={consumoHelperText(lineErrors?.pesoKg)}
+                                  fullWidth
+                                  slotProps={{ htmlInput: { min: 0.001, step: 0.001 } }}
+                                />
+                              </TableCell>
+                              <TableCell align="right">
+                                <IconButton
+                                  size="small"
+                                  aria-label={ti('removeConsumption')}
+                                  onClick={() => removeConsumoLine(linea.id)}
+                                >
+                                  <DeleteOutlineIcon fontSize="small" />
+                                </IconButton>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
+                </Card>
+              )}
+
+              <Box>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<AddIcon />}
+                  onClick={addConsumoLine}
+                  disabled={saving}
+                >
+                  {ti('addConsumption')}
+                </Button>
+              </Box>
+
+              <Alert severity="info" icon={false}>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3}>
+                  <Box>
+                    <Typography variant="caption" color="text.secondary">
+                      {ti('totalConsumedKgPreview')}
+                    </Typography>
+                    <Typography variant="h6">
+                      {formatKg(locale, consumoResolution.totalPesoKg)}
+                    </Typography>
+                  </Box>
+                  <Box>
+                    <Typography variant="caption" color="text.secondary">
+                      {ti('totalNetWeightPreview')}
+                    </Typography>
+                    <Typography variant="h6">
+                      {formatKg(locale, lineResolution.totalPesoNetoKg)}
+                    </Typography>
+                  </Box>
+                </Stack>
+              </Alert>
+            </Stack>
+          )}
 
           <Typography variant="subtitle2">{ti('entryLinesTitle')}</Typography>
 
-          {!canCreateMovimiento ? (
-            <Alert severity="info">{ti('noEntryPermission')}</Alert>
-          ) : !canLoadCatalogos ? (
+          {!canLoadCatalogos ? (
             <Alert severity="info">{ti('noCatalogPermission')}</Alert>
           ) : catalogsLoading ? (
             <Typography variant="body2" color="text.secondary">
@@ -690,7 +827,7 @@ export function CreateLoteDialog({
         <Button
           onClick={() => void submit()}
           variant="contained"
-          disabled={saving || (canCreateMovimiento && canLoadCatalogos && catalogsLoading)}
+          disabled={!canSubmit}
         >
           {saving ? ti('creatingLote') : ti('createLoteAction')}
         </Button>

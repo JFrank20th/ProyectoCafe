@@ -347,16 +347,27 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 row.Total))
             .ToArray();
 
-        // El secado pendiente es una alerta operativa actual, sin límite de período.
+        // El secado pendiente se mide con el peso real que aún no ha entrado a
+        // ninguna etapa: PesoInicialKg - suma(PesoEntradaKg). El estado no basta,
+        // porque una compra puede tener etapas parciales y seguir pendiente.
         var requierenSecado = compras.Where(compra => compra.RequiereSecadoAplicado);
-        var secadoPendiente = requierenSecado
-            .Where(compra => compra.Estado == EstadoCompraCafe.Registrada);
+        var secadoPendiente = requierenSecado.Where(compra =>
+            compra.PesoInicialKg -
+            (compra.Secados.Sum(secado => (decimal?)secado.PesoEntradaKg) ?? 0m) >
+            0.001m);
 
         var secadoPendientes = await secadoPendiente.CountAsync(ct);
         var secadoKgPendientes = await secadoPendiente
-            .SumAsync(compra => (decimal?)compra.PesoInicialKg, ct) ?? 0m;
+            .SumAsync(
+                compra => (decimal?)(compra.PesoInicialKg -
+                    (compra.Secados.Sum(secado => (decimal?)secado.PesoEntradaKg) ?? 0m)),
+                ct) ?? 0m;
         var secadoCompletadas = await requierenSecado
-            .CountAsync(compra => compra.Estado == EstadoCompraCafe.SecadoCompletado, ct);
+            .CountAsync(
+                compra => compra.PesoInicialKg -
+                    (compra.Secados.Sum(secado => (decimal?)secado.PesoEntradaKg) ?? 0m) <=
+                    0.001m,
+                ct);
 
         var secadoItems = await secadoPendiente
             .OrderBy(compra => compra.FechaCompra)
@@ -368,7 +379,8 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 Numero = compra.NumeroCompra,
                 Fecha = compra.FechaCompra,
                 Caficultor = compra.CaficultorNombreAplicado,
-                Kg = compra.PesoInicialKg,
+                Kg = compra.PesoInicialKg -
+                    (compra.Secados.Sum(secado => (decimal?)secado.PesoEntradaKg) ?? 0m),
                 compra.Estado,
             })
             .ToListAsync(ct);
@@ -382,6 +394,35 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 row.Kg,
                 row.Estado))
             .ToArray();
+
+        // Inventario de materia prima: el saldo actual vive en el registro 1:1
+        // por compra; los consumos y secados del período se leen del ledger.
+        var kgMateriaPrimaDisponible = await db.Set<InventarioCompraCafe>()
+            .AsNoTracking()
+            .SumAsync(inventario => (decimal?)inventario.PesoDisponibleKg, ct) ?? 0m;
+
+        var movimientosMateriaPrima = db.Set<MovimientoInventarioCompraCafe>()
+            .AsNoTracking()
+            .Where(movimiento =>
+                movimiento.FechaMovimiento >= desde &&
+                movimiento.FechaMovimiento < hastaExclusivo);
+
+        var consumoLotePeriodo = await movimientosMateriaPrima
+            .Where(movimiento =>
+                movimiento.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote)
+            .SumAsync(movimiento => (decimal?)movimiento.PesoKg, ct) ?? 0m;
+
+        var reversaConsumoPeriodo = await movimientosMateriaPrima
+            .Where(movimiento =>
+                movimiento.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ReversaConsumo)
+            .SumAsync(movimiento => (decimal?)movimiento.PesoKg, ct) ?? 0m;
+
+        var kgMateriaPrimaConsumidaPeriodo = consumoLotePeriodo - reversaConsumoPeriodo;
+
+        var kgSecadosPeriodo = await movimientosMateriaPrima
+            .Where(movimiento =>
+                movimiento.TipoMovimiento == TipoMovimientoInventarioCompraCafe.EntradaSecado)
+            .SumAsync(movimiento => (decimal?)movimiento.PesoKg, ct) ?? 0m;
 
         var serie = await comprasPeriodo
             .GroupBy(compra => compra.FechaCompra.Date)
@@ -447,6 +488,11 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
             SecadoPendientes = secadoPendientes,
             SecadoKgPendientes = secadoKgPendientes,
             SecadoCompletadas = secadoCompletadas,
+            ComprasPendientesSecado = secadoPendientes,
+            KgPendientesSecado = secadoKgPendientes,
+            KgMateriaPrimaDisponible = kgMateriaPrimaDisponible,
+            KgMateriaPrimaConsumidaPeriodo = kgMateriaPrimaConsumidaPeriodo,
+            KgSecadosPeriodo = kgSecadosPeriodo,
             SecadoItems = secadoItemRows,
             Serie = serieRows,
             ComprasRecientes = compraRecienteRows,

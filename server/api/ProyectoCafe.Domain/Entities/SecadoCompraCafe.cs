@@ -10,6 +10,9 @@ public sealed class SecadoCompraCafe
 
     public DateTime FechaRecoleccion { get; set; }
 
+    /// <summary>Peso húmedo de la porción que entra a esta etapa de secado.</summary>
+    public decimal PesoEntradaKg { get; set; }
+
     public decimal PesoFinalKg { get; set; }
 
     public DateTime? FechaPesajeFinal { get; set; }

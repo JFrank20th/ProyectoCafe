@@ -8,6 +8,20 @@ public enum TipoMovimientoLoteCafe
     AjusteNegativo = 4,
 }
 
+/// <summary>
+/// Origen funcional del movimiento de café terminado. Permite distinguir la
+/// producción inicial de las ventas, sus reversas y los ajustes manuales.
+/// </summary>
+public enum OrigenMovimientoLoteCafe
+{
+    ProduccionInicial = 1,
+    Venta = 2,
+    CancelacionVenta = 3,
+    AnulacionVenta = 4,
+    Ajuste = 5,
+    Otro = 6,
+}
+
 public sealed class MovimientoLoteCafe
 {
     public int MovimientoLoteCafeId { get; set; }
@@ -17,6 +31,9 @@ public sealed class MovimientoLoteCafe
     public LoteCafeExistencia? LoteCafeExistencia { get; set; }
 
     public TipoMovimientoLoteCafe TipoMovimiento { get; set; }
+
+    public OrigenMovimientoLoteCafe OrigenMovimiento { get; set; } =
+        OrigenMovimientoLoteCafe.Otro;
 
     public int CantidadPaquetes { get; set; }
 

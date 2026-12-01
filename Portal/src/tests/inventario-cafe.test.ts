@@ -11,6 +11,10 @@ import {
   formatKg,
   formatNumber,
   isCatalogoActivo,
+  origenMovimientoColor,
+  origenMovimientoKey,
+  puedoEliminarLote,
+  tieneTrazabilidadCompleta,
   tipoMovimientoColor,
   tipoMovimientoKey,
   type LoteCafeResumen,
@@ -133,4 +137,30 @@ test('inventory number and date formatting is locale-aware and safe for empty va
   assert.equal(formatDate('en-US', null), '—');
   assert.equal(formatDate('en-US', 'not-a-date'), '—');
   assert.equal(formatDateTime('en-US', undefined), '—');
+});
+
+test('movement origin helpers expose translation keys and colors', () => {
+  assert.equal(origenMovimientoKey(1), 'originProductionInitial');
+  assert.equal(origenMovimientoKey(2), 'originSale');
+  assert.equal(origenMovimientoKey(3), 'originSaleCancellation');
+  assert.equal(origenMovimientoKey(4), 'originSaleAnnulment');
+  assert.equal(origenMovimientoKey(5), 'originAdjustment');
+  assert.equal(origenMovimientoKey(6), 'originOther');
+
+  assert.equal(origenMovimientoColor(1), 'success');
+  assert.equal(origenMovimientoColor(2), 'info');
+  assert.equal(origenMovimientoColor(3), 'warning');
+  assert.equal(origenMovimientoColor(6), 'default');
+});
+
+test('traceability and deletion helpers respect lot eligibility', () => {
+  assert.equal(tieneTrazabilidadCompleta({ ...lotes[0], trazabilidadCompleta: true }), true);
+  assert.equal(tieneTrazabilidadCompleta({ ...lotes[0], trazabilidadCompleta: false }), false);
+
+  assert.equal(puedoEliminarLote({ ...lotes[0], puedeEliminarse: true }), true);
+  assert.equal(puedoEliminarLote({ ...lotes[0], puedeEliminarse: false }), false);
+  assert.equal(
+    puedoEliminarLote({ ...lotes[0], estado: 4, puedeEliminarse: true }),
+    false,
+  );
 });

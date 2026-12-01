@@ -275,6 +275,11 @@ public sealed class DashboardService(
             PrecioPromedioKg = data.KgComprados > 0m
                 ? Round2(data.TotalComprado / data.KgComprados)
                 : 0m,
+            KgMateriaPrimaDisponible = Round3(data.KgMateriaPrimaDisponible),
+            KgMateriaPrimaConsumidaPeriodo = Round3(data.KgMateriaPrimaConsumidaPeriodo),
+            ComprasPendientesSecado = data.ComprasPendientesSecado,
+            KgPendientesSecado = Round3(data.KgPendientesSecado),
+            KgSecadosPeriodo = Round3(data.KgSecadosPeriodo),
             ComprasPorTipo = data.ComprasPorTipo
                 .Select(row => new CompraTipoDashboardDto
                 {

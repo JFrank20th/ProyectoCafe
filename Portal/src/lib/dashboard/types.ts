@@ -154,6 +154,16 @@ export type ComprasDashboard = {
   cantidadCompras: MetricaComparada;
   kgComprados: MetricaComparada;
   precioPromedioKg: number;
+  /** Saldo actual de materia prima disponible (kg). */
+  kgMateriaPrimaDisponible: number;
+  /** Materia prima consumida por lotes en el período (neto de reversas). */
+  kgMateriaPrimaConsumidaPeriodo: number;
+  /** Compras que requieren secado y aún tienen peso pendiente real. */
+  comprasPendientesSecado: number;
+  /** Peso real pendiente de secado; no depende del estado de la compra. */
+  kgPendientesSecado: number;
+  /** Peso que entró a secado dentro del período. */
+  kgSecadosPeriodo: number;
   comprasPorTipo: CompraTipoDashboard[];
   topCaficultores: TopCaficultorDashboard[];
   secado: SecadoDashboard;

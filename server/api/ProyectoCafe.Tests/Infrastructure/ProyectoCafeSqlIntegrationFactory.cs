@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using ProyectoCafe.Application.DTOs.Compras;
+using ProyectoCafe.Application.Services;
+using ProyectoCafe.Domain.Entities;
 using ProyectoCafe.Infrastructure.Data;
 
 namespace ProyectoCafe.Tests.Infrastructure;
@@ -76,12 +79,115 @@ public class ProyectoCafeSqlIntegrationFactory : WebApplicationFactory<Program>,
         await db.Database.MigrateAsync();
     }
 
-    public async Task<(int VariedadCafeId, int TipoTuesteCafeId, int TipoProcesoCafeId)>
+    public async Task<(int VariedadCafeId, int TipoTuesteCafeId, int TipoCompraCafeId)>
         SeedLoteCafeCatalogsAsync()
     {
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
         return await CatalogoCafeTestData.SeedLoteCafeAsync(db);
+    }
+
+    public async Task<(
+        int CompraCafeId,
+        int VariedadCafeId,
+        int TipoTuesteCafeId,
+        int TipoCompraCafeId)> SeedCompraCafeConSaldoAsync(
+        decimal pesoInicialKg = 1000m,
+        bool requiereSecado = false)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var now = DateTime.UtcNow;
+
+        var caficultor = new Caficultor
+        {
+            TipoIdentificacion = "CC",
+            NumeroIdentificacion = $"C-{suffix}",
+            Nombre = $"Caficultor {suffix}",
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = now,
+        };
+        var variedad = new VariedadCafe
+        {
+            Codigo = $"VAR-{suffix}",
+            Nombre = $"Variedad {suffix}",
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = now,
+        };
+        var tueste = new TipoTuesteCafe
+        {
+            Codigo = $"TUE-{suffix}",
+            Nombre = $"Tueste {suffix}",
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = now,
+        };
+        var tipoCompra = new TipoCompraCafe
+        {
+            Codigo = $"PRO-{suffix}",
+            Nombre = $"Proceso {suffix}",
+            RequiereSecado = requiereSecado,
+            PorcentajePrecioCarga = 100m,
+            ValorAdicionalPorKg = 0m,
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = now,
+        };
+
+        db.Caficultores.Add(caficultor);
+        db.VariedadesCafe.Add(variedad);
+        db.TiposTuesteCafe.Add(tueste);
+        db.TiposCompraCafe.Add(tipoCompra);
+        await db.SaveChangesAsync();
+
+        var service = scope.ServiceProvider.GetRequiredService<CompraCafeService>();
+        var result = await service.CreateCompraAsync(
+            new CreateCompraCafeRequest
+            {
+                CaficultorId = caficultor.CaficultorId,
+                FechaCompra = now.Date,
+                TipoCompraCafeId = tipoCompra.TipoCompraCafeId,
+                VariedadCafeId = variedad.VariedadCafeId,
+                PesoInicialKg = pesoInicialKg,
+                PrecioCarga = 1000m,
+                IncentivoIds = [],
+                Observacion = "Compra de prueba de trazabilidad.",
+            },
+            usuarioId: null,
+            CancellationToken.None);
+
+        if (!result.IsSuccess)
+        {
+            throw new InvalidOperationException(
+                $"No se pudo crear la compra de prueba: {string.Join("; ", result.Errors.SelectMany(x => x.Value))}");
+        }
+
+        if (requiereSecado)
+        {
+            var secado = await service.RegistrarSecadoAsync(
+                result.Value!.CompraCafeId,
+                new RegistrarSecadoCompraCafeRequest
+                {
+                    FechaRecoleccion = now.Date.AddDays(-2),
+                    PesoEntradaKg = pesoInicialKg,
+                    PesoFinalKg = pesoInicialKg,
+                    FechaPesajeFinal = now.Date.AddDays(-1),
+                    Observacion = "Secado de prueba.",
+                },
+                usuarioId: null,
+                CancellationToken.None);
+
+            if (!secado.IsSuccess)
+            {
+                throw new InvalidOperationException(
+                    $"No se pudo registrar el secado de prueba: {string.Join("; ", secado.Errors.SelectMany(x => x.Value))}");
+            }
+        }
+
+        return (
+            result.Value!.CompraCafeId,
+            variedad.VariedadCafeId,
+            tueste.TipoTuesteCafeId,
+            tipoCompra.TipoCompraCafeId);
     }
 
     public new async Task DisposeAsync()

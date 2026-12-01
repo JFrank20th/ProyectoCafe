@@ -2,16 +2,19 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { ApiError } from '@/lib/api/client';
+import type { InventarioCompraCafeResumen } from '@/lib/compras/cafe';
 import type { ExistenciaCafe, PresentacionCafe, TipoCafe } from '@/lib/inventario/cafe';
 import {
   buildCreateLotePayload,
   calcularFechaVencimiento,
   buildMovimientoPayload,
+  buildRegularizarTrazabilidadPayload,
   calcularPesoNetoKg,
   cantidadPaquetesError,
   getSaldoActual,
   movementRequiresBalance,
   movementRequiresObservation,
+  resolveConsumoLineas,
   resolveIngresoLineas,
   resolveInventoryError,
   todayIsoUtc,
@@ -91,15 +94,66 @@ const existencias: ExistenciaCafe[] = [
   },
 ];
 
+const inventarios: InventarioCompraCafeResumen[] = [
+  {
+    compraCafeId: 1,
+    numeroCompra: 10,
+    fechaCompra: '2026-01-01T00:00:00Z',
+    caficultorId: 1,
+    caficultorNombreAplicado: 'Caficultor Uno',
+    caficultorIdentificacionAplicada: 'CC-1',
+    tipoCompraCafeId: 3,
+    tipoCompraCodigoAplicado: 'LAVADO',
+    tipoCompraNombreAplicado: 'Lavado',
+    variedadCafeId: 1,
+    variedadCodigoAplicado: 'CASTILLO',
+    variedadNombreAplicado: 'Castillo',
+    requiereSecadoAplicado: false,
+    pesoInicialKg: 100,
+    pesoEntradaSecadoKg: 0,
+    pesoFinalSecadoKg: 0,
+    pesoPendienteSecadoKg: 0,
+    pesoConsumidoKg: 0,
+    pesoAjustadoKg: 0,
+    pesoDisponibleKg: 100,
+    estado: 3,
+    cantidadEtapasSecado: 0,
+    creadoEn: '2026-01-01T00:00:00Z',
+  },
+  {
+    compraCafeId: 2,
+    numeroCompra: 11,
+    fechaCompra: '2026-01-02T00:00:00Z',
+    caficultorId: 2,
+    caficultorNombreAplicado: 'Caficultor Dos',
+    caficultorIdentificacionAplicada: 'CC-2',
+    tipoCompraCafeId: 4,
+    tipoCompraCodigoAplicado: 'NATURAL',
+    tipoCompraNombreAplicado: 'Natural',
+    variedadCafeId: 2,
+    variedadCodigoAplicado: 'GEISHA',
+    variedadNombreAplicado: 'Geisha',
+    requiereSecadoAplicado: false,
+    pesoInicialKg: 50,
+    pesoEntradaSecadoKg: 0,
+    pesoFinalSecadoKg: 0,
+    pesoPendienteSecadoKg: 0,
+    pesoConsumidoKg: 0,
+    pesoAjustadoKg: 0,
+    pesoDisponibleKg: 50,
+    estado: 3,
+    cantidadEtapasSecado: 0,
+    creadoEn: '2026-01-02T00:00:00Z',
+  },
+];
+
 const validLote: LoteFormValues = {
   codigoLote: ' lote-2026-010 ',
   fechaProduccion: '2026-10-01',
   fechaEnvasado: '2026-10-02',
   fechaVencimiento: '2027-04-02',
   observacion: ' Lote de prueba ',
-  variedadCafeId: '1',
   tipoTuesteCafeId: '2',
-  tipoProcesoCafeId: '3',
 };
 
 const today = '2026-10-27';
@@ -126,17 +180,32 @@ function movimiento(values: Partial<MovimientoFormValues> = {}): MovimientoFormV
   };
 }
 
-test('buildCreateLotePayload normalizes the code and optional text fields', () => {
-  assert.deepEqual(buildCreateLotePayload(validLote), {
-    codigoLote: 'LOTE-2026-010',
-    fechaProduccion: '2026-10-01',
-    fechaEnvasado: '2026-10-02',
-    fechaVencimiento: '2027-01-01',
-    observacion: 'Lote de prueba',
-    variedadCafeId: 1,
-    tipoTuesteCafeId: 2,
-    tipoProcesoCafeId: 3,
-  });
+test('buildCreateLotePayload normalizes the code and sends consumos e ingresos', () => {
+  const consumos = resolveConsumoLineas(
+    [{ id: 'c1', compraCafeId: '1', pesoKg: '12.5' }],
+    inventarios,
+  );
+  const ingresos = resolveIngresoLineas(
+    [{ id: 'i1', presentacionCafeId: '1', tipoCafeId: '10', cantidad: '4' }],
+    presentaciones,
+    tiposCafe,
+  );
+
+  assert.deepEqual(
+    buildCreateLotePayload(validLote, consumos.lines, ingresos.lines),
+    {
+      codigoLote: 'LOTE-2026-010',
+      fechaProduccion: '2026-10-01',
+      fechaEnvasado: '2026-10-02',
+      fechaVencimiento: '2027-01-01',
+      observacion: 'Lote de prueba',
+      tipoTuesteCafeId: 2,
+      consumos: [{ compraCafeId: 1, pesoKg: 12.5 }],
+      ingresos: [
+        { presentacionCafeId: 1, tipoCafeId: 10, cantidadPaquetes: 4 },
+      ],
+    },
+  );
 
   assert.deepEqual(
     buildCreateLotePayload({
@@ -144,9 +213,7 @@ test('buildCreateLotePayload normalizes the code and optional text fields', () =
       fechaEnvasado: '',
       fechaVencimiento: '',
       observacion: '   ',
-      variedadCafeId: '7',
       tipoTuesteCafeId: '8',
-      tipoProcesoCafeId: '9',
     }),
     {
       codigoLote: 'LOTE-2026-010',
@@ -154,9 +221,9 @@ test('buildCreateLotePayload normalizes the code and optional text fields', () =
       fechaEnvasado: null,
       fechaVencimiento: '2027-01-01',
       observacion: null,
-      variedadCafeId: 7,
       tipoTuesteCafeId: 8,
-      tipoProcesoCafeId: 9,
+      consumos: [],
+      ingresos: [],
     },
   );
 });
@@ -281,6 +348,39 @@ test('resolveIngresoLineas resolves active catalogs, independent quantities and 
   assert.equal(result.errors['line-5'].tipoCafeId, 'coffeeTypeRequired');
   assert.equal(result.errors['line-5'].cantidad, 'qtyRequired');
   assert.equal(result.errors['line-6'].cantidad, 'qtyInvalid');
+});
+
+test('resolveConsumoLineas valida compras, duplicados, peso y saldo disponible', () => {
+  const valid = resolveConsumoLineas(
+    [
+      { id: 'c1', compraCafeId: '1', pesoKg: '12.5' },
+      { id: 'c2', compraCafeId: '2', pesoKg: '10,25' },
+    ],
+    inventarios,
+  );
+  assert.deepEqual(valid.errors, {});
+  assert.equal(valid.lines.length, 2);
+  assert.equal(valid.totalPesoKg, 22.75);
+
+  const invalid = resolveConsumoLineas(
+    [
+      { id: 'c1', compraCafeId: '', pesoKg: '' },
+      { id: 'c2', compraCafeId: '1', pesoKg: '1' },
+      { id: 'c3', compraCafeId: '1', pesoKg: '2' },
+      { id: 'c4', compraCafeId: '2', pesoKg: '50.002' },
+      { id: 'c5', compraCafeId: '2', pesoKg: '1.2345' },
+      { id: 'c6', compraCafeId: '99', pesoKg: '1' },
+    ],
+    inventarios,
+  );
+
+  assert.equal(invalid.errors.c1.compraCafeId, 'purchaseRequired');
+  assert.equal(invalid.errors.c1.pesoKg, 'weightRequired');
+  assert.equal(invalid.errors.c3.compraCafeId, 'duplicate');
+  assert.equal(invalid.errors.c4.pesoKg, 'insufficient');
+  assert.equal(invalid.errors.c5.pesoKg, 'weightInvalid');
+  assert.equal(invalid.errors.c6.compraCafeId, 'purchaseUnavailable');
+  assert.equal(invalid.lines.length, 1);
 });
 
 test('getSaldoActual only returns the balance for the exact presentation and coffee type', () => {
@@ -481,4 +581,37 @@ test('resolveInventoryError maps conflicts, permissions and backend validation m
   );
   assert.equal(resolveInventoryError(new Error('network'), 'fallback', messages), 'network');
   assert.equal(resolveInventoryError('unknown', 'fallback', messages), 'fallback');
+});
+
+test('buildRegularizarTrazabilidadPayload sends purchases and kilograms', () => {
+  const inventario = {
+    compraCafeId: 7,
+    numeroCompra: 101,
+    caficultorNombreAplicado: 'Caficultor',
+    variedadCafeId: 3,
+    variedadNombreAplicado: 'Castillo',
+    tipoCompraCafeId: 2,
+    tipoCompraNombreAplicado: 'Lavado',
+    pesoDisponibleKg: 50,
+  } as InventarioCompraCafeResumen;
+  const resolution = resolveConsumoLineas(
+    [{ id: 'linea-1', compraCafeId: '7', pesoKg: '12.5' }],
+    [inventario],
+  );
+
+  assert.deepEqual(buildRegularizarTrazabilidadPayload(resolution.lines), {
+    consumos: [{ compraCafeId: 7, pesoKg: 12.5 }],
+  });
+});
+
+test('validateMovimientoInput blocks lots without traceability', () => {
+  const result = validateMovimientoInput(movimiento(), {
+    presentaciones,
+    tiposCafe,
+    existencias,
+    loteEstado: 1,
+    trazabilidadCompleta: false,
+  });
+
+  assert.equal(result.errors.lote, 'sinTrazabilidad');
 });

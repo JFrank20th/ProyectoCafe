@@ -41,6 +41,7 @@ public sealed class InventarioCafeServiceTests
             CodigoLote = "LOTE-CONFLICTO",
             FechaProduccion = DateTime.UtcNow.AddDays(-1),
             Estado = EstadoLoteCafe.Activo,
+            PesoMateriaPrimaKg = 1m,
             CreadoEn = DateTime.UtcNow,
         };
 
@@ -52,6 +53,9 @@ public sealed class InventarioCafeServiceTests
         var service = new LoteCafeService(
             new LoteCafeRepository(db),
             new CatalogoCafeRepository(db),
+            new VariedadCafeRepository(db),
+            new TipoCompraCafeRepository(db),
+            new InventarioCompraCafeRepository(db),
             new ConflictUnitOfWork(),
             TimeProvider.System);
 

@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
 import { ApiError } from '@/lib/api/client';
-import { anulateVenta, cancelVenta } from '@/lib/ventas/ventas';
+import type { LoteCafeResumen } from '@/lib/inventario/cafe';
+import {
+  anulateVenta,
+  cancelVenta,
+  countLotesSinTrazabilidad,
+  filterLotesVendibles,
+  isLoteVendible,
+} from '@/lib/ventas/ventas';
 
 const originalFetch = globalThis.fetch;
 const originalWindow = (globalThis as { window?: unknown }).window;
@@ -95,4 +102,20 @@ test('anulateVenta propagates backend validation errors', async () => {
       return true;
     },
   );
+});
+test('only lots with complete traceability are sellable', () => {
+  const lotes = [
+    { ...({} as LoteCafeResumen), loteCafeId: 1, trazabilidadCompleta: true },
+    { ...({} as LoteCafeResumen), loteCafeId: 2, trazabilidadCompleta: false },
+    { ...({} as LoteCafeResumen), loteCafeId: 3 },
+  ];
+
+  assert.equal(isLoteVendible(lotes[0]), true);
+  assert.equal(isLoteVendible(lotes[1]), false);
+  assert.equal(isLoteVendible(lotes[2]), true);
+  assert.deepEqual(
+    filterLotesVendibles(lotes).map((lote) => lote.loteCafeId),
+    [1, 3],
+  );
+  assert.equal(countLotesSinTrazabilidad(lotes), 1);
 });

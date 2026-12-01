@@ -48,6 +48,23 @@ export type VentaHistorial = {
 };
 
 import { apiFetch } from '@/lib/api/client';
+import type { LoteCafeResumen } from '@/lib/inventario/cafe';
+
+export function isLoteVendible(lote: LoteCafeResumen): boolean {
+  return lote.trazabilidadCompleta !== false;
+}
+
+export function filterLotesVendibles(
+  lotes: readonly LoteCafeResumen[],
+): LoteCafeResumen[] {
+  return lotes.filter(isLoteVendible);
+}
+
+export function countLotesSinTrazabilidad(
+  lotes: readonly LoteCafeResumen[],
+): number {
+  return lotes.filter((lote) => !isLoteVendible(lote)).length;
+}
 
 export type MovimientoAsociado = {
   movimientoLoteCafeId: number;

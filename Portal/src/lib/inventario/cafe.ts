@@ -4,6 +4,8 @@ export type EstadoLoteFiltro = 'all' | EstadoLoteCafe;
 
 export type TipoMovimientoLoteCafe = 1 | 2 | 3 | 4;
 
+export type OrigenMovimientoLoteCafe = 1 | 2 | 3 | 4 | 5 | 6;
+
 export type EstadoCatalogoCafe = 1 | 2 | 3;
 
 export type PresentacionCafe = {
@@ -43,15 +45,6 @@ export type TipoTuesteCafe = {
   actualizadoEn?: string | null;
 };
 
-export type TipoProcesoCafe = {
-  tipoProcesoCafeId: number;
-  codigo: string;
-  nombre: string;
-  estado: EstadoCatalogoCafe;
-  creadoEn: string;
-  actualizadoEn?: string | null;
-};
-
 export type LoteCafeResumen = {
   loteCafeId: number;
   codigoLote: string;
@@ -66,11 +59,47 @@ export type LoteCafeResumen = {
   variedadCafeNombre?: string | null;
   tipoTuesteCafeId?: number | null;
   tipoTuesteCafeNombre?: string | null;
-  tipoProcesoCafeId?: number | null;
-  tipoProcesoCafeNombre?: string | null;
+  tipoCompraCafeId?: number | null;
+  tipoCompraCafeNombre?: string | null;
+  esMezcla?: boolean;
+  pesoMateriaPrimaKg?: number | null;
+  pesoProducidoKg?: number | null;
+  rendimientoPorcentaje?: number | null;
+  trazabilidadCompleta?: boolean;
+  trazabilidadRegularizadaEn?: string | null;
+  regularizadoPorUsuarioId?: number | null;
+  puedeEliminarse?: boolean;
+  variedades?: LoteCafeVariedad[];
+  tiposCompra?: LoteCafeTipoCompra[];
+  consumos?: LoteCafeConsumo[];
   totalPaquetes: number;
   totalPesoNetoKg: number;
 };
+
+export type LoteCafeVariedad = {
+  variedadCafeId: number;
+  nombre: string;
+};
+
+export type LoteCafeTipoCompra = {
+  tipoCompraCafeId: number;
+  nombre: string;
+};
+
+export type LoteCafeConsumo = {
+  movimientoInventarioCompraCafeId: number;
+  compraCafeId: number;
+  numeroCompra: number;
+  caficultorNombreAplicado: string;
+  variedadCafeId?: number | null;
+  variedadNombreAplicado?: string | null;
+  tipoCompraCafeId: number;
+  tipoCompraNombreAplicado: string;
+  pesoKg: number;
+  fechaMovimiento: string;
+};
+
+export type LoteCafeDetalle = LoteCafeResumen;
 
 export type ExistenciaCafe = {
   loteCafeExistenciaId: number;
@@ -94,6 +123,7 @@ export type MovimientoCafe = {
   loteCafeExistenciaId: number;
   loteCafeId: number;
   tipoMovimiento: TipoMovimientoLoteCafe;
+  origenMovimiento: OrigenMovimientoLoteCafe;
   cantidadPaquetes: number;
   pesoNetoKg: number;
   fechaMovimiento: string;
@@ -224,6 +254,48 @@ export function tipoMovimientoColor(tipo: TipoMovimientoLoteCafe): ChipColor {
     default:
       return 'error';
   }
+}
+
+export function origenMovimientoKey(origen: OrigenMovimientoLoteCafe): string {
+  switch (origen) {
+    case 1:
+      return 'originProductionInitial';
+    case 2:
+      return 'originSale';
+    case 3:
+      return 'originSaleCancellation';
+    case 4:
+      return 'originSaleAnnulment';
+    case 5:
+      return 'originAdjustment';
+    default:
+      return 'originOther';
+  }
+}
+
+export function origenMovimientoColor(origen: OrigenMovimientoLoteCafe): ChipColor {
+  switch (origen) {
+    case 1:
+      return 'success';
+    case 2:
+      return 'info';
+    case 3:
+      return 'warning';
+    case 4:
+      return 'warning';
+    case 5:
+      return 'info';
+    default:
+      return 'default';
+  }
+}
+
+export function tieneTrazabilidadCompleta(lote: LoteCafeResumen): boolean {
+  return lote.trazabilidadCompleta !== false;
+}
+
+export function puedoEliminarLote(lote: LoteCafeResumen): boolean {
+  return lote.estado !== 4 && lote.puedeEliminarse === true;
 }
 
 export function isCatalogoActivo(estado: EstadoCatalogoCafe): boolean {

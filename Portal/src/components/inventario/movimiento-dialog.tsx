@@ -133,11 +133,12 @@ export function MovimientoDialog({
         tiposCafe,
         existencias,
         loteEstado: lote.estado,
+        trazabilidadCompleta: lote.trazabilidadCompleta,
       }),
-    [existencias, lote.estado, presentaciones, tiposCafe, values],
+    [existencias, lote.estado, lote.trazabilidadCompleta, presentaciones, tiposCafe, values],
   );
   const errors: MovimientoFieldErrors = submitted ? validation.errors : {};
-  const lotBlocked = lote.estado === 3;
+  const lotBlocked = lote.estado === 3 || lote.trazabilidadCompleta === false;
 
   useEffect(() => {
     if (!open) return;
@@ -212,6 +213,7 @@ export function MovimientoDialog({
       tiposCafe,
       existencias,
       loteEstado: lote.estado,
+      trazabilidadCompleta: lote.trazabilidadCompleta,
     });
 
     if (Object.keys(current.errors).length > 0) {
@@ -290,7 +292,11 @@ export function MovimientoDialog({
           {dialogError ? <Alert severity="error">{dialogError}</Alert> : null}
 
           {lotBlocked ? (
-            <Alert severity="error">{ti('lotBlockedWarning')}</Alert>
+            <Alert severity="error">
+              {lote.trazabilidadCompleta === false && lote.estado !== 3
+                ? ti('traceabilityIncompleteWarning')
+                : ti('lotBlockedWarning')}
+            </Alert>
           ) : null}
 
           {!canViewExistencias ? (

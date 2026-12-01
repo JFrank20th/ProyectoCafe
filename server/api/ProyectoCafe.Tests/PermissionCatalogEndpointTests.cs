@@ -35,16 +35,16 @@ public sealed class PermissionCatalogEndpointTests
                 "Compras.Caficultores",
                 "Compras.Compras",
                 "Compras.Incentivos",
+                "Compras.Inventario",
                 "Compras.Secado",
                 "Compras.Tipos",
+                "Compras.Variedades",
                 "Inventario.Existencias",
                 "Inventario.Lotes",
                 "Inventario.Movimientos",
                 "Inventario.Presentaciones",
                 "Inventario.TiposCafe",
-                "Inventario.TiposProceso",
                 "Inventario.TiposTueste",
-                "Inventario.Variedades",
                 "Ventas.Clientes",
                 "Ventas.Precios",
                 "Ventas.Ventas",
@@ -62,18 +62,18 @@ public sealed class PermissionCatalogEndpointTests
 
         Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Compras.Caficultores"]);
         Assert.Equal(new[] { "Ver", "Crear" }, byModule["Compras.Compras"]);
+        Assert.Equal(new[] { "Ver", "Crear" }, byModule["Compras.Inventario"]);
         Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Compras.Incentivos"]);
         Assert.Equal(new[] { "Crear" }, byModule["Compras.Secado"]);
         Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Compras.Tipos"]);
+        Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Compras.Variedades"]);
 
         Assert.Equal(new[] { "Ver" }, byModule["Inventario.Existencias"]);
-        Assert.Equal(new[] { "Ver", "Crear" }, byModule["Inventario.Lotes"]);
+        Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Inventario.Lotes"]);
         Assert.Equal(new[] { "Ver", "Crear" }, byModule["Inventario.Movimientos"]);
         Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Inventario.Presentaciones"]);
         Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Inventario.TiposCafe"]);
-        Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Inventario.TiposProceso"]);
         Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Inventario.TiposTueste"]);
-        Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Inventario.Variedades"]);
         Assert.Equal(new[] { "Ver", "Crear", "Editar" }, byModule["Ventas.Precios"]);
         Assert.Equal(new[] { "Ver", "Crear", "Editar" }, byModule["Ventas.Clientes"]);
         Assert.Equal(new[] { "Ver", "Crear", "Editar", "Anular", "Cancelar" }, byModule["Ventas.Ventas"]);

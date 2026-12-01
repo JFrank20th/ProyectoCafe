@@ -14,11 +14,29 @@ public sealed class CreateLoteCafeRequest
 
     public string? Observacion { get; set; }
 
-    public int? VariedadCafeId { get; set; }
-
     public int? TipoTuesteCafeId { get; set; }
 
-    public int? TipoProcesoCafeId { get; set; }
+    /// <summary>Materia prima consumida del inventario de Compras.</summary>
+    public List<ConsumoLoteCafeRequest> Consumos { get; set; } = new();
+
+    /// <summary>Producto terminado que ingresa al lote en la misma transacci�n.</summary>
+    public List<IngresoLoteCafeRequest> Ingresos { get; set; } = new();
+}
+
+public sealed class ConsumoLoteCafeRequest
+{
+    public int CompraCafeId { get; set; }
+
+    public decimal PesoKg { get; set; }
+}
+
+public sealed class IngresoLoteCafeRequest
+{
+    public int PresentacionCafeId { get; set; }
+
+    public int TipoCafeId { get; set; }
+
+    public int CantidadPaquetes { get; set; }
 }
 
 public sealed class RegistrarMovimientoRequest
@@ -36,6 +54,15 @@ public sealed class RegistrarMovimientoRequest
     public string? Observacion { get; set; }
 
     public DateTime? FechaMovimiento { get; set; }
+}
+
+/// <summary>
+/// Regularización auditada de la materia prima consumida por un lote histórico.
+/// Los consumos descuentan saldo actual de las compras seleccionadas.
+/// </summary>
+public sealed class RegularizarTrazabilidadLoteCafeRequest
+{
+    public List<ConsumoLoteCafeRequest> Consumos { get; set; } = new();
 }
 
 public sealed class UpsertPresentacionCafeRequest
@@ -73,8 +100,19 @@ public sealed class LoteCafeResumenDto
     public string? VariedadCafeNombre { get; set; }
     public int? TipoTuesteCafeId { get; set; }
     public string? TipoTuesteCafeNombre { get; set; }
-    public int? TipoProcesoCafeId { get; set; }
-    public string? TipoProcesoCafeNombre { get; set; }
+    public int? TipoCompraCafeId { get; set; }
+    public string? TipoCompraCafeNombre { get; set; }
+    public bool EsMezcla { get; set; }
+    public decimal? PesoMateriaPrimaKg { get; set; }
+    public decimal? PesoProducidoKg { get; set; }
+    public decimal? RendimientoPorcentaje { get; set; }
+    public bool TrazabilidadCompleta { get; set; }
+    public DateTime? TrazabilidadRegularizadaEn { get; set; }
+    public int? RegularizadoPorUsuarioId { get; set; }
+    public bool PuedeEliminarse { get; set; }
+    public List<LoteCafeVariedadDto> Variedades { get; set; } = new();
+    public List<LoteCafeTipoCompraDto> TiposCompra { get; set; } = new();
+    public List<LoteCafeConsumoDto> Consumos { get; set; } = new();
     public int TotalPaquetes { get; set; }
     public decimal TotalPesoNetoKg { get; set; }
 }
@@ -94,10 +132,47 @@ public sealed class LoteCafeDetalleDto
     public string? VariedadCafeNombre { get; set; }
     public int? TipoTuesteCafeId { get; set; }
     public string? TipoTuesteCafeNombre { get; set; }
-    public int? TipoProcesoCafeId { get; set; }
-    public string? TipoProcesoCafeNombre { get; set; }
+    public int? TipoCompraCafeId { get; set; }
+    public string? TipoCompraCafeNombre { get; set; }
+    public bool EsMezcla { get; set; }
+    public decimal? PesoMateriaPrimaKg { get; set; }
+    public decimal? PesoProducidoKg { get; set; }
+    public decimal? RendimientoPorcentaje { get; set; }
+    public bool TrazabilidadCompleta { get; set; }
+    public DateTime? TrazabilidadRegularizadaEn { get; set; }
+    public int? RegularizadoPorUsuarioId { get; set; }
+    public bool PuedeEliminarse { get; set; }
+    public List<LoteCafeVariedadDto> Variedades { get; set; } = new();
+    public List<LoteCafeTipoCompraDto> TiposCompra { get; set; } = new();
+    public List<LoteCafeConsumoDto> Consumos { get; set; } = new();
     public int TotalPaquetes { get; set; }
     public decimal TotalPesoNetoKg { get; set; }
+}
+
+public sealed class LoteCafeVariedadDto
+{
+    public required int VariedadCafeId { get; set; }
+    public required string Nombre { get; set; }
+}
+
+public sealed class LoteCafeTipoCompraDto
+{
+    public required int TipoCompraCafeId { get; set; }
+    public required string Nombre { get; set; }
+}
+
+public sealed class LoteCafeConsumoDto
+{
+    public required int MovimientoInventarioCompraCafeId { get; set; }
+    public required int CompraCafeId { get; set; }
+    public required int NumeroCompra { get; set; }
+    public required string CaficultorNombreAplicado { get; set; }
+    public int? VariedadCafeId { get; set; }
+    public string? VariedadNombreAplicado { get; set; }
+    public required int TipoCompraCafeId { get; set; }
+    public required string TipoCompraNombreAplicado { get; set; }
+    public required decimal PesoKg { get; set; }
+    public required DateTime FechaMovimiento { get; set; }
 }
 
 public sealed class ExistenciaCafeDto
@@ -124,6 +199,7 @@ public sealed class MovimientoCafeDto
     public required int LoteCafeExistenciaId { get; set; }
     public required int LoteCafeId { get; set; }
     public required TipoMovimientoLoteCafe TipoMovimiento { get; set; }
+    public required OrigenMovimientoLoteCafe OrigenMovimiento { get; set; }
     public required int CantidadPaquetes { get; set; }
     public required decimal PesoNetoKg { get; set; }
     public required DateTime FechaMovimiento { get; set; }
@@ -160,25 +236,6 @@ public sealed class TipoCafeDto
     public DateTime? ActualizadoEn { get; set; }
 }
 
-public sealed class UpsertVariedadCafeRequest
-{
-    public string? Codigo { get; set; }
-
-    public string? Nombre { get; set; }
-
-    public EstadoCatalogoCafe? Estado { get; set; }
-}
-
-public sealed class VariedadCafeDto
-{
-    public required int VariedadCafeId { get; set; }
-    public required string Codigo { get; set; }
-    public required string Nombre { get; set; }
-    public required EstadoCatalogoCafe Estado { get; set; }
-    public required DateTime CreadoEn { get; set; }
-    public DateTime? ActualizadoEn { get; set; }
-}
-
 public sealed class UpsertTipoTuesteCafeRequest
 {
     public string? Codigo { get; set; }
@@ -191,25 +248,6 @@ public sealed class UpsertTipoTuesteCafeRequest
 public sealed class TipoTuesteCafeDto
 {
     public required int TipoTuesteCafeId { get; set; }
-    public required string Codigo { get; set; }
-    public required string Nombre { get; set; }
-    public required EstadoCatalogoCafe Estado { get; set; }
-    public required DateTime CreadoEn { get; set; }
-    public DateTime? ActualizadoEn { get; set; }
-}
-
-public sealed class UpsertTipoProcesoCafeRequest
-{
-    public string? Codigo { get; set; }
-
-    public string? Nombre { get; set; }
-
-    public EstadoCatalogoCafe? Estado { get; set; }
-}
-
-public sealed class TipoProcesoCafeDto
-{
-    public required int TipoProcesoCafeId { get; set; }
     public required string Codigo { get; set; }
     public required string Nombre { get; set; }
     public required EstadoCatalogoCafe Estado { get; set; }

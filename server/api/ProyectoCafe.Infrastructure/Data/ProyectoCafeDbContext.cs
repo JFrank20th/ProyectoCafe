@@ -21,7 +21,6 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
     public DbSet<TipoTuesteCafe> TiposTuesteCafe => Set<TipoTuesteCafe>();
 
-    public DbSet<TipoProcesoCafe> TiposProcesoCafe => Set<TipoProcesoCafe>();
     public DbSet<LoteCafeTerminado> LotesCafeTerminado => Set<LoteCafeTerminado>();
     public DbSet<LoteCafeExistencia> LotesCafeExistencias => Set<LoteCafeExistencia>();
     public DbSet<MovimientoLoteCafe> MovimientosLoteCafe => Set<MovimientoLoteCafe>();
@@ -47,6 +46,11 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
     public DbSet<CompraCafeIncentivo> ComprasCafeIncentivos => Set<CompraCafeIncentivo>();
 
     public DbSet<SecadoCompraCafe> SecadosCompraCafe => Set<SecadoCompraCafe>();
+
+    public DbSet<InventarioCompraCafe> InventariosCompraCafe => Set<InventarioCompraCafe>();
+
+    public DbSet<MovimientoInventarioCompraCafe> MovimientosInventarioCompraCafe =>
+        Set<MovimientoInventarioCompraCafe>();
 
     public DbSet<CompraCafeEvento> EventosCompraCafe => Set<CompraCafeEvento>();
 
@@ -246,7 +250,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
         modelBuilder.Entity<VariedadCafe>(entity =>
         {
-            entity.ToTable("VariedadesCafe", schema: "Inventario");
+            entity.ToTable("VariedadesCafe", schema: "Compras");
             entity.HasKey(x => x.VariedadCafeId);
 
             entity.Property(x => x.VariedadCafeId)
@@ -258,7 +262,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.HasIndex(x => x.Codigo)
                 .IsUnique()
-                .HasDatabaseName("UQ_Inventario_VariedadesCafe_Codigo");
+                .HasDatabaseName("UQ_Compras_VariedadesCafe_Codigo");
 
             entity.Property(x => x.Nombre)
                 .HasMaxLength(80)
@@ -266,7 +270,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.HasIndex(x => x.Nombre)
                 .IsUnique()
-                .HasDatabaseName("UQ_Inventario_VariedadesCafe_Nombre");
+                .HasDatabaseName("UQ_Compras_VariedadesCafe_Nombre");
 
             entity.Property(x => x.Estado)
                 .HasDefaultValue(EstadoCatalogoCafe.Activo)
@@ -326,47 +330,6 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 .IsRowVersion();
         });
 
-        modelBuilder.Entity<TipoProcesoCafe>(entity =>
-        {
-            entity.ToTable("TiposProcesoCafe", schema: "Inventario");
-            entity.HasKey(x => x.TipoProcesoCafeId);
-
-            entity.Property(x => x.TipoProcesoCafeId)
-                .ValueGeneratedOnAdd();
-
-            entity.Property(x => x.Codigo)
-                .HasMaxLength(20)
-                .IsRequired();
-
-            entity.HasIndex(x => x.Codigo)
-                .IsUnique()
-                .HasDatabaseName("UQ_Inventario_TiposProcesoCafe_Codigo");
-
-            entity.Property(x => x.Nombre)
-                .HasMaxLength(80)
-                .IsRequired();
-
-            entity.HasIndex(x => x.Nombre)
-                .IsUnique()
-                .HasDatabaseName("UQ_Inventario_TiposProcesoCafe_Nombre");
-
-            entity.Property(x => x.Estado)
-                .HasDefaultValue(EstadoCatalogoCafe.Activo)
-                .IsRequired();
-
-            entity.Property(x => x.CreadoEn)
-                .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
-                .ValueGeneratedOnAdd()
-                .IsRequired();
-
-            entity.Property(x => x.ActualizadoEn)
-                .HasColumnType("datetime2(7)");
-
-            entity.Property(x => x.RowVersion)
-                .IsRowVersion();
-        });
-
         modelBuilder.Entity<LoteCafeTerminado>(entity =>
         {
             entity.ToTable("LotesCafeTerminado", schema: "Inventario", table =>
@@ -374,6 +337,9 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 table.HasCheckConstraint(
                     "CK_Inventario_LotesCafeTerminado_Fechas",
                     "[FechaVencimiento] IS NULL OR [FechaVencimiento] >= [FechaProduccion]");
+                table.HasCheckConstraint(
+                    "CK_Inventario_LotesCafeTerminado_Pesos",
+                    "([PesoMateriaPrimaKg] IS NULL OR [PesoMateriaPrimaKg] >= 0) AND ([PesoProducidoKg] IS NULL OR [PesoProducidoKg] >= 0)");
             });
             entity.HasKey(x => x.LoteCafeId);
 
@@ -405,6 +371,19 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
             entity.Property(x => x.Observacion)
                 .HasMaxLength(250);
 
+            entity.Property(x => x.EsMezcla)
+                .HasDefaultValue(false)
+                .IsRequired();
+
+            entity.Property(x => x.PesoMateriaPrimaKg)
+                .HasColumnType("decimal(18,3)");
+
+            entity.Property(x => x.PesoProducidoKg)
+                .HasColumnType("decimal(18,3)");
+
+            entity.Property(x => x.TrazabilidadRegularizadaEn)
+                .HasColumnType("datetime2(7)");
+
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
                 .HasDefaultValueSql("sysdatetime()")
@@ -426,8 +405,8 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
             entity.HasIndex(x => x.TipoTuesteCafeId)
                 .HasDatabaseName("IX_Inventario_LotesCafeTerminado_TipoTuesteCafeId");
 
-            entity.HasIndex(x => x.TipoProcesoCafeId)
-                .HasDatabaseName("IX_Inventario_LotesCafeTerminado_TipoProcesoCafeId");
+            entity.HasIndex(x => x.TipoCompraCafeId)
+                .HasDatabaseName("IX_Inventario_LotesCafeTerminado_TipoCompraCafeId");
 
             entity.HasOne<VariedadCafe>()
                 .WithMany()
@@ -439,9 +418,14 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 .HasForeignKey(x => x.TipoTuesteCafeId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            entity.HasOne<TipoProcesoCafe>()
+            entity.HasOne<TipoCompraCafe>()
                 .WithMany()
-                .HasForeignKey(x => x.TipoProcesoCafeId)
+                .HasForeignKey(x => x.TipoCompraCafeId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<Usuario>()
+                .WithMany()
+                .HasForeignKey(x => x.RegularizadoPorUsuarioId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -534,6 +518,10 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
             entity.Property(x => x.TipoMovimiento)
                 .IsRequired();
 
+            entity.Property(x => x.OrigenMovimiento)
+                .HasDefaultValue(OrigenMovimientoLoteCafe.Otro)
+                .IsRequired();
+
             entity.Property(x => x.CantidadPaquetes)
                 .IsRequired();
 
@@ -566,6 +554,9 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.HasIndex(x => new { x.LoteCafeExistenciaId, x.FechaMovimiento })
                 .HasDatabaseName("IX_Inventario_MovimientosLoteCafe_ExistenciaFecha");
+
+            entity.HasIndex(x => new { x.LoteCafeExistenciaId, x.OrigenMovimiento })
+                .HasDatabaseName("IX_Inventario_MovimientosLoteCafe_ExistenciaOrigen");
         });
 
         modelBuilder.Entity<PrecioVenta>(entity =>
@@ -1072,6 +1063,13 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 .HasForeignKey(x => x.TipoCompraCafeId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            entity.Property(x => x.VariedadCafeId);
+
+            entity.HasOne(x => x.VariedadCafe)
+                .WithMany()
+                .HasForeignKey(x => x.VariedadCafeId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             entity.Property(x => x.PesoInicialKg)
                 .HasColumnType("decimal(18,3)")
                 .IsRequired();
@@ -1091,6 +1089,12 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
             entity.Property(x => x.TipoCompraNombreAplicado)
                 .HasMaxLength(80)
                 .IsRequired();
+
+            entity.Property(x => x.VariedadCodigoAplicado)
+                .HasMaxLength(20);
+
+            entity.Property(x => x.VariedadNombreAplicado)
+                .HasMaxLength(80);
 
             entity.Property(x => x.RequiereSecadoAplicado)
                 .IsRequired();
@@ -1152,9 +1156,19 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 .HasForeignKey(x => x.CompraCafeId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            entity.HasOne(x => x.Secado)
+            entity.HasMany(x => x.Secados)
                 .WithOne(x => x.CompraCafe)
-                .HasForeignKey<SecadoCompraCafe>(x => x.CompraCafeId)
+                .HasForeignKey(x => x.CompraCafeId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.Inventario)
+                .WithOne(x => x.CompraCafe)
+                .HasForeignKey<InventarioCompraCafe>(x => x.CompraCafeId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasMany(x => x.MovimientosInventario)
+                .WithOne(x => x.CompraCafe)
+                .HasForeignKey(x => x.CompraCafeId)
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasMany(x => x.Eventos)
@@ -1170,6 +1184,9 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.HasIndex(x => x.TipoCompraCafeId)
                 .HasDatabaseName("IX_Compras_ComprasCafe_TipoCompraCafeId");
+
+            entity.HasIndex(x => x.VariedadCafeId)
+                .HasDatabaseName("IX_Compras_ComprasCafe_VariedadCafeId");
 
             entity.HasIndex(x => x.Estado)
                 .HasDatabaseName("IX_Compras_ComprasCafe_Estado");
@@ -1230,8 +1247,14 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
             entity.ToTable("SecadosCompraCafe", schema: "Compras", table =>
             {
                 table.HasCheckConstraint(
+                    "CK_Compras_SecadosCompraCafe_PesoEntradaKg",
+                    "[PesoEntradaKg] > 0");
+                table.HasCheckConstraint(
                     "CK_Compras_SecadosCompraCafe_PesoFinalKg",
                     "[PesoFinalKg] > 0");
+                table.HasCheckConstraint(
+                    "CK_Compras_SecadosCompraCafe_PesoFinalNoMayorEntrada",
+                    "[PesoFinalKg] <= [PesoEntradaKg]");
                 table.HasCheckConstraint(
                     "CK_Compras_SecadosCompraCafe_ReduccionKg",
                     "[ReduccionKg] >= 0");
@@ -1245,16 +1268,19 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 .ValueGeneratedOnAdd();
 
             entity.HasOne(x => x.CompraCafe)
-                .WithOne(x => x.Secado)
-                .HasForeignKey<SecadoCompraCafe>(x => x.CompraCafeId)
+                .WithMany(x => x.Secados)
+                .HasForeignKey(x => x.CompraCafeId)
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasIndex(x => x.CompraCafeId)
-                .IsUnique()
-                .HasDatabaseName("UQ_Compras_SecadosCompraCafe_CompraCafeId");
+                .HasDatabaseName("IX_Compras_SecadosCompraCafe_CompraCafeId");
 
             entity.Property(x => x.FechaRecoleccion)
                 .HasColumnType("date")
+                .IsRequired();
+
+            entity.Property(x => x.PesoEntradaKg)
+                .HasColumnType("decimal(18,3)")
                 .IsRequired();
 
             entity.Property(x => x.PesoFinalKg)
@@ -1291,6 +1317,130 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.RowVersion)
                 .IsRowVersion();
+        });
+
+        modelBuilder.Entity<InventarioCompraCafe>(entity =>
+        {
+            entity.ToTable("InventarioCompraCafe", schema: "Compras", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_Compras_InventarioCompraCafe_PesoDisponibleKg",
+                    "[PesoDisponibleKg] >= 0");
+                table.HasCheckConstraint(
+                    "CK_Compras_InventarioCompraCafe_PesoConsumidoKg",
+                    "[PesoConsumidoKg] >= 0");
+            });
+            entity.HasKey(x => x.InventarioCompraCafeId);
+
+            entity.Property(x => x.InventarioCompraCafeId)
+                .ValueGeneratedOnAdd();
+
+            entity.HasOne(x => x.CompraCafe)
+                .WithOne(x => x.Inventario)
+                .HasForeignKey<InventarioCompraCafe>(x => x.CompraCafeId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(x => x.CompraCafeId)
+                .IsUnique()
+                .HasDatabaseName("UQ_Compras_InventarioCompraCafe_CompraCafeId");
+
+            entity.Property(x => x.PesoDisponibleKg)
+                .HasColumnType("decimal(18,3)")
+                .IsRequired();
+
+            entity.Property(x => x.PesoConsumidoKg)
+                .HasColumnType("decimal(18,3)")
+                .IsRequired();
+
+            entity.Property(x => x.CreadoEn)
+                .HasColumnType("datetime2(7)")
+                .HasDefaultValueSql("sysdatetime()")
+                .ValueGeneratedOnAdd()
+                .IsRequired();
+
+            entity.Property(x => x.ActualizadoEn)
+                .HasColumnType("datetime2(7)");
+
+            entity.Property(x => x.RowVersion)
+                .IsRowVersion();
+        });
+
+        modelBuilder.Entity<MovimientoInventarioCompraCafe>(entity =>
+        {
+            entity.ToTable("MovimientosInventarioCompraCafe", schema: "Compras", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_Compras_MovimientosInventarioCompraCafe_PesoKg",
+                    "[PesoKg] > 0");
+                table.HasCheckConstraint(
+                    "CK_Compras_MovimientosInventarioCompraCafe_EntradaSecado",
+                    "[TipoMovimiento] <> 2 OR [SecadoCompraCafeId] IS NOT NULL");
+                table.HasCheckConstraint(
+                    "CK_Compras_MovimientosInventarioCompraCafe_ConsumoLote",
+                    "[TipoMovimiento] NOT IN (3, 4) OR [LoteCafeId] IS NOT NULL");
+            });
+            entity.HasKey(x => x.MovimientoInventarioCompraCafeId);
+
+            entity.Property(x => x.MovimientoInventarioCompraCafeId)
+                .ValueGeneratedOnAdd();
+
+            entity.HasOne(x => x.CompraCafe)
+                .WithMany(x => x.MovimientosInventario)
+                .HasForeignKey(x => x.CompraCafeId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(x => x.SecadoCompraCafe)
+                .WithMany()
+                .HasForeignKey(x => x.SecadoCompraCafeId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.LoteCafe)
+                .WithMany()
+                .HasForeignKey(x => x.LoteCafeId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(x => x.Usuario)
+                .WithMany()
+                .HasForeignKey(x => x.UsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.Property(x => x.TipoMovimiento)
+                .IsRequired();
+
+            entity.Property(x => x.PesoKg)
+                .HasColumnType("decimal(18,3)")
+                .IsRequired();
+
+            entity.Property(x => x.FechaMovimiento)
+                .HasColumnType("datetime2(7)")
+                .HasDefaultValueSql("sysdatetime()")
+                .ValueGeneratedOnAdd()
+                .IsRequired();
+
+            entity.Property(x => x.Referencia)
+                .HasMaxLength(100);
+
+            entity.Property(x => x.Observacion)
+                .HasMaxLength(250);
+
+            entity.Property(x => x.CreadoEn)
+                .HasColumnType("datetime2(7)")
+                .HasDefaultValueSql("sysdatetime()")
+                .ValueGeneratedOnAdd()
+                .IsRequired();
+
+            entity.HasIndex(x => new { x.CompraCafeId, x.FechaMovimiento })
+                .HasDatabaseName("IX_Compras_MovimientosInventarioCompraCafe_CompraFecha");
+
+            entity.HasIndex(x => x.SecadoCompraCafeId)
+                .IsUnique()
+                .HasFilter("[TipoMovimiento] = 2")
+                .HasDatabaseName("UQ_Compras_MovimientosInventarioCompraCafe_Secado");
+
+            entity.HasIndex(x => new { x.LoteCafeId, x.CompraCafeId })
+                .IsUnique()
+                .HasFilter("[TipoMovimiento] = 3")
+                .HasDatabaseName("UQ_Compras_MovimientosInventarioCompraCafe_ConsumoLote");
         });
 
         modelBuilder.Entity<CompraCafeEvento>(entity =>

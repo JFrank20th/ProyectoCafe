@@ -41,9 +41,7 @@ export function CatalogoCafeDeleteDialog({
   const [error, setError] = useState<string | null>(null);
 
   const isPresentacion = kind === 'presentacion';
-  const isVariedad = kind === 'variedad';
   const isTipoTueste = kind === 'tipoTueste';
-  const isTipoProceso = kind === 'tipoProceso';
 
   useEffect(() => {
     if (!open) return;
@@ -76,13 +74,9 @@ export function CatalogoCafeDeleteDialog({
           ti(
             isPresentacion
               ? 'errorDeletingPresentacion'
-              : isVariedad
-                ? 'errorDeletingVariedad'
-                : isTipoTueste
-                  ? 'errorDeletingTipoTueste'
-                  : isTipoProceso
-                    ? 'errorDeletingTipoProceso'
-                    : 'errorDeletingTipoCafe',
+              : isTipoTueste
+                ? 'errorDeletingTipoTueste'
+                : 'errorDeletingTipoCafe',
           ),
           {
             conflict: ti('conflictError'),
@@ -101,13 +95,9 @@ export function CatalogoCafeDeleteDialog({
       <DialogTitle>
         {isPresentacion
           ? ti('deletePresentacionTitle')
-          : isVariedad
-            ? ti('deleteVariedadTitle')
-            : isTipoTueste
-              ? ti('deleteTipoTuesteTitle')
-              : isTipoProceso
-                ? ti('deleteTipoProcesoTitle')
-                : ti('deleteTipoCafeTitle')}
+          : isTipoTueste
+            ? ti('deleteTipoTuesteTitle')
+            : ti('deleteTipoCafeTitle')}
       </DialogTitle>
       <DialogContent>
         <Alert severity="warning" sx={{ mb: 2 }}>
@@ -119,25 +109,15 @@ export function CatalogoCafeDeleteDialog({
                 name: item?.nombre ?? '',
                 code: item?.codigo ?? '',
               })
-            : isVariedad
-              ? ti('deleteVariedadBody', {
+            : isTipoTueste
+              ? ti('deleteTipoTuesteBody', {
                   name: item?.nombre ?? '',
                   code: item?.codigo ?? '',
                 })
-              : isTipoTueste
-                ? ti('deleteTipoTuesteBody', {
-                    name: item?.nombre ?? '',
-                    code: item?.codigo ?? '',
-                  })
-                : isTipoProceso
-                  ? ti('deleteTipoProcesoBody', {
-                      name: item?.nombre ?? '',
-                      code: item?.codigo ?? '',
-                    })
-                  : ti('deleteTipoCafeBody', {
-                    name: item?.nombre ?? '',
-                    code: item?.codigo ?? '',
-                  })}
+              : ti('deleteTipoCafeBody', {
+                  name: item?.nombre ?? '',
+                  code: item?.codigo ?? '',
+                })}
         </DialogContentText>
         {error ? (
           <Alert severity="error" sx={{ mt: 2 }}>
