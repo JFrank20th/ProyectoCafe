@@ -628,6 +628,8 @@
     "vereda": "Village",
     "finca": "Farm",
     "idTypeRequired": "The identification type is required.",
+    "idTypeHelp": "Select the farmer's identification document type.",
+    "idTypeLegacyValue": "previously saved value",
     "idNumberRequired": "The identification number is required.",
     "caficultorNameRequired": "The farmer name is required.",
     "fieldTooLong": "The field cannot exceed {max} characters.",

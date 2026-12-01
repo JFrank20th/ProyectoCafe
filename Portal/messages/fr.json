@@ -628,6 +628,8 @@
     "vereda": "Hameau",
     "finca": "Ferme",
     "idTypeRequired": "Le type d'identification est obligatoire.",
+    "idTypeHelp": "Sélectionnez le type de document du caféiculteur.",
+    "idTypeLegacyValue": "valeur enregistrée précédemment",
     "idNumberRequired": "Le numéro d'identification est obligatoire.",
     "caficultorNameRequired": "Le nom du caféiculteur est obligatoire.",
     "fieldTooLong": "Le champ ne peut pas dépasser {max} caractères.",

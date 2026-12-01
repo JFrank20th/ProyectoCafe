@@ -856,7 +856,7 @@ El pago se congela al registrar la compra. El secado posterior no recalcula el v
 1. Abra **Compras > Compras de café**.
 2. Entre a la pestaña **Caficultores**.
 3. Haga clic en **Nuevo caficultor**.
-4. Indique el tipo y el número de identificación, y el nombre. El número de identificación es único.
+4. Seleccione el **tipo de identificación** en la lista (CC – Cédula de ciudadanía, CE – Cédula de extranjería, TI – Tarjeta de identidad, NIT – Número de Identificación Tributaria, PPT – Permiso por Protección Temporal o PA – Pasaporte; CC es la opción predeterminada) e indique el número de identificación y el nombre. El número de identificación es único.
 5. Complete teléfono, vereda, finca y observación si aplica.
 6. Seleccione el estado y guarde.
 

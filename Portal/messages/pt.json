@@ -628,6 +628,8 @@
     "vereda": "Vereda",
     "finca": "Fazenda",
     "idTypeRequired": "O tipo de identificação é obrigatório.",
+    "idTypeHelp": "Selecione o tipo de documento do cafeicultor.",
+    "idTypeLegacyValue": "valor registrado anteriormente",
     "idNumberRequired": "O número de identificação é obrigatório.",
     "caficultorNameRequired": "O nome do cafeicultor é obrigatório.",
     "fieldTooLong": "O campo não pode exceder {max} caracteres.",

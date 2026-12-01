@@ -33,6 +33,12 @@ import {
 } from '@/lib/compras/catalogos';
 import { OBSERVACION_MAX_LENGTH, type Caficultor } from '@/lib/compras/cafe';
 import { resolveInventoryError } from '@/lib/inventario/operations';
+import {
+  TIPOS_IDENTIFICACION_COLOMBIA,
+  TIPO_IDENTIFICACION_PREDETERMINADO,
+  formatearTipoIdentificacion,
+  obtenerTipoIdentificacion,
+} from '@/lib/tipos-identificacion';
 
 export type CaficultorSaved = {
   id: number;
@@ -69,7 +75,9 @@ export function CaficultorDialog({
   const tf = useTranslations('fields');
   const tco = useTranslations('compras');
 
-  const [tipoIdentificacion, setTipoIdentificacion] = useState('');
+  const [tipoIdentificacion, setTipoIdentificacion] = useState(
+    TIPO_IDENTIFICACION_PREDETERMINADO,
+  );
   const [numeroIdentificacion, setNumeroIdentificacion] = useState('');
   const [nombre, setNombre] = useState('');
   const [telefono, setTelefono] = useState('');
@@ -94,10 +102,24 @@ export function CaficultorDialog({
   };
   const errors = submitted ? validateCaficultorInput(values) : {};
 
+  const tipoIdentificacionConocido = obtenerTipoIdentificacion(tipoIdentificacion);
+  const tipoIdentificacionLegacy =
+    tipoIdentificacion.trim().length > 0 && !tipoIdentificacionConocido
+      ? tipoIdentificacion.trim()
+      : null;
+
   useEffect(() => {
     if (!open) return;
 
-    setTipoIdentificacion(item?.tipoIdentificacion ?? '');
+    const storedTipoIdentificacion = item?.tipoIdentificacion?.trim() ?? '';
+    const knownTipoIdentificacion = obtenerTipoIdentificacion(
+      storedTipoIdentificacion,
+    );
+
+    setTipoIdentificacion(
+      knownTipoIdentificacion?.codigo ??
+        (storedTipoIdentificacion || TIPO_IDENTIFICACION_PREDETERMINADO),
+    );
     setNumeroIdentificacion(item?.numeroIdentificacion ?? '');
     setNombre(item?.nombre ?? '');
     setTelefono(item?.telefono ?? '');
@@ -199,20 +221,40 @@ export function CaficultorDialog({
           {dialogError ? <Alert severity="error">{dialogError}</Alert> : null}
 
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-            <TextField
-              autoFocus
-              required
-              label={tco('idType')}
-              value={tipoIdentificacion}
-              onChange={(event) => setTipoIdentificacion(event.target.value)}
-              error={Boolean(errors.tipoIdentificacion)}
-              helperText={
-                fieldErrorText('tipoIdentificacion', errors.tipoIdentificacion) ??
-                tco('maxHelp', { max: TIPO_IDENTIFICACION_MAX_LENGTH })
-              }
-              disabled={saving}
+            <FormControl
               fullWidth
-            />
+              required
+              error={Boolean(errors.tipoIdentificacion)}
+              disabled={saving}
+            >
+              <InputLabel id="caficultor-tipo-identificacion-label">
+                {tco('idType')}
+              </InputLabel>
+              <Select
+                autoFocus
+                labelId="caficultor-tipo-identificacion-label"
+                label={tco('idType')}
+                value={tipoIdentificacion}
+                onChange={(event: SelectChangeEvent) =>
+                  setTipoIdentificacion(event.target.value)
+                }
+              >
+                {TIPOS_IDENTIFICACION_COLOMBIA.map((opcion) => (
+                  <MenuItem key={opcion.codigo} value={opcion.codigo}>
+                    {formatearTipoIdentificacion(opcion)}
+                  </MenuItem>
+                ))}
+                {tipoIdentificacionLegacy ? (
+                  <MenuItem value={tipoIdentificacionLegacy}>
+                    {tipoIdentificacionLegacy} — {tco('idTypeLegacyValue')}
+                  </MenuItem>
+                ) : null}
+              </Select>
+              <FormHelperText>
+                {fieldErrorText('tipoIdentificacion', errors.tipoIdentificacion) ??
+                  tco('idTypeHelp')}
+              </FormHelperText>
+            </FormControl>
 
             <TextField
               required
