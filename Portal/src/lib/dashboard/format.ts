@@ -128,6 +128,37 @@ export function getVariationDirection(
   return 'flat';
 }
 
+/**
+ * Fecha legible para tablas, ejes y tooltips.
+ *
+ * Las fechas `DateOnly` de la API (`YYYY-MM-DD`) se interpretan como UTC para
+ * que no cambien de día según la zona horaria del navegador. Las marcas de
+ * tiempo completas usan la zona local, igual que el módulo de Ventas.
+ */
+export function formatDate(
+  locale: string,
+  value: string | Date | number | null | undefined,
+  options: Intl.DateTimeFormatOptions = { dateStyle: 'medium' },
+): string {
+  if (value === null || value === undefined) return '';
+
+  let date: Date;
+  let timeZone = options.timeZone;
+
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!match) return '';
+    date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+    timeZone = timeZone ?? 'UTC';
+  } else {
+    date = value instanceof Date ? value : new Date(value);
+  }
+
+  if (Number.isNaN(date.getTime())) return '';
+
+  return new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(date);
+}
+
 /** Hora local de la última actualización. */
 export function formatTime(
   locale: string,

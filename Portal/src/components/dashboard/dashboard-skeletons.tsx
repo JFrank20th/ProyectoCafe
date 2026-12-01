@@ -25,6 +25,33 @@ export function DashboardKpiSkeleton() {
   );
 }
 
+export function DashboardSectionSkeleton({
+  height = 300,
+  rows = 3,
+}: {
+  height?: number;
+  rows?: number;
+}) {
+  return (
+    <Card variant="outlined" sx={{ height: '100%', minHeight: height }}>
+      <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        <Stack direction="row" spacing={1} alignItems="center">
+          <Skeleton variant="circular" width={36} height={36} />
+          <Skeleton variant="text" width="45%" />
+        </Stack>
+        {rows > 0 ? (
+          <Stack spacing={1}>
+            {Array.from({ length: rows }, (_, index) => (
+              <Skeleton key={index} variant="text" width={`${90 - index * 8}%`} />
+            ))}
+          </Stack>
+        ) : null}
+        <Skeleton variant="rounded" sx={{ flex: 1, minHeight: height - 130 }} />
+      </CardContent>
+    </Card>
+  );
+}
+
 export function DashboardKpiSkeletonGrid({ count = 4 }: { count?: number }) {
   return (
     <Box

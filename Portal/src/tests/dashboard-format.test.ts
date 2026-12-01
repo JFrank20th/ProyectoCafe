@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   formatCop,
   formatCopCompact,
+  formatDate,
   formatInteger,
   formatKg,
   formatPercent,
@@ -63,4 +64,11 @@ test('getVariationDirection distingue subida, bajada y sin cambio', () => {
   assert.equal(getVariationDirection(-1), 'down');
   assert.equal(getVariationDirection(0), 'flat');
   assert.equal(getVariationDirection(undefined), 'none');
+});
+
+test('formatDate conserva el día de las fechas DateOnly y acepta marcas de tiempo', () => {
+  assert.equal(formatDate('es-CO', '2026-11-30', { day: '2-digit' }), '30');
+  assert.equal(formatDate('es-CO', '2026-11-30T12:00:00', { day: '2-digit' }), '30');
+  assert.equal(formatDate('es-CO', 'fecha inválida'), '');
+  assert.equal(formatDate('es-CO', null), '');
 });

@@ -34,10 +34,15 @@ import { DEFAULT_DASHBOARD_PERIOD } from '@/lib/dashboard/period';
 import type { DashboardPeriod } from '@/lib/dashboard/types';
 
 import { DashboardHeader } from './dashboard-header';
-import { DashboardKpiSkeleton } from './dashboard-skeletons';
+import { DashboardKpiSkeleton, DashboardSectionSkeleton } from './dashboard-skeletons';
 import { EmptyState } from './empty-state';
 import { KpiCard } from './kpi-card';
+import { RecentSalesTable } from './recent-sales-table';
+import { SalesSummaryCard } from './sales-summary-card';
+import { SalesTrendChart } from './sales-trend-chart';
 import { SectionError } from './section-error';
+import { TopClientsTable } from './top-clients-table';
+import { TopProductsChart } from './top-products-chart';
 
 export function DashboardView() {
   const t = useTranslations('dashboard');
@@ -366,6 +371,17 @@ export function DashboardView() {
 
   const showNoModules = !authLoading && !hasSections;
 
+  const showTrend = !authLoading && (sections.ventas || sections.compras);
+  const trendLoading =
+    (sections.ventas && ventas.loading) || (sections.compras && compras.loading);
+  const ventasFailed = sections.ventas && !ventas.loading && ventas.error !== null;
+  const comprasFailed = sections.compras && !compras.loading && compras.error !== null;
+
+  const showSalesVisuals =
+    !authLoading && sections.ventas && !ventas.loading && !ventas.error && Boolean(ventas.data);
+  const salesLoading = !authLoading && sections.ventas && ventas.loading;
+  const salesFailed = !authLoading && sections.ventas && !ventas.loading && Boolean(ventas.error);
+
   return (
     <Stack spacing={2.5} sx={{ width: '100%', minWidth: 0 }}>
       <DashboardHeader
@@ -388,30 +404,87 @@ export function DashboardView() {
           compact={false}
         />
       ) : (
-        <Box
-          sx={{
-            display: 'grid',
-            gap: 2,
-            gridTemplateColumns: {
-              xs: 'minmax(0, 1fr)',
-              sm: 'repeat(2, minmax(0, 1fr))',
-              lg: 'repeat(4, minmax(0, 1fr))',
-            },
-            '& > *': { minWidth: 0 },
-          }}
-        >
-          {cards}
-          {!authLoading && cards.length === 0 ? (
-            <Box sx={{ gridColumn: '1 / -1' }}>
-              <EmptyState
-                title={t('noIndicators')}
-                description={t('noIndicatorsDescription')}
-                icon={<IconLock size={40} />}
-                compact={false}
-              />
+        <>
+          <Box
+            sx={{
+              display: 'grid',
+              gap: 2,
+              gridTemplateColumns: {
+                xs: 'minmax(0, 1fr)',
+                sm: 'repeat(2, minmax(0, 1fr))',
+                lg: 'repeat(4, minmax(0, 1fr))',
+              },
+              '& > *': { minWidth: 0 },
+            }}
+          >
+            {cards}
+            {!authLoading && cards.length === 0 ? (
+              <Box sx={{ gridColumn: '1 / -1' }}>
+                <EmptyState
+                  title={t('noIndicators')}
+                  description={t('noIndicatorsDescription')}
+                  icon={<IconLock size={40} />}
+                  compact={false}
+                />
+              </Box>
+            ) : null}
+          </Box>
+
+          {showTrend || salesLoading || salesFailed ? (
+            <Box
+              sx={{
+                display: 'grid',
+                gap: 2,
+                gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' },
+                '& > *': { minWidth: 0 },
+              }}
+            >
+              {showTrend ? (
+                <Box sx={{ gridColumn: '1 / -1' }}>
+                  <SalesTrendChart
+                    periodo={periodo}
+                    ventas={sections.ventas ? (ventas.data?.serie ?? null) : null}
+                    compras={sections.compras ? (compras.data?.serie ?? null) : null}
+                    loading={Boolean(trendLoading)}
+                    ventasFailed={Boolean(ventasFailed)}
+                    comprasFailed={Boolean(comprasFailed)}
+                    onRetry={refresh}
+                  />
+                </Box>
+              ) : null}
+
+              {salesLoading ? (
+                <Box sx={{ gridColumn: '1 / -1' }}>
+                  <DashboardSectionSkeleton height={320} rows={4} />
+                </Box>
+              ) : null}
+
+              {salesFailed ? (
+                <Box sx={{ gridColumn: '1 / -1' }}>
+                  <SectionError
+                    title={t('salesSummaryTitle')}
+                    message={t('errorLoading')}
+                    retryLabel={t('retry')}
+                    onRetry={refresh}
+                  />
+                </Box>
+              ) : null}
+
+              {showSalesVisuals && ventas.data ? (
+                <>
+                  <Box sx={{ gridColumn: '1 / -1' }}>
+                    <SalesSummaryCard data={ventas.data} />
+                  </Box>
+                  <TopClientsTable rows={ventas.data.topClientes} />
+                  <TopProductsChart rows={ventas.data.topProductos} />
+                  <Box sx={{ gridColumn: '1 / -1' }}>
+                    <RecentSalesTable rows={ventas.data.ventasRecientes} />
+                  </Box>
+                </>
+              ) : null}
             </Box>
           ) : null}
-        </Box>
+        </>
       )}
     </Stack>
   );
