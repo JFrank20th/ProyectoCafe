@@ -9,13 +9,11 @@ namespace ProyectoCafe.Application.Services;
 public sealed class CompraCafeCatalogoService(
     ITipoCompraCafeRepository tiposCompra,
     IVariedadCafeRepository variedades,
-    IIncentivoCompraCafeRepository incentivos,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
 {
     private readonly ITipoCompraCafeRepository _tiposCompra = tiposCompra;
     private readonly IVariedadCafeRepository _variedades = variedades;
-    private readonly IIncentivoCompraCafeRepository _incentivos = incentivos;
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
     private readonly TimeProvider _timeProvider = timeProvider;
 
@@ -66,7 +64,6 @@ public sealed class CompraCafeCatalogoService(
             Nombre = data.Nombre,
             RequiereSecado = data.RequiereSecado,
             PorcentajePrecioCarga = data.PorcentajePrecioCarga,
-            ValorAdicionalPorKg = data.ValorAdicionalPorKg,
             Estado = data.Estado ?? EstadoCatalogoCafe.Activo,
             CreadoEn = now,
         };
@@ -119,7 +116,6 @@ public sealed class CompraCafeCatalogoService(
         tipo.Nombre = data.Nombre;
         tipo.RequiereSecado = data.RequiereSecado;
         tipo.PorcentajePrecioCarga = data.PorcentajePrecioCarga;
-        tipo.ValorAdicionalPorKg = data.ValorAdicionalPorKg;
         if (data.Estado is { } estado)
         {
             tipo.Estado = estado;
@@ -297,147 +293,6 @@ public sealed class CompraCafeCatalogoService(
         }
     }
 
-    public async Task<IReadOnlyList<IncentivoCompraCafeDto>> GetIncentivosAsync(
-        CancellationToken ct)
-    {
-        var list = await _incentivos.ListAsync(ct);
-        return list.Select(MapIncentivo).ToArray();
-    }
-
-    public async Task<OperationResult<IncentivoCompraCafeDto>> GetIncentivoAsync(
-        int incentivoCompraCafeId,
-        CancellationToken ct)
-    {
-        var incentivo = await _incentivos.FindAsync(incentivoCompraCafeId, ct);
-        return incentivo is null
-            ? OperationResult<IncentivoCompraCafeDto>.NotFound()
-            : OperationResult<IncentivoCompraCafeDto>.Success(MapIncentivo(incentivo));
-    }
-
-    public async Task<OperationResult<int>> CreateIncentivoAsync(
-        UpsertIncentivoCompraCafeRequest request,
-        CancellationToken ct)
-    {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
-
-        if (!TryNormalizeIncentivo(request, out var data, out var errors))
-        {
-            return OperationResult<int>.Validation(errors);
-        }
-
-        if (await _incentivos.CodigoExistsAsync(data.Codigo, null, ct))
-        {
-            return OperationResult<int>.Validation(Error(
-                nameof(UpsertIncentivoCompraCafeRequest.Codigo),
-                "Ya existe un incentivo con ese código."));
-        }
-
-        if (await _incentivos.NombreExistsAsync(data.Nombre, null, ct))
-        {
-            return OperationResult<int>.Validation(Error(
-                nameof(UpsertIncentivoCompraCafeRequest.Nombre),
-                "Ya existe un incentivo con ese nombre."));
-        }
-
-        var incentivo = new IncentivoCompraCafe
-        {
-            Codigo = data.Codigo,
-            Nombre = data.Nombre,
-            Modalidad = data.Modalidad,
-            Valor = data.Valor,
-            Estado = data.Estado ?? EstadoCatalogoCafe.Activo,
-            CreadoEn = now,
-        };
-
-        try
-        {
-            await _incentivos.AddAsync(incentivo, ct);
-            await _unitOfWork.SaveChangesAsync(ct);
-            return OperationResult<int>.Success(incentivo.IncentivoCompraCafeId);
-        }
-        catch (ConcurrencyConflictException)
-        {
-            return OperationResult<int>.Conflict();
-        }
-    }
-
-    public async Task<OperationResult> UpdateIncentivoAsync(
-        int incentivoCompraCafeId,
-        UpsertIncentivoCompraCafeRequest request,
-        CancellationToken ct)
-    {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
-
-        if (!TryNormalizeIncentivo(request, out var data, out var errors))
-        {
-            return OperationResult.Validation(errors);
-        }
-
-        var incentivo = await _incentivos.FindAsync(incentivoCompraCafeId, ct);
-        if (incentivo is null)
-        {
-            return OperationResult.NotFound();
-        }
-
-        if (await _incentivos.CodigoExistsAsync(data.Codigo, incentivoCompraCafeId, ct))
-        {
-            return OperationResult.Validation(Error(
-                nameof(UpsertIncentivoCompraCafeRequest.Codigo),
-                "Ya existe un incentivo con ese código."));
-        }
-
-        if (await _incentivos.NombreExistsAsync(data.Nombre, incentivoCompraCafeId, ct))
-        {
-            return OperationResult.Validation(Error(
-                nameof(UpsertIncentivoCompraCafeRequest.Nombre),
-                "Ya existe un incentivo con ese nombre."));
-        }
-
-        incentivo.Codigo = data.Codigo;
-        incentivo.Nombre = data.Nombre;
-        incentivo.Modalidad = data.Modalidad;
-        incentivo.Valor = data.Valor;
-        if (data.Estado is { } estado)
-        {
-            incentivo.Estado = estado;
-        }
-        incentivo.ActualizadoEn = now;
-
-        try
-        {
-            await _unitOfWork.SaveChangesAsync(ct);
-            return OperationResult.Success();
-        }
-        catch (ConcurrencyConflictException)
-        {
-            return OperationResult.Conflict();
-        }
-    }
-
-    public async Task<OperationResult> DeleteIncentivoAsync(
-        int incentivoCompraCafeId,
-        CancellationToken ct)
-    {
-        var incentivo = await _incentivos.FindAsync(incentivoCompraCafeId, ct);
-        if (incentivo is null)
-        {
-            return OperationResult.NotFound();
-        }
-
-        incentivo.Estado = EstadoCatalogoCafe.Eliminado;
-        incentivo.ActualizadoEn = _timeProvider.GetUtcNow().UtcDateTime;
-
-        try
-        {
-            await _unitOfWork.SaveChangesAsync(ct);
-            return OperationResult.Success();
-        }
-        catch (ConcurrencyConflictException)
-        {
-            return OperationResult.Conflict();
-        }
-    }
-
     private static bool TryNormalizeTipo(
         UpsertTipoCompraCafeRequest request,
         out TipoNormalizado data,
@@ -524,35 +379,6 @@ public sealed class CompraCafeCatalogoService(
             data.PorcentajePrecioCarga = request.PorcentajePrecioCarga.Value;
         }
 
-        if (request.ValorAdicionalPorKg is null)
-        {
-            AddError(
-                errors,
-                nameof(UpsertTipoCompraCafeRequest.ValorAdicionalPorKg),
-                "El valor adicional por kg es requerido.");
-        }
-        else if (request.ValorAdicionalPorKg < 0)
-        {
-            AddError(
-                errors,
-                nameof(UpsertTipoCompraCafeRequest.ValorAdicionalPorKg),
-                "El valor adicional por kg debe ser mayor o igual a cero.");
-        }
-        else if (Math.Round(
-                     request.ValorAdicionalPorKg.Value,
-                     4,
-                     MidpointRounding.AwayFromZero) != request.ValorAdicionalPorKg)
-        {
-            AddError(
-                errors,
-                nameof(UpsertTipoCompraCafeRequest.ValorAdicionalPorKg),
-                "El valor adicional por kg no puede tener más de 4 decimales.");
-        }
-        else
-        {
-            data.ValorAdicionalPorKg = request.ValorAdicionalPorKg.Value;
-        }
-
         return errors.Count == 0;
     }
 
@@ -610,93 +436,6 @@ public sealed class CompraCafeCatalogoService(
         return errors.Count == 0;
     }
 
-    private static bool TryNormalizeIncentivo(
-        UpsertIncentivoCompraCafeRequest request,
-        out IncentivoNormalizado data,
-        out Dictionary<string, string[]> errors)
-    {
-        data = new IncentivoNormalizado();
-        errors = new Dictionary<string, string[]>();
-
-        var codigo = NormalizeCode(request.Codigo);
-        if (string.IsNullOrWhiteSpace(codigo))
-        {
-            AddError(
-                errors,
-                nameof(UpsertIncentivoCompraCafeRequest.Codigo),
-                "El código del incentivo es requerido.");
-        }
-        else if (codigo.Length > 20)
-        {
-            AddError(
-                errors,
-                nameof(UpsertIncentivoCompraCafeRequest.Codigo),
-                "El código no puede exceder 20 caracteres.");
-        }
-        else
-        {
-            data.Codigo = codigo;
-        }
-
-        var nombre = NormalizeOptionalText(request.Nombre);
-        if (string.IsNullOrWhiteSpace(nombre))
-        {
-            AddError(
-                errors,
-                nameof(UpsertIncentivoCompraCafeRequest.Nombre),
-                "El nombre del incentivo es requerido.");
-        }
-        else if (nombre.Length > 80)
-        {
-            AddError(
-                errors,
-                nameof(UpsertIncentivoCompraCafeRequest.Nombre),
-                "El nombre no puede exceder 80 caracteres.");
-        }
-        else
-        {
-            data.Nombre = nombre;
-        }
-
-        if (!Enum.IsDefined(request.Modalidad))
-        {
-            AddError(
-                errors,
-                nameof(UpsertIncentivoCompraCafeRequest.Modalidad),
-                "La modalidad del incentivo no es válida.");
-        }
-        else
-        {
-            data.Modalidad = request.Modalidad;
-        }
-
-        if (request.Valor is null || request.Valor <= 0)
-        {
-            AddError(
-                errors,
-                nameof(UpsertIncentivoCompraCafeRequest.Valor),
-                "El valor del incentivo debe ser mayor que cero.");
-        }
-        else if (request.Modalidad ==
-                     ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase &&
-                 request.Valor > 100)
-        {
-            AddError(
-                errors,
-                nameof(UpsertIncentivoCompraCafeRequest.Valor),
-                "El porcentaje del incentivo no puede exceder 100.");
-        }
-        else
-        {
-            data.Valor = request.Valor.Value;
-        }
-
-        ValidateEstado(request.Estado, errors, nameof(UpsertIncentivoCompraCafeRequest.Estado));
-        data.Estado = request.Estado;
-
-        return errors.Count == 0;
-    }
-
     private static void ValidateEstado(
         EstadoCatalogoCafe? estado,
         Dictionary<string, string[]> errors,
@@ -736,7 +475,6 @@ public sealed class CompraCafeCatalogoService(
             Nombre = tipo.Nombre,
             RequiereSecado = tipo.RequiereSecado,
             PorcentajePrecioCarga = tipo.PorcentajePrecioCarga,
-            ValorAdicionalPorKg = tipo.ValorAdicionalPorKg,
             Estado = tipo.Estado,
             CreadoEn = tipo.CreadoEn,
             ActualizadoEn = tipo.ActualizadoEn,
@@ -751,19 +489,6 @@ public sealed class CompraCafeCatalogoService(
             Estado = variedad.Estado,
             CreadoEn = variedad.CreadoEn,
             ActualizadoEn = variedad.ActualizadoEn,
-        };
-
-    private static IncentivoCompraCafeDto MapIncentivo(IncentivoCompraCafe incentivo) =>
-        new()
-        {
-            IncentivoCompraCafeId = incentivo.IncentivoCompraCafeId,
-            Codigo = incentivo.Codigo,
-            Nombre = incentivo.Nombre,
-            Modalidad = incentivo.Modalidad,
-            Valor = incentivo.Valor,
-            Estado = incentivo.Estado,
-            CreadoEn = incentivo.CreadoEn,
-            ActualizadoEn = incentivo.ActualizadoEn,
         };
 
     private static Dictionary<string, string[]> Error(string key, string message) =>
@@ -789,7 +514,6 @@ public sealed class CompraCafeCatalogoService(
         public string Nombre { get; set; } = string.Empty;
         public bool RequiereSecado { get; set; }
         public decimal PorcentajePrecioCarga { get; set; }
-        public decimal ValorAdicionalPorKg { get; set; }
         public EstadoCatalogoCafe? Estado { get; set; }
     }
 
@@ -797,15 +521,6 @@ public sealed class CompraCafeCatalogoService(
     {
         public string Codigo { get; set; } = string.Empty;
         public string Nombre { get; set; } = string.Empty;
-        public EstadoCatalogoCafe? Estado { get; set; }
-    }
-
-    private sealed class IncentivoNormalizado
-    {
-        public string Codigo { get; set; } = string.Empty;
-        public string Nombre { get; set; } = string.Empty;
-        public ModalidadIncentivoCompraCafe Modalidad { get; set; }
-        public decimal Valor { get; set; }
         public EstadoCatalogoCafe? Estado { get; set; }
     }
 }

@@ -273,10 +273,6 @@ export function CompraCafeDetalleDialog({
                       )}
                     />
                     <BoxInfo
-                      label={tco('detailAppliedAdditionalValuePerKg')}
-                      value={formatCop(locale, detalle.valorAdicionalPorKgAplicado)}
-                    />
-                    <BoxInfo
                       label={tco('valorBase')}
                       value={formatCop(locale, detalle.valorBase)}
                       bold
@@ -292,10 +288,9 @@ export function CompraCafeDetalleDialog({
                       <Alert severity="info">{tco('detailNoIncentives')}</Alert>
                     ) : (
                       <TableContainer>
-                        <Table size="small" sx={{ minWidth: 560 }}>
+                        <Table size="small" sx={{ minWidth: 440 }}>
                           <TableHead>
                             <TableRow>
-                              <TableCell>{tco('detailIncentiveName')}</TableCell>
                               <TableCell>{tco('modalidad')}</TableCell>
                               <TableCell align="right">
                                 {tco('detailIncentiveAppliedValue')}
@@ -308,16 +303,6 @@ export function CompraCafeDetalleDialog({
                           <TableBody>
                             {detalle.incentivos.map((incentivo) => (
                               <TableRow key={incentivo.compraCafeIncentivoId} hover>
-                                <TableCell>
-                                  <Stack spacing={0.25}>
-                                    <Typography variant="body2">
-                                      {incentivo.nombreAplicado}
-                                    </Typography>
-                                    <Typography variant="caption" color="text.secondary">
-                                      {incentivo.codigoAplicado}
-                                    </Typography>
-                                  </Stack>
-                                </TableCell>
                                 <TableCell>
                                   {tco(
                                     modalidadIncentivoKey(incentivo.modalidadAplicada),

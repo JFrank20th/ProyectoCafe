@@ -20,10 +20,9 @@
       Inventario.TiposTuesteCafe
       Compras.VariedadesCafe
       Compras.TiposCompraCafe
-      Compras.IncentivosCompraCafe
       Ventas.PreciosVenta
-    (Los precios de venta y los incentivos son configuracion necesaria para
-    operar Ventas y Compras; no son movimientos.)
+    (Los precios de venta y los catalogos de compra son configuracion necesaria
+    para operar Ventas y Compras; no son movimientos.)
 
   Se eliminan (y se reinicia su IDENTITY):
   - Ventas: Ventas, VentaDetalles, PagosVenta, Clientes.
@@ -143,7 +142,6 @@ BEGIN
         (N'Inventario', N'TiposTuesteCafe',    N'PRESERVAR', NULL),
         (N'Compras',    N'VariedadesCafe',     N'PRESERVAR', NULL),
         (N'Compras',    N'TiposCompraCafe',    N'PRESERVAR', NULL),
-        (N'Compras',    N'IncentivosCompraCafe', N'PRESERVAR', NULL),
         (N'Ventas',     N'PreciosVenta',       N'PRESERVAR', NULL);
 END
 ELSE
@@ -153,7 +151,6 @@ BEGIN
     INSERT INTO #ResetPlan (SchemaName, TableName, Action, DeleteOrder)
     VALUES
         (N'Ventas',     N'PreciosVenta',          N'ELIMINAR', 220),
-        (N'Compras',    N'IncentivosCompraCafe',  N'ELIMINAR', 230),
         (N'Compras',    N'TiposCompraCafe',       N'ELIMINAR', 240),
         (N'Compras',    N'VariedadesCafe',        N'ELIMINAR', 250),
         (N'Inventario', N'TiposTuesteCafe',       N'ELIMINAR', 260),

@@ -65,7 +65,7 @@ ProyectoCafe está organizado en los siguientes componentes:
 | Administración | Gestión de usuarios, roles y permisos |
 | Inventario | Lotes de café tostado, existencias, movimientos y catálogos |
 | Ventas | Ventas, historial, precios, clientes, pagos y entregas |
-| Compras | Caficultores, tipos de compra con su liquidación, incentivos, compras y secado |
+| Compras | Caficultores, tipos de compra con su liquidación, compras, incentivo opcional y secado |
 | Dashboard | Resumen operativo de Ventas, Compras, Inventario y Clientes con datos reales |
 
 ### 2.1 Administración
@@ -99,11 +99,11 @@ Registra la salida de inventario y su cobro:
 
 Registra la recepción de café en materia prima y su liquidación:
 
-1. **Compras**: registro de la compra con caficultor, variedad, tipo/proceso, peso inicial, precio de la carga capturado en la compra e incentivos, y consulta de su liquidación.
+1. **Compras**: registro de la compra con caficultor, variedad, tipo/proceso, peso inicial, precio de la carga capturado en la compra e incentivo opcional, y consulta de su liquidación.
 2. **Caficultores**: datos del productor que entrega el café, independientes de los clientes de Ventas.
-3. **Tipos**: único catálogo de proceso/tipo de compra. Clasifica el café recibido (por ejemplo, seco, lavado u oreado) con la bandera de si requiere secado, el porcentaje sobre el precio de la carga y el valor adicional por kg.
+3. **Tipos**: único catálogo de proceso/tipo de compra. Clasifica el café recibido (por ejemplo, seco, lavado u oreado) con la bandera de si requiere secado y el porcentaje sobre el precio de la carga.
 4. **Variedades**: catálogo de variedades de café. Es obligatorio en las compras nuevas y también se usa al crear lotes de café tostado.
-5. **Incentivos**: valores fijos por kilogramo o porcentajes sobre el valor base.
+5. **Incentivo opcional**: máximo un incentivo manual por compra, con modalidad fija por kg o porcentaje sobre el valor base. No existe catálogo de incentivos.
 6. **Secado**: registro de etapas de secado para las compras cuyo tipo lo requiere. Cada etapa tiene peso de entrada, peso final y libera su peso final como saldo disponible.
 
 El precio de la carga de 125 kg no se configura en un catálogo: se ingresa al registrar cada compra y queda guardado en esa compra.
@@ -229,7 +229,7 @@ Es el productor que entrega café en materia prima. Tiene identificación única
 
 ### 4.14 Compra de café y liquidación
 
-Es el registro inmutable de la recepción de café. La liquidación se calcula con el peso inicial, el precio de la carga de 125 kg capturado en la compra, el porcentaje y el valor adicional por kg del tipo, y los incentivos seleccionados. El total a pagar queda congelado al registrar la compra.
+Es el registro inmutable de la recepción de café. La liquidación se calcula con el peso inicial, el precio de la carga de 125 kg capturado en la compra, el porcentaje del tipo y, si se capturó, un único incentivo manual. El total a pagar queda congelado al registrar la compra.
 
 Cada compra exige una variedad activa y guarda snapshots de caficultor, variedad, tipo y condiciones de liquidación. Al registrarse nace su **inventario de materia prima**: las compras sin secado reciben el peso inicial; las que requieren secado empiezan en cero y liberan saldo por cada etapa. El saldo se consulta en la pestaña **Inventario**, se ajusta con permiso y motivo y se consume al crear lotes de café tostado.
 
@@ -477,7 +477,6 @@ Desde la opción **Permisos** se seleccionan acciones por módulo. El catálogo 
 | Compras.Caficultores | Ver, Crear, Editar, Eliminar |
 | Compras.Tipos | Ver, Crear, Editar, Eliminar |
 | Compras.Variedades | Ver, Crear, Editar, Eliminar |
-| Compras.Incentivos | Ver, Crear, Editar, Eliminar |
 
 La acción **Eliminar** se usa en la interfaz como capacidad para retirar registros de las listas activas. Las acciones **Cancelar** y **Anular** aplican a ventas y exigen un motivo.
 
@@ -796,7 +795,7 @@ El número de identificación no puede repetirse. El cliente es opcional en la v
 
 ### 10.1 Descripción general del propósito
 
-El módulo **Compras** registra la recepción de café en materia prima, calcula su liquidación y conserva la trazabilidad de la compra, del secado y de su inventario. La pantalla está en **Compras > Compras de café** y se organiza en pestañas: **Compras**, **Inventario**, **Caficultores**, **Incentivos**, **Variedades** y **Tipos**. Solo aparecen las pestañas y acciones que el usuario puede ver según sus permisos.
+El módulo **Compras** registra la recepción de café en materia prima, calcula su liquidación y conserva la trazabilidad de la compra, del secado y de su inventario. La pantalla está en **Compras > Compras de café** y se organiza en pestañas: **Compras**, **Inventario**, **Caficultores**, **Variedades** y **Tipos**. Solo aparecen las pestañas y acciones que el usuario puede ver según sus permisos.
 
 La pestaña **Tipos** es el único catálogo de proceso/tipo de compra; **Variedades** es el único catálogo de variedades. Ambos se usan también al registrar lotes de café tostado.
 
@@ -809,7 +808,7 @@ Las compras de café crean y mantienen un inventario de materia prima por compra
 3. Configurar los tipos de compra/proceso, su liquidación y si requieren secado.
 4. Mantener las variedades de café disponibles para compras y lotes.
 5. Capturar el precio de la carga al registrar cada compra.
-6. Configurar incentivos fijos por kilogramo o porcentuales.
+6. Capturar un incentivo opcional y único por compra, en modalidad fija por kg o porcentaje sobre el valor base.
 7. Registrar etapas de secado de las compras que lo requieren.
 8. Consultar el inventario de materia prima y sus movimientos por compra.
 9. Registrar ajustes positivos o negativos con motivo y permiso.
@@ -821,35 +820,34 @@ Las compras de café crean y mantienen un inventario de materia prima por compra
 
 El precio se captura por **carga de café**, y una carga siempre equivale a **125 kg**. El peso de la carga no se configura en el sistema ni en cada compra.
 
-Cada tipo de compra define cómo se liquida: un porcentaje sobre el precio de la carga y un valor adicional por kilogramo. La fórmula del valor base es:
+Cada tipo de compra define cómo se liquida: un porcentaje sobre el precio de la carga y si requiere secado. La fórmula del valor base es:
 
 ```text
 valorBase = redondear(
-  pesoInicialKg / 125 × precioCarga × porcentajePrecioCarga / 100
-  + pesoInicialKg × valorAdicionalPorKg,
+  pesoInicialKg / 125 × precioCarga × porcentajePrecioCarga / 100,
   2
 )
 ```
 
-El porcentaje debe ser mayor que 0 y menor o igual a 100. El valor adicional por kg debe ser mayor o igual a 0. Ambos admiten hasta cuatro decimales.
+El porcentaje debe ser mayor que 0 y menor o igual a 100, con máximo cuatro decimales.
 
 Con un precio de 1.000.000 por carga y una compra de 250 kg, los valores acordados producen:
 
-| Tipo | Porcentaje | Valor adicional por kg | Cálculo | Valor base |
-| --- | --- | --- | --- | --- |
-| Seco | 100 % | $0 | `250 / 125 × 1.000.000 × 100 % + 250 × 0` | 2.000.000 |
-| Lavado | 50 % | $0 | `250 / 125 × 1.000.000 × 50 % + 250 × 0` | 1.000.000 |
-| Oreado | 50 % | $500 | `250 / 125 × 1.000.000 × 50 % + 250 × 500` | 1.125.000 |
+| Tipo | Porcentaje | Cálculo | Valor base |
+| --- | --- | --- | --- |
+| Seco | 100 % | `250 / 125 × 1.000.000 × 100 %` | 2.000.000 |
+| Lavado | 50 % | `250 / 125 × 1.000.000 × 50 %` | 1.000.000 |
+| Oreado | 50 % | `250 / 125 × 1.000.000 × 50 %` | 1.000.000 |
 
-Los incentivos se calculan sobre el valor base ya ajustado por el tipo y se suman sin cascada:
+El incentivo es **opcional y único** por compra. Si se captura, se elige una sola modalidad y el valor se ingresa manualmente:
 
-1. Incentivo fijo por kilogramo: `valor × pesoInicialKg`.
-2. Incentivo porcentual: `valorBase × porcentaje / 100`.
-3. Total a pagar: `valorBase + suma de los incentivos`.
+1. **Fijo por kilogramo**: `valor × pesoInicialKg`.
+2. **Porcentaje sobre el valor base**: `valorBase × valor / 100`; el valor no puede superar 100.
+3. **Total a pagar**: `valorBase + monto del incentivo` (si no hay incentivo, el monto es 0).
 
-Para la compra seca del ejemplo, un incentivo fijo de 500 por kg aporta 125.000 y un incentivo del 10 % aporta 200.000. El total a pagar sería 2.325.000.
+El porcentaje del incentivo se calcula sobre el valor base original del tipo, sin cascada y sin sumar otros incentivos. Para la compra seca del ejemplo (valor base 2.000.000), un incentivo fijo de 500 por kg aporta 125.000 y deja un total de 2.125.000; un incentivo del 10 % aporta 200.000 y deja un total de 2.200.000. Solo se aplica la modalidad capturada.
 
-El pago se congela al registrar la compra. El secado posterior no recalcula el valor base, los incentivos ni el total. La compra es inmutable: no se edita ni se elimina.
+El pago se congela al registrar la compra. El secado posterior no recalcula el valor base, el incentivo ni el total. La compra es inmutable: no se edita ni se elimina.
 
 ### 10.4 Crear un caficultor
 
@@ -870,19 +868,18 @@ Este catálogo reemplaza al antiguo catálogo de tipos de proceso de Inventario.
 2. Haga clic en **Nuevo tipo**.
 3. Capture un código y un nombre únicos. El código se guarda en mayúsculas.
 4. Indique si el tipo **requiere secado**. Por ejemplo, un café seco no lo requiere; un café lavado u oreado sí.
-5. Capture el **porcentaje sobre el precio de la carga**. Debe ser mayor que 0 y menor o igual a 100, con máximo cuatro decimales.
-6. Capture el **valor adicional por kg**. Debe ser mayor o igual a 0, con máximo cuatro decimales. El formulario propone 100 % y $0 para un tipo nuevo.
-7. Seleccione el estado y guarde.
+5. Capture el **porcentaje sobre el precio de la carga**. Debe ser mayor que 0 y menor o igual a 100, con máximo cuatro decimales. El formulario propone 100 % para un tipo nuevo.
+6. Seleccione el estado y guarde.
 
-La pantalla explica la fórmula del valor base y muestra ambos parámetros en la tabla de tipos. La configuración acordada para los tipos habituales es:
+La pantalla explica la fórmula del valor base y muestra el porcentaje y la bandera de secado en la tabla de tipos. La configuración acordada para los tipos habituales es:
 
-| Tipo | Porcentaje sobre el precio de la carga | Valor adicional por kg |
+| Tipo | Porcentaje sobre el precio de la carga | Requiere secado |
 | --- | --- | --- |
-| Seco | 100 % | $0 |
-| Lavado | 50 % | $0 |
-| Oreado | 50 % | $500 |
+| Seco | 100 % | No |
+| Lavado | 50 % | Sí |
+| Oreado | 50 % | Sí |
 
-Solo los tipos activos se pueden usar en compras nuevas. Si un tipo cambia después de una compra, el detalle histórico mantiene el código, el nombre, la bandera de secado y los parámetros de liquidación aplicados; los cambios no alteran compras anteriores.
+Solo los tipos activos se pueden usar en compras nuevas. Si un tipo cambia después de una compra, el detalle histórico mantiene el código, el nombre, la bandera de secado y el porcentaje aplicado; los cambios no alteran compras anteriores.
 
 ### 10.5.1 Configurar las variedades
 
@@ -893,16 +890,16 @@ Solo los tipos activos se pueden usar en compras nuevas. Si un tipo cambia despu
 
 Solo las variedades activas se pueden seleccionar en compras nuevas y en lotes de café tostado. La eliminación es lógica: las compras y lotes históricos conservan los datos aplicados.
 
-### 10.6 Configurar los incentivos
+### 10.6 Capturar el incentivo opcional
 
-1. Entre a la pestaña **Incentivos**.
-2. Haga clic en **Nuevo incentivo**.
-3. Capture un código y un nombre únicos.
-4. Elija la modalidad: **Fijo por kg** o **% sobre valor base**.
-5. Capture el valor. Para la modalidad porcentual, no puede superar 100.
-6. Seleccione el estado y guarde.
+El incentivo no se configura en un catálogo. Se captura al registrar la compra y es **opcional**: puede dejarse vacío o registrar como máximo uno.
 
-Se pueden seleccionar varios incentivos en una misma compra, sin repetir el mismo incentivo. Cada uno se calcula sobre el valor base original. Solo los incentivos activos se pueden usar en compras nuevas.
+1. En el formulario de compra, deje el selector de modalidad vacío si no aplica incentivo.
+2. Para aplicar uno, elija la modalidad: **Fijo por kg** o **% sobre valor base**.
+3. Capture el **valor manual**. Debe ser mayor que cero, admitir máximo cuatro decimales y, en la modalidad porcentual, no superar 100.
+4. La vista previa muestra el monto calculado sobre el valor base del tipo seleccionado.
+
+No existe pestaña de incentivos, catálogo, endpoint `/incentivos` ni permiso `Compras.Incentivos`. El incentivo se calcula sobre el valor base original: el fijo multiplica el valor por el peso inicial y el porcentual aplica el valor sobre el valor base, sin cascada. Queda congelado en la compra al registrarla; cambiarlo después no altera compras históricas.
 
 ### 10.7 Registrar una compra
 
@@ -913,11 +910,11 @@ Se pueden seleccionar varios incentivos en una misma compra, sin repetir el mism
 5. Seleccione un tipo de compra/proceso activo. La pantalla indica si requiere secado y la condición de liquidación del tipo.
 6. Capture el peso inicial en kilogramos. Debe ser mayor que cero y admite máximo tres decimales.
 7. Capture el **precio por carga de 125 kg**. Es obligatorio, debe ser mayor que cero y admite máximo dos decimales. La pantalla muestra el equivalente por kilogramo.
-8. Seleccione los incentivos si aplica. La vista previa usa el precio ingresado y los parámetros del tipo seleccionado.
+8. Capture el **incentivo opcional** si aplica: elija modalidad y valor manual, o déjelo vacío. La vista previa usa el precio ingresado y los parámetros del tipo seleccionado.
 9. Agregue una observación si es necesario.
 10. Haga clic en **Registrar compra**.
 
-El servidor vuelve a calcular la liquidación y esos valores son los definitivos. Al registrar, se asigna un número de compra, se guardan los datos aplicados de caficultor, variedad, tipo, precio de la carga, porcentaje sobre la carga, valor adicional por kg e incentivos, y se crea el evento de trazabilidad **Registro**.
+El servidor vuelve a calcular la liquidación y esos valores son los definitivos. Al registrar, se asigna un número de compra, se guardan los datos aplicados de caficultor, variedad, tipo, precio de la carga, porcentaje sobre la carga y el incentivo único si se capturó, y se crea el evento de trazabilidad **Registro**.
 
 El precio de la carga y las condiciones del tipo quedan guardados en esa compra. Cambiar el precio o editar el tipo después no altera las compras históricas.
 
@@ -925,12 +922,12 @@ Una compra registrada es **inmutable**: no se edita ni se elimina. La única ope
 
 ### 10.8 Consultar la liquidación y el detalle
 
-La pestaña **Compras** permite filtrar por número de compra, caficultor, tipo, estado y rango de fechas. La tabla muestra número, fecha, caficultor, tipo, variedad, peso inicial, valor base, incentivos, total y estado. Las compras históricas sin variedad muestran **No especificado**.
+La pestaña **Compras** permite filtrar por número de compra, caficultor, tipo, estado y rango de fechas. La tabla muestra número, fecha, caficultor, tipo, variedad, peso inicial, valor base, incentivo, total y estado. Las compras históricas sin variedad muestran **No especificado**.
 
 La acción **Ver detalle** abre:
 
 1. **Información general**: número, fecha, estado, caficultor, tipo y variedad con los datos aplicados, y si requiere secado.
-2. **Liquidación**: peso inicial, precio por carga aplicado, peso de carga aplicado (125 kg), porcentaje aplicado sobre el precio de la carga, valor adicional por kg aplicado, valor base, incentivos con modalidad, valor aplicado y monto, valor de incentivos y total a pagar. La pantalla aclara que el precio y las condiciones quedaron congelados al registrar la compra.
+2. **Liquidación**: peso inicial, precio por carga aplicado, peso de carga aplicado (125 kg), porcentaje aplicado sobre el precio de la carga, valor base, incentivo con modalidad, valor aplicado y monto (o la indicación de que no hubo incentivo), valor de incentivos y total a pagar. La pantalla aclara que el precio y las condiciones quedaron congelados al registrar la compra.
 3. **Inventario de materia prima**: kg comprados, kg secados, pendiente de secado, kg consumidos, ajustes netos, kg disponibles y estado calculado.
 4. **Secado**: etapas registradas con fechas, peso de entrada, peso final, reducción en kilogramos y porcentaje, y usuario.
 5. **Movimientos de inventario**: entradas por compra o secado, consumos, reversas y ajustes, con fecha, peso, referencia, usuario y observación.
@@ -961,7 +958,7 @@ Los filtros permiten acotar por caficultor, variedad, tipo, estado y disponibili
 
 El sistema calcula `reduccionKg = pesoEntradaKg - pesoFinalKg`, con el porcentaje sobre el peso de entrada. La etapa libera su peso final como saldo disponible y crea un movimiento `EntradaSecado`.
 
-Una compra puede tener varias etapas. El pendiente es `pesoInicialKg - suma(pesoEntradaKg)` y la compra pasa a **Secado completado** cuando llega a cero. El secado **no recalcula el pago**: el valor base, los incentivos y el total a pagar permanecen iguales.
+Una compra puede tener varias etapas. El pendiente es `pesoInicialKg - suma(pesoEntradaKg)` y la compra pasa a **Secado completado** cuando llega a cero. El secado **no recalcula el pago**: el valor base, el incentivo y el total a pagar permanecen iguales.
 
 ### 10.11 Ajustar el inventario de una compra
 
@@ -986,13 +983,13 @@ Cada evento muestra su fecha, descripción y usuario cuando está disponible. El
 ### 10.13 Flujo completo de ejemplo
 
 1. Se crea el caficultor **Juan Pérez** con su identificación única.
-2. Se configura el tipo **Lavado** con **Requiere secado = Sí**, porcentaje de **50 %** y valor adicional por kg de **$0**.
-3. Se configuran dos incentivos: **Bono fijo** de 500 por kg y **Calidad** del 10 %.
-4. Se registra una compra de **250 kg** de café lavado, variedad **Castillo**, con un precio manual de **1.000.000** por carga y ambos incentivos.
-5. La liquidación muestra valor base 1.000.000, incentivos por 225.000 (125.000 fijos y 100.000 porcentuales) y total 1.225.000. El inventario nace en cero y pendiente de 250 kg.
+2. Se configura el tipo **Lavado** con **Requiere secado = Sí** y porcentaje de **50 %**.
+3. Se registra una compra de **250 kg** de café lavado, variedad **Castillo**, con un precio manual de **1.000.000** por carga.
+4. Se captura un incentivo opcional: **Fijo por kg** de **500**. La liquidación muestra valor base 1.000.000, incentivo por 125.000 y total 1.125.000. El inventario nace en cero y pendiente de 250 kg.
+5. Si en lugar del fijo se hubiera capturado un incentivo del **10 %**, el monto sería 100.000 y el total 1.100.000. Solo se aplica una modalidad.
 6. Se registra una primera etapa de 120 kg de entrada con 90 kg finales: el inventario disponible sube a 90 kg y quedan 130 kg pendientes.
 7. Se registra una segunda etapa de 130 kg de entrada con 100 kg finales: el disponible sube a 190 kg, el pendiente queda en cero y la compra pasa a **Secado completado**.
-8. El total a pagar sigue siendo 1.225.000 y la trazabilidad muestra **Registro** y las dos etapas de secado.
+8. El total a pagar sigue siendo 1.125.000 y la trazabilidad muestra **Registro** y las dos etapas de secado. El secado no recalcula el valor base ni el incentivo.
 9. En **Inventario > Café Tostado** se crea un lote que consume 100 kg de esa compra. El saldo de materia prima baja a 90 kg y el lote muestra 100 kg de materia prima, el peso producido y su rendimiento.
 10. Si el lote se elimina antes de tener ventas o movimientos posteriores, el sistema devuelve los 100 kg al saldo de la compra y conserva el historial de consumo y reversa.
 11. Un lote histórico sin consumos aparece como **Sin trazabilidad** y no se puede vender hasta regularizarlo con saldo actual.
@@ -1015,7 +1012,7 @@ Cada evento muestra su fecha, descripción y usuario cuando está disponible. El
 
 ### 10.16 Permisos del módulo
 
-Las pestañas y acciones dependen de los permisos **Compras.Compras**, **Compras.Inventario**, **Compras.Caficultores**, **Compras.Incentivos**, **Compras.Tipos**, **Compras.Variedades** y **Compras.Secado**. Para registrar una compra se requiere **Crear** en Compras.Compras y consulta de los catálogos necesarios. Para registrar el secado se requiere **Crear** en Compras.Secado. Para consultar el inventario se requiere **Ver** en Compras.Inventario y para ajustarlo o regularizar un lote, **Crear** en Compras.Inventario.
+Las pestañas y acciones dependen de los permisos **Compras.Compras**, **Compras.Inventario**, **Compras.Caficultores**, **Compras.Tipos**, **Compras.Variedades** y **Compras.Secado**. Para registrar una compra se requiere **Crear** en Compras.Compras y consulta de los catálogos necesarios; el incentivo opcional se captura con ese mismo permiso y no tiene permiso propio. Para registrar el secado se requiere **Crear** en Compras.Secado. Para consultar el inventario se requiere **Ver** en Compras.Inventario y para ajustarlo o regularizar un lote, **Crear** en Compras.Inventario.
 
 La regularización de un lote también requiere **Editar** en `Inventario.Lotes`; la eliminación requiere **Eliminar** en `Inventario.Lotes`. Las variedades se consultan y administran con **Compras.Variedades**.
 
@@ -1087,8 +1084,8 @@ Después de un cambio de seguridad, conviene validar:
 10. Use **Cancelar** para operaciones comerciales que no se completan y **Anular** solo para corregir errores administrativos.
 11. No cancele ni anule ventas ya entregadas; use el procedimiento administrativo que defina la organización.
 12. Revise el historial de movimientos cuando una existencia no coincida con lo esperado.
-13. Mantenga caficultores, tipos de compra e incentivos actualizados antes de registrar compras.
-14. Revise el porcentaje sobre el precio de la carga y el valor adicional por kg de cada tipo antes de usarlo en una compra nueva.
+13. Mantenga caficultores y tipos de compra actualizados antes de registrar compras.
+14. Revise el porcentaje sobre el precio de la carga de cada tipo antes de usarlo en una compra nueva.
 15. Ingrese el precio de la carga al registrar cada compra; queda guardado en esa compra y no se toma de un catálogo.
 16. Registre las etapas de secado de las compras que lo requieren y recuerde que ese paso no altera el pago ni la liquidación.
 17. Revise el inventario de materia prima y registre ajustes solo con un motivo verificable.
@@ -1149,8 +1146,7 @@ Para no inducir a error, tenga en cuenta estos límites del alcance actual:
 | Variedad | Clasificación del café (por ejemplo, Castillo o Caturra); se administra en Compras |
 | Carga | Unidad de precio de la compra; equivale a 125 kg fijos |
 | Porcentaje sobre el precio de la carga | Parte del valor de la carga que se liquida para un tipo de compra |
-| Valor adicional por kg | Valor fijo en pesos por kilogramo que se suma a la liquidación de un tipo |
-| Incentivo | Valor fijo por kg o porcentaje que se suma al valor base de la compra |
+| Incentivo | Valor opcional y único por compra; se captura manualmente como fijo por kg o porcentaje sobre el valor base |
 | Secado | Proceso por etapas para compras que lo requieren; cada etapa registra peso de entrada, peso final y reducción, y libera su peso final como saldo |
 | Trazabilidad | Relación entre un lote tostado y las compras, consumos, mezcla y rendimiento que lo originaron; también el historial de eventos de una compra |
 
@@ -1165,7 +1161,7 @@ Si el usuario sigue este manual en el orden propuesto, podrá:
 3. Crear roles y ajustar permisos por módulo y acción.
 4. Gestionar lotes, existencias, movimientos y catálogos de inventario.
 5. Registrar ventas, precios, clientes, pagos y entregas.
-6. Administrar caficultores, tipos de compra con su liquidación e incentivos.
+6. Administrar caficultores y tipos de compra con su liquidación, y capturar el incentivo opcional al registrar compras.
 7. Registrar compras de café con su precio de carga, consultar su liquidación y registrar el secado por etapas.
 8. Consultar y ajustar el inventario de materia prima de cada compra.
 9. Crear lotes consumiendo una o varias compras, verificar mezcla y rendimiento y rechazar consumos sin saldo.

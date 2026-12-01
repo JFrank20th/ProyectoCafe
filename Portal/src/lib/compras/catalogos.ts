@@ -3,8 +3,6 @@ import {
   decimalPlaces,
   parseDecimalInput,
   type EstadoCatalogoCafe,
-  type IncentivoCompraCafe,
-  type ModalidadIncentivoCompraCafe,
   type TipoCompraCafe,
   type VariedadCafe,
 } from '@/lib/compras/cafe';
@@ -21,15 +19,13 @@ export const FINCA_MAX_LENGTH = 120;
 export const CAFICULTORES_PATH = '/api/v1/compras/caficultores';
 export const TIPOS_COMPRA_CAFE_PATH = '/api/v1/compras/tipos-compra';
 export const VARIEDADES_CAFE_PATH = '/api/v1/compras/variedades';
-export const INCENTIVOS_COMPRA_CAFE_PATH = '/api/v1/compras/incentivos';
 
 export const MAX_DECIMALES_PARAMETROS_TIPO = 4;
 
 export type CatalogoCompraCafeKind =
   | 'caficultor'
   | 'tipoCompra'
-  | 'variedad'
-  | 'incentivo';
+  | 'variedad';
 
 export type EstadoCatalogoCafeEditable = 1 | 2;
 
@@ -37,13 +33,9 @@ export type CatalogoCompraCafeFieldError =
   | 'required'
   | 'maxLength'
   | 'invalidState'
-  | 'invalidValue'
-  | 'invalidModality'
   | 'percentageTooHigh'
   | 'invalidPercentage'
-  | 'percentageTooManyDecimals'
-  | 'invalidAdditionalValue'
-  | 'additionalValueTooManyDecimals';
+  | 'percentageTooManyDecimals';
 
 export type CaficultorFormValues = {
   tipoIdentificacion: string;
@@ -76,7 +68,6 @@ export type TipoCompraCafeFormValues = {
   nombre: string;
   requiereSecado: boolean;
   porcentajePrecioCarga: string;
-  valorAdicionalPorKg: string;
   estado: EstadoCatalogoCafeEditable;
 };
 
@@ -89,7 +80,6 @@ export type UpsertTipoCompraCafePayload = {
   nombre: string;
   requiereSecado: boolean;
   porcentajePrecioCarga: number;
-  valorAdicionalPorKg: number;
   estado: EstadoCatalogoCafe;
 };
 
@@ -109,26 +99,6 @@ export type UpsertVariedadCafePayload = {
   estado: EstadoCatalogoCafe;
 };
 
-export type IncentivoCompraCafeFormValues = {
-  codigo: string;
-  nombre: string;
-  modalidad: ModalidadIncentivoCompraCafe;
-  valor: string;
-  estado: EstadoCatalogoCafeEditable;
-};
-
-export type IncentivoCompraCafeFieldErrors = Partial<
-  Record<keyof IncentivoCompraCafeFormValues, CatalogoCompraCafeFieldError>
->;
-
-export type UpsertIncentivoCompraCafePayload = {
-  codigo: string;
-  nombre: string;
-  modalidad: ModalidadIncentivoCompraCafe;
-  valor: number;
-  estado: EstadoCatalogoCafe;
-};
-
 export type CatalogoCompraCafeRow = {
   id: number;
   codigo: string;
@@ -137,9 +107,6 @@ export type CatalogoCompraCafeRow = {
   actualizadoEn?: string | null;
   requiereSecado?: boolean;
   porcentajePrecioCarga?: number;
-  valorAdicionalPorKg?: number;
-  modalidad?: ModalidadIncentivoCompraCafe;
-  valor?: number;
 };
 
 export function toTipoCompraCafeRow(item: TipoCompraCafe): CatalogoCompraCafeRow {
@@ -151,7 +118,6 @@ export function toTipoCompraCafeRow(item: TipoCompraCafe): CatalogoCompraCafeRow
     actualizadoEn: item.actualizadoEn,
     requiereSecado: item.requiereSecado,
     porcentajePrecioCarga: item.porcentajePrecioCarga,
-    valorAdicionalPorKg: item.valorAdicionalPorKg,
   };
 }
 
@@ -165,20 +131,6 @@ export function toVariedadCafeRow(item: VariedadCafe): CatalogoCompraCafeRow {
   };
 }
 
-export function toIncentivoCompraCafeRow(
-  item: IncentivoCompraCafe,
-): CatalogoCompraCafeRow {
-  return {
-    id: item.incentivoCompraCafeId,
-    codigo: item.codigo,
-    nombre: item.nombre,
-    estado: item.estado,
-    actualizadoEn: item.actualizadoEn,
-    modalidad: item.modalidad,
-    valor: item.valor,
-  };
-}
-
 export function catalogoCompraCafePath(kind: CatalogoCompraCafeKind): string {
   switch (kind) {
     case 'caficultor':
@@ -187,8 +139,6 @@ export function catalogoCompraCafePath(kind: CatalogoCompraCafeKind): string {
       return TIPOS_COMPRA_CAFE_PATH;
     case 'variedad':
       return VARIEDADES_CAFE_PATH;
-    case 'incentivo':
-      return INCENTIVOS_COMPRA_CAFE_PATH;
   }
 }
 
@@ -269,16 +219,6 @@ export function validateTipoCompraCafeInput(
     errors.porcentajePrecioCarga = 'percentageTooManyDecimals';
   }
 
-  const valorAdicionalInput = input.valorAdicionalPorKg;
-  const valorAdicional = parseDecimalInput(valorAdicionalInput);
-  if (!valorAdicionalInput.trim()) {
-    errors.valorAdicionalPorKg = 'required';
-  } else if (valorAdicional === null || valorAdicional < 0) {
-    errors.valorAdicionalPorKg = 'invalidAdditionalValue';
-  } else if (decimalPlaces(valorAdicionalInput) > MAX_DECIMALES_PARAMETROS_TIPO) {
-    errors.valorAdicionalPorKg = 'additionalValueTooManyDecimals';
-  }
-
   const stateError = estadoError(input.estado);
   if (stateError) errors.estado = stateError;
 
@@ -293,7 +233,6 @@ export function buildTipoCompraCafePayload(
     nombre: input.nombre.trim(),
     requiereSecado: input.requiereSecado,
     porcentajePrecioCarga: parseDecimalInput(input.porcentajePrecioCarga) ?? 0,
-    valorAdicionalPorKg: parseDecimalInput(input.valorAdicionalPorKg) ?? 0,
     estado: input.estado,
   };
 }
@@ -323,47 +262,6 @@ export function buildVariedadCafePayload(
     estado: input.estado,
   };
 }
-
-export function validateIncentivoCompraCafeInput(
-  input: IncentivoCompraCafeFormValues,
-): IncentivoCompraCafeFieldErrors {
-  const errors: IncentivoCompraCafeFieldErrors = {};
-
-  assignTextError(errors, 'codigo', input.codigo, CATALOGO_CODIGO_MAX_LENGTH);
-  assignTextError(errors, 'nombre', input.nombre, CATALOGO_NOMBRE_MAX_LENGTH);
-
-  if (input.modalidad !== 1 && input.modalidad !== 2) {
-    errors.modalidad = 'invalidModality';
-  }
-
-  const valor = parseDecimalInput(input.valor);
-  if (!input.valor.trim()) {
-    errors.valor = 'required';
-  } else if (valor === null || valor <= 0) {
-    errors.valor = 'invalidValue';
-  } else if (input.modalidad === 2 && valor > 100) {
-    errors.valor = 'percentageTooHigh';
-  }
-
-  const stateError = estadoError(input.estado);
-  if (stateError) errors.estado = stateError;
-
-  return errors;
-}
-
-export function buildIncentivoCompraCafePayload(
-  input: IncentivoCompraCafeFormValues,
-): UpsertIncentivoCompraCafePayload {
-  return {
-    codigo: input.codigo.trim().toUpperCase(),
-    nombre: input.nombre.trim(),
-    modalidad: input.modalidad,
-    valor: parseDecimalInput(input.valor) ?? 0,
-    estado: input.estado,
-  };
-}
-
-export const buildUpsertIncentivoCompraCafePayload = buildIncentivoCompraCafePayload;
 
 function assignTextError<T extends string>(
   errors: Partial<Record<T, CatalogoCompraCafeFieldError>>,

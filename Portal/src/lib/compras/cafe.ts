@@ -40,7 +40,6 @@ export type TipoCompraCafe = {
   nombre: string;
   requiereSecado: boolean;
   porcentajePrecioCarga: number;
-  valorAdicionalPorKg: number;
   estado: EstadoCatalogoCafe;
   creadoEn: string;
   actualizadoEn?: string | null;
@@ -55,22 +54,8 @@ export type VariedadCafe = {
   actualizadoEn?: string | null;
 };
 
-export type IncentivoCompraCafe = {
-  incentivoCompraCafeId: number;
-  codigo: string;
-  nombre: string;
-  modalidad: ModalidadIncentivoCompraCafe;
-  valor: number;
-  estado: EstadoCatalogoCafe;
-  creadoEn: string;
-  actualizadoEn?: string | null;
-};
-
 export type CompraCafeIncentivo = {
   compraCafeIncentivoId: number;
-  incentivoCompraCafeId: number;
-  codigoAplicado: string;
-  nombreAplicado: string;
   modalidadAplicada: ModalidadIncentivoCompraCafe;
   valorAplicado: number;
   montoCalculado: number;
@@ -179,7 +164,6 @@ export type CompraCafeResumen = {
   precioCargaAplicado: number;
   pesoCargaKgAplicado: number;
   porcentajePrecioCargaAplicado: number;
-  valorAdicionalPorKgAplicado: number;
   valorBase: number;
   valorIncentivos: number;
   totalPagar: number;
@@ -219,6 +203,11 @@ export type CompraCafeFiltro = {
   fechaHasta?: string | null;
 };
 
+export type CreateCompraCafeIncentivoPayload = {
+  modalidad: ModalidadIncentivoCompraCafe;
+  valor: number;
+};
+
 export type CreateCompraCafePayload = {
   caficultorId: number;
   fechaCompra?: string | null;
@@ -226,7 +215,7 @@ export type CreateCompraCafePayload = {
   variedadCafeId: number;
   pesoInicialKg: number;
   precioCarga: number;
-  incentivoIds: number[];
+  incentivo: CreateCompraCafeIncentivoPayload | null;
   observacion?: string | null;
 };
 
@@ -243,9 +232,6 @@ export type CreateCompraCafeRequest = CreateCompraCafePayload;
 export type RegistrarSecadoCompraCafeRequest = RegistrarSecadoCompraCafePayload;
 
 export type LiquidacionCompraIncentivoInput = {
-  incentivoCompraCafeId?: number | null;
-  codigo?: string | null;
-  nombre?: string | null;
   modalidad: ModalidadIncentivoCompraCafe;
   valor: number;
 };
@@ -258,13 +244,12 @@ export type CalcularLiquidacionCompraInput = {
   pesoKg: number;
   precioCarga: number;
   porcentajePrecioCarga: number;
-  valorAdicionalPorKg: number;
-  incentivos: readonly LiquidacionCompraIncentivoInput[];
+  incentivo?: LiquidacionCompraIncentivoInput | null;
 };
 
 export type LiquidacionCompra = {
   valorBase: number;
-  incentivos: LiquidacionCompraIncentivoDetalle[];
+  incentivo: LiquidacionCompraIncentivoDetalle | null;
   valorIncentivos: number;
   totalPagar: number;
 };
@@ -312,11 +297,11 @@ export function calcularValorBase(
   pesoKg: number,
   precioCarga: number,
   porcentajePrecioCarga: number,
-  valorAdicionalPorKg: number,
 ): number {
   return redondearMoneda(
-    (pesoKg / PESO_CARGA_CAFE_KG) * precioCarga * (porcentajePrecioCarga / 100) +
-      pesoKg * valorAdicionalPorKg,
+    (pesoKg / PESO_CARGA_CAFE_KG) *
+      precioCarga *
+      (porcentajePrecioCarga / 100),
   );
 }
 
@@ -348,32 +333,30 @@ export function calcularLiquidacionCompra({
   pesoKg,
   precioCarga,
   porcentajePrecioCarga,
-  valorAdicionalPorKg,
-  incentivos,
+  incentivo,
 }: CalcularLiquidacionCompraInput): LiquidacionCompra {
   const valorBase = calcularValorBase(
     pesoKg,
     precioCarga,
     porcentajePrecioCarga,
-    valorAdicionalPorKg,
   );
-  const detalle = incentivos.map((incentivo) => ({
-    ...incentivo,
-    // Todos los incentivos usan el valor base original: no hay cascada.
-    montoCalculado: calcularMontoIncentivo(
-      incentivo.modalidad,
-      incentivo.valor,
-      pesoKg,
-      valorBase,
-    ),
-  }));
-  const valorIncentivos = redondearMoneda(
-    detalle.reduce((total, incentivo) => total + incentivo.montoCalculado, 0),
-  );
+  // El incentivo único usa el valor base original: no hay cascada.
+  const detalle = incentivo
+    ? {
+        ...incentivo,
+        montoCalculado: calcularMontoIncentivo(
+          incentivo.modalidad,
+          incentivo.valor,
+          pesoKg,
+          valorBase,
+        ),
+      }
+    : null;
+  const valorIncentivos = detalle ? detalle.montoCalculado : 0;
 
   return {
     valorBase,
-    incentivos: detalle,
+    incentivo: detalle,
     valorIncentivos,
     totalPagar: redondearMoneda(valorBase + valorIncentivos),
   };

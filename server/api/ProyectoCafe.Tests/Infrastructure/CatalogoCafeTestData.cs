@@ -34,7 +34,6 @@ internal static class CatalogoCafeTestData
             Nombre = $"Proceso {suffix}",
             RequiereSecado = true,
             PorcentajePrecioCarga = 100m,
-            ValorAdicionalPorKg = 0m,
             Estado = EstadoCatalogoCafe.Activo,
             CreadoEn = now,
         };

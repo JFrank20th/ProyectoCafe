@@ -62,7 +62,6 @@ public sealed class CompraCafeRepository(ProyectoCafeDbContext db) : ICompraCafe
             .Include(x => x.TipoCompraCafe)
             .Include(x => x.VariedadCafe)
             .Include(x => x.Incentivos)
-                .ThenInclude(x => x.IncentivoCompraCafe)
             .Include(x => x.Secados)
             .Include(x => x.Inventario)
             .Include(x => x.MovimientosInventario)

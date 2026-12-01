@@ -2166,3 +2166,163 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201162157_RetirarValorAdicionalPorKgCompra'
+)
+BEGIN
+    ALTER TABLE [Compras].[TiposCompraCafe] DROP CONSTRAINT [CK_Compras_TiposCompraCafe_ValorAdicionalPorKg];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201162157_RetirarValorAdicionalPorKgCompra'
+)
+BEGIN
+    ALTER TABLE [Compras].[ComprasCafe] DROP CONSTRAINT [CK_Compras_ComprasCafe_ValorAdicionalPorKgAplicado];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201162157_RetirarValorAdicionalPorKgCompra'
+)
+BEGIN
+    DECLARE @var1 nvarchar(max);
+    SELECT @var1 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[TiposCompraCafe]') AND [c].[name] = N'ValorAdicionalPorKg');
+    IF @var1 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[TiposCompraCafe] DROP CONSTRAINT ' + @var1 + ';');
+    ALTER TABLE [Compras].[TiposCompraCafe] DROP COLUMN [ValorAdicionalPorKg];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201162157_RetirarValorAdicionalPorKgCompra'
+)
+BEGIN
+    DECLARE @var2 nvarchar(max);
+    SELECT @var2 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[ComprasCafe]') AND [c].[name] = N'ValorAdicionalPorKgAplicado');
+    IF @var2 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[ComprasCafe] DROP CONSTRAINT ' + @var2 + ';');
+    ALTER TABLE [Compras].[ComprasCafe] DROP COLUMN [ValorAdicionalPorKgAplicado];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201162157_RetirarValorAdicionalPorKgCompra'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261201162157_RetirarValorAdicionalPorKgCompra', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201163358_IncentivoUnicoManualCompra'
+)
+BEGIN
+    DELETE FROM [Compras].[ComprasCafeIncentivos];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201163358_IncentivoUnicoManualCompra'
+)
+BEGIN
+    ALTER TABLE [Compras].[ComprasCafeIncentivos] DROP CONSTRAINT [FK_ComprasCafeIncentivos_IncentivosCompraCafe_IncentivoCompraCafeId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201163358_IncentivoUnicoManualCompra'
+)
+BEGIN
+    DROP INDEX [IX_ComprasCafeIncentivos_IncentivoCompraCafeId] ON [Compras].[ComprasCafeIncentivos];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201163358_IncentivoUnicoManualCompra'
+)
+BEGIN
+    DROP INDEX [UQ_Compras_ComprasCafeIncentivos_CompraIncentivo] ON [Compras].[ComprasCafeIncentivos];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201163358_IncentivoUnicoManualCompra'
+)
+BEGIN
+    DECLARE @var3 nvarchar(max);
+    SELECT @var3 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[ComprasCafeIncentivos]') AND [c].[name] = N'CodigoAplicado');
+    IF @var3 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[ComprasCafeIncentivos] DROP CONSTRAINT ' + @var3 + ';');
+    ALTER TABLE [Compras].[ComprasCafeIncentivos] DROP COLUMN [CodigoAplicado];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201163358_IncentivoUnicoManualCompra'
+)
+BEGIN
+    DECLARE @var4 nvarchar(max);
+    SELECT @var4 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[ComprasCafeIncentivos]') AND [c].[name] = N'IncentivoCompraCafeId');
+    IF @var4 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[ComprasCafeIncentivos] DROP CONSTRAINT ' + @var4 + ';');
+    ALTER TABLE [Compras].[ComprasCafeIncentivos] DROP COLUMN [IncentivoCompraCafeId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201163358_IncentivoUnicoManualCompra'
+)
+BEGIN
+    DECLARE @var5 nvarchar(max);
+    SELECT @var5 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[ComprasCafeIncentivos]') AND [c].[name] = N'NombreAplicado');
+    IF @var5 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[ComprasCafeIncentivos] DROP CONSTRAINT ' + @var5 + ';');
+    ALTER TABLE [Compras].[ComprasCafeIncentivos] DROP COLUMN [NombreAplicado];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201163358_IncentivoUnicoManualCompra'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Compras_ComprasCafeIncentivos_CompraCafeId] ON [Compras].[ComprasCafeIncentivos] ([CompraCafeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201163358_IncentivoUnicoManualCompra'
+)
+BEGIN
+    DROP TABLE [Compras].[IncentivosCompraCafe];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201163358_IncentivoUnicoManualCompra'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261201163358_IncentivoUnicoManualCompra', N'10.0.15');
+END;
+
+COMMIT;
+GO
+

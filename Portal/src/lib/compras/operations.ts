@@ -5,6 +5,7 @@ import {
   parseDecimalInput,
   type AjusteInventarioCompraCafePayload,
   type CreateCompraCafePayload,
+  type ModalidadIncentivoCompraCafe,
   type RegistrarSecadoCompraCafePayload,
 } from '@/lib/compras/cafe';
 
@@ -19,7 +20,8 @@ export type CompraCafeFormValues = {
   variedadCafeId: string;
   pesoInicialKg: string;
   precioCarga: string;
-  incentivoIds: Array<string | number>;
+  incentivoModalidad: '' | '1' | '2';
+  incentivoValor: string;
   observacion: string;
 };
 
@@ -32,7 +34,8 @@ export type CompraCafeFieldError =
   | 'invalidPrice'
   | 'priceTooManyDecimals'
   | 'invalidIncentive'
-  | 'duplicate'
+  | 'incentiveTooManyDecimals'
+  | 'percentageTooHigh'
   | 'maxLength';
 
 export type CompraCafeFieldErrors = Partial<
@@ -113,7 +116,7 @@ export function validateCompraCafeInput(
   if (fechaCompraError) errors.fechaCompra = fechaCompraError;
   assignWeightError(errors, 'pesoInicialKg', input.pesoInicialKg);
   assignPriceError(errors, input.precioCarga);
-  assignIncentivosError(errors, input.incentivoIds);
+  assignIncentivoError(errors, input.incentivoModalidad, input.incentivoValor);
 
   if (input.observacion.trim().length > OBSERVACION_MAX_LENGTH) {
     errors.observacion = 'maxLength';
@@ -132,7 +135,10 @@ export function buildCompraCafePayload(
     variedadCafeId: Number(input.variedadCafeId),
     pesoInicialKg: parseDecimalInput(input.pesoInicialKg) ?? 0,
     precioCarga: parseDecimalInput(input.precioCarga) ?? 0,
-    incentivoIds: normalizeIncentivoIds(input.incentivoIds),
+    incentivo: buildIncentivoPayload(
+      input.incentivoModalidad,
+      input.incentivoValor,
+    ),
     observacion: input.observacion.trim() || null,
   };
 }
@@ -337,34 +343,53 @@ function assignPriceError(
   }
 }
 
-function assignIncentivosError(
+function assignIncentivoError(
   errors: CompraCafeFieldErrors,
-  value: Array<string | number> | null | undefined,
+  modalidad: CompraCafeFormValues['incentivoModalidad'],
+  valor: string,
 ) {
-  const ids: number[] = [];
+  const normalized = valor.trim();
+  const hasModalidad = modalidad === '1' || modalidad === '2';
 
-  for (const item of value ?? []) {
-    const id = Number(item);
-    if (!Number.isInteger(id) || id <= 0) {
-      errors.incentivoIds = 'invalidIncentive';
-      return;
-    }
-    ids.push(id);
+  if (!hasModalidad && !normalized) return;
+
+  if (!hasModalidad) {
+    errors.incentivoModalidad = 'required';
+    return;
   }
 
-  if (new Set(ids).size !== ids.length) {
-    errors.incentivoIds = 'duplicate';
+  if (!normalized) {
+    errors.incentivoValor = 'required';
+    return;
+  }
+
+  const parsed = parseDecimalInput(normalized);
+  if (parsed === null || parsed <= 0) {
+    errors.incentivoValor = 'invalidIncentive';
+    return;
+  }
+
+  if (decimalPlaces(normalized) > 4) {
+    errors.incentivoValor = 'incentiveTooManyDecimals';
+    return;
+  }
+
+  if (modalidad === '2' && parsed > 100) {
+    errors.incentivoValor = 'percentageTooHigh';
   }
 }
 
-function normalizeIncentivoIds(
-  value: Array<string | number> | null | undefined,
-): number[] {
-  return Array.from(
-    new Set(
-      (value ?? [])
-        .map((item) => Number(item))
-        .filter((id) => Number.isInteger(id) && id > 0),
-    ),
-  );
+function buildIncentivoPayload(
+  modalidad: CompraCafeFormValues['incentivoModalidad'],
+  valor: string,
+): CreateCompraCafePayload['incentivo'] {
+  if (modalidad !== '1' && modalidad !== '2') return null;
+
+  const parsed = parseDecimalInput(valor);
+  if (parsed === null) return null;
+
+  return {
+    modalidad: Number(modalidad) as ModalidadIncentivoCompraCafe,
+    valor: parsed,
+  };
 }

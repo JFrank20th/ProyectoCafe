@@ -97,7 +97,6 @@ test('coffee purchases route allows any purchases catalog read permission', () =
       'perm:Compras.Compras:Ver',
       'perm:Compras.Inventario:Ver',
       'perm:Compras.Caficultores:Ver',
-      'perm:Compras.Incentivos:Ver',
       'perm:Compras.Tipos:Ver',
       'perm:Compras.Variedades:Ver',
     ],
@@ -112,10 +111,6 @@ test('coffee purchases route allows any purchases catalog read permission', () =
   );
   assert.equal(
     canAccessRoute(['PERM:COMPRAS.CAFICULTORES:VER'], COMPRAS_CAFE_ROUTE),
-    true,
-  );
-  assert.equal(
-    canAccessRoute(['perm:Compras.Incentivos:Ver'], COMPRAS_CAFE_ROUTE),
     true,
   );
   assert.equal(

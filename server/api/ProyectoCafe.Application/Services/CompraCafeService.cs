@@ -10,7 +10,6 @@ public sealed class CompraCafeService(
     ICaficultorRepository caficultores,
     ITipoCompraCafeRepository tiposCompra,
     IVariedadCafeRepository variedades,
-    IIncentivoCompraCafeRepository incentivos,
     ICompraCafeRepository compras,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
@@ -18,7 +17,6 @@ public sealed class CompraCafeService(
     private readonly ICaficultorRepository _caficultores = caficultores;
     private readonly ITipoCompraCafeRepository _tiposCompra = tiposCompra;
     private readonly IVariedadCafeRepository _variedades = variedades;
-    private readonly IIncentivoCompraCafeRepository _incentivos = incentivos;
     private readonly ICompraCafeRepository _compras = compras;
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
     private readonly TimeProvider _timeProvider = timeProvider;
@@ -77,37 +75,15 @@ public sealed class CompraCafeService(
                 "La variedad no existe o no está activa."));
         }
 
-        var incentivosSeleccionados = new List<IncentivoCompraCafe>();
-        if (data.IncentivoIds.Count > 0)
-        {
-            var disponibles = await _incentivos.ListAsync(ct);
-
-            foreach (var incentivoId in data.IncentivoIds)
-            {
-                var incentivo = disponibles.FirstOrDefault(
-                    x => x.IncentivoCompraCafeId == incentivoId);
-
-                if (incentivo is null || incentivo.Estado != EstadoCatalogoCafe.Activo)
-                {
-                    return OperationResult<CompraCafeDetalleDto>.Validation(Error(
-                        nameof(CreateCompraCafeRequest.IncentivoIds),
-                        "Uno de los incentivos no existe o no está activo."));
-                }
-
-                incentivosSeleccionados.Add(incentivo);
-            }
-        }
-
         var valorBase = CompraCafeReglas.CalcularValorBase(
             data.PesoInicialKg,
             data.PrecioCarga,
-            tipoCompra.PorcentajePrecioCarga,
-            tipoCompra.ValorAdicionalPorKg);
+            tipoCompra.PorcentajePrecioCarga);
 
         var incentivosAplicados = new List<CompraCafeIncentivo>();
         decimal valorIncentivos = 0m;
 
-        foreach (var incentivo in incentivosSeleccionados)
+        if (data.Incentivo is { } incentivo)
         {
             var monto = CompraCafeReglas.CalcularMontoIncentivo(
                 incentivo.Modalidad,
@@ -115,20 +91,15 @@ public sealed class CompraCafeService(
                 data.PesoInicialKg,
                 valorBase);
 
-            valorIncentivos += monto;
+            valorIncentivos = monto;
 
             incentivosAplicados.Add(new CompraCafeIncentivo
             {
-                IncentivoCompraCafeId = incentivo.IncentivoCompraCafeId,
-                CodigoAplicado = incentivo.Codigo,
-                NombreAplicado = incentivo.Nombre,
                 ModalidadAplicada = incentivo.Modalidad,
                 ValorAplicado = incentivo.Valor,
                 MontoCalculado = monto,
             });
         }
-
-        valorIncentivos = CompraCafeReglas.RedondearMoneda(valorIncentivos);
 
         var compra = new CompraCafe
         {
@@ -147,7 +118,6 @@ public sealed class CompraCafeService(
             PrecioCargaAplicado = data.PrecioCarga,
             PesoCargaKgAplicado = CompraCafeReglas.PesoCargaKg,
             PorcentajePrecioCargaAplicado = tipoCompra.PorcentajePrecioCarga,
-            ValorAdicionalPorKgAplicado = tipoCompra.ValorAdicionalPorKg,
             ValorBase = valorBase,
             ValorIncentivos = valorIncentivos,
             TotalPagar = CompraCafeReglas.RedondearMoneda(valorBase + valorIncentivos),
@@ -439,24 +409,60 @@ public sealed class CompraCafeService(
             data.PrecioCarga = request.PrecioCarga.Value;
         }
 
-        var incentivoIds = request.IncentivoIds ?? [];
-        if (incentivoIds.Any(x => x <= 0))
+        if (request.Incentivo is { } incentivoRequest)
         {
-            AddError(
-                errors,
-                nameof(CreateCompraCafeRequest.IncentivoIds),
-                "Uno de los incentivos seleccionados no es válido.");
-        }
-        else if (incentivoIds.Distinct().Count() != incentivoIds.Count)
-        {
-            AddError(
-                errors,
-                nameof(CreateCompraCafeRequest.IncentivoIds),
-                "No se puede repetir un incentivo en la misma compra.");
-        }
-        else
-        {
-            data.IncentivoIds = incentivoIds;
+            var incentivo = new IncentivoNormalizado();
+            var incentivoValido = true;
+
+            if (!Enum.IsDefined(incentivoRequest.Modalidad))
+            {
+                AddError(
+                    errors,
+                    "Incentivo.Modalidad",
+                    "La modalidad del incentivo no es válida.");
+                incentivoValido = false;
+            }
+            else
+            {
+                incentivo.Modalidad = incentivoRequest.Modalidad;
+            }
+
+            if (incentivoRequest.Valor is null || incentivoRequest.Valor <= 0)
+            {
+                AddError(
+                    errors,
+                    "Incentivo.Valor",
+                    "El valor del incentivo debe ser mayor que cero.");
+                incentivoValido = false;
+            }
+            else if (CompraCafeReglas.RedondearPorcentaje(incentivoRequest.Valor.Value) !=
+                     incentivoRequest.Valor)
+            {
+                AddError(
+                    errors,
+                    "Incentivo.Valor",
+                    "El valor del incentivo no puede tener más de 4 decimales.");
+                incentivoValido = false;
+            }
+            else if (incentivoRequest.Modalidad ==
+                         ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase &&
+                     incentivoRequest.Valor > 100)
+            {
+                AddError(
+                    errors,
+                    "Incentivo.Valor",
+                    "El porcentaje del incentivo no puede exceder 100.");
+                incentivoValido = false;
+            }
+            else
+            {
+                incentivo.Valor = incentivoRequest.Valor.Value;
+            }
+
+            if (incentivoValido)
+            {
+                data.Incentivo = incentivo;
+            }
         }
 
         var observacion = NormalizeOptional(request.Observacion);
@@ -625,7 +631,6 @@ public sealed class CompraCafeService(
             PrecioCargaAplicado = compra.PrecioCargaAplicado,
             PesoCargaKgAplicado = compra.PesoCargaKgAplicado,
             PorcentajePrecioCargaAplicado = compra.PorcentajePrecioCargaAplicado,
-            ValorAdicionalPorKgAplicado = compra.ValorAdicionalPorKgAplicado,
             ValorBase = compra.ValorBase,
             ValorIncentivos = compra.ValorIncentivos,
             TotalPagar = compra.TotalPagar,
@@ -655,7 +660,6 @@ public sealed class CompraCafeService(
             PrecioCargaAplicado = compra.PrecioCargaAplicado,
             PesoCargaKgAplicado = compra.PesoCargaKgAplicado,
             PorcentajePrecioCargaAplicado = compra.PorcentajePrecioCargaAplicado,
-            ValorAdicionalPorKgAplicado = compra.ValorAdicionalPorKgAplicado,
             ValorBase = compra.ValorBase,
             ValorIncentivos = compra.ValorIncentivos,
             TotalPagar = compra.TotalPagar,
@@ -669,9 +673,6 @@ public sealed class CompraCafeService(
                 .Select(x => new CompraCafeIncentivoDto
                 {
                     CompraCafeIncentivoId = x.CompraCafeIncentivoId,
-                    IncentivoCompraCafeId = x.IncentivoCompraCafeId,
-                    CodigoAplicado = x.CodigoAplicado,
-                    NombreAplicado = x.NombreAplicado,
                     ModalidadAplicada = x.ModalidadAplicada,
                     ValorAplicado = x.ValorAplicado,
                     MontoCalculado = x.MontoCalculado,
@@ -752,8 +753,14 @@ public sealed class CompraCafeService(
         public DateTime FechaCompra { get; set; }
         public decimal PesoInicialKg { get; set; }
         public decimal PrecioCarga { get; set; }
-        public List<int> IncentivoIds { get; set; } = new();
+        public IncentivoNormalizado? Incentivo { get; set; }
         public string? Observacion { get; set; }
+    }
+
+    private sealed class IncentivoNormalizado
+    {
+        public ModalidadIncentivoCompraCafe Modalidad { get; set; }
+        public decimal Valor { get; set; }
     }
 
     private sealed class SecadoNormalizado

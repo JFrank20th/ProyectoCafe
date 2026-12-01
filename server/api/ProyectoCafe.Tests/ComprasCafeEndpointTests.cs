@@ -24,10 +24,6 @@ public sealed class ComprasCafeEndpointTests
         (Permissions.Modulos.ComprasVariedades, Permissions.Actions.Crear),
         (Permissions.Modulos.ComprasVariedades, Permissions.Actions.Editar),
         (Permissions.Modulos.ComprasVariedades, Permissions.Actions.Eliminar),
-        (Permissions.Modulos.ComprasIncentivos, Permissions.Actions.Ver),
-        (Permissions.Modulos.ComprasIncentivos, Permissions.Actions.Crear),
-        (Permissions.Modulos.ComprasIncentivos, Permissions.Actions.Editar),
-        (Permissions.Modulos.ComprasIncentivos, Permissions.Actions.Eliminar),
         (Permissions.Modulos.ComprasCompras, Permissions.Actions.Ver),
         (Permissions.Modulos.ComprasCompras, Permissions.Actions.Crear),
         (Permissions.Modulos.ComprasInventario, Permissions.Actions.Ver),
@@ -88,12 +84,6 @@ public sealed class ComprasCafeEndpointTests
         using var client = await CreateComprasClientAsync(factory, "compras-catalogos@test.local");
 
         var tipoId = await CreateTipoAsync(client, "LAVADO", "Café lavado", requiereSecado: true);
-        var incentivoId = await CreateIncentivoAsync(
-            client,
-            "PCT10",
-            "Bono del 10%",
-            ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase,
-            10m);
 
         var tipos = await GetFromJsonAsync<TipoCompraCafeDto[]>(
             client,
@@ -102,16 +92,7 @@ public sealed class ComprasCafeEndpointTests
             tipos,
             x => x.TipoCompraCafeId == tipoId &&
                  x.RequiereSecado &&
-                 x.PorcentajePrecioCarga == 100m &&
-                 x.ValorAdicionalPorKg == 0m);
-
-        var incentivos = await GetFromJsonAsync<IncentivoCompraCafeDto[]>(
-            client,
-            "/api/v1/compras/incentivos");
-        Assert.Contains(
-            incentivos,
-            x => x.IncentivoCompraCafeId == incentivoId &&
-                 x.Modalidad == ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase);
+                 x.PorcentajePrecioCarga == 100m);
 
         var updateTipo = await client.PutAsJsonAsync(
             $"/api/v1/compras/tipos-compra/{tipoId}",
@@ -121,49 +102,23 @@ public sealed class ComprasCafeEndpointTests
                 nombre = "Café lavado actualizado",
                 requiereSecado = true,
                 porcentajePrecioCarga = 50m,
-                valorAdicionalPorKg = 0m,
             });
         Assert.Equal(HttpStatusCode.NoContent, updateTipo.StatusCode);
-
-        var updateIncentivo = await client.PutAsJsonAsync(
-            $"/api/v1/compras/incentivos/{incentivoId}",
-            new
-            {
-                codigo = "PCT10",
-                nombre = "Bono del 10% actualizado",
-                modalidad = (int)ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase,
-                valor = 12m,
-            });
-        Assert.Equal(HttpStatusCode.NoContent, updateIncentivo.StatusCode);
 
         var tipoDetail = await GetFromJsonAsync<TipoCompraCafeDto>(
             client,
             $"/api/v1/compras/tipos-compra/{tipoId}");
         Assert.Equal("Café lavado actualizado", tipoDetail.Nombre);
         Assert.Equal(50m, tipoDetail.PorcentajePrecioCarga);
-        Assert.Equal(0m, tipoDetail.ValorAdicionalPorKg);
-
-        var incentivoDetail = await GetFromJsonAsync<IncentivoCompraCafeDto>(
-            client,
-            $"/api/v1/compras/incentivos/{incentivoId}");
-        Assert.Equal(12m, incentivoDetail.Valor);
 
         Assert.Equal(
             HttpStatusCode.NoContent,
             (await client.DeleteAsync($"/api/v1/compras/tipos-compra/{tipoId}")).StatusCode);
-        Assert.Equal(
-            HttpStatusCode.NoContent,
-            (await client.DeleteAsync($"/api/v1/compras/incentivos/{incentivoId}")).StatusCode);
 
         var tiposAfterDelete = await GetFromJsonAsync<TipoCompraCafeDto[]>(
             client,
             "/api/v1/compras/tipos-compra");
         Assert.DoesNotContain(tiposAfterDelete, x => x.TipoCompraCafeId == tipoId);
-
-        var incentivosAfterDelete = await GetFromJsonAsync<IncentivoCompraCafeDto[]>(
-            client,
-            "/api/v1/compras/incentivos");
-        Assert.DoesNotContain(incentivosAfterDelete, x => x.IncentivoCompraCafeId == incentivoId);
     }
 
     [Fact]
@@ -222,18 +177,6 @@ public sealed class ComprasCafeEndpointTests
 
         var caficultorId = await CreateCaficultorAsync(client, "900123456", "Pedro Pérez");
         var tipoId = await CreateTipoAsync(client, "LAVADO", "Café lavado", requiereSecado: true);
-        var incentivoFijoId = await CreateIncentivoAsync(
-            client,
-            "FIX500",
-            "Bono fijo por kg",
-            ModalidadIncentivoCompraCafe.ValorFijoPorKg,
-            500m);
-        var incentivoPorcentajeId = await CreateIncentivoAsync(
-            client,
-            "PCT10",
-            "Bono del 10%",
-            ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase,
-            10m);
 
         var response = await PostCompraAsync(
             client,
@@ -241,8 +184,11 @@ public sealed class ComprasCafeEndpointTests
             tipoId,
             250m,
             1_000_000m,
-            incentivoFijoId,
-            incentivoPorcentajeId);
+            new CreateCompraCafeIncentivoRequest
+            {
+                Modalidad = ModalidadIncentivoCompraCafe.ValorFijoPorKg,
+                Valor = 500m,
+            });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.EndsWith(
@@ -263,10 +209,99 @@ public sealed class ComprasCafeEndpointTests
         Assert.Equal(1_000_000m, compra.PrecioCargaAplicado);
         Assert.Equal(125m, compra.PesoCargaKgAplicado);
         Assert.Equal(2_000_000m, compra.ValorBase);
-        Assert.Equal(325_000m, compra.ValorIncentivos);
-        Assert.Equal(2_325_000m, compra.TotalPagar);
+        Assert.Equal(125_000m, compra.ValorIncentivos);
+        Assert.Equal(2_125_000m, compra.TotalPagar);
         Assert.Equal(EstadoCompraCafe.Registrada, compra.Estado);
-        Assert.Equal(2, compra.Incentivos.Count);
+        var incentivo = Assert.Single(compra.Incentivos);
+        Assert.Equal(
+            ModalidadIncentivoCompraCafe.ValorFijoPorKg,
+            incentivo.ModalidadAplicada);
+        Assert.Equal(500m, incentivo.ValorAplicado);
+        Assert.Equal(125_000m, incentivo.MontoCalculado);
+    }
+
+    [Fact]
+    public async Task CreateCompra_SinIncentivo_ReturnsCreatedWithoutIncentivos()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-sin-incentivo@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "910123456", "Lucía Sin Incentivo");
+        var tipoId = await CreateTipoAsync(client, "SECO", "Café seco", requiereSecado: false);
+
+        var response = await PostCompraAsync(client, caficultorId, tipoId);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var compra = await response.Content.ReadFromJsonAsync<CompraCafeDetalleDto>();
+        Assert.NotNull(compra);
+        Assert.Empty(compra!.Incentivos);
+        Assert.Equal(0m, compra.ValorIncentivos);
+        Assert.Equal(2_000_000m, compra.ValorBase);
+        Assert.Equal(2_000_000m, compra.TotalPagar);
+    }
+
+    [Fact]
+    public async Task CreateCompra_ConIncentivoPorcentual_CalculaSobreElValorBase()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-incentivo-porcentual@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "920123456", "Mario Porcentual");
+        var tipoId = await CreateTipoAsync(client, "LAVADO", "Café lavado", requiereSecado: true);
+
+        var response = await PostCompraAsync(
+            client,
+            caficultorId,
+            tipoId,
+            incentivo: new CreateCompraCafeIncentivoRequest
+            {
+                Modalidad = ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase,
+                Valor = 10m,
+            });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var compra = await response.Content.ReadFromJsonAsync<CompraCafeDetalleDto>();
+        Assert.NotNull(compra);
+        var incentivo = Assert.Single(compra!.Incentivos);
+        Assert.Equal(
+            ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase,
+            incentivo.ModalidadAplicada);
+        Assert.Equal(10m, incentivo.ValorAplicado);
+        Assert.Equal(200_000m, incentivo.MontoCalculado);
+        Assert.Equal(200_000m, compra.ValorIncentivos);
+        Assert.Equal(2_200_000m, compra.TotalPagar);
+    }
+
+    [Fact]
+    public async Task CreateCompra_ConIncentivoInvalido_ReturnsValidationProblem()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-incentivo-invalido@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "930123456", "Inés Inválida");
+        var tipoId = await CreateTipoAsync(client, "LAVADO", "Café lavado", requiereSecado: true);
+
+        var sinValor = await PostCompraAsync(
+            client,
+            caficultorId,
+            tipoId,
+            incentivo: new CreateCompraCafeIncentivoRequest
+            {
+                Modalidad = ModalidadIncentivoCompraCafe.ValorFijoPorKg,
+                Valor = 0m,
+            });
+        await AssertValidationProblemAsync(sinValor, "Incentivo.Valor");
+
+        var modalidadInvalida = await PostCompraAsync(
+            client,
+            caficultorId,
+            tipoId,
+            incentivo: new CreateCompraCafeIncentivoRequest
+            {
+                Modalidad = (ModalidadIncentivoCompraCafe)99,
+                Valor = 10m,
+            });
+        await AssertValidationProblemAsync(modalidadInvalida, "Incentivo.Modalidad");
     }
 
     [Fact]
@@ -277,25 +312,26 @@ public sealed class ComprasCafeEndpointTests
 
         var caficultorId = await CreateCaficultorAsync(client, "800123456", "Ana Gómez");
         var tipoId = await CreateTipoAsync(client, "LAVADO", "Café lavado", requiereSecado: true);
-        var incentivoId = await CreateIncentivoAsync(
-            client,
-            "FIX500",
-            "Bono fijo por kg",
-            ModalidadIncentivoCompraCafe.ValorFijoPorKg,
-            500m);
 
         var compraId = await CreateCompraAsync(
             client,
             caficultorId,
             tipoId,
-            incentivoIds: [incentivoId]);
+            incentivo: new CreateCompraCafeIncentivoRequest
+            {
+                Modalidad = ModalidadIncentivoCompraCafe.ValorFijoPorKg,
+                Valor = 500m,
+            });
 
         var detail = await GetFromJsonAsync<CompraCafeDetalleDto>(
             client,
             $"/api/v1/compras/compras/{compraId}");
 
         var incentivo = Assert.Single(detail.Incentivos);
-        Assert.Equal("FIX500", incentivo.CodigoAplicado);
+        Assert.Equal(
+            ModalidadIncentivoCompraCafe.ValorFijoPorKg,
+            incentivo.ModalidadAplicada);
+        Assert.Equal(500m, incentivo.ValorAplicado);
         Assert.Equal(125_000m, incentivo.MontoCalculado);
         Assert.Empty(detail.Secados);
         Assert.NotNull(detail.Inventario);
@@ -512,6 +548,25 @@ public sealed class ComprasCafeEndpointTests
     }
 
     [Fact]
+    public async Task IncentivosEndpoints_NoLongerExist()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-sin-incentivos@test.local");
+
+        var listado = await client.GetAsync("/api/v1/compras/incentivos");
+        var crear = await client.PostAsJsonAsync("/api/v1/compras/incentivos", new
+        {
+            codigo = "PCT10",
+            nombre = "Bono del 10%",
+            modalidad = (int)ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase,
+            valor = 10m,
+        });
+
+        Assert.Equal(HttpStatusCode.NotFound, listado.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, crear.StatusCode);
+    }
+
+    [Fact]
     public async Task InventarioEndpoints_ReturnsSaldoMovimientosYAjusteAuditado()
     {
         await using var factory = new ProyectoCafeApiFactory();
@@ -596,8 +651,7 @@ public sealed class ComprasCafeEndpointTests
         string codigo,
         string nombre,
         bool requiereSecado,
-        decimal porcentajePrecioCarga = 100m,
-        decimal valorAdicionalPorKg = 0m)
+        decimal porcentajePrecioCarga = 100m)
     {
         var response = await client.PostAsJsonAsync("/api/v1/compras/tipos-compra", new
         {
@@ -605,7 +659,6 @@ public sealed class ComprasCafeEndpointTests
             nombre,
             requiereSecado,
             porcentajePrecioCarga,
-            valorAdicionalPorKg,
         });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -614,34 +667,13 @@ public sealed class ComprasCafeEndpointTests
         return body!.TipoCompraCafeId;
     }
 
-    private static async Task<int> CreateIncentivoAsync(
-        HttpClient client,
-        string codigo,
-        string nombre,
-        ModalidadIncentivoCompraCafe modalidad,
-        decimal valor)
-    {
-        var response = await client.PostAsJsonAsync("/api/v1/compras/incentivos", new
-        {
-            codigo,
-            nombre,
-            modalidad = (int)modalidad,
-            valor,
-        });
-
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<IdResponse>();
-        Assert.NotNull(body);
-        return body!.IncentivoCompraCafeId;
-    }
-
     private static async Task<HttpResponseMessage> PostCompraAsync(
         HttpClient client,
         int caficultorId,
         int tipoCompraCafeId,
         decimal pesoInicialKg = 250m,
         decimal? precioCarga = 1_000_000m,
-        params int[] incentivoIds)
+        CreateCompraCafeIncentivoRequest? incentivo = null)
     {
         var variedadCafeId = await GetOrCreateVariedadAsync(client);
 
@@ -653,7 +685,7 @@ public sealed class ComprasCafeEndpointTests
             variedadCafeId,
             pesoInicialKg,
             precioCarga,
-            incentivoIds,
+            incentivo,
             observacion = "Compra de prueba",
         });
     }
@@ -681,7 +713,7 @@ public sealed class ComprasCafeEndpointTests
         int caficultorId,
         int tipoCompraCafeId,
         decimal pesoInicialKg = 250m,
-        int[]? incentivoIds = null,
+        CreateCompraCafeIncentivoRequest? incentivo = null,
         decimal? precioCarga = 1_000_000m)
     {
         var response = await PostCompraAsync(
@@ -690,7 +722,7 @@ public sealed class ComprasCafeEndpointTests
             tipoCompraCafeId,
             pesoInicialKg,
             precioCarga,
-            incentivoIds ?? []);
+            incentivo);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<CompraCafeDetalleDto>();
@@ -722,6 +754,5 @@ public sealed class ComprasCafeEndpointTests
         public int CaficultorId { get; set; }
         public int TipoCompraCafeId { get; set; }
         public int VariedadCafeId { get; set; }
-        public int IncentivoCompraCafeId { get; set; }
     }
 }

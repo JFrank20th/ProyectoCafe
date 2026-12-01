@@ -6,7 +6,6 @@ import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
-import Checkbox from '@mui/material/Checkbox';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -14,7 +13,6 @@ import DialogTitle from '@mui/material/DialogTitle';
 import FormControl from '@mui/material/FormControl';
 import FormHelperText from '@mui/material/FormHelperText';
 import InputLabel from '@mui/material/InputLabel';
-import ListItemText from '@mui/material/ListItemText';
 import MenuItem from '@mui/material/MenuItem';
 import Select, { type SelectChangeEvent } from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
@@ -35,13 +33,12 @@ import {
   parseDecimalInput,
   type Caficultor,
   type CompraCafeDetalle,
-  type IncentivoCompraCafe,
+  type ModalidadIncentivoCompraCafe,
   type TipoCompraCafe,
   type VariedadCafe,
 } from '@/lib/compras/cafe';
 import {
   CAFICULTORES_PATH,
-  INCENTIVOS_COMPRA_CAFE_PATH,
   TIPOS_COMPRA_CAFE_PATH,
   VARIEDADES_CAFE_PATH,
 } from '@/lib/compras/catalogos';
@@ -61,7 +58,6 @@ export type CompraCafeFormDialogProps = {
   canLoadCaficultores: boolean;
   canLoadTipos: boolean;
   canLoadVariedades: boolean;
-  canLoadIncentivos: boolean;
 };
 
 export function CompraCafeFormDialog({
@@ -71,7 +67,6 @@ export function CompraCafeFormDialog({
   canLoadCaficultores,
   canLoadTipos,
   canLoadVariedades,
-  canLoadIncentivos,
 }: CompraCafeFormDialogProps) {
   const tc = useTranslations('common');
   const tf = useTranslations('fields');
@@ -81,7 +76,6 @@ export function CompraCafeFormDialog({
   const [caficultores, setCaficultores] = useState<Caficultor[]>([]);
   const [tipos, setTipos] = useState<TipoCompraCafe[]>([]);
   const [variedades, setVariedades] = useState<VariedadCafe[]>([]);
-  const [incentivos, setIncentivos] = useState<IncentivoCompraCafe[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
 
@@ -91,7 +85,10 @@ export function CompraCafeFormDialog({
   const [variedadCafeId, setVariedadCafeId] = useState('');
   const [pesoInicialKg, setPesoInicialKg] = useState('');
   const [precioCarga, setPrecioCarga] = useState('');
-  const [incentivoIds, setIncentivoIds] = useState<string[]>([]);
+  const [incentivoModalidad, setIncentivoModalidad] = useState<
+    '' | '1' | '2'
+  >('');
+  const [incentivoValor, setIncentivoValor] = useState('');
   const [observacion, setObservacion] = useState('');
 
   const [submitted, setSubmitted] = useState(false);
@@ -105,7 +102,8 @@ export function CompraCafeFormDialog({
     variedadCafeId,
     pesoInicialKg,
     precioCarga,
-    incentivoIds,
+    incentivoModalidad,
+    incentivoValor,
     observacion,
   };
   const errors = submitted ? validateCompraCafeInput(values) : {};
@@ -122,17 +120,6 @@ export function CompraCafeFormDialog({
     () => variedades.filter((item) => item.estado === 1),
     [variedades],
   );
-  const activeIncentivos = useMemo(
-    () => incentivos.filter((item) => item.estado === 1),
-    [incentivos],
-  );
-  const selectedIncentivos = useMemo(
-    () =>
-      activeIncentivos.filter((item) =>
-        incentivoIds.includes(String(item.incentivoCompraCafeId)),
-      ),
-    [activeIncentivos, incentivoIds],
-  );
   const selectedTipo = useMemo(
     () =>
       activeTipos.find(
@@ -146,6 +133,19 @@ export function CompraCafeFormDialog({
     precioNumerico > 0 && decimalPlaces(precioCarga) <= 2;
   const precioPorKg =
     precioNumerico > 0 ? precioNumerico / PESO_CARGA_CAFE_KG : null;
+  const incentivoPreview = useMemo(() => {
+    if (incentivoModalidad !== '1' && incentivoModalidad !== '2') return null;
+
+    const valorNumerico = parseDecimalInput(incentivoValor);
+    if (valorNumerico === null || valorNumerico <= 0) return null;
+    if (decimalPlaces(incentivoValor) > 4) return null;
+    if (incentivoModalidad === '2' && valorNumerico > 100) return null;
+
+    return {
+      modalidad: Number(incentivoModalidad) as ModalidadIncentivoCompraCafe,
+      valor: valorNumerico,
+    };
+  }, [incentivoModalidad, incentivoValor]);
   const liquidacion = useMemo(() => {
     if (!selectedTipo || pesoNumerico <= 0 || precioNumerico <= 0) return null;
 
@@ -153,16 +153,9 @@ export function CompraCafeFormDialog({
       pesoKg: pesoNumerico,
       precioCarga: precioNumerico,
       porcentajePrecioCarga: selectedTipo.porcentajePrecioCarga,
-      valorAdicionalPorKg: selectedTipo.valorAdicionalPorKg,
-      incentivos: selectedIncentivos.map((item) => ({
-        incentivoCompraCafeId: item.incentivoCompraCafeId,
-        codigo: item.codigo,
-        nombre: item.nombre,
-        modalidad: item.modalidad,
-        valor: item.valor,
-      })),
+      incentivo: incentivoPreview,
     });
-  }, [pesoNumerico, precioNumerico, selectedTipo, selectedIncentivos]);
+  }, [pesoNumerico, precioNumerico, selectedTipo, incentivoPreview]);
 
   async function loadCatalogos() {
     if (!open) return;
@@ -186,13 +179,6 @@ export function CompraCafeFormDialog({
       if (canLoadVariedades) {
         tasks.push(
           apiFetch<VariedadCafe[]>(VARIEDADES_CAFE_PATH).then(setVariedades),
-        );
-      }
-      if (canLoadIncentivos) {
-        tasks.push(
-          apiFetch<IncentivoCompraCafe[]>(INCENTIVOS_COMPRA_CAFE_PATH).then(
-            setIncentivos,
-          ),
         );
       }
 
@@ -219,7 +205,8 @@ export function CompraCafeFormDialog({
     setVariedadCafeId('');
     setPesoInicialKg('');
     setPrecioCarga('');
-    setIncentivoIds([]);
+    setIncentivoModalidad('');
+    setIncentivoValor('');
     setObservacion('');
     setSubmitted(false);
     setSaving(false);
@@ -247,6 +234,8 @@ export function CompraCafeFormDialog({
         if (field === 'fechaCompra') return tco('fechaCompraRequired');
         if (field === 'pesoInicialKg') return tco('pesoRequired');
         if (field === 'precioCarga') return tco('priceRequired');
+        if (field === 'incentivoModalidad') return tco('incentiveModalityRequired');
+        if (field === 'incentivoValor') return tco('incentiveValueRequired');
         return tco('validationErrorSummary');
       case 'futureDate':
         return tco('fechaCompraFuture');
@@ -261,9 +250,11 @@ export function CompraCafeFormDialog({
       case 'priceTooManyDecimals':
         return tco('priceTooManyDecimals');
       case 'invalidIncentive':
-        return tco('incentivoInvalid');
-      case 'duplicate':
-        return tco('incentivoDuplicate');
+        return tco('incentiveValueInvalid');
+      case 'incentiveTooManyDecimals':
+        return tco('incentiveValueTooManyDecimals');
+      case 'percentageTooHigh':
+        return tco('percentageTooHigh');
       case 'maxLength':
         return tco('fieldTooLong', { max: 250 });
       default:
@@ -440,61 +431,63 @@ export function CompraCafeFormDialog({
             slotProps={{ htmlInput: { min: 0, step: '0.01' } }}
           />
 
-          {canLoadIncentivos ? (
-            <FormControl fullWidth error={Boolean(errors.incentivoIds)} disabled={saving}>
-              <InputLabel id="compra-incentivos-label">{tco('incentivos')}</InputLabel>
-              <Select<string[]>
-                multiple
-                labelId="compra-incentivos-label"
-                label={tco('incentivos')}
-                value={incentivoIds}
-                onChange={(event: SelectChangeEvent<string[]>) => {
-                  const value = event.target.value;
-                  setIncentivoIds(typeof value === 'string' ? value.split(',') : value);
-                }}
-                renderValue={(selected) =>
-                  selected.length === 0
-                    ? tco('noIncentivosSeleccionados')
-                    : selected
-                        .map((id) => {
-                          const item = activeIncentivos.find(
-                            (incentivo) =>
-                              String(incentivo.incentivoCompraCafeId) === id,
-                          );
-                          return item ? item.nombre : id;
-                        })
-                        .join(', ')
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+            <FormControl
+              fullWidth
+              error={Boolean(errors.incentivoModalidad)}
+              disabled={saving}
+            >
+              <InputLabel id="compra-incentivo-modalidad-label">
+                {tco('incentiveOptional')}
+              </InputLabel>
+              <Select
+                labelId="compra-incentivo-modalidad-label"
+                label={tco('incentiveOptional')}
+                value={incentivoModalidad}
+                onChange={(event: SelectChangeEvent) =>
+                  setIncentivoModalidad(
+                    event.target.value === '1' || event.target.value === '2'
+                      ? event.target.value
+                      : '',
+                  )
                 }
               >
-                {activeIncentivos.map((item) => (
-                  <MenuItem
-                    key={item.incentivoCompraCafeId}
-                    value={String(item.incentivoCompraCafeId)}
-                  >
-                    <Checkbox
-                      checked={incentivoIds.includes(
-                        String(item.incentivoCompraCafeId),
-                      )}
-                    />
-                    <ListItemText
-                      primary={`${item.codigo} — ${item.nombre}`}
-                      secondary={`${tco(modalidadIncentivoKey(item.modalidad))} · ${
-                        item.modalidad === 2
-                          ? formatPorcentaje(locale, item.valor)
-                          : formatCop(locale, item.valor)
-                      }`}
-                    />
-                  </MenuItem>
-                ))}
+                <MenuItem value="">{tco('incentiveNone')}</MenuItem>
+                <MenuItem value="1">{tco('incentiveFixedPerKg')}</MenuItem>
+                <MenuItem value="2">{tco('incentivePercentage')}</MenuItem>
               </Select>
               <FormHelperText>
-                {fieldErrorText('incentivoIds', errors.incentivoIds) ??
-                  (activeIncentivos.length === 0
-                    ? tco('noActiveIncentivos')
-                    : tco('incentivosHelp'))}
+                {fieldErrorText(
+                  'incentivoModalidad',
+                  errors.incentivoModalidad,
+                ) ?? tco('incentiveHelp')}
               </FormHelperText>
             </FormControl>
-          ) : null}
+
+            {incentivoModalidad ? (
+              <TextField
+                type="number"
+                label={tco('valor')}
+                value={incentivoValor}
+                onChange={(event) => setIncentivoValor(event.target.value)}
+                error={Boolean(errors.incentivoValor)}
+                helperText={
+                  fieldErrorText('incentivoValor', errors.incentivoValor) ??
+                  (incentivoModalidad === '2'
+                    ? tco('incentiveValuePercentageHelp')
+                    : tco('incentiveValueFixedHelp'))
+                }
+                disabled={saving}
+                fullWidth
+                slotProps={{
+                  htmlInput: {
+                    min: 0,
+                    step: incentivoModalidad === '2' ? '0.01' : '0.0001',
+                  },
+                }}
+              />
+            ) : null}
+          </Stack>
 
           <TextField
             label={tf('observation')}
@@ -528,27 +521,33 @@ export function CompraCafeFormDialog({
                           locale,
                           selectedTipo.porcentajePrecioCarga,
                         ),
-                        valor: formatCop(locale, selectedTipo.valorAdicionalPorKg),
                       })}
                     </Typography>
                   ) : null}
 
-                  {liquidacion.incentivos.map((item) => (
+                  {liquidacion.incentivo ? (
                     <Stack
-                      key={item.incentivoCompraCafeId ?? item.codigo ?? item.nombre}
                       direction="row"
                       justifyContent="space-between"
                       spacing={2}
                     >
                       <Typography variant="body2" color="text.secondary">
-                        {item.nombre ?? item.codigo} (
-                        {tco(modalidadIncentivoKey(item.modalidad))})
+                        {tco(
+                          modalidadIncentivoKey(liquidacion.incentivo.modalidad),
+                        )}{' '}
+                        ·{' '}
+                        {liquidacion.incentivo.modalidad === 2
+                          ? formatPorcentaje(
+                              locale,
+                              liquidacion.incentivo.valor,
+                            )
+                          : formatCop(locale, liquidacion.incentivo.valor)}
                       </Typography>
                       <Typography variant="body2">
-                        {formatCop(locale, item.montoCalculado)}
+                        {formatCop(locale, liquidacion.incentivo.montoCalculado)}
                       </Typography>
                     </Stack>
-                  ))}
+                  ) : null}
 
                   <Stack direction="row" justifyContent="space-between" spacing={2}>
                     <Typography variant="subtitle2">{tco('valorIncentivos')}</Typography>

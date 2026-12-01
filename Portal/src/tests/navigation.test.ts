@@ -98,7 +98,6 @@ test('coffee purchases are shown with any purchases read permission', () => {
     'PERM:COMPRAS.COMPRAS:VER',
     'perm:Compras.Inventario:Ver',
     'perm:Compras.Caficultores:Ver',
-    'perm:Compras.Incentivos:Ver',
     'perm:Compras.Tipos:Ver',
     'perm:Compras.Variedades:Ver',
   ]) {

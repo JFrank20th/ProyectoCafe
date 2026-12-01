@@ -46,8 +46,6 @@ public sealed class UpsertTipoCompraCafeRequest
 
     public decimal? PorcentajePrecioCarga { get; set; }
 
-    public decimal? ValorAdicionalPorKg { get; set; }
-
     public EstadoCatalogoCafe? Estado { get; set; }
 }
 
@@ -58,35 +56,16 @@ public sealed class TipoCompraCafeDto
     public required string Nombre { get; set; }
     public required bool RequiereSecado { get; set; }
     public required decimal PorcentajePrecioCarga { get; set; }
-    public required decimal ValorAdicionalPorKg { get; set; }
     public required EstadoCatalogoCafe Estado { get; set; }
     public required DateTime CreadoEn { get; set; }
     public DateTime? ActualizadoEn { get; set; }
 }
 
-public sealed class UpsertIncentivoCompraCafeRequest
+public sealed class CreateCompraCafeIncentivoRequest
 {
-    public string? Codigo { get; set; }
-
-    public string? Nombre { get; set; }
-
     public ModalidadIncentivoCompraCafe Modalidad { get; set; }
 
     public decimal? Valor { get; set; }
-
-    public EstadoCatalogoCafe? Estado { get; set; }
-}
-
-public sealed class IncentivoCompraCafeDto
-{
-    public required int IncentivoCompraCafeId { get; set; }
-    public required string Codigo { get; set; }
-    public required string Nombre { get; set; }
-    public required ModalidadIncentivoCompraCafe Modalidad { get; set; }
-    public required decimal Valor { get; set; }
-    public required EstadoCatalogoCafe Estado { get; set; }
-    public required DateTime CreadoEn { get; set; }
-    public DateTime? ActualizadoEn { get; set; }
 }
 
 public sealed class CreateCompraCafeRequest
@@ -103,7 +82,7 @@ public sealed class CreateCompraCafeRequest
 
     public decimal? PrecioCarga { get; set; }
 
-    public List<int> IncentivoIds { get; set; } = new();
+    public CreateCompraCafeIncentivoRequest? Incentivo { get; set; }
 
     public string? Observacion { get; set; }
 }
@@ -158,9 +137,6 @@ public sealed class VariedadCafeDto
 public sealed class CompraCafeIncentivoDto
 {
     public required int CompraCafeIncentivoId { get; set; }
-    public required int IncentivoCompraCafeId { get; set; }
-    public required string CodigoAplicado { get; set; }
-    public required string NombreAplicado { get; set; }
     public required ModalidadIncentivoCompraCafe ModalidadAplicada { get; set; }
     public required decimal ValorAplicado { get; set; }
     public required decimal MontoCalculado { get; set; }
@@ -221,7 +197,6 @@ public sealed class CompraCafeResumenDto
     public required decimal PrecioCargaAplicado { get; set; }
     public required decimal PesoCargaKgAplicado { get; set; }
     public required decimal PorcentajePrecioCargaAplicado { get; set; }
-    public required decimal ValorAdicionalPorKgAplicado { get; set; }
     public required decimal ValorBase { get; set; }
     public required decimal ValorIncentivos { get; set; }
     public required decimal TotalPagar { get; set; }
@@ -249,7 +224,6 @@ public sealed class CompraCafeDetalleDto
     public required decimal PrecioCargaAplicado { get; set; }
     public required decimal PesoCargaKgAplicado { get; set; }
     public required decimal PorcentajePrecioCargaAplicado { get; set; }
-    public required decimal ValorAdicionalPorKgAplicado { get; set; }
     public required decimal ValorBase { get; set; }
     public required decimal ValorIncentivos { get; set; }
     public required decimal TotalPagar { get; set; }

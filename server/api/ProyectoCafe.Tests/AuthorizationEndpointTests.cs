@@ -98,7 +98,6 @@ public sealed class AuthorizationEndpointTests
                 Permissions.Modulos.AdministracionUsuarios,
                 Permissions.Modulos.ComprasCaficultores,
                 Permissions.Modulos.ComprasCompras,
-                Permissions.Modulos.ComprasIncentivos,
                 Permissions.Modulos.ComprasInventario,
                 Permissions.Modulos.ComprasSecado,
                 Permissions.Modulos.ComprasTipos,

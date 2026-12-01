@@ -40,7 +40,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICaficultorRepository, CaficultorRepository>();
         services.AddScoped<ITipoCompraCafeRepository, TipoCompraCafeRepository>();
         services.AddScoped<IVariedadCafeRepository, VariedadCafeRepository>();
-        services.AddScoped<IIncentivoCompraCafeRepository, IncentivoCompraCafeRepository>();
         services.AddScoped<ICompraCafeRepository, CompraCafeRepository>();
         services.AddScoped<IInventarioCompraCafeRepository, InventarioCompraCafeRepository>();
         services.AddScoped<IDashboardRepository, DashboardRepository>();

@@ -53,7 +53,6 @@ type ComprasTab =
   | 'compras'
   | 'inventario'
   | 'caficultores'
-  | 'incentivos'
   | 'variedades'
   | 'tipos';
 
@@ -75,10 +74,6 @@ export default function ComprasCafePage() {
   const canCreateCaficultores = has('Compras.Caficultores', 'Crear');
   const canEditCaficultores = has('Compras.Caficultores', 'Editar');
   const canDeleteCaficultores = has('Compras.Caficultores', 'Eliminar');
-  const canViewIncentivos = has('Compras.Incentivos', 'Ver');
-  const canCreateIncentivos = has('Compras.Incentivos', 'Crear');
-  const canEditIncentivos = has('Compras.Incentivos', 'Editar');
-  const canDeleteIncentivos = has('Compras.Incentivos', 'Eliminar');
   const canViewTipos = has('Compras.Tipos', 'Ver');
   const canCreateTipos = has('Compras.Tipos', 'Crear');
   const canEditTipos = has('Compras.Tipos', 'Editar');
@@ -92,7 +87,6 @@ export default function ComprasCafePage() {
     canViewCompras ||
     canViewInventario ||
     canViewCaficultores ||
-    canViewIncentivos ||
     canViewVariedades ||
     canViewTipos;
   const canRegisterCompra =
@@ -121,7 +115,6 @@ export default function ComprasCafePage() {
     if (canViewCompras) tabs.push('compras');
     if (canViewInventario) tabs.push('inventario');
     if (canViewCaficultores) tabs.push('caficultores');
-    if (canViewIncentivos) tabs.push('incentivos');
     if (canViewVariedades) tabs.push('variedades');
     if (canViewTipos) tabs.push('tipos');
     return tabs;
@@ -129,7 +122,6 @@ export default function ComprasCafePage() {
     canViewCompras,
     canViewInventario,
     canViewCaficultores,
-    canViewIncentivos,
     canViewVariedades,
     canViewTipos,
   ]);
@@ -310,9 +302,6 @@ export default function ComprasCafePage() {
             ) : null}
             {canViewCaficultores ? (
               <Tab value="caficultores" label={tco('tabCaficultores')} />
-            ) : null}
-            {canViewIncentivos ? (
-              <Tab value="incentivos" label={tco('tabIncentivos')} />
             ) : null}
             {canViewVariedades ? (
               <Tab value="variedades" label={tco('tabVariedades')} />
@@ -610,17 +599,6 @@ export default function ComprasCafePage() {
         />
       ) : null}
 
-      {effectiveTab === 'incentivos' ? (
-        <CompraCatalogoPanel
-          kind="incentivo"
-          canView={canViewIncentivos}
-          canCreate={canCreateIncentivos}
-          canEdit={canEditIncentivos}
-          canDelete={canDeleteIncentivos}
-          refreshToken={refreshToken}
-        />
-      ) : null}
-
       {effectiveTab === 'variedades' ? (
         <CompraCatalogoPanel
           kind="variedad"
@@ -650,7 +628,6 @@ export default function ComprasCafePage() {
         canLoadCaficultores={canViewCaficultores}
         canLoadTipos={canViewTipos}
         canLoadVariedades={canViewVariedades}
-        canLoadIncentivos={canViewIncentivos}
       />
 
       <CompraCafeDetalleDialog

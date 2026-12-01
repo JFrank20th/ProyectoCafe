@@ -362,7 +362,6 @@ public sealed class DashboardComprasEndpointTests
             Nombre = nombre,
             RequiereSecado = requiereSecado,
             PorcentajePrecioCarga = 100m,
-            ValorAdicionalPorKg = 0m,
             Estado = EstadoCatalogoCafe.Activo,
             CreadoEn = Now.UtcDateTime,
         };
@@ -403,7 +402,6 @@ public sealed class DashboardComprasEndpointTests
             PrecioCargaAplicado = total / pesoKg,
             PesoCargaKgAplicado = pesoKg,
             PorcentajePrecioCargaAplicado = 100m,
-            ValorAdicionalPorKgAplicado = 0m,
             ValorBase = total,
             ValorIncentivos = 0m,
             TotalPagar = total,

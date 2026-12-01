@@ -18,7 +18,6 @@ public static class ComprasCafeEndpoints
         MapCaficultores(group);
         MapTiposCompra(group);
         MapVariedades(group);
-        MapIncentivos(group);
         MapCompras(group);
         MapInventario(group);
 
@@ -238,78 +237,6 @@ public static class ComprasCafeEndpoints
         })
         .RequireAuthorization(Permissions.Policy(
             Permissions.Modulos.ComprasVariedades,
-            Permissions.Actions.Eliminar));
-    }
-
-    private static void MapIncentivos(IEndpointRouteBuilder group)
-    {
-        var incentivos = group.MapGroup("/incentivos");
-
-        incentivos.MapGet("", async (
-            [FromServices] CompraCafeCatalogoService service,
-            CancellationToken ct) =>
-        {
-            var list = await service.GetIncentivosAsync(ct);
-            return Results.Ok(list);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.ComprasIncentivos,
-            Permissions.Actions.Ver));
-
-        incentivos.MapGet("/{id:int}", async (
-            int id,
-            [FromServices] CompraCafeCatalogoService service,
-            CancellationToken ct) =>
-        {
-            var result = await service.GetIncentivoAsync(id, ct);
-            return result.IsSuccess ? Results.Ok(result.Value) : Failure(result);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.ComprasIncentivos,
-            Permissions.Actions.Ver));
-
-        incentivos.MapPost("", async (
-            [FromBody] UpsertIncentivoCompraCafeRequest request,
-            [FromServices] CompraCafeCatalogoService service,
-            CancellationToken ct) =>
-        {
-            var result = await service.CreateIncentivoAsync(request, ct);
-            if (!result.IsSuccess)
-            {
-                return Failure(result);
-            }
-
-            return Results.Created(
-                $"/api/v1/compras/incentivos/{result.Value}",
-                new { incentivoCompraCafeId = result.Value });
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.ComprasIncentivos,
-            Permissions.Actions.Crear));
-
-        incentivos.MapPut("/{id:int}", async (
-            int id,
-            [FromBody] UpsertIncentivoCompraCafeRequest request,
-            [FromServices] CompraCafeCatalogoService service,
-            CancellationToken ct) =>
-        {
-            var result = await service.UpdateIncentivoAsync(id, request, ct);
-            return result.IsSuccess ? Results.NoContent() : Failure(result);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.ComprasIncentivos,
-            Permissions.Actions.Editar));
-
-        incentivos.MapDelete("/{id:int}", async (
-            int id,
-            [FromServices] CompraCafeCatalogoService service,
-            CancellationToken ct) =>
-        {
-            var result = await service.DeleteIncentivoAsync(id, ct);
-            return result.IsSuccess ? Results.NoContent() : Failure(result);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.ComprasIncentivos,
             Permissions.Actions.Eliminar));
     }
 

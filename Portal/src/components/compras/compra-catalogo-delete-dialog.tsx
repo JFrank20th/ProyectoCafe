@@ -86,9 +86,7 @@ export function CompraCatalogoDeleteDialog({
       ? tco('deleteCaficultorTitle')
       : kind === 'tipoCompra'
         ? tco('deleteTipoCompraTitle')
-        : kind === 'variedad'
-          ? tco('deleteVariedadTitle')
-          : tco('deleteIncentivoTitle');
+        : tco('deleteVariedadTitle');
 
   return (
     <Dialog open={open} onClose={closeDialog} fullWidth maxWidth="xs">

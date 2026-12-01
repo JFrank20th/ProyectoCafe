@@ -65,8 +65,6 @@ public sealed class CompraCafe
 
     public decimal PorcentajePrecioCargaAplicado { get; set; }
 
-    public decimal ValorAdicionalPorKgAplicado { get; set; }
-
     public decimal ValorBase { get; set; }
 
     public decimal ValorIncentivos { get; set; }

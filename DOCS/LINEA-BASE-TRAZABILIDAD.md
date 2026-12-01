@@ -91,7 +91,7 @@ Request (`CreateCompraCafeRequest`):
 
 ```text
 caficultorId, fechaCompra?, tipoCompraCafeId, pesoInicialKg,
-precioCarga, incentivoIds[], observacion?
+precioCarga, incentivo? { modalidad, valor }, observacion?
 ```
 
 Validaciones actuales:
@@ -101,30 +101,30 @@ Validaciones actuales:
 - `fechaCompra` por defecto hoy; no puede ser futura.
 - `pesoInicialKg > 0`, máximo 3 decimales.
 - `precioCarga > 0`, máximo 2 decimales.
-- Incentivos existentes, activos, con id positivo y sin repetir.
+- Incentivo opcional y único: si existe, modalidad válida, valor mayor que 0,
+  máximo 4 decimales y, en modalidad porcentual, menor o igual a 100.
 - `observacion` máximo 250 caracteres.
 - **No existe variedad en la compra.**
 
 Liquidación (`CompraCafeReglas` y espejo en Portal):
 
 ```text
-valorBase = round2(pesoKg / 125 * precioCarga * porcentajePrecioCarga / 100
-                   + pesoKg * valorAdicionalPorKg)
+valorBase = round2(pesoKg / 125 * precioCarga * porcentajePrecioCarga / 100)
 
 incentivo fijo por kg = round2(valor * pesoKg)
 incentivo porcentual  = round2(valorBase * valor / 100)
-valorIncentivos       = round2(suma de incentivos)
+valorIncentivos       = round2(monto del incentivo único; 0 si no hay)
 totalPagar            = round2(valorBase + valorIncentivos)
 ```
 
-Todos los incentivos se calculan sobre el `valorBase` original, sin cascada.
-Redondeo monetario a 2 decimales con `MidpointRounding.AwayFromZero`.
+El incentivo es opcional y máximo uno; se calcula sobre el `valorBase` original,
+sin cascada. Redondeo monetario a 2 decimales con `MidpointRounding.AwayFromZero`.
 
 Persistencia:
 
 - Se guardan snapshots: caficultor (nombre e identificación), tipo (código,
   nombre, `RequiereSecado`), precio de carga, peso de carga aplicado (125 kg),
-  porcentaje, valor adicional, valor base, incentivos y total.
+  porcentaje, valor base, incentivo único y total.
 - Se crea el evento `Registro` en `EventosCompraCafe`.
 - `NumeroCompra` es único y se obtiene dentro de la transacción.
 - Conflicto de concurrencia devuelve `409`.
@@ -164,7 +164,7 @@ Reglas actuales:
   `ReduccionPorcentaje = round4(diferencia / PesoInicialKg * 100)`.
 - Crea **una sola fila** `SecadoCompraCafe`, cambia el estado a
   `SecadoCompletado` y agrega el evento `SecadoRegistrado`.
-- **No recalcula** valor base, incentivos ni total.
+- **No recalcula** valor base, incentivo ni total.
 - **No crea movimientos de inventario.**
 
 Restricción de base:
@@ -346,8 +346,8 @@ ninguna prueba existente.
 
 | Área | Archivos principales | Qué protegen |
 | --- | --- | --- |
-| Compras — modelo | `ComprasCafeModelTests.cs` | Fórmulas, redondeos, mapeo de tablas/índices/constraints, persistencia de compra + incentivos + secado + eventos. |
-| Compras — servicio | `ComprasCafeServiceTests.cs` | Valores e incentivos, validaciones, secado único, pago congelado, snapshots, conflicto de concurrencia. |
+| Compras — modelo | `ComprasCafeModelTests.cs` | Fórmulas, redondeos, mapeo de tablas/índices/constraints, persistencia de compra + incentivo único + secado + eventos. |
+| Compras — servicio | `ComprasCafeServiceTests.cs` | Valores e incentivo único, validaciones, secado único, pago congelado, snapshots, conflicto de concurrencia. |
 | Compras — endpoints | `ComprasCafeEndpointTests.cs` | CRUD de caficultores/catálogos, creación, filtros, detalle, secado, permisos, endpoints de precios retirados. |
 | Inventario — modelo | `InventarioCafeModelTests.cs` | Lote, existencias y cantidades independientes por presentación/tipo. |
 | Inventario — servicio | `InventarioCafeServiceTests.cs` | Conflicto de concurrencia al registrar movimiento. |
@@ -459,11 +459,11 @@ Base: `proyectcoffee.dev` (Azure SQL de desarrollo).
 
 `Compras.TiposCompraCafe`:
 
-| Código | Nombre | Requiere secado | % carga | Valor adicional/kg |
-| --- | --- | --- | --- | --- |
-| LVD | Lavado | Sí | 50.0000 | 0.0000 |
-| ORD | Oreado | Sí | 55.0000 | 0.0000 |
-| SCO | Seco | No | 100.0000 | 0.0000 |
+| Código | Nombre | Requiere secado | % carga |
+| --- | --- | --- | --- |
+| LVD | Lavado | Sí | 50.0000 |
+| ORD | Oreado | Sí | 55.0000 |
+| SCO | Seco | No | 100.0000 |
 
 `Inventario.TiposProcesoCafe` y su equivalencia actual:
 
@@ -566,7 +566,7 @@ Esta sección es una **proyección**, no un dato actual:
 
 ## 8. Contratos que no se deben romper en las siguientes fases
 
-1. **Liquidación:** fórmula, constante de 125 kg, incentivos sin cascada y
+1. **Liquidación:** fórmula, constante de 125 kg, incentivo único sin cascada y
    redondeo `AwayFromZero` a 2 decimales.
 2. **Pago congelado:** el secado, los ajustes y el consumo de materia prima no
    recalculan `ValorBase`, `ValorIncentivos` ni `TotalPagar`.

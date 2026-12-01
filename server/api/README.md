@@ -15,18 +15,18 @@ Requiere .NET SDK 10; todos los proyectos apuntan a `net10.0`.
   `IUsuarioRepository`,
   `IRolRepository`, `IUnitOfWork`, `IPermissionCatalog`, `ILoginRateLimiter`,
   `ISecurityBootstrapStore` y los repositorios de inventario, ventas y compras
-  de café. `CompraCafeCatalogoService` administra los tipos de compra (incluidos
-  el porcentaje sobre el precio de la carga, el valor adicional por kg y la
-  bandera de secado), las variedades y los incentivos; el precio de la carga
-  llega en `CreateCompraCafeRequest` y se guarda junto con la variedad y sus
-  snapshots en cada compra. `CatalogoCafeService` conserva solo presentaciones,
-  tipos de café y tipos de tueste. No referencia EF Core ni ASP.NET Core.
+  de café. `CompraCafeCatalogoService` administra los tipos de compra (porcentaje
+  sobre el precio de la carga y bandera de secado) y las variedades; el precio de
+  la carga llega en `CreateCompraCafeRequest` junto con el incentivo opcional y se
+  guarda con la variedad y sus snapshots en cada compra. `CatalogoCafeService`
+  conserva solo presentaciones, tipos de café y tipos de tueste. No referencia
+  EF Core ni ASP.NET Core.
 - `ProyectoCafe.Infrastructure` — Implementación de persistencia: `DbContext`,
   configuraciones de EF Core, migraciones y repositorios. Depende de Application
   y Domain. Incluye los repositorios de compras de café
   `CaficultorRepository`, `TipoCompraCafeRepository`,
-  `VariedadCafeRepository`, `IncentivoCompraCafeRepository`,
-  `CompraCafeRepository` e `InventarioCompraCafeRepository`. `VariedadCafe` se
+  `VariedadCafeRepository`, `CompraCafeRepository` e
+  `InventarioCompraCafeRepository`. `VariedadCafe` se
   mapea a `Compras.VariedadesCafe`
   (se movió desde `Inventario`) y `TiposCompraCafe` es el único catálogo de
   proceso/tipo de compra.
@@ -62,11 +62,16 @@ API ──────────────► Application ──────
 Los catálogos de proceso/tipo y variedad se exponen en Compras:
 
 - `GET/POST/PUT/DELETE /api/v1/compras/tipos-compra` — catálogo único de
-  `TipoCompraCafe` (código, nombre, `RequiereSecado`, porcentaje y valor
-  adicional).
+  `TipoCompraCafe` (código, nombre, `RequiereSecado` y porcentaje sobre el precio
+  de la carga).
 - `GET/POST/PUT/DELETE /api/v1/compras/variedades` — catálogo de
   `VariedadCafe` (`Compras.VariedadesCafe`).
-- `GET/POST/PUT/DELETE /api/v1/compras/incentivos` y `/caficultores`.
+- `GET/POST/PUT/DELETE /api/v1/compras/caficultores`.
+
+No existe el catálogo de incentivos: no hay `/api/v1/compras/incentivos`, tabla
+`Compras.IncentivosCompraCafe` ni permiso `Compras.Incentivos`. El incentivo se
+captura manualmente en cada compra, es opcional y admite como máximo uno, con
+modalidad fija por kg o porcentaje sobre el valor base.
 
 Ya no existen `/api/v1/inventario/variedades` ni
 `/api/v1/inventario/tipos-proceso`. Los permisos son `Compras.Tipos` y
@@ -82,7 +87,7 @@ código/nombre desde el catálogo anterior.
 La tabla temporal `Compras.TiposProcesoCafeLegacy` se retiró en la Fase 7 con la
 migración `EliminarTiposProcesoCafeLegacy`, después de validar que todos sus
 tipos tenían equivalente en `Compras.TiposCompraCafe`. El esquema vigente tiene
-19 migraciones; ver
+21 migraciones; ver
 `DOCS/CIERRE-FASE-7-LIMPIEZA-LEGADO.md`.
 
 ## Inventario de materia prima y secado por etapas

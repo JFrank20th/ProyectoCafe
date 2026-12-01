@@ -8,19 +8,15 @@ import {
   NUMERO_IDENTIFICACION_MAX_LENGTH,
   TIPO_IDENTIFICACION_MAX_LENGTH,
   buildCaficultorPayload,
-  buildIncentivoCompraCafePayload,
   buildTipoCompraCafePayload,
   buildVariedadCafePayload,
   catalogoCompraCafePath,
-  toIncentivoCompraCafeRow,
   toTipoCompraCafeRow,
   toVariedadCafeRow,
   validateCaficultorInput,
-  validateIncentivoCompraCafeInput,
   validateTipoCompraCafeInput,
   validateVariedadCafeInput,
   type CaficultorFormValues,
-  type IncentivoCompraCafeFormValues,
   type TipoCompraCafeFormValues,
   type VariedadCafeFormValues,
 } from '@/lib/compras/catalogos';
@@ -49,7 +45,6 @@ function tipo(
     nombre: 'Café lavado',
     requiereSecado: true,
     porcentajePrecioCarga: '50',
-    valorAdicionalPorKg: '0',
     estado: 1,
     ...patch,
   };
@@ -61,19 +56,6 @@ function variedad(
   return {
     codigo: 'castillo',
     nombre: 'Castillo',
-    estado: 1,
-    ...patch,
-  };
-}
-
-function incentivo(
-  patch: Partial<IncentivoCompraCafeFormValues> = {},
-): IncentivoCompraCafeFormValues {
-  return {
-    codigo: 'bono',
-    nombre: 'Bono de calidad',
-    modalidad: 1,
-    valor: '500',
     estado: 1,
     ...patch,
   };
@@ -163,26 +145,6 @@ test('type validation checks the percentage of the load price', () => {
   );
 });
 
-test('type validation checks the additional value per kg', () => {
-  assert.deepEqual(validateTipoCompraCafeInput(tipo()), {});
-  assert.deepEqual(
-    validateTipoCompraCafeInput(tipo({ valorAdicionalPorKg: '' })),
-    { valorAdicionalPorKg: 'required' },
-  );
-  assert.deepEqual(
-    validateTipoCompraCafeInput(tipo({ valorAdicionalPorKg: '-1' })),
-    { valorAdicionalPorKg: 'invalidAdditionalValue' },
-  );
-  assert.deepEqual(
-    validateTipoCompraCafeInput(tipo({ valorAdicionalPorKg: '500.00001' })),
-    { valorAdicionalPorKg: 'additionalValueTooManyDecimals' },
-  );
-  assert.deepEqual(
-    validateTipoCompraCafeInput(tipo({ valorAdicionalPorKg: '0' })),
-    {},
-  );
-});
-
 test('variety validation requires code, name and a valid state', () => {
   assert.deepEqual(validateVariedadCafeInput(variedad()), {});
   assert.deepEqual(validateVariedadCafeInput(variedad({ codigo: ' ' })), {
@@ -200,32 +162,6 @@ test('variety validation requires code, name and a valid state', () => {
   assert.deepEqual(
     validateVariedadCafeInput(variedad({ estado: 3 as 1 | 2 })),
     { estado: 'invalidState' },
-  );
-});
-
-test('incentive validation checks mode, positive value and percentage limit', () => {
-  assert.deepEqual(validateIncentivoCompraCafeInput(incentivo()), {});
-  assert.deepEqual(
-    validateIncentivoCompraCafeInput(incentivo({ modalidad: 2, valor: '100' })),
-    {},
-  );
-  assert.deepEqual(
-    validateIncentivoCompraCafeInput(incentivo({ valor: '0' })),
-    { valor: 'invalidValue' },
-  );
-  assert.deepEqual(
-    validateIncentivoCompraCafeInput(incentivo({ modalidad: 2, valor: '101' })),
-    { valor: 'percentageTooHigh' },
-  );
-  assert.deepEqual(
-    validateIncentivoCompraCafeInput(incentivo({ valor: '150' })),
-    {},
-  );
-  assert.deepEqual(
-    validateIncentivoCompraCafeInput(
-      incentivo({ modalidad: 3 as 1 | 2 }),
-    ),
-    { modalidad: 'invalidModality' },
   );
 });
 
@@ -258,7 +194,6 @@ test('catalog payloads trim, normalize codes and convert numeric fields', () => 
         codigo: ' lavado ',
         nombre: ' Lavado ',
         porcentajePrecioCarga: '50',
-        valorAdicionalPorKg: '500,25',
       }),
     ),
     {
@@ -266,7 +201,6 @@ test('catalog payloads trim, normalize codes and convert numeric fields', () => 
       nombre: 'Lavado',
       requiereSecado: true,
       porcentajePrecioCarga: 50,
-      valorAdicionalPorKg: 500.25,
       estado: 1,
     },
   );
@@ -280,18 +214,6 @@ test('catalog payloads trim, normalize codes and convert numeric fields', () => 
       estado: 2,
     },
   );
-  assert.deepEqual(
-    buildIncentivoCompraCafePayload(
-      incentivo({ codigo: ' bono ', nombre: ' Bono ', valor: '12,5' }),
-    ),
-    {
-      codigo: 'BONO',
-      nombre: 'Bono',
-      modalidad: 1,
-      valor: 12.5,
-      estado: 1,
-    },
-  );
 });
 
 test('catalog row mappers expose the fields used by the purchase panels', () => {
@@ -302,7 +224,6 @@ test('catalog row mappers expose the fields used by the purchase panels', () => 
       nombre: 'Café lavado',
       requiereSecado: true,
       porcentajePrecioCarga: 50,
-      valorAdicionalPorKg: 500,
       estado: 1,
       creadoEn: '2026-11-01T00:00:00',
     }),
@@ -314,7 +235,6 @@ test('catalog row mappers expose the fields used by the purchase panels', () => 
       actualizadoEn: undefined,
       requiereSecado: true,
       porcentajePrecioCarga: 50,
-      valorAdicionalPorKg: 500,
     },
   );
 
@@ -328,24 +248,10 @@ test('catalog row mappers expose the fields used by the purchase panels', () => 
   assert.equal(variedadRow.id, 8);
   assert.equal(variedadRow.codigo, 'CASTILLO');
   assert.equal(variedadRow.nombre, 'Castillo');
-
-  const incentivo = toIncentivoCompraCafeRow({
-    incentivoCompraCafeId: 3,
-    codigo: 'BONO',
-    nombre: 'Bono',
-    modalidad: 2,
-    valor: 10,
-    estado: 1,
-    creadoEn: '2026-11-01T00:00:00',
-  });
-  assert.equal(incentivo.id, 3);
-  assert.equal(incentivo.modalidad, 2);
-  assert.equal(incentivo.valor, 10);
 });
 
 test('catalog paths follow the HTTP contract', () => {
   assert.equal(catalogoCompraCafePath('caficultor'), '/api/v1/compras/caficultores');
   assert.equal(catalogoCompraCafePath('tipoCompra'), '/api/v1/compras/tipos-compra');
   assert.equal(catalogoCompraCafePath('variedad'), '/api/v1/compras/variedades');
-  assert.equal(catalogoCompraCafePath('incentivo'), '/api/v1/compras/incentivos');
 });

@@ -31,85 +31,70 @@ test('the coffee load is always 125 kg', () => {
   assert.equal(PESO_CARGA_CAFE_KG, 125);
 });
 
-test('base value uses the agreed percentage and additional value per type', () => {
-  assert.equal(calcularValorBase(250, 1_000_000, 100, 0), 2_000_000);
-  assert.equal(calcularValorBase(250, 1_000_000, 50, 0), 1_000_000);
-  assert.equal(calcularValorBase(250, 1_000_000, 50, 500), 1_125_000);
-  assert.equal(calcularValorBase(125, 1_000_000, 100, 0), 1_000_000);
+test('base value uses the agreed percentage of the load price', () => {
+  assert.equal(calcularValorBase(250, 1_000_000, 100), 2_000_000);
+  assert.equal(calcularValorBase(250, 1_000_000, 50), 1_000_000);
+  assert.equal(calcularValorBase(125, 1_000_000, 100), 1_000_000);
 });
 
 test('base value rounds to two decimals with AwayFromZero', () => {
-  assert.equal(calcularValorBase(125, 1.005, 100, 0), 1.01);
-  assert.equal(calcularValorBase(250, 1_000_000, 50, 500.005), 1_125_001.25);
+  assert.equal(calcularValorBase(125, 1.005, 100), 1.01);
 });
 
 test('incentive amounts use fixed per kg and percentage modalities', () => {
-  const valorBase = calcularValorBase(250, 1_000_000, 100, 0);
+  const valorBase = calcularValorBase(250, 1_000_000, 100);
 
   assert.equal(calcularMontoIncentivo(1, 500, 250, valorBase), 125_000);
   assert.equal(calcularMontoIncentivo(2, 10, 250, valorBase), 200_000);
 });
 
-test('liquidation sums several incentives without cascading', () => {
+test('liquidation without an incentive only pays the base value', () => {
   const liquidacion = calcularLiquidacionCompra({
     pesoKg: 250,
     precioCarga: 1_000_000,
     porcentajePrecioCarga: 100,
-    valorAdicionalPorKg: 0,
-    incentivos: [
-      { incentivoCompraCafeId: 1, modalidad: 1, valor: 500 },
-      { incentivoCompraCafeId: 2, modalidad: 2, valor: 10 },
-    ],
   });
 
   assert.equal(liquidacion.valorBase, 2_000_000);
-  assert.deepEqual(
-    liquidacion.incentivos.map((incentivo) => incentivo.montoCalculado),
-    [125_000, 200_000],
-  );
-  assert.equal(liquidacion.valorIncentivos, 325_000);
-  assert.equal(liquidacion.totalPagar, 2_325_000);
+  assert.equal(liquidacion.incentivo, null);
+  assert.equal(liquidacion.valorIncentivos, 0);
+  assert.equal(liquidacion.totalPagar, 2_000_000);
 });
 
-test('incentives are calculated over the adjusted type base value', () => {
-  const liquidacion = calcularLiquidacionCompra({
-    pesoKg: 250,
-    precioCarga: 1_000_000,
-    porcentajePrecioCarga: 50,
-    valorAdicionalPorKg: 500,
-    incentivos: [
-      { incentivoCompraCafeId: 1, modalidad: 1, valor: 500 },
-      { incentivoCompraCafeId: 2, modalidad: 2, valor: 10 },
-    ],
-  });
-
-  assert.equal(liquidacion.valorBase, 1_125_000);
-  assert.deepEqual(
-    liquidacion.incentivos.map((incentivo) => incentivo.montoCalculado),
-    [125_000, 112_500],
-  );
-  assert.equal(liquidacion.valorIncentivos, 237_500);
-  assert.equal(liquidacion.totalPagar, 1_362_500);
-});
-
-test('two percentage incentives are both calculated over the original base value', () => {
+test('liquidation adds a single fixed incentive calculated over the initial weight', () => {
   const liquidacion = calcularLiquidacionCompra({
     pesoKg: 250,
     precioCarga: 1_000_000,
     porcentajePrecioCarga: 100,
-    valorAdicionalPorKg: 0,
-    incentivos: [
-      { modalidad: 2, valor: 10 },
-      { modalidad: 2, valor: 5 },
-    ],
+    incentivo: { modalidad: 1, valor: 500 },
   });
 
-  assert.deepEqual(
-    liquidacion.incentivos.map((incentivo) => incentivo.montoCalculado),
-    [200_000, 100_000],
-  );
-  assert.equal(liquidacion.valorIncentivos, 300_000);
-  assert.equal(liquidacion.totalPagar, 2_300_000);
+  assert.equal(liquidacion.valorBase, 2_000_000);
+  assert.deepEqual(liquidacion.incentivo, {
+    modalidad: 1,
+    valor: 500,
+    montoCalculado: 125_000,
+  });
+  assert.equal(liquidacion.valorIncentivos, 125_000);
+  assert.equal(liquidacion.totalPagar, 2_125_000);
+});
+
+test('liquidation adds a single percentage incentive over the base value', () => {
+  const liquidacion = calcularLiquidacionCompra({
+    pesoKg: 250,
+    precioCarga: 1_000_000,
+    porcentajePrecioCarga: 100,
+    incentivo: { modalidad: 2, valor: 10 },
+  });
+
+  assert.equal(liquidacion.valorBase, 2_000_000);
+  assert.deepEqual(liquidacion.incentivo, {
+    modalidad: 2,
+    valor: 10,
+    montoCalculado: 200_000,
+  });
+  assert.equal(liquidacion.valorIncentivos, 200_000);
+  assert.equal(liquidacion.totalPagar, 2_200_000);
 });
 
 test('final price per kg uses the paid total over the purchased weight', () => {

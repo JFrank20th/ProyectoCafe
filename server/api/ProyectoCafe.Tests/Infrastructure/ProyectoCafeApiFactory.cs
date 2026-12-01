@@ -396,7 +396,6 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
             Nombre = $"Proceso {suffix}",
             RequiereSecado = requiereSecado,
             PorcentajePrecioCarga = 100m,
-            ValorAdicionalPorKg = 0m,
             Estado = EstadoCatalogoCafe.Activo,
             CreadoEn = now,
         };
@@ -417,7 +416,6 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
                 VariedadCafeId = variedad.VariedadCafeId,
                 PesoInicialKg = pesoInicialKg,
                 PrecioCarga = 1000m,
-                IncentivoIds = [],
                 Observacion = "Compra de prueba de trazabilidad.",
             },
             usuarioId: null,

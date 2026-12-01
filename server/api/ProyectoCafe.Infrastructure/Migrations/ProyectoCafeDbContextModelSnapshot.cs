@@ -246,9 +246,6 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<decimal>("TotalPagar")
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<decimal>("ValorAdicionalPorKgAplicado")
-                        .HasColumnType("decimal(18,4)");
-
                     b.Property<decimal>("ValorBase")
                         .HasColumnType("decimal(18,2)");
 
@@ -303,8 +300,6 @@ namespace ProyectoCafe.Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_Compras_ComprasCafe_TotalPagarFormula", "[TotalPagar] = [ValorBase] + [ValorIncentivos]");
 
-                            t.HasCheckConstraint("CK_Compras_ComprasCafe_ValorAdicionalPorKgAplicado", "[ValorAdicionalPorKgAplicado] >= 0");
-
                             t.HasCheckConstraint("CK_Compras_ComprasCafe_ValorBase", "[ValorBase] >= 0");
 
                             t.HasCheckConstraint("CK_Compras_ComprasCafe_ValorIncentivos", "[ValorIncentivos] >= 0");
@@ -358,15 +353,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CompraCafeIncentivoId"));
 
-                    b.Property<string>("CodigoAplicado")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
                     b.Property<int>("CompraCafeId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("IncentivoCompraCafeId")
                         .HasColumnType("int");
 
                     b.Property<int>("ModalidadAplicada")
@@ -375,86 +362,20 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<decimal>("MontoCalculado")
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<string>("NombreAplicado")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("nvarchar(80)");
-
                     b.Property<decimal>("ValorAplicado")
                         .HasColumnType("decimal(18,4)");
 
                     b.HasKey("CompraCafeIncentivoId");
 
-                    b.HasIndex("IncentivoCompraCafeId");
-
-                    b.HasIndex("CompraCafeId", "IncentivoCompraCafeId")
+                    b.HasIndex("CompraCafeId")
                         .IsUnique()
-                        .HasDatabaseName("UQ_Compras_ComprasCafeIncentivos_CompraIncentivo");
+                        .HasDatabaseName("UQ_Compras_ComprasCafeIncentivos_CompraCafeId");
 
                     b.ToTable("ComprasCafeIncentivos", "Compras", t =>
                         {
                             t.HasCheckConstraint("CK_Compras_ComprasCafeIncentivos_MontoCalculado", "[MontoCalculado] >= 0");
 
                             t.HasCheckConstraint("CK_Compras_ComprasCafeIncentivos_ValorAplicado", "[ValorAplicado] > 0");
-                        });
-                });
-
-            modelBuilder.Entity("ProyectoCafe.Domain.Entities.IncentivoCompraCafe", b =>
-                {
-                    b.Property<int>("IncentivoCompraCafeId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IncentivoCompraCafeId"));
-
-                    b.Property<DateTime?>("ActualizadoEn")
-                        .HasColumnType("datetime2(7)");
-
-                    b.Property<string>("Codigo")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
-                    b.Property<DateTime>("CreadoEn")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
-
-                    b.Property<int>("Estado")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(1);
-
-                    b.Property<int>("Modalidad")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Nombre")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("nvarchar(80)");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
-                    b.Property<decimal>("Valor")
-                        .HasColumnType("decimal(18,4)");
-
-                    b.HasKey("IncentivoCompraCafeId");
-
-                    b.HasIndex("Codigo")
-                        .IsUnique()
-                        .HasDatabaseName("UQ_Compras_IncentivosCompraCafe_Codigo");
-
-                    b.HasIndex("Nombre")
-                        .IsUnique()
-                        .HasDatabaseName("UQ_Compras_IncentivosCompraCafe_Nombre");
-
-                    b.ToTable("IncentivosCompraCafe", "Compras", t =>
-                        {
-                            t.HasCheckConstraint("CK_Compras_IncentivosCompraCafe_Valor", "[Valor] > 0");
                         });
                 });
 
@@ -1161,9 +1082,6 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
-                    b.Property<decimal>("ValorAdicionalPorKg")
-                        .HasColumnType("decimal(18,4)");
-
                     b.HasKey("TipoCompraCafeId");
 
                     b.HasIndex("Codigo")
@@ -1177,8 +1095,6 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.ToTable("TiposCompraCafe", "Compras", t =>
                         {
                             t.HasCheckConstraint("CK_Compras_TiposCompraCafe_PorcentajePrecioCarga", "[PorcentajePrecioCarga] > 0 AND [PorcentajePrecioCarga] <= 100");
-
-                            t.HasCheckConstraint("CK_Compras_TiposCompraCafe_ValorAdicionalPorKg", "[ValorAdicionalPorKg] >= 0");
                         });
                 });
 
@@ -1546,15 +1462,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("ProyectoCafe.Domain.Entities.IncentivoCompraCafe", "IncentivoCompraCafe")
-                        .WithMany()
-                        .HasForeignKey("IncentivoCompraCafeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.Navigation("CompraCafe");
-
-                    b.Navigation("IncentivoCompraCafe");
                 });
 
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.InventarioCompraCafe", b =>

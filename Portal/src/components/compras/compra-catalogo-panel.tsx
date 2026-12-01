@@ -21,17 +21,13 @@ import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import {
   estadoCatalogoCompraKey,
-  formatCop,
   formatFechaHora,
   formatPorcentaje,
-  modalidadIncentivoKey,
-  type IncentivoCompraCafe,
   type TipoCompraCafe,
   type VariedadCafe,
 } from '@/lib/compras/cafe';
 import {
   catalogoCompraCafePath,
-  toIncentivoCompraCafeRow,
   toTipoCompraCafeRow,
   toVariedadCafeRow,
   type CatalogoCompraCafeKind,
@@ -93,23 +89,16 @@ export function CompraCatalogoPanel({
       if (kind === 'tipoCompra') {
         const list = await apiFetch<TipoCompraCafe[]>(path);
         setItems(list.map(toTipoCompraCafeRow));
-      } else if (kind === 'variedad') {
+      } else {
         const list = await apiFetch<VariedadCafe[]>(path);
         setItems(list.map(toVariedadCafeRow));
-      } else {
-        const list = await apiFetch<IncentivoCompraCafe[]>(path);
-        setItems(list.map(toIncentivoCompraCafeRow));
       }
     } catch (requestError) {
       setError(
         resolveInventoryError(
           requestError,
           tco(
-            kind === 'tipoCompra'
-              ? 'errorLoadingTipos'
-              : kind === 'variedad'
-                ? 'errorLoadingVariedades'
-                : 'errorLoadingIncentivos',
+            kind === 'tipoCompra' ? 'errorLoadingTipos' : 'errorLoadingVariedades',
           ),
           {
             conflict: tco('conflictError'),
@@ -129,29 +118,13 @@ export function CompraCatalogoPanel({
   }, [canView, kind, refreshToken]);
 
   const isTipo = kind === 'tipoCompra';
-  const isVariedad = kind === 'variedad';
-  const isIncentivo = kind === 'incentivo';
 
-  const title = isTipo
-    ? tco('tiposTitle')
-    : isVariedad
-      ? tco('variedadesTitle')
-      : tco('incentivosTitle');
+  const title = isTipo ? tco('tiposTitle') : tco('variedadesTitle');
   const countLabel = isTipo
     ? tco('tiposCount', { count: items.length })
-    : isVariedad
-      ? tco('variedadesCount', { count: items.length })
-      : tco('incentivosCount', { count: items.length });
-  const createLabel = isTipo
-    ? tco('newTipoCompra')
-    : isVariedad
-      ? tco('newVariedad')
-      : tco('newIncentivo');
-  const emptyMessage = isTipo
-    ? tco('noTiposCompra')
-    : isVariedad
-      ? tco('noVariedades')
-      : tco('noIncentivos');
+    : tco('variedadesCount', { count: items.length });
+  const createLabel = isTipo ? tco('newTipoCompra') : tco('newVariedad');
+  const emptyMessage = isTipo ? tco('noTiposCompra') : tco('noVariedades');
   const hasActions = canEdit || canDelete;
 
   function openCreate() {
@@ -185,13 +158,9 @@ export function CompraCatalogoPanel({
           ? result.created
             ? 'tipoCompraCreated'
             : 'tipoCompraUpdated'
-          : isVariedad
-            ? result.created
-              ? 'variedadCreated'
-              : 'variedadUpdated'
-            : result.created
-              ? 'incentivoCreated'
-              : 'incentivoUpdated',
+          : result.created
+            ? 'variedadCreated'
+            : 'variedadUpdated',
         { name: result.nombre },
       ),
     );
@@ -200,28 +169,15 @@ export function CompraCatalogoPanel({
 
   function onDeleted(item: CatalogoCompraCafeRow) {
     setSuccess(
-      tco(
-        isTipo
-          ? 'tipoCompraDeleted'
-          : isVariedad
-            ? 'variedadDeleted'
-            : 'incentivoDeleted',
-        { name: deleteLabel(item) },
-      ),
+      tco(isTipo ? 'tipoCompraDeleted' : 'variedadDeleted', {
+        name: deleteLabel(item),
+      }),
     );
     void loadItems();
   }
 
   function deleteLabel(item: CatalogoCompraCafeRow): string {
     return item.nombre;
-  }
-
-  function incentiveValue(item: CatalogoCompraCafeRow): string {
-    if (item.valor == null) return '—';
-
-    return item.modalidad === 2
-      ? formatPorcentaje(locale, item.valor)
-      : formatCop(locale, item.valor);
   }
 
   if (!canView) {
@@ -267,15 +223,6 @@ export function CompraCatalogoPanel({
                         {tco('porcentajePrecioCarga')}
                       </TableCell>
                     ) : null}
-                    {isTipo ? (
-                      <TableCell align="right">
-                        {tco('valorAdicionalPorKg')}
-                      </TableCell>
-                    ) : null}
-                    {isIncentivo ? <TableCell>{tco('modalidad')}</TableCell> : null}
-                    {isIncentivo ? (
-                      <TableCell align="right">{tco('valor')}</TableCell>
-                    ) : null}
                     <TableCell>{tf('status')}</TableCell>
                     <TableCell>{tf('updatedAt')}</TableCell>
                     {hasActions ? (
@@ -308,23 +255,6 @@ export function CompraCatalogoPanel({
                               )
                             : '—'}
                         </TableCell>
-                      ) : null}
-                      {isTipo ? (
-                        <TableCell align="right">
-                          {item.valorAdicionalPorKg != null
-                            ? formatCop(locale, item.valorAdicionalPorKg)
-                            : '—'}
-                        </TableCell>
-                      ) : null}
-                      {isIncentivo ? (
-                        <TableCell>
-                          {item.modalidad != null
-                            ? tco(modalidadIncentivoKey(item.modalidad))
-                            : '—'}
-                        </TableCell>
-                      ) : null}
-                      {isIncentivo ? (
-                        <TableCell align="right">{incentiveValue(item)}</TableCell>
                       ) : null}
                       <TableCell>
                         <Chip

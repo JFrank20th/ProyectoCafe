@@ -23,7 +23,8 @@ function compra(patch: Partial<CompraCafeFormValues> = {}): CompraCafeFormValues
     variedadCafeId: '4',
     pesoInicialKg: '250',
     precioCarga: '1000000',
-    incentivoIds: [],
+    incentivoModalidad: '',
+    incentivoValor: '',
     observacion: '',
     ...patch,
   };
@@ -40,10 +41,20 @@ function secado(patch: Partial<SecadoCafeFormValues> = {}): SecadoCafeFormValues
   };
 }
 
-test('purchase validation accepts a complete record with or without incentives', () => {
+test('purchase validation accepts a complete record with or without one incentive', () => {
   assert.deepEqual(validateCompraCafeInput(compra(), today), {});
   assert.deepEqual(
-    validateCompraCafeInput(compra({ incentivoIds: ['1', 2] }), { todayIso: today }),
+    validateCompraCafeInput(
+      compra({ incentivoModalidad: '1', incentivoValor: '500' }),
+      { todayIso: today },
+    ),
+    {},
+  );
+  assert.deepEqual(
+    validateCompraCafeInput(
+      compra({ incentivoModalidad: '2', incentivoValor: '10' }),
+      { todayIso: today },
+    ),
     {},
   );
 });
@@ -124,14 +135,65 @@ test('purchase validation requires a positive price with at most two decimals', 
   );
 });
 
-test('purchase validation rejects duplicate incentives', () => {
+test('purchase validation requires modality and value together', () => {
   assert.deepEqual(
-    validateCompraCafeInput(compra({ incentivoIds: ['1', 1] }), today),
-    { incentivoIds: 'duplicate' },
+    validateCompraCafeInput(compra({ incentivoModalidad: '1' }), today),
+    { incentivoValor: 'required' },
   );
   assert.deepEqual(
-    validateCompraCafeInput(compra({ incentivoIds: [0] }), today),
-    { incentivoIds: 'invalidIncentive' },
+    validateCompraCafeInput(compra({ incentivoValor: '500' }), today),
+    { incentivoModalidad: 'required' },
+  );
+});
+
+test('purchase validation checks the manual incentive value', () => {
+  for (const incentivoValor of ['0', '-1', 'abc']) {
+    assert.deepEqual(
+      validateCompraCafeInput(
+        compra({ incentivoModalidad: '1', incentivoValor }),
+        today,
+      ),
+      { incentivoValor: 'invalidIncentive' },
+    );
+  }
+
+  assert.deepEqual(
+    validateCompraCafeInput(
+      compra({ incentivoModalidad: '1', incentivoValor: '1.23456' }),
+      today,
+    ),
+    { incentivoValor: 'incentiveTooManyDecimals' },
+  );
+  assert.deepEqual(
+    validateCompraCafeInput(
+      compra({ incentivoModalidad: '1', incentivoValor: '1.2345' }),
+      today,
+    ),
+    {},
+  );
+});
+
+test('purchase validation limits the percentage incentive to 100', () => {
+  assert.deepEqual(
+    validateCompraCafeInput(
+      compra({ incentivoModalidad: '2', incentivoValor: '100' }),
+      today,
+    ),
+    {},
+  );
+  assert.deepEqual(
+    validateCompraCafeInput(
+      compra({ incentivoModalidad: '2', incentivoValor: '100.0001' }),
+      today,
+    ),
+    { incentivoValor: 'percentageTooHigh' },
+  );
+  assert.deepEqual(
+    validateCompraCafeInput(
+      compra({ incentivoModalidad: '1', incentivoValor: '150' }),
+      today,
+    ),
+    {},
   );
 });
 
@@ -250,7 +312,7 @@ test('inventory adjustment validates type, weight, balance and reason', () => {
   );
 });
 
-test('purchase payload converts values and normalizes optional fields', () => {
+test('purchase payload converts values and sends null or one manual incentive', () => {
   assert.deepEqual(
     buildCompraCafePayload(
       compra({
@@ -259,7 +321,8 @@ test('purchase payload converts values and normalizes optional fields', () => {
         variedadCafeId: '5',
         pesoInicialKg: '125,5',
         precioCarga: '1000000',
-        incentivoIds: ['1', 2, '2'],
+        incentivoModalidad: '2',
+        incentivoValor: '12,5',
         observacion: '  Lote uno  ',
       }),
     ),
@@ -270,10 +333,11 @@ test('purchase payload converts values and normalizes optional fields', () => {
       variedadCafeId: 5,
       pesoInicialKg: 125.5,
       precioCarga: 1_000_000,
-      incentivoIds: [1, 2],
+      incentivo: { modalidad: 2, valor: 12.5 },
       observacion: 'Lote uno',
     },
   );
+  assert.deepEqual(buildCompraCafePayload(compra()).incentivo, null);
   assert.deepEqual(buildCompraCafePayload(compra({ observacion: ' ' })).observacion, null);
 });
 

@@ -50,7 +50,6 @@ export const NAV: NavSection[] = [
           'perm:Compras.Compras:Ver',
           'perm:Compras.Inventario:Ver',
           'perm:Compras.Caficultores:Ver',
-          'perm:Compras.Incentivos:Ver',
           'perm:Compras.Tipos:Ver',
           'perm:Compras.Variedades:Ver',
         ],

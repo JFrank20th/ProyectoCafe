@@ -13,17 +13,15 @@ public static class CompraCafeReglas
 
     /// <summary>
     /// Calcula el valor base de la compra:
-    /// <c>pesoKg / 125 * precioCarga * porcentaje / 100 + pesoKg * valorAdicionalPorKg</c>,
+    /// <c>pesoKg / 125 * precioCarga * porcentaje / 100</c>,
     /// redondeado a 2 decimales.
     /// </summary>
     public static decimal CalcularValorBase(
         decimal pesoKg,
         decimal precioCarga,
-        decimal porcentajePrecioCarga,
-        decimal valorAdicionalPorKg) =>
+        decimal porcentajePrecioCarga) =>
         RedondearMoneda(
-            pesoKg / PesoCargaKg * precioCarga * porcentajePrecioCarga / 100m
-            + pesoKg * valorAdicionalPorKg);
+            pesoKg / PesoCargaKg * precioCarga * porcentajePrecioCarga / 100m);
 
     /// <summary>
     /// Calcula el monto de un incentivo sobre el valor base original (sin cascada),

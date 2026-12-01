@@ -39,8 +39,6 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
     public DbSet<TipoCompraCafe> TiposCompraCafe => Set<TipoCompraCafe>();
 
-    public DbSet<IncentivoCompraCafe> IncentivosCompraCafe => Set<IncentivoCompraCafe>();
-
     public DbSet<CompraCafe> ComprasCafe => Set<CompraCafe>();
 
     public DbSet<CompraCafeIncentivo> ComprasCafeIncentivos => Set<CompraCafeIncentivo>();
@@ -893,9 +891,6 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 table.HasCheckConstraint(
                     "CK_Compras_TiposCompraCafe_PorcentajePrecioCarga",
                     "[PorcentajePrecioCarga] > 0 AND [PorcentajePrecioCarga] <= 100");
-                table.HasCheckConstraint(
-                    "CK_Compras_TiposCompraCafe_ValorAdicionalPorKg",
-                    "[ValorAdicionalPorKg] >= 0");
             });
             entity.HasKey(x => x.TipoCompraCafeId);
 
@@ -923,63 +918,6 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.PorcentajePrecioCarga)
                 .HasColumnType("decimal(9,4)")
-                .IsRequired();
-
-            entity.Property(x => x.ValorAdicionalPorKg)
-                .HasColumnType("decimal(18,4)")
-                .IsRequired();
-
-            entity.Property(x => x.Estado)
-                .HasDefaultValue(EstadoCatalogoCafe.Activo)
-                .IsRequired();
-
-            entity.Property(x => x.CreadoEn)
-                .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
-                .ValueGeneratedOnAdd()
-                .IsRequired();
-
-            entity.Property(x => x.ActualizadoEn)
-                .HasColumnType("datetime2(7)");
-
-            entity.Property(x => x.RowVersion)
-                .IsRowVersion();
-        });
-
-        modelBuilder.Entity<IncentivoCompraCafe>(entity =>
-        {
-            entity.ToTable("IncentivosCompraCafe", schema: "Compras", table =>
-            {
-                table.HasCheckConstraint(
-                    "CK_Compras_IncentivosCompraCafe_Valor",
-                    "[Valor] > 0");
-            });
-            entity.HasKey(x => x.IncentivoCompraCafeId);
-
-            entity.Property(x => x.IncentivoCompraCafeId)
-                .ValueGeneratedOnAdd();
-
-            entity.Property(x => x.Codigo)
-                .HasMaxLength(20)
-                .IsRequired();
-
-            entity.HasIndex(x => x.Codigo)
-                .IsUnique()
-                .HasDatabaseName("UQ_Compras_IncentivosCompraCafe_Codigo");
-
-            entity.Property(x => x.Nombre)
-                .HasMaxLength(80)
-                .IsRequired();
-
-            entity.HasIndex(x => x.Nombre)
-                .IsUnique()
-                .HasDatabaseName("UQ_Compras_IncentivosCompraCafe_Nombre");
-
-            entity.Property(x => x.Modalidad)
-                .IsRequired();
-
-            entity.Property(x => x.Valor)
-                .HasColumnType("decimal(18,4)")
                 .IsRequired();
 
             entity.Property(x => x.Estado)
@@ -1015,9 +953,6 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 table.HasCheckConstraint(
                     "CK_Compras_ComprasCafe_PorcentajePrecioCargaAplicado",
                     "[PorcentajePrecioCargaAplicado] > 0 AND [PorcentajePrecioCargaAplicado] <= 100");
-                table.HasCheckConstraint(
-                    "CK_Compras_ComprasCafe_ValorAdicionalPorKgAplicado",
-                    "[ValorAdicionalPorKgAplicado] >= 0");
                 table.HasCheckConstraint(
                     "CK_Compras_ComprasCafe_ValorBase",
                     "[ValorBase] >= 0");
@@ -1109,10 +1044,6 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.PorcentajePrecioCargaAplicado)
                 .HasColumnType("decimal(9,4)")
-                .IsRequired();
-
-            entity.Property(x => x.ValorAdicionalPorKgAplicado)
-                .HasColumnType("decimal(18,4)")
                 .IsRequired();
 
             entity.Property(x => x.ValorBase)
@@ -1213,19 +1144,6 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 .HasForeignKey(x => x.CompraCafeId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            entity.HasOne(x => x.IncentivoCompraCafe)
-                .WithMany()
-                .HasForeignKey(x => x.IncentivoCompraCafeId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            entity.Property(x => x.CodigoAplicado)
-                .HasMaxLength(20)
-                .IsRequired();
-
-            entity.Property(x => x.NombreAplicado)
-                .HasMaxLength(80)
-                .IsRequired();
-
             entity.Property(x => x.ModalidadAplicada)
                 .IsRequired();
 
@@ -1237,9 +1155,9 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 .HasColumnType("decimal(18,2)")
                 .IsRequired();
 
-            entity.HasIndex(x => new { x.CompraCafeId, x.IncentivoCompraCafeId })
+            entity.HasIndex(x => x.CompraCafeId)
                 .IsUnique()
-                .HasDatabaseName("UQ_Compras_ComprasCafeIncentivos_CompraIncentivo");
+                .HasDatabaseName("UQ_Compras_ComprasCafeIncentivos_CompraCafeId");
         });
 
         modelBuilder.Entity<SecadoCompraCafe>(entity =>

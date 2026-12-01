@@ -20,10 +20,7 @@ public sealed class ComprasCafeServiceTests
     public async Task CreateCompra_Lavado_CalculaValorBaseAl50PorCiento()
     {
         await using var db = CreateDbContext();
-        var seed = await SeedCatalogosAsync(
-            db,
-            porcentajePrecioCarga: 50m,
-            valorAdicionalPorKg: 0m);
+        var seed = await SeedCatalogosAsync(db, porcentajePrecioCarga: 50m);
         var service = CreateCompraService(db);
 
         var result = await service.CreateCompraAsync(
@@ -37,17 +34,13 @@ public sealed class ComprasCafeServiceTests
         Assert.Equal(1_000_000m, detalle.ValorBase);
         Assert.Equal(1_000_000m, detalle.TotalPagar);
         Assert.Equal(50m, detalle.PorcentajePrecioCargaAplicado);
-        Assert.Equal(0m, detalle.ValorAdicionalPorKgAplicado);
     }
 
     [Fact]
-    public async Task CreateCompra_Oreado_CalculaValorBaseAl50PorCientoConValorAdicional()
+    public async Task CreateCompra_Oreado_CalculaValorBaseAl50PorCiento()
     {
         await using var db = CreateDbContext();
-        var seed = await SeedCatalogosAsync(
-            db,
-            porcentajePrecioCarga: 50m,
-            valorAdicionalPorKg: 500m);
+        var seed = await SeedCatalogosAsync(db, porcentajePrecioCarga: 50m);
         var service = CreateCompraService(db);
 
         var result = await service.CreateCompraAsync(
@@ -58,26 +51,26 @@ public sealed class ComprasCafeServiceTests
         Assert.Equal(OperationStatus.Success, result.Status);
 
         var detalle = Assert.IsType<CompraCafeDetalleDto>(result.Value);
-        Assert.Equal(1_125_000m, detalle.ValorBase);
-        Assert.Equal(1_125_000m, detalle.TotalPagar);
+        Assert.Equal(1_000_000m, detalle.ValorBase);
+        Assert.Equal(1_000_000m, detalle.TotalPagar);
         Assert.Equal(50m, detalle.PorcentajePrecioCargaAplicado);
-        Assert.Equal(500m, detalle.ValorAdicionalPorKgAplicado);
     }
 
     [Fact]
-    public async Task CreateCompra_Oreado_CalculaIncentivosSobreElValorBaseAjustado()
+    public async Task CreateCompra_Oreado_CalculaIncentivoPorcentualSobreElValorBase()
     {
         await using var db = CreateDbContext();
-        var seed = await SeedCatalogosAsync(
-            db,
-            porcentajePrecioCarga: 50m,
-            valorAdicionalPorKg: 500m);
+        var seed = await SeedCatalogosAsync(db, porcentajePrecioCarga: 50m);
         var service = CreateCompraService(db);
 
         var result = await service.CreateCompraAsync(
             CompraRequest(
                 seed,
-                incentivoIds: [seed.IncentivoPorcentaje.IncentivoCompraCafeId]),
+                incentivo: new CreateCompraCafeIncentivoRequest
+                {
+                    Modalidad = ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase,
+                    Valor = 10m,
+                }),
             usuarioId: null,
             CancellationToken.None);
 
@@ -85,14 +78,14 @@ public sealed class ComprasCafeServiceTests
 
         var detalle = Assert.IsType<CompraCafeDetalleDto>(result.Value);
         var incentivo = Assert.Single(detalle.Incentivos);
-        Assert.Equal(1_125_000m, detalle.ValorBase);
-        Assert.Equal(112_500m, incentivo.MontoCalculado);
-        Assert.Equal(112_500m, detalle.ValorIncentivos);
-        Assert.Equal(1_237_500m, detalle.TotalPagar);
+        Assert.Equal(1_000_000m, detalle.ValorBase);
+        Assert.Equal(100_000m, incentivo.MontoCalculado);
+        Assert.Equal(100_000m, detalle.ValorIncentivos);
+        Assert.Equal(1_100_000m, detalle.TotalPagar);
     }
 
     [Fact]
-    public async Task CreateCompra_SinIncentivos_CalculaValorBaseConCargaDe125Kg()
+    public async Task CreateCompra_SinIncentivo_CalculaValorBaseConCargaDe125Kg()
     {
         await using var db = CreateDbContext();
         var seed = await SeedCatalogosAsync(db);
@@ -113,7 +106,6 @@ public sealed class ComprasCafeServiceTests
         Assert.Equal(125m, detalle.PesoCargaKgAplicado);
         Assert.Equal(1_000_000m, detalle.PrecioCargaAplicado);
         Assert.Equal(100m, detalle.PorcentajePrecioCargaAplicado);
-        Assert.Equal(0m, detalle.ValorAdicionalPorKgAplicado);
         Assert.Equal(seed.Caficultor.Nombre, detalle.CaficultorNombreAplicado);
         Assert.Equal(
             seed.Caficultor.NumeroIdentificacion,
@@ -179,7 +171,13 @@ public sealed class ComprasCafeServiceTests
         var service = CreateCompraService(db);
 
         var result = await service.CreateCompraAsync(
-            CompraRequest(seed, incentivoIds: [seed.IncentivoFijo.IncentivoCompraCafeId]),
+            CompraRequest(
+                seed,
+                incentivo: new CreateCompraCafeIncentivoRequest
+                {
+                    Modalidad = ModalidadIncentivoCompraCafe.ValorFijoPorKg,
+                    Valor = 500m,
+                }),
             usuarioId: null,
             CancellationToken.None);
 
@@ -205,7 +203,11 @@ public sealed class ComprasCafeServiceTests
         var result = await service.CreateCompraAsync(
             CompraRequest(
                 seed,
-                incentivoIds: [seed.IncentivoPorcentaje.IncentivoCompraCafeId]),
+                incentivo: new CreateCompraCafeIncentivoRequest
+                {
+                    Modalidad = ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase,
+                    Valor = 10m,
+                }),
             usuarioId: null,
             CancellationToken.None);
 
@@ -222,35 +224,57 @@ public sealed class ComprasCafeServiceTests
     }
 
     [Fact]
-    public async Task CreateCompra_ConDosIncentivos_LosSumaSinCascada()
+    public async Task CreateCompra_ConIncentivoInvalido_RetornaValidationFailed()
     {
         await using var db = CreateDbContext();
         var seed = await SeedCatalogosAsync(db);
         var service = CreateCompraService(db);
 
-        var result = await service.CreateCompraAsync(
-            CompraRequest(
-                seed,
-                incentivoIds:
-                [
-                    seed.IncentivoFijo.IncentivoCompraCafeId,
-                    seed.IncentivoPorcentaje.IncentivoCompraCafeId,
-                ]),
-            usuarioId: null,
-            CancellationToken.None);
+        var casos = new (CreateCompraCafeIncentivoRequest Incentivo, string Clave)[]
+        {
+            (new CreateCompraCafeIncentivoRequest
+            {
+                Modalidad = ModalidadIncentivoCompraCafe.ValorFijoPorKg,
+                Valor = null,
+            }, "Incentivo.Valor"),
+            (new CreateCompraCafeIncentivoRequest
+            {
+                Modalidad = ModalidadIncentivoCompraCafe.ValorFijoPorKg,
+                Valor = 0m,
+            }, "Incentivo.Valor"),
+            (new CreateCompraCafeIncentivoRequest
+            {
+                Modalidad = ModalidadIncentivoCompraCafe.ValorFijoPorKg,
+                Valor = -1m,
+            }, "Incentivo.Valor"),
+            (new CreateCompraCafeIncentivoRequest
+            {
+                Modalidad = (ModalidadIncentivoCompraCafe)99,
+                Valor = 10m,
+            }, "Incentivo.Modalidad"),
+            (new CreateCompraCafeIncentivoRequest
+            {
+                Modalidad = ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase,
+                Valor = 100.0001m,
+            }, "Incentivo.Valor"),
+            (new CreateCompraCafeIncentivoRequest
+            {
+                Modalidad = ModalidadIncentivoCompraCafe.ValorFijoPorKg,
+                Valor = 1.00001m,
+            }, "Incentivo.Valor"),
+        };
 
-        Assert.Equal(OperationStatus.Success, result.Status);
+        foreach (var (incentivo, clave) in casos)
+        {
+            var result = await service.CreateCompraAsync(
+                CompraRequest(seed, incentivo: incentivo),
+                usuarioId: null,
+                CancellationToken.None);
 
-        var detalle = Assert.IsType<CompraCafeDetalleDto>(result.Value);
-        Assert.Equal(2, detalle.Incentivos.Count);
-        Assert.Contains(
-            detalle.Incentivos,
-            x => x.MontoCalculado == 125_000m);
-        Assert.Contains(
-            detalle.Incentivos,
-            x => x.MontoCalculado == 200_000m);
-        Assert.Equal(325_000m, detalle.ValorIncentivos);
-        Assert.Equal(2_325_000m, detalle.TotalPagar);
+            Assert.Equal(OperationStatus.ValidationFailed, result.Status);
+            Assert.True(result.Errors.ContainsKey(clave));
+            Assert.Null(result.Value);
+        }
     }
 
     public static IEnumerable<object?[]> PreciosCargaInvalidos =>
@@ -328,45 +352,6 @@ public sealed class ComprasCafeServiceTests
     }
 
     [Fact]
-    public async Task CreateCompra_ConIncentivoRepetido_RetornaValidationFailed()
-    {
-        await using var db = CreateDbContext();
-        var seed = await SeedCatalogosAsync(db);
-        var service = CreateCompraService(db);
-        var incentivoId = seed.IncentivoFijo.IncentivoCompraCafeId;
-
-        var result = await service.CreateCompraAsync(
-            CompraRequest(seed, incentivoIds: [incentivoId, incentivoId]),
-            usuarioId: null,
-            CancellationToken.None);
-
-        Assert.Equal(OperationStatus.ValidationFailed, result.Status);
-        Assert.True(result.Errors.ContainsKey(
-            nameof(CreateCompraCafeRequest.IncentivoIds)));
-    }
-
-    [Fact]
-    public async Task CreateCompra_ConIncentivoInactivo_RetornaValidationFailed()
-    {
-        await using var db = CreateDbContext();
-        var seed = await SeedCatalogosAsync(db);
-
-        seed.IncentivoFijo.Estado = EstadoCatalogoCafe.Inactivo;
-        await db.SaveChangesAsync();
-
-        var service = CreateCompraService(db);
-
-        var result = await service.CreateCompraAsync(
-            CompraRequest(seed, incentivoIds: [seed.IncentivoFijo.IncentivoCompraCafeId]),
-            usuarioId: null,
-            CancellationToken.None);
-
-        Assert.Equal(OperationStatus.ValidationFailed, result.Status);
-        Assert.True(result.Errors.ContainsKey(
-            nameof(CreateCompraCafeRequest.IncentivoIds)));
-    }
-
-    [Fact]
     public async Task CreateCompra_ConPesoInicialInvalido_RetornaValidationFailed()
     {
         await using var db = CreateDbContext();
@@ -401,11 +386,11 @@ public sealed class ComprasCafeServiceTests
         var creada = await service.CreateCompraAsync(
             CompraRequest(
                 seed,
-                incentivoIds:
-                [
-                    seed.IncentivoFijo.IncentivoCompraCafeId,
-                    seed.IncentivoPorcentaje.IncentivoCompraCafeId,
-                ]),
+                incentivo: new CreateCompraCafeIncentivoRequest
+                {
+                    Modalidad = ModalidadIncentivoCompraCafe.ValorFijoPorKg,
+                    Valor = 500m,
+                }),
             usuarioId: null,
             CancellationToken.None);
         var compraId = creada.Value!.CompraCafeId;
@@ -434,9 +419,9 @@ public sealed class ComprasCafeServiceTests
         Assert.Equal(20m, secado.ReduccionPorcentaje);
         Assert.Equal(9, secado.RegistradoPorUsuarioId);
         Assert.Equal(200m, detalle.Inventario!.PesoDisponibleKg);
-        Assert.Equal(2_325_000m, detalle.TotalPagar);
+        Assert.Equal(2_125_000m, detalle.TotalPagar);
         Assert.Equal(2_000_000m, detalle.ValorBase);
-        Assert.Equal(325_000m, detalle.ValorIncentivos);
+        Assert.Equal(125_000m, detalle.ValorIncentivos);
         Assert.Contains(
             detalle.Eventos,
             x => x.TipoEvento == TipoEventoCompraCafe.SecadoRegistrado);
@@ -544,7 +529,6 @@ public sealed class ComprasCafeServiceTests
 
         seed.Caficultor.Nombre = "Nombre modificado";
         seed.Tipo.PorcentajePrecioCarga = 50m;
-        seed.Tipo.ValorAdicionalPorKg = 500m;
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
@@ -557,7 +541,6 @@ public sealed class ComprasCafeServiceTests
         Assert.Equal("1234567890", detalle.CaficultorIdentificacionAplicada);
         Assert.Equal(1_000_000m, detalle.PrecioCargaAplicado);
         Assert.Equal(100m, detalle.PorcentajePrecioCargaAplicado);
-        Assert.Equal(0m, detalle.ValorAdicionalPorKgAplicado);
         Assert.Equal(2_000_000m, detalle.ValorBase);
         Assert.Equal(2_000_000m, detalle.TotalPagar);
     }
@@ -722,7 +705,7 @@ public sealed class ComprasCafeServiceTests
     private static CreateCompraCafeRequest CompraRequest(
         SeedData seed,
         decimal pesoKg = 250m,
-        List<int>? incentivoIds = null,
+        CreateCompraCafeIncentivoRequest? incentivo = null,
         decimal? precioCarga = 1_000_000m) =>
         new()
         {
@@ -732,7 +715,7 @@ public sealed class ComprasCafeServiceTests
             VariedadCafeId = seed.Variedad.VariedadCafeId,
             PesoInicialKg = pesoKg,
             PrecioCarga = precioCarga,
-            IncentivoIds = incentivoIds ?? [],
+            Incentivo = incentivo,
             Observacion = "Compra de prueba",
         };
 
@@ -748,8 +731,7 @@ public sealed class ComprasCafeServiceTests
     private static async Task<SeedData> SeedCatalogosAsync(
         ProyectoCafeDbContext db,
         bool requiereSecado = true,
-        decimal porcentajePrecioCarga = 100m,
-        decimal valorAdicionalPorKg = 0m)
+        decimal porcentajePrecioCarga = 100m)
     {
         var caficultor = new Caficultor
         {
@@ -777,27 +759,6 @@ public sealed class ComprasCafeServiceTests
             Nombre = requiereSecado ? "Café lavado" : "Café seco",
             RequiereSecado = requiereSecado,
             PorcentajePrecioCarga = porcentajePrecioCarga,
-            ValorAdicionalPorKg = valorAdicionalPorKg,
-            Estado = EstadoCatalogoCafe.Activo,
-            CreadoEn = Now.UtcDateTime,
-        };
-
-        var incentivoFijo = new IncentivoCompraCafe
-        {
-            Codigo = "FIX500",
-            Nombre = "Bono fijo por kg",
-            Modalidad = ModalidadIncentivoCompraCafe.ValorFijoPorKg,
-            Valor = 500m,
-            Estado = EstadoCatalogoCafe.Activo,
-            CreadoEn = Now.UtcDateTime,
-        };
-
-        var incentivoPorcentaje = new IncentivoCompraCafe
-        {
-            Codigo = "PCT10",
-            Nombre = "Bono del 10%",
-            Modalidad = ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase,
-            Valor = 10m,
             Estado = EstadoCatalogoCafe.Activo,
             CreadoEn = Now.UtcDateTime,
         };
@@ -805,11 +766,10 @@ public sealed class ComprasCafeServiceTests
         db.Caficultores.Add(caficultor);
         db.VariedadesCafe.Add(variedad);
         db.TiposCompraCafe.Add(tipo);
-        db.IncentivosCompraCafe.AddRange(incentivoFijo, incentivoPorcentaje);
 
         await db.SaveChangesAsync();
 
-        return new SeedData(caficultor, variedad, tipo, incentivoFijo, incentivoPorcentaje);
+        return new SeedData(caficultor, variedad, tipo);
     }
 
     private static CompraCafeService CreateCompraService(
@@ -819,7 +779,6 @@ public sealed class ComprasCafeServiceTests
             new CaficultorRepository(db),
             new TipoCompraCafeRepository(db),
             new VariedadCafeRepository(db),
-            new IncentivoCompraCafeRepository(db),
             new CompraCafeRepository(db),
             unitOfWork ?? new UnitOfWork(db),
             new FixedTimeProvider(Now));
@@ -827,9 +786,7 @@ public sealed class ComprasCafeServiceTests
     private sealed record SeedData(
         Caficultor Caficultor,
         VariedadCafe Variedad,
-        TipoCompraCafe Tipo,
-        IncentivoCompraCafe IncentivoFijo,
-        IncentivoCompraCafe IncentivoPorcentaje);
+        TipoCompraCafe Tipo);
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
     {

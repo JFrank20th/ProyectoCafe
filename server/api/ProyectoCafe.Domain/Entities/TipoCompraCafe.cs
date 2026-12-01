@@ -16,12 +16,6 @@ public sealed class TipoCompraCafe
     /// </summary>
     public decimal PorcentajePrecioCarga { get; set; }
 
-    /// <summary>
-    /// Valor fijo adicional por kilogramo que se suma a la liquidación de este tipo.
-    /// Debe ser mayor o igual a 0.
-    /// </summary>
-    public decimal ValorAdicionalPorKg { get; set; }
-
     public EstadoCatalogoCafe Estado { get; set; } = EstadoCatalogoCafe.Activo;
 
     public DateTime CreadoEn { get; set; }

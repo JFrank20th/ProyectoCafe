@@ -25,7 +25,6 @@ public static class Permissions
         public const string AdministracionPermisos = "Administracion.Permisos";
         public const string ComprasCaficultores = "Compras.Caficultores";
         public const string ComprasCompras = "Compras.Compras";
-        public const string ComprasIncentivos = "Compras.Incentivos";
         public const string ComprasInventario = "Compras.Inventario";
         public const string ComprasSecado = "Compras.Secado";
         public const string ComprasTipos = "Compras.Tipos";
@@ -46,7 +45,6 @@ public static class Permissions
             AdministracionPermisos,
             ComprasCaficultores,
             ComprasCompras,
-            ComprasIncentivos,
             ComprasInventario,
             ComprasSecado,
             ComprasTipos,

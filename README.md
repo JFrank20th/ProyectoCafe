@@ -57,7 +57,16 @@ Portal no se indexa (`robots.txt` con `Disallow: /`).
 En **Compras de café** el precio de la carga de 125 kg se captura al registrar
 cada compra y queda guardado en ella; no existe un catálogo de precios de compra.
 Cada tipo de compra configura su liquidación con un porcentaje sobre el precio de
-la carga y un valor adicional por kilogramo.
+la carga y la bandera de secado; el valor base es
+`redondear2(pesoInicialKg / 125 × precioCarga × porcentaje / 100)`.
+
+El incentivo es **opcional y único** por compra. Se captura manualmente en el
+formulario con una de dos modalidades: **fijo por kg** (`valor × pesoInicialKg`)
+o **porcentaje sobre el valor base** (`valorBase × valor / 100`, máximo 100 %).
+No existe catálogo de incentivos ni endpoints `/incentivos`, y el permiso
+`Compras.Incentivos` fue retirado. La tabla operativa
+`Compras.ComprasCafeIncentivos` conserva como máximo una fila por compra, mientras
+que `Compras.TiposCompraCafe` sigue siendo el único catálogo de tipo/proceso.
 
 El catálogo **Tipos** de Compras es el único catálogo de proceso/tipo de compra
 (con `RequiereSecado` y liquidación). El catálogo **Variedades** también se

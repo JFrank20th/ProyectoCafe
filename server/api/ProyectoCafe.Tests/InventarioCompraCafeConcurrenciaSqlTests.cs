@@ -152,7 +152,6 @@ public sealed class InventarioCompraCafeConcurrenciaSqlTests
             Nombre = $"Tipo {suffix}",
             RequiereSecado = requiereSecado,
             PorcentajePrecioCarga = 100m,
-            ValorAdicionalPorKg = 0m,
             Estado = EstadoCatalogoCafe.Activo,
             CreadoEn = DateTime.UtcNow,
         };
@@ -172,7 +171,6 @@ public sealed class InventarioCompraCafeConcurrenciaSqlTests
                 VariedadCafeId = variedad.VariedadCafeId,
                 PesoInicialKg = 250m,
                 PrecioCarga = 1000m,
-                IncentivoIds = [],
             },
             usuarioId: null,
             CancellationToken.None);

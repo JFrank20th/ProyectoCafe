@@ -29,63 +29,25 @@ public sealed class ComprasCafeModelTests
     }
 
     [Fact]
-    public void CalcularValorBase_Seco100PorCientoSinValorAdicional()
+    public void CalcularValorBase_Seco100PorCiento()
     {
         var valorBase = CompraCafeReglas.CalcularValorBase(
             250m,
             1_000_000m,
-            100m,
-            0m);
+            100m);
 
         Assert.Equal(2_000_000m, valorBase);
     }
 
     [Fact]
-    public void CalcularValorBase_Lavado50PorCientoSinValorAdicional()
+    public void CalcularValorBase_Lavado50PorCiento()
     {
         var valorBase = CompraCafeReglas.CalcularValorBase(
             250m,
             1_000_000m,
-            50m,
-            0m);
+            50m);
 
         Assert.Equal(1_000_000m, valorBase);
-    }
-
-    [Fact]
-    public void CalcularValorBase_Oreado50PorCientoConValorAdicional()
-    {
-        var valorBase = CompraCafeReglas.CalcularValorBase(
-            250m,
-            1_000_000m,
-            50m,
-            500m);
-
-        Assert.Equal(1_125_000m, valorBase);
-    }
-
-    [Fact]
-    public void CalcularValorBase_100PorCientoConValorAdicional()
-    {
-        var valorBase = CompraCafeReglas.CalcularValorBase(
-            250m,
-            1_000_000m,
-            100m,
-            500m);
-
-        Assert.Equal(2_125_000m, valorBase);
-    }
-
-    [Fact]
-    public void CalcularValorBase_PorcentajeMenorA100ConValorAdicional()
-    {
-        var valorBase = CompraCafeReglas.CalcularValorBase(
-            250m,
-            1_000_000m,
-            25m,
-            500m);
-
-        Assert.Equal(625_000m, valorBase);
     }
 
     [Fact]
@@ -113,26 +75,18 @@ public sealed class ComprasCafeModelTests
     }
 
     [Fact]
-    public void CalcularMontoIncentivo_DosIncentivosSeSumanSinCascada()
+    public void CalcularMontoIncentivo_Porcentaje_NoUsaCascada()
     {
         const decimal valorBase = 2_000_000m;
-        const decimal pesoKg = 250m;
 
-        var fijo = CompraCafeReglas.CalcularMontoIncentivo(
-            ModalidadIncentivoCompraCafe.ValorFijoPorKg,
-            500m,
-            pesoKg,
-            valorBase);
         var porcentaje = CompraCafeReglas.CalcularMontoIncentivo(
             ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase,
             10m,
-            pesoKg,
+            250m,
             valorBase);
 
-        Assert.Equal(125_000m, fijo);
         Assert.Equal(200_000m, porcentaje);
-        Assert.Equal(325_000m, fijo + porcentaje);
-        Assert.Equal(2_325_000m, valorBase + fijo + porcentaje);
+        Assert.Equal(2_200_000m, valorBase + porcentaje);
     }
 
     [Fact]
@@ -155,18 +109,16 @@ public sealed class ComprasCafeModelTests
             CompraCafeReglas.CalcularValorBase(
                 CompraCafeReglas.PesoCargaKg,
                 1.005m,
-                100m,
-                0m));
+                100m));
     }
 
     [Fact]
     public void CalcularValorBase_RedondeaElTotalA2Decimales()
     {
         var valorBase = CompraCafeReglas.CalcularValorBase(
+            0.625m,
             1m,
-            1m,
-            100m,
-            0.004m);
+            100m);
 
         Assert.Equal(0.01m, valorBase);
     }
@@ -179,7 +131,6 @@ public sealed class ComprasCafeModelTests
 
         AssertTable(model, typeof(Caficultor), "Caficultores");
         AssertTable(model, typeof(TipoCompraCafe), "TiposCompraCafe");
-        AssertTable(model, typeof(IncentivoCompraCafe), "IncentivosCompraCafe");
         AssertTable(model, typeof(CompraCafe), "ComprasCafe");
         AssertTable(model, typeof(VariedadCafe), "VariedadesCafe");
         AssertTable(model, typeof(CompraCafeIncentivo), "ComprasCafeIncentivos");
@@ -215,16 +166,6 @@ public sealed class ComprasCafeModelTests
             nameof(TipoCompraCafe.Nombre));
         AssertUniqueIndex(
             model,
-            typeof(IncentivoCompraCafe),
-            "UQ_Compras_IncentivosCompraCafe_Codigo",
-            nameof(IncentivoCompraCafe.Codigo));
-        AssertUniqueIndex(
-            model,
-            typeof(IncentivoCompraCafe),
-            "UQ_Compras_IncentivosCompraCafe_Nombre",
-            nameof(IncentivoCompraCafe.Nombre));
-        AssertUniqueIndex(
-            model,
             typeof(VariedadCafe),
             "UQ_Compras_VariedadesCafe_Codigo",
             nameof(VariedadCafe.Codigo));
@@ -257,9 +198,8 @@ public sealed class ComprasCafeModelTests
         AssertUniqueIndex(
             model,
             typeof(CompraCafeIncentivo),
-            "UQ_Compras_ComprasCafeIncentivos_CompraIncentivo",
-            nameof(CompraCafeIncentivo.CompraCafeId),
-            nameof(CompraCafeIncentivo.IncentivoCompraCafeId));
+            "UQ_Compras_ComprasCafeIncentivos_CompraCafeId",
+            nameof(CompraCafeIncentivo.CompraCafeId));
     }
 
     [Fact]
@@ -271,7 +211,6 @@ public sealed class ComprasCafeModelTests
         var compra = Assert.IsAssignableFrom<IEntityType>(model.FindEntityType(typeof(CompraCafe)));
         var tipo = Assert.IsAssignableFrom<IEntityType>(model.FindEntityType(typeof(TipoCompraCafe)));
         var secado = Assert.IsAssignableFrom<IEntityType>(model.FindEntityType(typeof(SecadoCompraCafe)));
-        var incentivo = Assert.IsAssignableFrom<IEntityType>(model.FindEntityType(typeof(IncentivoCompraCafe)));
         var incentivoAplicado = Assert.IsAssignableFrom<IEntityType>(model.FindEntityType(typeof(CompraCafeIncentivo)));
         var inventario = Assert.IsAssignableFrom<IEntityType>(model.FindEntityType(typeof(InventarioCompraCafe)));
         var movimientoInventario = Assert.IsAssignableFrom<IEntityType>(model.FindEntityType(typeof(MovimientoInventarioCompraCafe)));
@@ -279,17 +218,12 @@ public sealed class ComprasCafeModelTests
         Assert.Equal("decimal(18,3)", compra.FindProperty(nameof(CompraCafe.PesoInicialKg))!.GetColumnType());
         Assert.Equal("decimal(18,2)", compra.FindProperty(nameof(CompraCafe.TotalPagar))!.GetColumnType());
         Assert.Equal("decimal(9,4)", tipo.FindProperty(nameof(TipoCompraCafe.PorcentajePrecioCarga))!.GetColumnType());
-        Assert.Equal("decimal(18,4)", tipo.FindProperty(nameof(TipoCompraCafe.ValorAdicionalPorKg))!.GetColumnType());
         Assert.Equal("decimal(9,4)", compra.FindProperty(nameof(CompraCafe.PorcentajePrecioCargaAplicado))!.GetColumnType());
-        Assert.Equal("decimal(18,4)", compra.FindProperty(nameof(CompraCafe.ValorAdicionalPorKgAplicado))!.GetColumnType());
         Assert.False(tipo.FindProperty(nameof(TipoCompraCafe.PorcentajePrecioCarga))!.IsNullable);
-        Assert.False(tipo.FindProperty(nameof(TipoCompraCafe.ValorAdicionalPorKg))!.IsNullable);
         Assert.False(compra.FindProperty(nameof(CompraCafe.PorcentajePrecioCargaAplicado))!.IsNullable);
-        Assert.False(compra.FindProperty(nameof(CompraCafe.ValorAdicionalPorKgAplicado))!.IsNullable);
         Assert.Equal("decimal(18,3)", secado.FindProperty(nameof(SecadoCompraCafe.PesoEntradaKg))!.GetColumnType());
         Assert.Equal("decimal(18,3)", secado.FindProperty(nameof(SecadoCompraCafe.PesoFinalKg))!.GetColumnType());
         Assert.Equal("decimal(9,4)", secado.FindProperty(nameof(SecadoCompraCafe.ReduccionPorcentaje))!.GetColumnType());
-        Assert.Equal("decimal(18,4)", incentivo.FindProperty(nameof(IncentivoCompraCafe.Valor))!.GetColumnType());
         Assert.Equal("decimal(18,4)", incentivoAplicado.FindProperty(nameof(CompraCafeIncentivo.ValorAplicado))!.GetColumnType());
         Assert.Equal("decimal(18,3)", inventario.FindProperty(nameof(InventarioCompraCafe.PesoDisponibleKg))!.GetColumnType());
         Assert.Equal("decimal(18,3)", movimientoInventario.FindProperty(nameof(MovimientoInventarioCompraCafe.PesoKg))!.GetColumnType());
@@ -297,7 +231,6 @@ public sealed class ComprasCafeModelTests
         var compraRowVersion = compra.FindProperty(nameof(CompraCafe.RowVersion))!;
         var secadoRowVersion = secado.FindProperty(nameof(SecadoCompraCafe.RowVersion))!;
         var inventarioRowVersion = inventario.FindProperty(nameof(InventarioCompraCafe.RowVersion))!;
-        var incentivoRowVersion = incentivo.FindProperty(nameof(IncentivoCompraCafe.RowVersion))!;
 
         Assert.Equal(ValueGenerated.OnAddOrUpdate, compraRowVersion.ValueGenerated);
         Assert.Equal("rowversion", compraRowVersion.GetColumnType());
@@ -305,8 +238,6 @@ public sealed class ComprasCafeModelTests
         Assert.Equal("rowversion", secadoRowVersion.GetColumnType());
         Assert.Equal(ValueGenerated.OnAddOrUpdate, inventarioRowVersion.ValueGenerated);
         Assert.Equal("rowversion", inventarioRowVersion.GetColumnType());
-        Assert.Equal(ValueGenerated.OnAddOrUpdate, incentivoRowVersion.ValueGenerated);
-        Assert.Equal("rowversion", incentivoRowVersion.GetColumnType());
     }
 
     [Fact]
@@ -322,7 +253,6 @@ public sealed class ComprasCafeModelTests
         Assert.NotNull(compra.FindProperty(nameof(CompraCafe.PrecioCargaAplicado)));
         Assert.NotNull(compra.FindProperty(nameof(CompraCafe.PesoCargaKgAplicado)));
         Assert.NotNull(compra.FindProperty(nameof(CompraCafe.PorcentajePrecioCargaAplicado)));
-        Assert.NotNull(compra.FindProperty(nameof(CompraCafe.ValorAdicionalPorKgAplicado)));
     }
 
     [Fact]
@@ -333,7 +263,6 @@ public sealed class ComprasCafeModelTests
 
         var compra = Assert.IsAssignableFrom<IEntityType>(model.FindEntityType(typeof(CompraCafe)));
         var tipo = Assert.IsAssignableFrom<IEntityType>(model.FindEntityType(typeof(TipoCompraCafe)));
-        var incentivo = Assert.IsAssignableFrom<IEntityType>(model.FindEntityType(typeof(IncentivoCompraCafe)));
         var incentivoAplicado = Assert.IsAssignableFrom<IEntityType>(model.FindEntityType(typeof(CompraCafeIncentivo)));
         var secado = Assert.IsAssignableFrom<IEntityType>(model.FindEntityType(typeof(SecadoCompraCafe)));
         var inventario = Assert.IsAssignableFrom<IEntityType>(model.FindEntityType(typeof(InventarioCompraCafe)));
@@ -342,10 +271,7 @@ public sealed class ComprasCafeModelTests
         Assert.Contains(compra.GetCheckConstraints(), x => x.Name == "CK_Compras_ComprasCafe_PesoInicialKg");
         Assert.Contains(compra.GetCheckConstraints(), x => x.Name == "CK_Compras_ComprasCafe_TotalPagarFormula");
         Assert.Contains(compra.GetCheckConstraints(), x => x.Name == "CK_Compras_ComprasCafe_PorcentajePrecioCargaAplicado");
-        Assert.Contains(compra.GetCheckConstraints(), x => x.Name == "CK_Compras_ComprasCafe_ValorAdicionalPorKgAplicado");
         Assert.Contains(tipo.GetCheckConstraints(), x => x.Name == "CK_Compras_TiposCompraCafe_PorcentajePrecioCarga");
-        Assert.Contains(tipo.GetCheckConstraints(), x => x.Name == "CK_Compras_TiposCompraCafe_ValorAdicionalPorKg");
-        Assert.Contains(incentivo.GetCheckConstraints(), x => x.Name == "CK_Compras_IncentivosCompraCafe_Valor");
         Assert.Contains(incentivoAplicado.GetCheckConstraints(), x => x.Name == "CK_Compras_ComprasCafeIncentivos_ValorAplicado");
         Assert.Contains(secado.GetCheckConstraints(), x => x.Name == "CK_Compras_SecadosCompraCafe_PesoEntradaKg");
         Assert.Contains(secado.GetCheckConstraints(), x => x.Name == "CK_Compras_SecadosCompraCafe_PesoFinalKg");
@@ -371,12 +297,9 @@ public sealed class ComprasCafeModelTests
 
         Assert.All(compra.GetForeignKeys(), x => Assert.Equal(DeleteBehavior.Restrict, x.DeleteBehavior));
 
-        Assert.Equal(
-            DeleteBehavior.Cascade,
-            incentivoAplicado.GetForeignKeys().Single(x => x.Properties.Any(p => p.Name == nameof(CompraCafeIncentivo.CompraCafeId))).DeleteBehavior);
-        Assert.Equal(
-            DeleteBehavior.Restrict,
-            incentivoAplicado.GetForeignKeys().Single(x => x.Properties.Any(p => p.Name == nameof(CompraCafeIncentivo.IncentivoCompraCafeId))).DeleteBehavior);
+        var incentivoForeignKey = Assert.Single(incentivoAplicado.GetForeignKeys());
+        Assert.Equal(typeof(CompraCafe), incentivoForeignKey.PrincipalEntityType.ClrType);
+        Assert.Equal(DeleteBehavior.Cascade, incentivoForeignKey.DeleteBehavior);
         Assert.Equal(
             DeleteBehavior.Cascade,
             secado.GetForeignKeys().Single(x => x.Properties.Any(p => p.Name == nameof(SecadoCompraCafe.CompraCafeId))).DeleteBehavior);
@@ -386,7 +309,7 @@ public sealed class ComprasCafeModelTests
     }
 
     [Fact]
-    public async Task Model_PersistsCompraWithIncentivosSecadoYEvento()
+    public async Task Model_PersistsCompraWithIncentivoSecadoYEvento()
     {
         await using var db = CreateContext();
 
@@ -404,36 +327,15 @@ public sealed class ComprasCafeModelTests
             Nombre = "Café lavado",
             RequiereSecado = true,
             PorcentajePrecioCarga = 100m,
-            ValorAdicionalPorKg = 0m,
-        };
-        var incentivoFijo = new IncentivoCompraCafe
-        {
-            Codigo = "FIX500",
-            Nombre = "Bono fijo por kg",
-            Modalidad = ModalidadIncentivoCompraCafe.ValorFijoPorKg,
-            Valor = 500m,
-        };
-        var incentivoPorcentaje = new IncentivoCompraCafe
-        {
-            Codigo = "PCT10",
-            Nombre = "Bono del 10%",
-            Modalidad = ModalidadIncentivoCompraCafe.PorcentajeSobreValorBase,
-            Valor = 10m,
         };
 
         var valorBase = CompraCafeReglas.CalcularValorBase(
             250m,
             1_000_000m,
-            tipo.PorcentajePrecioCarga,
-            tipo.ValorAdicionalPorKg);
+            tipo.PorcentajePrecioCarga);
         var montoFijo = CompraCafeReglas.CalcularMontoIncentivo(
-            incentivoFijo.Modalidad,
-            incentivoFijo.Valor,
-            250m,
-            valorBase);
-        var montoPorcentaje = CompraCafeReglas.CalcularMontoIncentivo(
-            incentivoPorcentaje.Modalidad,
-            incentivoPorcentaje.Valor,
+            ModalidadIncentivoCompraCafe.ValorFijoPorKg,
+            500m,
             250m,
             valorBase);
 
@@ -452,30 +354,17 @@ public sealed class ComprasCafeModelTests
             PrecioCargaAplicado = 1_000_000m,
             PesoCargaKgAplicado = CompraCafeReglas.PesoCargaKg,
             PorcentajePrecioCargaAplicado = tipo.PorcentajePrecioCarga,
-            ValorAdicionalPorKgAplicado = tipo.ValorAdicionalPorKg,
             ValorBase = valorBase,
-            ValorIncentivos = montoFijo + montoPorcentaje,
-            TotalPagar = valorBase + montoFijo + montoPorcentaje,
+            ValorIncentivos = montoFijo,
+            TotalPagar = valorBase + montoFijo,
             Estado = EstadoCompraCafe.SecadoCompletado,
         };
 
         compra.Incentivos.Add(new CompraCafeIncentivo
         {
-            IncentivoCompraCafe = incentivoFijo,
-            CodigoAplicado = incentivoFijo.Codigo,
-            NombreAplicado = incentivoFijo.Nombre,
-            ModalidadAplicada = incentivoFijo.Modalidad,
-            ValorAplicado = incentivoFijo.Valor,
+            ModalidadAplicada = ModalidadIncentivoCompraCafe.ValorFijoPorKg,
+            ValorAplicado = 500m,
             MontoCalculado = montoFijo,
-        });
-        compra.Incentivos.Add(new CompraCafeIncentivo
-        {
-            IncentivoCompraCafe = incentivoPorcentaje,
-            CodigoAplicado = incentivoPorcentaje.Codigo,
-            NombreAplicado = incentivoPorcentaje.Nombre,
-            ModalidadAplicada = incentivoPorcentaje.Modalidad,
-            ValorAplicado = incentivoPorcentaje.Valor,
-            MontoCalculado = montoPorcentaje,
         });
         compra.Secados.Add(new SecadoCompraCafe
         {
@@ -509,9 +398,9 @@ public sealed class ComprasCafeModelTests
             .SingleAsync();
 
         Assert.Equal(2_000_000m, saved.ValorBase);
-        Assert.Equal(325_000m, saved.ValorIncentivos);
-        Assert.Equal(2_325_000m, saved.TotalPagar);
-        Assert.Equal(2, saved.Incentivos.Count);
+        Assert.Equal(125_000m, saved.ValorIncentivos);
+        Assert.Equal(2_125_000m, saved.TotalPagar);
+        Assert.Single(saved.Incentivos);
         var secado = Assert.Single(saved.Secados);
         Assert.Equal(250m, secado.PesoEntradaKg);
         Assert.Equal(50m, secado.ReduccionKg);
@@ -537,7 +426,6 @@ public sealed class ComprasCafeModelTests
             Nombre = "Café lavado",
             RequiereSecado = true,
             PorcentajePrecioCarga = 50m,
-            ValorAdicionalPorKg = 0m,
         };
 
         var compra = new CompraCafe
@@ -555,7 +443,6 @@ public sealed class ComprasCafeModelTests
             PrecioCargaAplicado = 1_000_000m,
             PesoCargaKgAplicado = CompraCafeReglas.PesoCargaKg,
             PorcentajePrecioCargaAplicado = tipo.PorcentajePrecioCarga,
-            ValorAdicionalPorKgAplicado = tipo.ValorAdicionalPorKg,
             ValorBase = 1_000_000m,
             ValorIncentivos = 0m,
             TotalPagar = 1_000_000m,
