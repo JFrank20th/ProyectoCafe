@@ -1,0 +1,543 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using ProyectoCafe.API.Auth;
+using ProyectoCafe.Application.DTOs.Dashboard;
+using ProyectoCafe.Domain.Entities;
+using ProyectoCafe.Infrastructure.Data;
+using ProyectoCafe.Tests.Infrastructure;
+
+namespace ProyectoCafe.Tests;
+
+public sealed class DashboardVentasEndpointTests
+{
+    private static readonly DateTimeOffset Now =
+        new(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+
+    private static int _numeroVenta;
+
+    [Fact]
+    public async Task VentasDashboard_BaseVacia_DevuelveCerosYListasVacias()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-empty@test.local");
+
+        var response = await client.GetAsync("/api/v1/dashboard/ventas");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var dto = await response.Content.ReadFromJsonAsync<VentasDashboardDto>();
+        Assert.NotNull(dto);
+        Assert.Equal("30d", dto!.Periodo.Codigo);
+        Assert.Equal(new DateOnly(2026, 11, 1), dto.Periodo.Desde);
+        Assert.Equal(new DateOnly(2026, 11, 30), dto.Periodo.Hasta);
+        Assert.Equal(new DateOnly(2026, 10, 2), dto.Periodo.ComparativoDesde);
+        Assert.Equal(new DateOnly(2026, 10, 31), dto.Periodo.ComparativoHasta);
+
+        Assert.Equal(0m, dto.MontoVendido.Actual);
+        Assert.Equal(0m, dto.MontoVendido.Anterior);
+        Assert.Null(dto.MontoVendido.VariacionPorcentaje);
+        Assert.Equal(0m, dto.CantidadVentas.Actual);
+        Assert.Equal(0m, dto.TicketPromedio.Actual);
+        Assert.Equal(0m, dto.CobrosPeriodo);
+        Assert.Equal(0m, dto.CobradoAcumuladoPeriodo);
+        Assert.Equal(0m, dto.PorcentajeCobradoPeriodo);
+        Assert.Equal(0m, dto.Cartera.Monto);
+        Assert.Equal(0, dto.Cartera.VentasConSaldo);
+        Assert.Equal(0m, dto.Cartera.MontoMayor30Dias);
+        Assert.Equal(0, dto.Cartera.VentasMayor30Dias);
+        Assert.Empty(dto.VentasPorEstadoPago);
+        Assert.Equal(0, dto.Entregas.Abiertas);
+        Assert.Empty(dto.Entregas.PorEstado);
+        Assert.Empty(dto.TopClientes);
+        Assert.Empty(dto.TopProductos);
+        Assert.Empty(dto.VentasRecientes);
+        Assert.Equal(0, dto.ClientesConVentas);
+
+        Assert.Equal(30, dto.Serie.Count);
+        Assert.All(dto.Serie, punto =>
+        {
+            Assert.Equal(0m, punto.Monto);
+            Assert.Equal(0, punto.Cantidad);
+        });
+    }
+
+    [Fact]
+    public async Task VentasDashboard_ExcluyeVentasCanceladasYAnuladas()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-estados@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+        var clienteId = await SeedClienteAsync(factory, "Cliente registrado");
+
+        await SeedVentaAsync(
+            factory,
+            clienteId,
+            new DateTime(2026, 11, 10, 9, 0, 0, DateTimeKind.Utc),
+            100000m,
+            estado: EstadoVenta.Registrada,
+            presentacionCafeId: catalogs.Presentacion250Id,
+            tipoCafeId: catalogs.TipoGranoId,
+            cantidadPaquetes: 1);
+        await SeedVentaAsync(
+            factory,
+            clienteId,
+            new DateTime(2026, 11, 11, 9, 0, 0, DateTimeKind.Utc),
+            200000m,
+            estado: EstadoVenta.Cancelada,
+            presentacionCafeId: catalogs.Presentacion250Id,
+            tipoCafeId: catalogs.TipoGranoId,
+            cantidadPaquetes: 5);
+        await SeedVentaAsync(
+            factory,
+            clienteId,
+            new DateTime(2026, 11, 12, 9, 0, 0, DateTimeKind.Utc),
+            300000m,
+            estado: EstadoVenta.Anulada,
+            presentacionCafeId: catalogs.Presentacion250Id,
+            tipoCafeId: catalogs.TipoGranoId,
+            cantidadPaquetes: 10);
+
+        var dto = await GetVentasAsync(client);
+
+        Assert.Equal(100000m, dto.MontoVendido.Actual);
+        Assert.Equal(1m, dto.CantidadVentas.Actual);
+        Assert.Equal(100000m, dto.TicketPromedio.Actual);
+        Assert.Equal(0m, dto.CobrosPeriodo);
+        Assert.Equal(100000m, dto.Cartera.Monto);
+        Assert.Equal(1, dto.Cartera.VentasConSaldo);
+
+        var estado = Assert.Single(dto.VentasPorEstadoPago);
+        Assert.Equal(EstadoPagoVenta.PendientePago, estado.Estado);
+        Assert.Equal(1, estado.Cantidad);
+        Assert.Equal(100000m, estado.Monto);
+
+        Assert.Equal(1, dto.Entregas.Abiertas);
+        var entrega = Assert.Single(dto.Entregas.PorEstado);
+        Assert.Equal(EstadoEntregaVenta.PendientePreparacion, entrega.Estado);
+        Assert.Equal(1, entrega.Cantidad);
+
+        var producto = Assert.Single(dto.TopProductos);
+        Assert.Equal(1, producto.Paquetes);
+        Assert.Equal(100000m, producto.Total);
+
+        var reciente = Assert.Single(dto.VentasRecientes);
+        Assert.Equal(100000m, reciente.Total);
+        Assert.Equal(EstadoPagoVenta.PendientePago, reciente.EstadoPago);
+        Assert.Equal(1, dto.ClientesConVentas);
+    }
+
+    [Fact]
+    public async Task VentasDashboard_DosVentasConPagos_CalculaFacturadoCobrosCarteraYEstados()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-pagos@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+
+        await SeedVentaAsync(
+            factory,
+            null,
+            new DateTime(2026, 11, 10, 9, 0, 0, DateTimeKind.Utc),
+            100000m,
+            montoPagado: 40000m,
+            fechaPago: new DateTime(2026, 11, 12, 10, 0, 0, DateTimeKind.Utc),
+            presentacionCafeId: catalogs.Presentacion250Id,
+            tipoCafeId: catalogs.TipoGranoId,
+            cantidadPaquetes: 2);
+        await SeedVentaAsync(
+            factory,
+            null,
+            new DateTime(2026, 11, 20, 9, 0, 0, DateTimeKind.Utc),
+            50000m,
+            montoPagado: 50000m,
+            fechaPago: new DateTime(2026, 11, 21, 10, 0, 0, DateTimeKind.Utc),
+            presentacionCafeId: catalogs.Presentacion454Id,
+            tipoCafeId: catalogs.TipoMolidoId,
+            cantidadPaquetes: 1);
+
+        var dto = await GetVentasAsync(client);
+
+        Assert.Equal(150000m, dto.MontoVendido.Actual);
+        Assert.Equal(2m, dto.CantidadVentas.Actual);
+        Assert.Equal(75000m, dto.TicketPromedio.Actual);
+        Assert.Equal(90000m, dto.CobrosPeriodo);
+        Assert.Equal(90000m, dto.CobradoAcumuladoPeriodo);
+        Assert.Equal(60m, dto.PorcentajeCobradoPeriodo);
+
+        Assert.Equal(60000m, dto.Cartera.Monto);
+        Assert.Equal(1, dto.Cartera.VentasConSaldo);
+        Assert.Equal(0m, dto.Cartera.MontoMayor30Dias);
+        Assert.Equal(0, dto.Cartera.VentasMayor30Dias);
+
+        Assert.Equal(2, dto.VentasPorEstadoPago.Count);
+        var abono = Assert.Single(
+            dto.VentasPorEstadoPago,
+            estado => estado.Estado == EstadoPagoVenta.AbonoParcial);
+        Assert.Equal(1, abono.Cantidad);
+        Assert.Equal(100000m, abono.Monto);
+
+        var pagada = Assert.Single(
+            dto.VentasPorEstadoPago,
+            estado => estado.Estado == EstadoPagoVenta.Pagada);
+        Assert.Equal(1, pagada.Cantidad);
+        Assert.Equal(50000m, pagada.Monto);
+
+        Assert.Equal(2, dto.VentasRecientes.Count);
+        Assert.Equal(50000m, dto.VentasRecientes[0].Total);
+        Assert.Equal(EstadoPagoVenta.Pagada, dto.VentasRecientes[0].EstadoPago);
+    }
+
+    [Fact]
+    public async Task VentasDashboard_PagoDeVentaDeOtroPeriodo_AfectaCobrosPeroNoFacturado()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-otro-periodo@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+
+        await SeedVentaAsync(
+            factory,
+            null,
+            new DateTime(2026, 10, 15, 9, 0, 0, DateTimeKind.Utc),
+            120000m,
+            montoPagado: 30000m,
+            fechaPago: new DateTime(2026, 11, 10, 10, 0, 0, DateTimeKind.Utc),
+            presentacionCafeId: catalogs.Presentacion250Id,
+            tipoCafeId: catalogs.TipoGranoId,
+            cantidadPaquetes: 1);
+
+        var dto = await GetVentasAsync(client);
+
+        Assert.Equal(0m, dto.MontoVendido.Actual);
+        Assert.Equal(0m, dto.CantidadVentas.Actual);
+        Assert.Equal(120000m, dto.MontoVendido.Anterior);
+        Assert.Equal(30000m, dto.CobrosPeriodo);
+        Assert.Equal(0m, dto.CobradoAcumuladoPeriodo);
+        Assert.Equal(0m, dto.PorcentajeCobradoPeriodo);
+
+        Assert.Equal(90000m, dto.Cartera.Monto);
+        Assert.Equal(1, dto.Cartera.VentasConSaldo);
+        Assert.Equal(90000m, dto.Cartera.MontoMayor30Dias);
+        Assert.Equal(1, dto.Cartera.VentasMayor30Dias);
+        Assert.Empty(dto.VentasPorEstadoPago);
+    }
+
+    [Fact]
+    public async Task VentasDashboard_VentaSinCliente_ApareceComoSinCliente()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-sin-cliente@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+
+        await SeedVentaAsync(
+            factory,
+            null,
+            new DateTime(2026, 11, 15, 9, 0, 0, DateTimeKind.Utc),
+            25000m,
+            presentacionCafeId: catalogs.Presentacion250Id,
+            tipoCafeId: catalogs.TipoGranoId);
+
+        var dto = await GetVentasAsync(client);
+
+        var top = Assert.Single(dto.TopClientes);
+        Assert.Null(top.ClienteId);
+        Assert.Equal("Sin cliente", top.Nombre);
+        Assert.Equal(1, top.Ventas);
+        Assert.Equal(25000m, top.Total);
+        Assert.Equal(0, dto.ClientesConVentas);
+        Assert.Equal("Sin cliente", Assert.Single(dto.VentasRecientes).Cliente);
+    }
+
+    [Fact]
+    public async Task VentasDashboard_CalculaVariacionContraPeriodoAnterior()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-variacion@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+
+        await SeedVentaAsync(
+            factory,
+            null,
+            new DateTime(2026, 10, 15, 9, 0, 0, DateTimeKind.Utc),
+            1000m,
+            presentacionCafeId: catalogs.Presentacion250Id,
+            tipoCafeId: catalogs.TipoGranoId);
+        await SeedVentaAsync(
+            factory,
+            null,
+            new DateTime(2026, 11, 15, 9, 0, 0, DateTimeKind.Utc),
+            1500m,
+            presentacionCafeId: catalogs.Presentacion250Id,
+            tipoCafeId: catalogs.TipoGranoId);
+
+        var dto = await GetVentasAsync(client);
+
+        Assert.Equal(1500m, dto.MontoVendido.Actual);
+        Assert.Equal(1000m, dto.MontoVendido.Anterior);
+        Assert.Equal(50m, dto.MontoVendido.VariacionPorcentaje);
+        Assert.Equal(1m, dto.CantidadVentas.Actual);
+        Assert.Equal(1m, dto.CantidadVentas.Anterior);
+        Assert.Equal(0m, dto.CantidadVentas.VariacionPorcentaje);
+        Assert.Equal(1500m, dto.TicketPromedio.Actual);
+        Assert.Equal(1000m, dto.TicketPromedio.Anterior);
+        Assert.Equal(50m, dto.TicketPromedio.VariacionPorcentaje);
+    }
+
+    [Fact]
+    public async Task VentasDashboard_PeriodoAnteriorEnCero_DevuelveVariacionNula()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-sin-base@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+
+        await SeedVentaAsync(
+            factory,
+            null,
+            new DateTime(2026, 11, 15, 9, 0, 0, DateTimeKind.Utc),
+            1500m,
+            presentacionCafeId: catalogs.Presentacion250Id,
+            tipoCafeId: catalogs.TipoGranoId);
+
+        var dto = await GetVentasAsync(client);
+
+        Assert.Equal(1500m, dto.MontoVendido.Actual);
+        Assert.Equal(0m, dto.MontoVendido.Anterior);
+        Assert.Null(dto.MontoVendido.VariacionPorcentaje);
+        Assert.Null(dto.CantidadVentas.VariacionPorcentaje);
+        Assert.Null(dto.TicketPromedio.VariacionPorcentaje);
+    }
+
+    [Fact]
+    public async Task VentasDashboard_LimitesDelPeriodo_SonInclusivos()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-limites@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+
+        await SeedVentaAsync(
+            factory,
+            null,
+            new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc),
+            100m,
+            presentacionCafeId: catalogs.Presentacion250Id,
+            tipoCafeId: catalogs.TipoGranoId);
+        await SeedVentaAsync(
+            factory,
+            null,
+            new DateTime(2026, 11, 30, 23, 59, 59, DateTimeKind.Utc),
+            200m,
+            presentacionCafeId: catalogs.Presentacion250Id,
+            tipoCafeId: catalogs.TipoGranoId);
+        await SeedVentaAsync(
+            factory,
+            null,
+            new DateTime(2026, 10, 31, 23, 59, 59, DateTimeKind.Utc),
+            400m,
+            presentacionCafeId: catalogs.Presentacion250Id,
+            tipoCafeId: catalogs.TipoGranoId);
+        await SeedVentaAsync(
+            factory,
+            null,
+            new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc),
+            800m,
+            presentacionCafeId: catalogs.Presentacion250Id,
+            tipoCafeId: catalogs.TipoGranoId);
+
+        var dto = await GetVentasAsync(client);
+
+        Assert.Equal(2m, dto.CantidadVentas.Actual);
+        Assert.Equal(300m, dto.MontoVendido.Actual);
+        Assert.Equal(100m, dto.Serie[0].Monto);
+        Assert.Equal(200m, dto.Serie[^1].Monto);
+    }
+
+    [Fact]
+    public async Task VentasDashboard_SinSesion_DevuelveUnauthorized()
+    {
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/api/v1/dashboard/ventas");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task VentasDashboard_SinPermisoDeVentas_DevuelveForbidden()
+    {
+        await using var factory = CreateFactory();
+        await factory.SeedUserWithPermissionsAsync(
+            "dashboard-sin-permiso@test.local",
+            (Permissions.Modulos.InventarioLotes, Permissions.Actions.Ver));
+        using var client = await factory.CreateAuthenticatedClientAsync(
+            "dashboard-sin-permiso@test.local");
+
+        var response = await client.GetAsync("/api/v1/dashboard/ventas");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task VentasDashboard_PeriodoInvalido_DevuelveValidationProblem()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-periodo@test.local");
+
+        var response = await client.GetAsync("/api/v1/dashboard/ventas?periodo=trimestre");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.NotNull(problem);
+        Assert.True(problem!.Errors.ContainsKey("periodo"));
+    }
+
+    [Theory]
+    [InlineData("7d", 7)]
+    [InlineData("30d", 30)]
+    [InlineData("90d", 90)]
+    [InlineData("mes", 30)]
+    public async Task VentasDashboard_CodigosDePeriodo_DevuelvenSerieDelTamanoEsperado(
+        string codigo,
+        int dias)
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, $"dashboard-{codigo}@test.local");
+
+        var dto = await GetVentasAsync(client, $"?periodo={codigo}");
+
+        Assert.Equal(codigo, dto.Periodo.Codigo);
+        Assert.Equal(dias, dto.Serie.Count);
+        Assert.Equal(Now.DateTime.Date, dto.Periodo.Hasta.ToDateTime(TimeOnly.MinValue));
+    }
+
+    private static ProyectoCafeApiFactory CreateFactory() =>
+        new(configureServices: services =>
+        {
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
+        });
+
+    private static async Task<HttpClient> CreateClientAsync(
+        ProyectoCafeApiFactory factory,
+        string email)
+    {
+        await factory.SeedUserWithPermissionsAsync(
+            email,
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver));
+        return await factory.CreateAuthenticatedClientAsync(email);
+    }
+
+    private static async Task<VentasDashboardDto> GetVentasAsync(
+        HttpClient client,
+        string query = "")
+    {
+        var dto = await client.GetFromJsonAsync<VentasDashboardDto>(
+            $"/api/v1/dashboard/ventas{query}");
+        Assert.NotNull(dto);
+        return dto!;
+    }
+
+    private static async Task<int> SeedClienteAsync(
+        ProyectoCafeApiFactory factory,
+        string nombre)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var cliente = new Cliente
+        {
+            TipoIdentificacion = "CC",
+            NumeroIdentificacion = Guid.NewGuid().ToString("N"),
+            Nombre = nombre,
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = Now.UtcDateTime,
+        };
+
+        db.Clientes.Add(cliente);
+        await db.SaveChangesAsync();
+        return cliente.ClienteId;
+    }
+
+    private static async Task<int> SeedVentaAsync(
+        ProyectoCafeApiFactory factory,
+        int? clienteId,
+        DateTime fechaVenta,
+        decimal total,
+        EstadoVenta estado = EstadoVenta.Registrada,
+        EstadoEntregaVenta estadoEntrega = EstadoEntregaVenta.PendientePreparacion,
+        decimal montoPagado = 0m,
+        DateTime? fechaPago = null,
+        int presentacionCafeId = 0,
+        int tipoCafeId = 0,
+        int cantidadPaquetes = 1)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+
+        var cliente = clienteId.HasValue
+            ? await db.Clientes.FindAsync(clienteId.Value)
+            : null;
+        var presentacion = await db.PresentacionesCafe.FindAsync(presentacionCafeId)
+            ?? throw new InvalidOperationException("La presentación de prueba no existe.");
+        var tipoCafe = await db.TiposCafe.FindAsync(tipoCafeId)
+            ?? throw new InvalidOperationException("El tipo de café de prueba no existe.");
+
+        var precio = new PrecioVenta
+        {
+            Nombre = $"Prueba-{Guid.NewGuid():N}",
+            PresentacionCafeId = presentacionCafeId,
+            PresentacionCafe = presentacion,
+            Precio = total / cantidadPaquetes,
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = Now.UtcDateTime,
+        };
+        db.PreciosVenta.Add(precio);
+        await db.SaveChangesAsync();
+
+        var venta = new Venta
+        {
+            NumeroVenta = Interlocked.Increment(ref _numeroVenta),
+            FechaVenta = fechaVenta,
+            ClienteId = clienteId,
+            Cliente = cliente,
+            Estado = estado,
+            EstadoEntrega = estadoEntrega,
+            Total = total,
+            CreadoEn = Now.UtcDateTime,
+        };
+
+        venta.Detalles.Add(new VentaDetalle
+        {
+            PresentacionCafeId = presentacionCafeId,
+            PresentacionCafe = presentacion,
+            TipoCafeId = tipoCafeId,
+            TipoCafe = tipoCafe,
+            PrecioVentaId = precio.PrecioVentaId,
+            PrecioVenta = precio,
+            CantidadPaquetes = cantidadPaquetes,
+            PrecioUnitario = precio.Precio,
+            Subtotal = total,
+            CreadoEn = Now.UtcDateTime,
+        });
+
+        if (montoPagado > 0m)
+        {
+            venta.Pagos.Add(new PagoVenta
+            {
+                Monto = montoPagado,
+                FechaPago = fechaPago ?? fechaVenta,
+                MetodoPago = "Efectivo",
+                CreadoEn = Now.UtcDateTime,
+            });
+        }
+
+        db.Ventas.Add(venta);
+        await db.SaveChangesAsync();
+        return venta.VentaId;
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+}

@@ -41,6 +41,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITipoCompraCafeRepository, TipoCompraCafeRepository>();
         services.AddScoped<IIncentivoCompraCafeRepository, IncentivoCompraCafeRepository>();
         services.AddScoped<ICompraCafeRepository, CompraCafeRepository>();
+        services.AddScoped<IDashboardRepository, DashboardRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<ISecurityBootstrapStore, SecurityBootstrapStore>();
 
