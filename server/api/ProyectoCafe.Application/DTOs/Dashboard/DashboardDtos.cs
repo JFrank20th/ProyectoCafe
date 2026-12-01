@@ -138,3 +138,254 @@ public sealed class VentasDashboardDto
 
     public int ClientesConVentas { get; set; }
 }
+
+public sealed class CompraTipoDashboardDto
+{
+    public required string Tipo { get; set; }
+
+    public int Compras { get; set; }
+
+    public decimal Kg { get; set; }
+
+    public decimal Total { get; set; }
+}
+
+public sealed class TopCaficultorDashboardDto
+{
+    public int CaficultorId { get; set; }
+
+    public required string Nombre { get; set; }
+
+    public int Compras { get; set; }
+
+    public decimal Kg { get; set; }
+
+    public decimal Total { get; set; }
+}
+
+public sealed class SecadoCompraDashboardDto
+{
+    public int CompraId { get; set; }
+
+    public int Numero { get; set; }
+
+    public DateTime Fecha { get; set; }
+
+    public required string Caficultor { get; set; }
+
+    public decimal Kg { get; set; }
+
+    public required EstadoCompraCafe Estado { get; set; }
+}
+
+public sealed class SecadoDashboardDto
+{
+    public int Pendientes { get; set; }
+
+    public decimal KgPendientes { get; set; }
+
+    public int Completadas { get; set; }
+
+    public decimal PorcentajeCompletado { get; set; }
+
+    public List<SecadoCompraDashboardDto> Items { get; set; } = new();
+}
+
+public sealed class SerieComprasDashboardDto
+{
+    public required DateOnly Fecha { get; set; }
+
+    public decimal Total { get; set; }
+
+    public decimal Kg { get; set; }
+
+    public int Compras { get; set; }
+}
+
+public sealed class CompraRecienteDashboardDto
+{
+    public int CompraId { get; set; }
+
+    public int Numero { get; set; }
+
+    public DateTime Fecha { get; set; }
+
+    public required string Caficultor { get; set; }
+
+    public decimal Kg { get; set; }
+
+    public decimal Total { get; set; }
+
+    public required EstadoCompraCafe Estado { get; set; }
+}
+
+public sealed class ComprasDashboardDto
+{
+    public required DashboardPeriodoDto Periodo { get; set; }
+
+    public required MetricaComparadaDto TotalComprado { get; set; }
+
+    public required MetricaComparadaDto CantidadCompras { get; set; }
+
+    public required MetricaComparadaDto KgComprados { get; set; }
+
+    public decimal PrecioPromedioKg { get; set; }
+
+    public List<CompraTipoDashboardDto> ComprasPorTipo { get; set; } = new();
+
+    public List<TopCaficultorDashboardDto> TopCaficultores { get; set; } = new();
+
+    public SecadoDashboardDto Secado { get; set; } = new();
+
+    public List<SerieComprasDashboardDto> Serie { get; set; } = new();
+
+    public List<CompraRecienteDashboardDto> ComprasRecientes { get; set; } = new();
+
+    public int CaficultoresConComprasPeriodo { get; set; }
+}
+
+public sealed class ExistenciaPresentacionDashboardDto
+{
+    public required string Presentacion { get; set; }
+
+    public int Paquetes { get; set; }
+
+    public decimal Kg { get; set; }
+}
+
+public sealed class ExistenciaTipoCafeDashboardDto
+{
+    public required string TipoCafe { get; set; }
+
+    public int Paquetes { get; set; }
+
+    public decimal Kg { get; set; }
+}
+
+public sealed class LoteVencimientoDashboardDto
+{
+    public int LoteId { get; set; }
+
+    public required string Codigo { get; set; }
+
+    public DateTime FechaProduccion { get; set; }
+
+    public DateTime FechaVencimiento { get; set; }
+
+    public int Dias { get; set; }
+
+    public int Paquetes { get; set; }
+
+    public decimal Kg { get; set; }
+
+    public required EstadoLoteCafe Estado { get; set; }
+}
+
+public sealed class SerieLotesProducidosDashboardDto
+{
+    public required DateOnly Fecha { get; set; }
+
+    public int Lotes { get; set; }
+}
+
+public sealed class LoteRecienteDashboardDto
+{
+    public int LoteId { get; set; }
+
+    public required string Codigo { get; set; }
+
+    public DateTime FechaProduccion { get; set; }
+
+    public DateTime? FechaVencimiento { get; set; }
+
+    public required EstadoLoteCafe Estado { get; set; }
+
+    public int Paquetes { get; set; }
+
+    public decimal Kg { get; set; }
+}
+
+public sealed class InventarioDashboardDto
+{
+    public required DashboardPeriodoDto Periodo { get; set; }
+
+    public int TotalPaquetes { get; set; }
+
+    public decimal TotalPesoNetoKg { get; set; }
+
+    public int LotesActivos { get; set; }
+
+    public int LotesAgotados { get; set; }
+
+    public int LotesBloqueados { get; set; }
+
+    public int LotesBloqueadosConStock { get; set; }
+
+    public List<ExistenciaPresentacionDashboardDto> ExistenciasPorPresentacion { get; set; } = new();
+
+    public List<ExistenciaTipoCafeDashboardDto> ExistenciasPorTipoCafe { get; set; } = new();
+
+    public List<LoteVencimientoDashboardDto> LotesPorVencer { get; set; } = new();
+
+    public List<LoteVencimientoDashboardDto> LotesVencidos { get; set; } = new();
+
+    public int LotesProducidosPeriodo { get; set; }
+
+    public List<SerieLotesProducidosDashboardDto> SerieLotesProducidos { get; set; } = new();
+
+    public List<LoteRecienteDashboardDto> LotesRecientes { get; set; } = new();
+}
+
+public sealed class MovimientoTipoDashboardDto
+{
+    public required TipoMovimientoLoteCafe Tipo { get; set; }
+
+    public int Cantidad { get; set; }
+
+    public decimal Kg { get; set; }
+}
+
+public sealed class MovimientoRecienteDashboardDto
+{
+    public DateTime Fecha { get; set; }
+
+    public required string Lote { get; set; }
+
+    public required string Presentacion { get; set; }
+
+    public required string TipoCafe { get; set; }
+
+    public required TipoMovimientoLoteCafe TipoMovimiento { get; set; }
+
+    public int Paquetes { get; set; }
+
+    public decimal Kg { get; set; }
+
+    public string? Referencia { get; set; }
+}
+
+public sealed class MovimientosDashboardDto
+{
+    public required DashboardPeriodoDto Periodo { get; set; }
+
+    public decimal IngresosKg { get; set; }
+
+    public decimal SalidasKg { get; set; }
+
+    public decimal AjustesPositivosKg { get; set; }
+
+    public decimal AjustesNegativosKg { get; set; }
+
+    public List<MovimientoTipoDashboardDto> MovimientosPorTipo { get; set; } = new();
+
+    public List<MovimientoRecienteDashboardDto> MovimientosRecientes { get; set; } = new();
+}
+
+public sealed class ClientesDashboardDto
+{
+    public required DashboardPeriodoDto Periodo { get; set; }
+
+    public int Activos { get; set; }
+
+    public int NuevosPeriodo { get; set; }
+}

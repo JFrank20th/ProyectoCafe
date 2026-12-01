@@ -28,6 +28,68 @@ public static class DashboardEndpoints
             Permissions.Modulos.VentasVentas,
             Permissions.Actions.Ver));
 
+        group.MapGet("/compras", async (
+            string? periodo,
+            [FromServices] DashboardService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.GetComprasAsync(periodo, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Failure(result);
+        })
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.ComprasCompras,
+            Permissions.Actions.Ver));
+
+        group.MapGet("/inventario", async (
+            string? periodo,
+            [FromServices] DashboardService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.GetInventarioAsync(periodo, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Failure(result);
+        })
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.InventarioLotes,
+            Permissions.Actions.Ver))
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.InventarioExistencias,
+            Permissions.Actions.Ver));
+
+        group.MapGet("/inventario/movimientos", async (
+            string? periodo,
+            [FromServices] DashboardService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.GetMovimientosAsync(periodo, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Failure(result);
+        })
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.InventarioMovimientos,
+            Permissions.Actions.Ver))
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.InventarioLotes,
+            Permissions.Actions.Ver));
+
+        group.MapGet("/clientes", async (
+            string? periodo,
+            [FromServices] DashboardService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.GetClientesAsync(periodo, ct);
+            return result.IsSuccess
+                ? Results.Ok(result.Value)
+                : Failure(result);
+        })
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.VentasClientes,
+            Permissions.Actions.Ver));
+
         return endpoints;
     }
 

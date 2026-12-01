@@ -264,4 +264,368 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
             ClientesConVentas = clientesConVentas,
         };
     }
+
+    public async Task<DashboardComprasData> GetComprasAsync(
+        DashboardComprasQuery query,
+        CancellationToken ct)
+    {
+        var desde = query.Desde.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var hastaExclusivo = query.Hasta.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var comparativoDesde = query.ComparativoDesde.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var comparativoHastaExclusivo = query.ComparativoHasta
+            .AddDays(1)
+            .ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+
+        // Las compras son un hecho inmutable: ambos estados cuentan.
+        var compras = db.Set<CompraCafe>().AsNoTracking();
+        var comprasPeriodo = compras
+            .Where(compra => compra.FechaCompra >= desde && compra.FechaCompra < hastaExclusivo);
+        var comprasComparativo = compras
+            .Where(compra =>
+                compra.FechaCompra >= comparativoDesde &&
+                compra.FechaCompra < comparativoHastaExclusivo);
+
+        var totalComprado = await comprasPeriodo
+            .SumAsync(compra => (decimal?)compra.TotalPagar, ct) ?? 0m;
+        var cantidadCompras = await comprasPeriodo.CountAsync(ct);
+        var kgComprados = await comprasPeriodo
+            .SumAsync(compra => (decimal?)compra.PesoInicialKg, ct) ?? 0m;
+
+        var totalCompradoAnterior = await comprasComparativo
+            .SumAsync(compra => (decimal?)compra.TotalPagar, ct) ?? 0m;
+        var cantidadComprasAnterior = await comprasComparativo.CountAsync(ct);
+        var kgCompradosAnterior = await comprasComparativo
+            .SumAsync(compra => (decimal?)compra.PesoInicialKg, ct) ?? 0m;
+
+        var comprasPorTipo = await comprasPeriodo
+            .GroupBy(compra => compra.TipoCompraNombreAplicado)
+            .Select(group => new
+            {
+                Tipo = group.Key,
+                Compras = group.Count(),
+                Kg = group.Sum(compra => compra.PesoInicialKg),
+                Total = group.Sum(compra => compra.TotalPagar),
+            })
+            .OrderByDescending(row => row.Total)
+            .ThenBy(row => row.Tipo)
+            .ToListAsync(ct);
+
+        var compraTipoRows = comprasPorTipo
+            .Select(row => new DashboardCompraTipoRow(
+                row.Tipo,
+                row.Compras,
+                row.Kg,
+                row.Total))
+            .ToArray();
+
+        var topCaficultores = await comprasPeriodo
+            .GroupBy(compra => new
+            {
+                compra.CaficultorId,
+                Nombre = compra.CaficultorNombreAplicado,
+            })
+            .Select(group => new
+            {
+                group.Key.CaficultorId,
+                group.Key.Nombre,
+                Compras = group.Count(),
+                Kg = group.Sum(compra => compra.PesoInicialKg),
+                Total = group.Sum(compra => compra.TotalPagar),
+            })
+            .OrderByDescending(row => row.Total)
+            .ThenBy(row => row.Nombre)
+            .ThenBy(row => row.CaficultorId)
+            .Take(TopLimit)
+            .ToListAsync(ct);
+
+        var topCaficultorRows = topCaficultores
+            .Select(row => new DashboardTopCaficultorRow(
+                row.CaficultorId,
+                row.Nombre,
+                row.Compras,
+                row.Kg,
+                row.Total))
+            .ToArray();
+
+        // El secado pendiente es una alerta operativa actual, sin límite de período.
+        var requierenSecado = compras.Where(compra => compra.RequiereSecadoAplicado);
+        var secadoPendiente = requierenSecado
+            .Where(compra => compra.Estado == EstadoCompraCafe.Registrada);
+
+        var secadoPendientes = await secadoPendiente.CountAsync(ct);
+        var secadoKgPendientes = await secadoPendiente
+            .SumAsync(compra => (decimal?)compra.PesoInicialKg, ct) ?? 0m;
+        var secadoCompletadas = await requierenSecado
+            .CountAsync(compra => compra.Estado == EstadoCompraCafe.SecadoCompletado, ct);
+
+        var secadoItems = await secadoPendiente
+            .OrderBy(compra => compra.FechaCompra)
+            .ThenBy(compra => compra.NumeroCompra)
+            .Take(TopLimit)
+            .Select(compra => new
+            {
+                CompraId = compra.CompraCafeId,
+                Numero = compra.NumeroCompra,
+                Fecha = compra.FechaCompra,
+                Caficultor = compra.CaficultorNombreAplicado,
+                Kg = compra.PesoInicialKg,
+                compra.Estado,
+            })
+            .ToListAsync(ct);
+
+        var secadoItemRows = secadoItems
+            .Select(row => new DashboardSecadoItemRow(
+                row.CompraId,
+                row.Numero,
+                row.Fecha,
+                row.Caficultor,
+                row.Kg,
+                row.Estado))
+            .ToArray();
+
+        var serie = await comprasPeriodo
+            .GroupBy(compra => compra.FechaCompra.Date)
+            .Select(group => new
+            {
+                Fecha = group.Key,
+                Total = group.Sum(compra => compra.TotalPagar),
+                Kg = group.Sum(compra => compra.PesoInicialKg),
+                Compras = group.Count(),
+            })
+            .ToListAsync(ct);
+
+        var serieRows = serie
+            .Select(row => new DashboardSerieComprasRow(
+                row.Fecha,
+                row.Total,
+                row.Kg,
+                row.Compras))
+            .ToArray();
+
+        var comprasRecientes = await comprasPeriodo
+            .OrderByDescending(compra => compra.FechaCompra)
+            .ThenByDescending(compra => compra.NumeroCompra)
+            .Take(TopLimit)
+            .Select(compra => new
+            {
+                CompraId = compra.CompraCafeId,
+                Numero = compra.NumeroCompra,
+                Fecha = compra.FechaCompra,
+                Caficultor = compra.CaficultorNombreAplicado,
+                Kg = compra.PesoInicialKg,
+                Total = compra.TotalPagar,
+                compra.Estado,
+            })
+            .ToListAsync(ct);
+
+        var compraRecienteRows = comprasRecientes
+            .Select(row => new DashboardCompraRecienteRow(
+                row.CompraId,
+                row.Numero,
+                row.Fecha,
+                row.Caficultor,
+                row.Kg,
+                row.Total,
+                row.Estado))
+            .ToArray();
+
+        var caficultoresConCompras = await comprasPeriodo
+            .Select(compra => compra.CaficultorId)
+            .Distinct()
+            .CountAsync(ct);
+
+        return new DashboardComprasData
+        {
+            TotalComprado = totalComprado,
+            CantidadCompras = cantidadCompras,
+            KgComprados = kgComprados,
+            TotalCompradoAnterior = totalCompradoAnterior,
+            CantidadComprasAnterior = cantidadComprasAnterior,
+            KgCompradosAnterior = kgCompradosAnterior,
+            ComprasPorTipo = compraTipoRows,
+            TopCaficultores = topCaficultorRows,
+            SecadoPendientes = secadoPendientes,
+            SecadoKgPendientes = secadoKgPendientes,
+            SecadoCompletadas = secadoCompletadas,
+            SecadoItems = secadoItemRows,
+            Serie = serieRows,
+            ComprasRecientes = compraRecienteRows,
+            CaficultoresConComprasPeriodo = caficultoresConCompras,
+        };
+    }
+
+    public async Task<DashboardInventarioData> GetInventarioAsync(
+        DashboardInventarioQuery query,
+        CancellationToken ct)
+    {
+        var existencias = db.Set<LoteCafeExistencia>()
+            .AsNoTracking()
+            .Where(existencia =>
+                existencia.LoteCafe != null &&
+                existencia.LoteCafe.Estado != EstadoLoteCafe.Eliminado);
+
+        var totalPaquetes = await existencias
+            .SumAsync(existencia => (int?)existencia.CantidadPaquetes, ct) ?? 0;
+        var totalPesoNetoKg = await existencias
+            .SumAsync(
+                existencia => (decimal?)((decimal)existencia.CantidadPaquetes *
+                    existencia.PesoUnitarioGramos / 1000m),
+                ct) ?? 0m;
+
+        var porPresentacion = await existencias
+            .GroupBy(existencia => existencia.PresentacionCafe!.Nombre)
+            .Select(group => new
+            {
+                Presentacion = group.Key,
+                Paquetes = group.Sum(existencia => existencia.CantidadPaquetes),
+                Kg = group.Sum(existencia =>
+                    (decimal)existencia.CantidadPaquetes *
+                    existencia.PesoUnitarioGramos / 1000m),
+            })
+            .OrderByDescending(row => row.Kg)
+            .ThenBy(row => row.Presentacion)
+            .ToListAsync(ct);
+
+        var porTipoCafe = await existencias
+            .GroupBy(existencia => existencia.TipoCafe!.Nombre)
+            .Select(group => new
+            {
+                TipoCafe = group.Key,
+                Paquetes = group.Sum(existencia => existencia.CantidadPaquetes),
+                Kg = group.Sum(existencia =>
+                    (decimal)existencia.CantidadPaquetes *
+                    existencia.PesoUnitarioGramos / 1000m),
+            })
+            .OrderByDescending(row => row.Kg)
+            .ThenBy(row => row.TipoCafe)
+            .ToListAsync(ct);
+
+        var lotes = await db.Set<LoteCafeTerminado>()
+            .AsNoTracking()
+            .Where(lote => lote.Estado != EstadoLoteCafe.Eliminado)
+            .Select(lote => new DashboardLoteStockRow
+            {
+                LoteId = lote.LoteCafeId,
+                Codigo = lote.CodigoLote,
+                FechaProduccion = lote.FechaProduccion,
+                FechaVencimiento = lote.FechaVencimiento,
+                Estado = lote.Estado,
+                Paquetes = lote.Existencias.Sum(
+                    existencia => (int?)existencia.CantidadPaquetes) ?? 0,
+                Kg = lote.Existencias.Sum(
+                    existencia => (decimal?)((decimal)existencia.CantidadPaquetes *
+                        existencia.PesoUnitarioGramos / 1000m)) ?? 0m,
+            })
+            .ToListAsync(ct);
+
+        return new DashboardInventarioData
+        {
+            TotalPaquetes = totalPaquetes,
+            TotalPesoNetoKg = totalPesoNetoKg,
+            Lotes = lotes,
+            ExistenciasPorPresentacion = porPresentacion
+                .Select(row => new DashboardExistenciaPresentacionRow(
+                    row.Presentacion,
+                    row.Paquetes,
+                    row.Kg))
+                .ToArray(),
+            ExistenciasPorTipoCafe = porTipoCafe
+                .Select(row => new DashboardExistenciaTipoCafeRow(
+                    row.TipoCafe,
+                    row.Paquetes,
+                    row.Kg))
+                .ToArray(),
+        };
+    }
+
+    public async Task<DashboardMovimientosData> GetMovimientosAsync(
+        DashboardMovimientosQuery query,
+        CancellationToken ct)
+    {
+        var desde = query.Desde.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var hastaExclusivo = query.Hasta.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+
+        var movimientos = db.Set<MovimientoLoteCafe>()
+            .AsNoTracking()
+            .Where(movimiento =>
+                movimiento.FechaMovimiento >= desde &&
+                movimiento.FechaMovimiento < hastaExclusivo);
+
+        var porTipo = await movimientos
+            .GroupBy(movimiento => movimiento.TipoMovimiento)
+            .Select(group => new
+            {
+                Tipo = group.Key,
+                Cantidad = group.Count(),
+                Kg = group.Sum(movimiento => movimiento.PesoNetoKg),
+            })
+            .OrderBy(row => row.Tipo)
+            .ToListAsync(ct);
+
+        var tipoRows = porTipo
+            .Select(row => new DashboardMovimientoTipoRow(
+                row.Tipo,
+                row.Cantidad,
+                row.Kg))
+            .ToArray();
+
+        var recientes = await movimientos
+            .OrderByDescending(movimiento => movimiento.FechaMovimiento)
+            .ThenByDescending(movimiento => movimiento.MovimientoLoteCafeId)
+            .Take(RecentLimit)
+            .Select(movimiento => new
+            {
+                Fecha = movimiento.FechaMovimiento,
+                Lote = movimiento.LoteCafeExistencia!.LoteCafe!.CodigoLote,
+                Presentacion = movimiento.LoteCafeExistencia!.PresentacionCafe!.Nombre,
+                TipoCafe = movimiento.LoteCafeExistencia!.TipoCafe!.Nombre,
+                movimiento.TipoMovimiento,
+                Paquetes = movimiento.CantidadPaquetes,
+                Kg = movimiento.PesoNetoKg,
+                movimiento.Referencia,
+            })
+            .ToListAsync(ct);
+
+        var recienteRows = recientes
+            .Select(row => new DashboardMovimientoRecienteRow(
+                row.Fecha,
+                row.Lote,
+                row.Presentacion,
+                row.TipoCafe,
+                row.TipoMovimiento,
+                row.Paquetes,
+                row.Kg,
+                row.Referencia))
+            .ToArray();
+
+        return new DashboardMovimientosData
+        {
+            MovimientosPorTipo = tipoRows,
+            MovimientosRecientes = recienteRows,
+        };
+    }
+
+    public async Task<DashboardClientesData> GetClientesAsync(
+        DashboardClientesQuery query,
+        CancellationToken ct)
+    {
+        var desde = query.Desde.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var hastaExclusivo = query.Hasta.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+
+        var activos = await db.Set<Cliente>()
+            .AsNoTracking()
+            .CountAsync(cliente => cliente.Estado == EstadoCatalogoCafe.Activo, ct);
+
+        var nuevos = await db.Set<Cliente>()
+            .AsNoTracking()
+            .CountAsync(
+                cliente => cliente.CreadoEn >= desde && cliente.CreadoEn < hastaExclusivo,
+                ct);
+
+        return new DashboardClientesData
+        {
+            Activos = activos,
+            NuevosPeriodo = nuevos,
+        };
+    }
 }

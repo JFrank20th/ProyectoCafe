@@ -80,14 +80,9 @@ public sealed class DashboardService(
         string? periodo,
         CancellationToken ct)
     {
-        var hoy = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
-
-        if (!DashboardPeriodos.TryResolver(periodo, hoy, out var rango))
+        if (!TryResolverPeriodo(periodo, out var hoy, out var rango))
         {
-            return OperationResult<VentasDashboardDto>.Validation(new Dictionary<string, string[]>
-            {
-                ["periodo"] = ["El período debe ser uno de: 7d, 30d, 90d o mes."],
-            });
+            return OperationResult<VentasDashboardDto>.Validation(PeriodoInvalido());
         }
 
         var data = await _repository.GetVentasAsync(
@@ -233,6 +228,361 @@ public sealed class DashboardService(
         return OperationResult<VentasDashboardDto>.Success(dto);
     }
 
+    public async Task<OperationResult<ComprasDashboardDto>> GetComprasAsync(
+        string? periodo,
+        CancellationToken ct)
+    {
+        if (!TryResolverPeriodo(periodo, out _, out var rango))
+        {
+            return OperationResult<ComprasDashboardDto>.Validation(PeriodoInvalido());
+        }
+
+        var data = await _repository.GetComprasAsync(
+            new DashboardComprasQuery(
+                rango.Desde,
+                rango.Hasta,
+                rango.ComparativoDesde,
+                rango.ComparativoHasta),
+            ct);
+
+        var dto = new ComprasDashboardDto
+        {
+            Periodo = MapPeriodo(rango),
+            TotalComprado = new MetricaComparadaDto
+            {
+                Actual = Round2(data.TotalComprado),
+                Anterior = Round2(data.TotalCompradoAnterior),
+                VariacionPorcentaje = CalcularVariacion(
+                    data.TotalComprado,
+                    data.TotalCompradoAnterior),
+            },
+            CantidadCompras = new MetricaComparadaDto
+            {
+                Actual = data.CantidadCompras,
+                Anterior = data.CantidadComprasAnterior,
+                VariacionPorcentaje = CalcularVariacion(
+                    data.CantidadCompras,
+                    data.CantidadComprasAnterior),
+            },
+            KgComprados = new MetricaComparadaDto
+            {
+                Actual = Round3(data.KgComprados),
+                Anterior = Round3(data.KgCompradosAnterior),
+                VariacionPorcentaje = CalcularVariacion(
+                    data.KgComprados,
+                    data.KgCompradosAnterior),
+            },
+            PrecioPromedioKg = data.KgComprados > 0m
+                ? Round2(data.TotalComprado / data.KgComprados)
+                : 0m,
+            ComprasPorTipo = data.ComprasPorTipo
+                .Select(row => new CompraTipoDashboardDto
+                {
+                    Tipo = row.Tipo,
+                    Compras = row.Compras,
+                    Kg = Round3(row.Kg),
+                    Total = Round2(row.Total),
+                })
+                .ToList(),
+            TopCaficultores = data.TopCaficultores
+                .Take(TopLimit)
+                .Select(row => new TopCaficultorDashboardDto
+                {
+                    CaficultorId = row.CaficultorId,
+                    Nombre = row.Nombre,
+                    Compras = row.Compras,
+                    Kg = Round3(row.Kg),
+                    Total = Round2(row.Total),
+                })
+                .ToList(),
+            CaficultoresConComprasPeriodo = data.CaficultoresConComprasPeriodo,
+        };
+
+        var secadoTotal = data.SecadoCompletadas + data.SecadoPendientes;
+        dto.Secado = new SecadoDashboardDto
+        {
+            Pendientes = data.SecadoPendientes,
+            KgPendientes = Round3(data.SecadoKgPendientes),
+            Completadas = data.SecadoCompletadas,
+            PorcentajeCompletado = secadoTotal > 0
+                ? Round2((decimal)data.SecadoCompletadas / secadoTotal * 100m)
+                : 0m,
+            Items = data.SecadoItems
+                .Take(TopLimit)
+                .Select(row => new SecadoCompraDashboardDto
+                {
+                    CompraId = row.CompraId,
+                    Numero = row.Numero,
+                    Fecha = row.Fecha,
+                    Caficultor = row.Caficultor,
+                    Kg = Round3(row.Kg),
+                    Estado = row.Estado,
+                })
+                .ToList(),
+        };
+
+        dto.ComprasRecientes = data.ComprasRecientes
+            .Take(TopLimit)
+            .Select(row => new CompraRecienteDashboardDto
+            {
+                CompraId = row.CompraId,
+                Numero = row.Numero,
+                Fecha = row.Fecha,
+                Caficultor = row.Caficultor,
+                Kg = Round3(row.Kg),
+                Total = Round2(row.Total),
+                Estado = row.Estado,
+            })
+            .ToList();
+
+        var seriePorFecha = data.Serie
+            .GroupBy(row => DateOnly.FromDateTime(row.Fecha))
+            .ToDictionary(
+                group => group.Key,
+                group => new
+                {
+                    Total = group.Sum(row => row.Total),
+                    Kg = group.Sum(row => row.Kg),
+                    Compras = group.Sum(row => row.Compras),
+                });
+
+        for (var fecha = rango.Desde; fecha <= rango.Hasta; fecha = fecha.AddDays(1))
+        {
+            seriePorFecha.TryGetValue(fecha, out var fila);
+            dto.Serie.Add(new SerieComprasDashboardDto
+            {
+                Fecha = fecha,
+                Total = Round2(fila?.Total ?? 0m),
+                Kg = Round3(fila?.Kg ?? 0m),
+                Compras = fila?.Compras ?? 0,
+            });
+        }
+
+        return OperationResult<ComprasDashboardDto>.Success(dto);
+    }
+
+    public async Task<OperationResult<InventarioDashboardDto>> GetInventarioAsync(
+        string? periodo,
+        CancellationToken ct)
+    {
+        if (!TryResolverPeriodo(periodo, out var hoy, out var rango))
+        {
+            return OperationResult<InventarioDashboardDto>.Validation(PeriodoInvalido());
+        }
+
+        var data = await _repository.GetInventarioAsync(
+            new DashboardInventarioQuery(rango.Desde, rango.Hasta, hoy),
+            ct);
+
+        var limitePorVencer = hoy.AddDays(30);
+        var lotes = data.Lotes;
+
+        var dto = new InventarioDashboardDto
+        {
+            Periodo = MapPeriodo(rango),
+            TotalPaquetes = data.TotalPaquetes,
+            TotalPesoNetoKg = Round3(data.TotalPesoNetoKg),
+            LotesActivos = lotes.Count(lote => lote.Estado == EstadoLoteCafe.Activo),
+            LotesAgotados = lotes.Count(lote => lote.Estado == EstadoLoteCafe.Agotado),
+            LotesBloqueados = lotes.Count(lote => lote.Estado == EstadoLoteCafe.Bloqueado),
+            LotesBloqueadosConStock = lotes.Count(
+                lote => lote.Estado == EstadoLoteCafe.Bloqueado && lote.Paquetes > 0),
+            ExistenciasPorPresentacion = data.ExistenciasPorPresentacion
+                .Select(row => new ExistenciaPresentacionDashboardDto
+                {
+                    Presentacion = row.Presentacion,
+                    Paquetes = row.Paquetes,
+                    Kg = Round3(row.Kg),
+                })
+                .ToList(),
+            ExistenciasPorTipoCafe = data.ExistenciasPorTipoCafe
+                .Select(row => new ExistenciaTipoCafeDashboardDto
+                {
+                    TipoCafe = row.TipoCafe,
+                    Paquetes = row.Paquetes,
+                    Kg = Round3(row.Kg),
+                })
+                .ToList(),
+        };
+
+        dto.LotesVencidos = lotes
+            .Where(lote =>
+                lote.FechaVencimiento.HasValue &&
+                DateOnly.FromDateTime(lote.FechaVencimiento.Value) < hoy &&
+                lote.Paquetes > 0)
+            .OrderBy(lote => lote.FechaVencimiento)
+            .ThenBy(lote => lote.Codigo)
+            .Select(lote => MapLoteVencimiento(lote, hoy))
+            .ToList();
+
+        dto.LotesPorVencer = lotes
+            .Where(lote =>
+                lote.FechaVencimiento.HasValue &&
+                DateOnly.FromDateTime(lote.FechaVencimiento.Value) >= hoy &&
+                DateOnly.FromDateTime(lote.FechaVencimiento.Value) <= limitePorVencer &&
+                lote.Paquetes > 0)
+            .OrderBy(lote => lote.FechaVencimiento)
+            .ThenBy(lote => lote.Codigo)
+            .Select(lote => MapLoteVencimiento(lote, hoy))
+            .ToList();
+
+        dto.LotesProducidosPeriodo = lotes.Count(lote =>
+        {
+            var fechaProduccion = DateOnly.FromDateTime(lote.FechaProduccion);
+            return fechaProduccion >= rango.Desde && fechaProduccion <= rango.Hasta;
+        });
+
+        var producidosPorFecha = lotes
+            .Select(lote => DateOnly.FromDateTime(lote.FechaProduccion))
+            .Where(fecha => fecha >= rango.Desde && fecha <= rango.Hasta)
+            .GroupBy(fecha => fecha)
+            .ToDictionary(group => group.Key, group => group.Count());
+
+        for (var fecha = rango.Desde; fecha <= rango.Hasta; fecha = fecha.AddDays(1))
+        {
+            producidosPorFecha.TryGetValue(fecha, out var cantidad);
+            dto.SerieLotesProducidos.Add(new SerieLotesProducidosDashboardDto
+            {
+                Fecha = fecha,
+                Lotes = cantidad,
+            });
+        }
+
+        dto.LotesRecientes = lotes
+            .OrderByDescending(lote => lote.FechaProduccion)
+            .ThenByDescending(lote => lote.LoteId)
+            .Take(TopLimit)
+            .Select(lote => new LoteRecienteDashboardDto
+            {
+                LoteId = lote.LoteId,
+                Codigo = lote.Codigo,
+                FechaProduccion = lote.FechaProduccion,
+                FechaVencimiento = lote.FechaVencimiento,
+                Estado = lote.Estado,
+                Paquetes = lote.Paquetes,
+                Kg = Round3(lote.Kg),
+            })
+            .ToList();
+
+        return OperationResult<InventarioDashboardDto>.Success(dto);
+    }
+
+    public async Task<OperationResult<MovimientosDashboardDto>> GetMovimientosAsync(
+        string? periodo,
+        CancellationToken ct)
+    {
+        if (!TryResolverPeriodo(periodo, out _, out var rango))
+        {
+            return OperationResult<MovimientosDashboardDto>.Validation(PeriodoInvalido());
+        }
+
+        var data = await _repository.GetMovimientosAsync(
+            new DashboardMovimientosQuery(rango.Desde, rango.Hasta),
+            ct);
+
+        var dto = new MovimientosDashboardDto
+        {
+            Periodo = MapPeriodo(rango),
+            IngresosKg = KgPorTipo(data.MovimientosPorTipo, TipoMovimientoLoteCafe.Ingreso),
+            SalidasKg = KgPorTipo(data.MovimientosPorTipo, TipoMovimientoLoteCafe.Salida),
+            AjustesPositivosKg = KgPorTipo(
+                data.MovimientosPorTipo,
+                TipoMovimientoLoteCafe.AjustePositivo),
+            AjustesNegativosKg = KgPorTipo(
+                data.MovimientosPorTipo,
+                TipoMovimientoLoteCafe.AjusteNegativo),
+            MovimientosPorTipo = data.MovimientosPorTipo
+                .OrderBy(row => row.Tipo)
+                .Select(row => new MovimientoTipoDashboardDto
+                {
+                    Tipo = row.Tipo,
+                    Cantidad = row.Cantidad,
+                    Kg = Round3(Math.Abs(row.Kg)),
+                })
+                .ToList(),
+            MovimientosRecientes = data.MovimientosRecientes
+                .Take(RecentLimit)
+                .Select(row => new MovimientoRecienteDashboardDto
+                {
+                    Fecha = row.Fecha,
+                    Lote = row.Lote,
+                    Presentacion = row.Presentacion,
+                    TipoCafe = row.TipoCafe,
+                    TipoMovimiento = row.TipoMovimiento,
+                    Paquetes = row.Paquetes,
+                    Kg = Round3(Math.Abs(row.Kg)),
+                    Referencia = row.Referencia,
+                })
+                .ToList(),
+        };
+
+        return OperationResult<MovimientosDashboardDto>.Success(dto);
+    }
+
+    public async Task<OperationResult<ClientesDashboardDto>> GetClientesAsync(
+        string? periodo,
+        CancellationToken ct)
+    {
+        if (!TryResolverPeriodo(periodo, out _, out var rango))
+        {
+            return OperationResult<ClientesDashboardDto>.Validation(PeriodoInvalido());
+        }
+
+        var data = await _repository.GetClientesAsync(
+            new DashboardClientesQuery(rango.Desde, rango.Hasta),
+            ct);
+
+        return OperationResult<ClientesDashboardDto>.Success(new ClientesDashboardDto
+        {
+            Periodo = MapPeriodo(rango),
+            Activos = data.Activos,
+            NuevosPeriodo = data.NuevosPeriodo,
+        });
+    }
+
+    private static decimal KgPorTipo(
+        IReadOnlyList<DashboardMovimientoTipoRow> rows,
+        TipoMovimientoLoteCafe tipo) =>
+        Round3(Math.Abs(rows.Where(row => row.Tipo == tipo).Sum(row => row.Kg)));
+
+    private static LoteVencimientoDashboardDto MapLoteVencimiento(
+        DashboardLoteStockRow row,
+        DateOnly hoy) =>
+        new()
+        {
+            LoteId = row.LoteId,
+            Codigo = row.Codigo,
+            FechaProduccion = row.FechaProduccion,
+            FechaVencimiento = row.FechaVencimiento!.Value,
+            Dias = DateOnly.FromDateTime(row.FechaVencimiento.Value).DayNumber - hoy.DayNumber,
+            Paquetes = row.Paquetes,
+            Kg = Round3(row.Kg),
+            Estado = row.Estado,
+        };
+
+    private bool TryResolverPeriodo(
+        string? periodo,
+        out DateOnly hoy,
+        [NotNullWhen(true)] out DashboardPeriodo? rango)
+    {
+        hoy = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
+        return DashboardPeriodos.TryResolver(periodo, hoy, out rango);
+    }
+
+    private static Dictionary<string, string[]> PeriodoInvalido() => new()
+    {
+        ["periodo"] = ["El período debe ser uno de: 7d, 30d, 90d o mes."],
+    };
+
+    private static DashboardPeriodoDto MapPeriodo(DashboardPeriodo rango) => new()
+    {
+        Codigo = rango.Codigo,
+        Desde = rango.Desde,
+        Hasta = rango.Hasta,
+        ComparativoDesde = rango.ComparativoDesde,
+        ComparativoHasta = rango.ComparativoHasta,
+    };
+
     private static decimal? CalcularVariacion(decimal actual, decimal anterior)
     {
         if (anterior <= 0m)
@@ -252,4 +602,7 @@ public sealed class DashboardService(
 
     private static decimal Round2(decimal value) =>
         Math.Round(value, 2, MidpointRounding.AwayFromZero);
+
+    private static decimal Round3(decimal value) =>
+        Math.Round(value, 3, MidpointRounding.AwayFromZero);
 }

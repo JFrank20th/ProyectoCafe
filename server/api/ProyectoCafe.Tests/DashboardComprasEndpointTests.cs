@@ -1,0 +1,341 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using ProyectoCafe.API.Auth;
+using ProyectoCafe.Application.DTOs.Dashboard;
+using ProyectoCafe.Domain.Entities;
+using ProyectoCafe.Infrastructure.Data;
+using ProyectoCafe.Tests.Infrastructure;
+
+namespace ProyectoCafe.Tests;
+
+public sealed class DashboardComprasEndpointTests
+{
+    private static readonly DateTimeOffset Now =
+        new(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task ComprasDashboard_BaseVacia_DevuelveCerosYListasVacias()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-compras-vacio@test.local");
+
+        var response = await client.GetAsync("/api/v1/dashboard/compras");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadAsStringAsync();
+        Assert.Contains("\"totalComprado\"", json, StringComparison.Ordinal);
+
+        var dto = await response.Content.ReadFromJsonAsync<ComprasDashboardDto>();
+        Assert.NotNull(dto);
+        Assert.Equal("30d", dto!.Periodo.Codigo);
+        Assert.Equal(new DateOnly(2026, 11, 1), dto.Periodo.Desde);
+        Assert.Equal(new DateOnly(2026, 11, 30), dto.Periodo.Hasta);
+
+        Assert.Equal(0m, dto.TotalComprado.Actual);
+        Assert.Equal(0m, dto.TotalComprado.Anterior);
+        Assert.Null(dto.TotalComprado.VariacionPorcentaje);
+        Assert.Equal(0m, dto.CantidadCompras.Actual);
+        Assert.Equal(0m, dto.KgComprados.Actual);
+        Assert.Equal(0m, dto.PrecioPromedioKg);
+        Assert.Empty(dto.ComprasPorTipo);
+        Assert.Empty(dto.TopCaficultores);
+        Assert.Equal(0, dto.Secado.Pendientes);
+        Assert.Equal(0m, dto.Secado.KgPendientes);
+        Assert.Equal(0, dto.Secado.Completadas);
+        Assert.Equal(0m, dto.Secado.PorcentajeCompletado);
+        Assert.Empty(dto.Secado.Items);
+        Assert.Empty(dto.ComprasRecientes);
+        Assert.Equal(0, dto.CaficultoresConComprasPeriodo);
+        Assert.Equal(30, dto.Serie.Count);
+        Assert.All(dto.Serie, punto =>
+        {
+            Assert.Equal(0m, punto.Total);
+            Assert.Equal(0m, punto.Kg);
+            Assert.Equal(0, punto.Compras);
+        });
+    }
+
+    [Fact]
+    public async Task ComprasDashboard_IncluyeAmbosEstadosYCalculaSecadoTotalesYAgrupaciones()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-compras-datos@test.local");
+
+        var ana = await SeedCaficultorAsync(factory, "Ana Caficultora");
+        var luis = await SeedCaficultorAsync(factory, "Luis Caficultor");
+        var lavado = await SeedTipoCompraAsync(factory, "Café lavado", requiereSecado: true);
+        var seco = await SeedTipoCompraAsync(factory, "Café seco", requiereSecado: false);
+
+        await SeedCompraAsync(
+            factory, 1, new DateTime(2026, 11, 10), ana, "Ana Caficultora",
+            lavado, "Café lavado", 100m, 1000m, requiereSecado: true,
+            EstadoCompraCafe.Registrada);
+        await SeedCompraAsync(
+            factory, 2, new DateTime(2026, 11, 15), ana, "Ana Caficultora",
+            lavado, "Café lavado", 200m, 2000m, requiereSecado: true,
+            EstadoCompraCafe.SecadoCompletado);
+        await SeedCompraAsync(
+            factory, 3, new DateTime(2026, 11, 20), luis, "Luis Caficultor",
+            seco, "Café seco", 50m, 500m, requiereSecado: false,
+            EstadoCompraCafe.Registrada);
+
+        var dto = await GetComprasAsync(client);
+
+        Assert.Equal(3500m, dto.TotalComprado.Actual);
+        Assert.Equal(3m, dto.CantidadCompras.Actual);
+        Assert.Equal(350m, dto.KgComprados.Actual);
+        Assert.Equal(10m, dto.PrecioPromedioKg);
+        Assert.Equal(2, dto.CaficultoresConComprasPeriodo);
+
+        var tipoLavado = Assert.Single(dto.ComprasPorTipo, x => x.Tipo == "Café lavado");
+        Assert.Equal(2, tipoLavado.Compras);
+        Assert.Equal(300m, tipoLavado.Kg);
+        Assert.Equal(3000m, tipoLavado.Total);
+
+        var tipoSeco = Assert.Single(dto.ComprasPorTipo, x => x.Tipo == "Café seco");
+        Assert.Equal(1, tipoSeco.Compras);
+        Assert.Equal(50m, tipoSeco.Kg);
+
+        Assert.Equal(2, dto.TopCaficultores.Count);
+        Assert.Equal("Ana Caficultora", dto.TopCaficultores[0].Nombre);
+        Assert.Equal(2, dto.TopCaficultores[0].Compras);
+        Assert.Equal(300m, dto.TopCaficultores[0].Kg);
+        Assert.Equal(3000m, dto.TopCaficultores[0].Total);
+
+        // Solo la compra registrada que requiere secado es pendiente. La compra
+        // que no requiere secado no entra al denominador.
+        Assert.Equal(1, dto.Secado.Pendientes);
+        Assert.Equal(100m, dto.Secado.KgPendientes);
+        Assert.Equal(1, dto.Secado.Completadas);
+        Assert.Equal(50m, dto.Secado.PorcentajeCompletado);
+        var pendiente = Assert.Single(dto.Secado.Items);
+        Assert.Equal(1, pendiente.Numero);
+        Assert.Equal(EstadoCompraCafe.Registrada, pendiente.Estado);
+
+        Assert.Equal(3, dto.ComprasRecientes.Count);
+        Assert.Equal(new DateTime(2026, 11, 20), dto.ComprasRecientes[0].Fecha);
+        Assert.Equal(new DateTime(2026, 11, 15), dto.ComprasRecientes[1].Fecha);
+        Assert.Equal(EstadoCompraCafe.SecadoCompletado, dto.ComprasRecientes[1].Estado);
+
+        Assert.Equal(30, dto.Serie.Count);
+        Assert.Equal(1000m, dto.Serie[9].Total);
+        Assert.Equal(100m, dto.Serie[9].Kg);
+        Assert.Equal(1, dto.Serie[9].Compras);
+        Assert.Equal(500m, dto.Serie[19].Total);
+    }
+
+    [Fact]
+    public async Task ComprasDashboard_SecadoPendienteFueraDelPeriodo_SigueEnLaAlerta()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-compras-secado@test.local");
+
+        var caficultor = await SeedCaficultorAsync(factory, "Caficultor Histórico");
+        var lavado = await SeedTipoCompraAsync(factory, "Café lavado", requiereSecado: true);
+
+        await SeedCompraAsync(
+            factory, 10, new DateTime(2026, 9, 1), caficultor, "Caficultor Histórico",
+            lavado, "Café lavado", 75m, 750m, requiereSecado: true,
+            EstadoCompraCafe.Registrada);
+
+        var dto = await GetComprasAsync(client);
+
+        Assert.Equal(0m, dto.TotalComprado.Actual);
+        Assert.Equal(0m, dto.CantidadCompras.Actual);
+        Assert.Equal(1, dto.Secado.Pendientes);
+        Assert.Equal(75m, dto.Secado.KgPendientes);
+        Assert.Equal("Caficultor Histórico", Assert.Single(dto.Secado.Items).Caficultor);
+    }
+
+    [Fact]
+    public async Task ComprasDashboard_CalculaVariacionContraPeriodoAnterior()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-compras-variacion@test.local");
+
+        var caficultor = await SeedCaficultorAsync(factory, "Caficultor Comparativo");
+        var tipo = await SeedTipoCompraAsync(factory, "Café comparativo", requiereSecado: false);
+
+        await SeedCompraAsync(
+            factory, 20, new DateTime(2026, 10, 15), caficultor, "Caficultor Comparativo",
+            tipo, "Café comparativo", 50m, 500m, requiereSecado: false,
+            EstadoCompraCafe.Registrada);
+        await SeedCompraAsync(
+            factory, 21, new DateTime(2026, 11, 15), caficultor, "Caficultor Comparativo",
+            tipo, "Café comparativo", 100m, 1000m, requiereSecado: false,
+            EstadoCompraCafe.Registrada);
+
+        var dto = await GetComprasAsync(client);
+
+        Assert.Equal(1000m, dto.TotalComprado.Actual);
+        Assert.Equal(500m, dto.TotalComprado.Anterior);
+        Assert.Equal(100m, dto.TotalComprado.VariacionPorcentaje);
+        Assert.Equal(1m, dto.CantidadCompras.Actual);
+        Assert.Equal(1m, dto.CantidadCompras.Anterior);
+        Assert.Equal(0m, dto.CantidadCompras.VariacionPorcentaje);
+        Assert.Equal(100m, dto.KgComprados.Actual);
+        Assert.Equal(50m, dto.KgComprados.Anterior);
+        Assert.Equal(100m, dto.KgComprados.VariacionPorcentaje);
+    }
+
+    [Fact]
+    public async Task ComprasDashboard_SinSesion_DevuelveUnauthorized()
+    {
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/api/v1/dashboard/compras");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ComprasDashboard_SinPermisoDeCompras_DevuelveForbidden()
+    {
+        await using var factory = CreateFactory();
+        await factory.SeedUserWithPermissionsAsync(
+            "dashboard-compras-sin-permiso@test.local",
+            (Permissions.Modulos.InventarioLotes, Permissions.Actions.Ver));
+        using var client = await factory.CreateAuthenticatedClientAsync(
+            "dashboard-compras-sin-permiso@test.local");
+
+        var response = await client.GetAsync("/api/v1/dashboard/compras");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ComprasDashboard_PeriodoInvalido_DevuelveValidationProblem()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-compras-periodo@test.local");
+
+        var response = await client.GetAsync("/api/v1/dashboard/compras?periodo=trimestre");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.NotNull(problem);
+        Assert.True(problem!.Errors.ContainsKey("periodo"));
+    }
+
+    private static ProyectoCafeApiFactory CreateFactory() =>
+        new(configureServices: services =>
+        {
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now));
+        });
+
+    private static async Task<HttpClient> CreateClientAsync(
+        ProyectoCafeApiFactory factory,
+        string email)
+    {
+        await factory.SeedUserWithPermissionsAsync(
+            email,
+            (Permissions.Modulos.ComprasCompras, Permissions.Actions.Ver));
+        return await factory.CreateAuthenticatedClientAsync(email);
+    }
+
+    private static async Task<ComprasDashboardDto> GetComprasAsync(
+        HttpClient client,
+        string query = "")
+    {
+        var dto = await client.GetFromJsonAsync<ComprasDashboardDto>(
+            $"/api/v1/dashboard/compras{query}");
+        Assert.NotNull(dto);
+        return dto!;
+    }
+
+    private static async Task<int> SeedCaficultorAsync(
+        ProyectoCafeApiFactory factory,
+        string nombre)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var caficultor = new Caficultor
+        {
+            TipoIdentificacion = "CC",
+            NumeroIdentificacion = Guid.NewGuid().ToString("N"),
+            Nombre = nombre,
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = Now.UtcDateTime,
+        };
+
+        db.Caficultores.Add(caficultor);
+        await db.SaveChangesAsync();
+        return caficultor.CaficultorId;
+    }
+
+    private static async Task<int> SeedTipoCompraAsync(
+        ProyectoCafeApiFactory factory,
+        string nombre,
+        bool requiereSecado)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var tipo = new TipoCompraCafe
+        {
+            Codigo = $"T{Guid.NewGuid():N}"[..20],
+            Nombre = nombre,
+            RequiereSecado = requiereSecado,
+            PorcentajePrecioCarga = 100m,
+            ValorAdicionalPorKg = 0m,
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = Now.UtcDateTime,
+        };
+
+        db.TiposCompraCafe.Add(tipo);
+        await db.SaveChangesAsync();
+        return tipo.TipoCompraCafeId;
+    }
+
+    private static async Task SeedCompraAsync(
+        ProyectoCafeApiFactory factory,
+        int numero,
+        DateTime fecha,
+        int caficultorId,
+        string caficultorNombre,
+        int tipoCompraCafeId,
+        string tipoNombre,
+        decimal pesoKg,
+        decimal total,
+        bool requiereSecado,
+        EstadoCompraCafe estado)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var compra = new CompraCafe
+        {
+            NumeroCompra = numero,
+            FechaCompra = fecha.Date,
+            CaficultorId = caficultorId,
+            TipoCompraCafeId = tipoCompraCafeId,
+            PesoInicialKg = pesoKg,
+            CaficultorNombreAplicado = caficultorNombre,
+            CaficultorIdentificacionAplicada = $"ID-{numero}",
+            TipoCompraCodigoAplicado = $"T-{numero}",
+            TipoCompraNombreAplicado = tipoNombre,
+            RequiereSecadoAplicado = requiereSecado,
+            PrecioCargaAplicado = total / pesoKg,
+            PesoCargaKgAplicado = pesoKg,
+            PorcentajePrecioCargaAplicado = 100m,
+            ValorAdicionalPorKgAplicado = 0m,
+            ValorBase = total,
+            ValorIncentivos = 0m,
+            TotalPagar = total,
+            Estado = estado,
+            CreadoEn = Now.UtcDateTime,
+        };
+
+        db.ComprasCafe.Add(compra);
+        await db.SaveChangesAsync();
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+}
