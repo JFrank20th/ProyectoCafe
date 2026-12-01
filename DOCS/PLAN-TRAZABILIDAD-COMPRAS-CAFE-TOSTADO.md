@@ -7,6 +7,13 @@
 > de despliegue en
 > [`PLAN-DESPLIEGUE-TRAZABILIDAD.md`](PLAN-DESPLIEGUE-TRAZABILIDAD.md).
 >
+> **Fase 7 (limpieza de legado):** ejecutada el 2026-12-01 sobre copias locales.
+> Retira `Compras.TiposProcesoCafeLegacy` y las referencias operativas al
+> catálogo retirado. Evidencia en
+> [`CIERRE-FASE-7-LIMPIEZA-LEGADO.md`](CIERRE-FASE-7-LIMPIEZA-LEGADO.md).
+> Las secciones 1–2 y el resto de este documento se conservan como registro
+> histórico de la planificación.
+>
 > **Fecha del plan:** 2026-11-30. **Fecha de cierre:** 2026-12-01.
 > **Alcance:** ProyectoCafe (`server/api` .NET + `Portal` Next.js).
 > **Objetivo:** que Compras de café administre el inventario de café pergamino y
@@ -791,7 +798,7 @@ Se retiran `Inventario.Variedades` e `Inventario.TiposProceso`.
 | 4 | Lotes históricos, bloqueo, regularización y eliminación | 3 | Históricos bloqueados/regularizables; eliminación con reversa. |
 | 5 | Dashboard, navegación, permisos e i18n | 2, 3 | KPIs de materia prima y experiencia completa. |
 | 6 | Validación integral, documentación y despliegue | 1–5 | Migración reconciliada, pruebas completas y rollout seguro. |
-| 7 | Limpieza de legado (post-release) | 6 | Retiro de tablas/columnas legacy y código temporal. |
+| 7 | Limpieza de legado (post-release) | 6 | **Ejecutada:** retiro de `Compras.TiposProcesoCafeLegacy` y código temporal. |
 
 ### Fase 0 — Línea base y caracterización
 

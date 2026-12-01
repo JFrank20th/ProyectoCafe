@@ -7,6 +7,8 @@
     backup y aprobación.
 
     Interpretación: todas las columnas de diferencia deben devolver 0.
+    Desde la Fase 7 (limpieza de legado), la tabla
+    Compras.TiposProcesoCafeLegacy ya no debe existir.
     Uso:
       sqlcmd -S <servidor> -d <base> -i DOCS/CONCILIACION-TRAZABILIDAD.sql
 */
@@ -74,13 +76,13 @@ FROM (
     HAVING SUM(s.PesoEntradaKg) > c.PesoInicialKg + 0.001
 ) x;
 
-PRINT '7. Tipos legacy sin equivalente nuevo por código o nombre';
-SELECT COUNT(*) AS TiposLegacySinEquivalente
-FROM Compras.TiposProcesoCafeLegacy p
-WHERE NOT EXISTS (
-    SELECT 1 FROM Compras.TiposCompraCafe c
-    WHERE UPPER(LTRIM(RTRIM(c.Codigo))) = UPPER(LTRIM(RTRIM(p.Codigo)))
-       OR UPPER(LTRIM(RTRIM(c.Nombre))) = UPPER(LTRIM(RTRIM(p.Nombre))));
+PRINT '7. Tabla legacy retirada y tipos históricos representados en el catálogo';
+-- Tras la Fase 7 la tabla no debe existir. Antes de retirarla, la migración
+-- validó que cada fila legacy tuviera equivalente por código o nombre.
+SELECT
+    CASE WHEN OBJECT_ID(N'Compras.TiposProcesoCafeLegacy', N'U') IS NULL
+         THEN 0 ELSE 1 END AS TablaLegacyPresente,
+    (SELECT COUNT(*) FROM Compras.TiposCompraCafe) AS TiposCompraVigentes;
 
 PRINT '8. Lotes con TipoCompraCafeId inexistente';
 SELECT COUNT(*) AS LotesConTipoInexistente

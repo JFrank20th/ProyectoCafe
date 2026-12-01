@@ -79,6 +79,12 @@ Ya no existen `/api/v1/inventario/variedades` ni
 café tostado usan `TipoCompraCafeId`; los lotes históricos se backfillearon por
 código/nombre desde el catálogo anterior.
 
+La tabla temporal `Compras.TiposProcesoCafeLegacy` se retiró en la Fase 7 con la
+migración `EliminarTiposProcesoCafeLegacy`, después de validar que todos sus
+tipos tenían equivalente en `Compras.TiposCompraCafe`. El esquema vigente tiene
+19 migraciones; ver
+`DOCS/CIERRE-FASE-7-LIMPIEZA-LEGADO.md`.
+
 ## Inventario de materia prima y secado por etapas
 
 Cada compra tiene una fila en `Compras.InventarioCompraCafe` y su historial en

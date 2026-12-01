@@ -168,6 +168,9 @@ SELECT OBJECT_ID(N'Compras.InventarioCompraCafe') AS InventarioMP,
 ```
 
 Deben aparecer las 4 migraciones nuevas y las tablas de inventario/ledger.
+En la release de trazabilidad (Fase 6) `TiposLegacy` debe existir. Después de
+la limpieza de legado (Fase 7) debe ser `NULL`; ver
+[`CIERRE-FASE-7-LIMPIEZA-LEGADO.md`](CIERRE-FASE-7-LIMPIEZA-LEGADO.md).
 
 ### Paso 3 — Desplegar la API
 
@@ -341,7 +344,40 @@ El conjunto completo está en
 
 ---
 
-## 10. Contactos y escalamiento
+## 10. Release posterior — limpieza de legado (Fase 7)
+
+Esta release es independiente de la de trazabilidad y solo debe ejecutarse
+**después de al menos una release estable** y con backup verificado.
+
+| Componente | Cambio |
+| --- | --- |
+| Base de datos | 1 migración: `EliminarTiposProcesoCafeLegacy` retira `Compras.TiposProcesoCafeLegacy`. |
+| Código/API/Portal | Sin cambios funcionales; no se tocan compras, lotes, inventario, ledger ni ventas. |
+| Script | `tools/sqlserver-migrate-current.sql` regenerado (19 migraciones). |
+
+Pasos:
+
+1. Confirmar la release estable y el backup reciente.
+2. Ejecutar el script idempotente en una copia y correr
+   [`CONCILIACION-TRAZABILIDAD.sql`](CONCILIACION-TRAZABILIDAD.sql).
+3. En la ventana, aplicar el script a producción.
+4. Verificar:
+
+   ```sql
+   SELECT OBJECT_ID(N'Compras.TiposProcesoCafeLegacy', N'U') AS TiposLegacy; -- NULL
+   SELECT COUNT(*) FROM dbo.__EFMigrationsHistory;                          -- 19
+   ```
+
+5. Smoke test de Compras y Café tostado (crear compra, lote y venta).
+
+La migración falla y no elimina nada si encuentra un tipo legacy sin equivalente
+en `Compras.TiposCompraCafe` o una FK que la referencie. El `Down` no recupera
+datos: el rollback es restaurar el backup.
+Ver [`CIERRE-FASE-7-LIMPIEZA-LEGADO.md`](CIERRE-FASE-7-LIMPIEZA-LEGADO.md).
+
+---
+
+## 11. Contactos y escalamiento
 
 - Responsable funcional: negocio/operación cafetalera.
 - Responsable técnico: ingeniería del ProyectoCafe.

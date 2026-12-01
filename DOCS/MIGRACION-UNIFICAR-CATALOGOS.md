@@ -23,7 +23,9 @@
    `ALTER SCHEMA ... TRANSFER`, conservando datos, FKs e índices. Renombra los
    índices a `UQ_Compras_VariedadesCafe_*`.
 5. Renombra la tabla vieja de procesos a `Compras.TiposProcesoCafeLegacy`. No
-   está mapeada por EF; se conserva para auditoría.
+   está mapeada por EF; se conservó para auditoría hasta la Fase 7, que la
+   retiró con la migración `EliminarTiposProcesoCafeLegacy`. Ver
+   [`CIERRE-FASE-7-LIMPIEZA-LEGADO.md`](CIERRE-FASE-7-LIMPIEZA-LEGADO.md).
 6. Migra `Seguridad.RolesPermisos`:
    - `Inventario.Variedades:*` → `Compras.Variedades:*`;
    - `Inventario.TiposProceso:*` → `Compras.Tipos:*`;
@@ -85,11 +87,12 @@ Procedimiento recomendado:
 ## Consultas de auditoría
 
 ```sql
--- Tipos de proceso legacy sin equivalente en el catálogo único
-SELECT p.Codigo, p.Nombre
-FROM Compras.TiposProcesoCafeLegacy p
-WHERE NOT EXISTS (
-    SELECT 1 FROM Compras.TiposCompraCafe c WHERE c.Codigo = p.Codigo);
+-- Tabla legacy retirada en la Fase 7 (debe devolver NULL)
+SELECT OBJECT_ID(N'Compras.TiposProcesoCafeLegacy', N'U') AS TiposLegacy;
+
+-- La equivalencia legacy → catálogo único se validó antes del DROP. Si alguna
+-- fila legacy no tenía equivalente por código o nombre, la migración
+-- EliminarTiposProcesoCafeLegacy falló y no eliminó la tabla.
 
 -- Lotes sin tipo de compra (incluye los que históricamente no tenían proceso)
 SELECT l.CodigoLote

@@ -64,8 +64,10 @@ El catálogo **Tipos** de Compras es el único catálogo de proceso/tipo de comp
 administra en Compras y la tabla vive en el esquema `Compras`. Cada compra nueva
 exige variedad y guarda sus snapshots; las compras históricas se muestran como
 **No especificado**. Los lotes históricos conservan su proceso mediante el mapeo
-a `TipoCompraCafe`; la tabla anterior queda como
-`Compras.TiposProcesoCafeLegacy` para auditoría.
+a `TipoCompraCafe`. La tabla temporal `Compras.TiposProcesoCafeLegacy` se retiró
+en la Fase 7, después de validar que todos sus tipos tenían equivalente en el
+catálogo único; ver
+[`DOCS/CIERRE-FASE-7-LIMPIEZA-LEGADO.md`](DOCS/CIERRE-FASE-7-LIMPIEZA-LEGADO.md).
 
 Cada compra mantiene un inventario de materia prima en
 `Compras.InventarioCompraCafe` y un ledger en

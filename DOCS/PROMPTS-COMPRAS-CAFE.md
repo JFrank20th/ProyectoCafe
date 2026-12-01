@@ -1,6 +1,12 @@
 # Prompts de implementación — Compras de café (materia prima)
 
-> **Estado:** diseño y plan de ejecución. Este documento no implementa el módulo.
+> **Documento histórico.** Describe el diseño previo a la implementación. Las
+> menciones a `TipoProcesoCafe` y a `VariedadesCafe` en `Inventario` reflejan el
+> estado anterior: el catálogo se unificó en `TipoCompraCafe`, las variedades se
+> movieron a `Compras` y la tabla legacy se retiró en la Fase 7. Ver
+> [`CIERRE-FASE-7-LIMPIEZA-LEGADO.md`](CIERRE-FASE-7-LIMPIEZA-LEGADO.md).
+>
+> **Estado original:** diseño y plan de ejecución. Este documento no implementa el módulo.
 > Cada sección marcada como **Prompt N** está pensada para pegarse en una sesión
 > nueva de IA, en orden. Antes de ejecutar cada prompt, la sesión debe leer el
 > **Contexto común** de este mismo archivo y el estado real del repositorio.
