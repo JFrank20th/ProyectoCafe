@@ -1,12 +1,27 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 
-import DashboardPage from '@/app/dashboard/page';
 import { NAV, filterVisibleNavItems } from '@/lib/navigation';
 import { DASHBOARD_ROUTE, HOME_ROUTE } from '@/lib/routes';
 
-test('dashboard page remains an empty placeholder inside the authenticated shell', () => {
-  assert.equal(DashboardPage(), null);
+function readPortalSource(path: string) {
+  return readFileSync(join(process.cwd(), path), 'utf8');
+}
+
+const dashboardPageSource = readPortalSource('src/app/dashboard/page.tsx');
+const dashboardLayoutSource = readPortalSource('src/app/dashboard/layout.tsx');
+
+test('dashboard page renders the implemented dashboard view instead of a placeholder', () => {
+  assert.doesNotMatch(dashboardPageSource, /return\s+null/);
+  assert.match(dashboardPageSource, /DashboardView/);
+  assert.match(dashboardPageSource, /@\/components\/dashboard\/dashboard-view/);
+});
+
+test('dashboard stays inside the authenticated shell', () => {
+  assert.match(dashboardLayoutSource, /requireServerSession/);
+  assert.match(dashboardLayoutSource, /DASHBOARD_ROUTE/);
 });
 
 test('dashboard is the authenticated landing route', () => {
@@ -24,4 +39,37 @@ test('dashboard does not require administration permissions', () => {
   const dashboardItems = allItems.filter((item) => item.href === DASHBOARD_ROUTE);
 
   assert.equal(dashboardItems.length, 1);
+});
+
+test('los cuatro idiomas incluyen el namespace dashboard con las mismas claves', () => {
+  const languages = ['es', 'en', 'pt', 'fr'] as const;
+
+  const keysByLanguage = languages.map((language) => {
+    const raw = readPortalSource(`messages/${language}.json`);
+    const messages = JSON.parse(raw) as { dashboard?: Record<string, string> };
+    assert.ok(messages.dashboard, `Falta el namespace dashboard en ${language}.json`);
+    return Object.keys(messages.dashboard).sort();
+  });
+
+  const [baseKeys, ...otherKeys] = keysByLanguage;
+  for (const keys of otherKeys) {
+    assert.deepEqual(keys, baseKeys);
+  }
+
+  for (const required of [
+    'title',
+    'subtitle',
+    'period7d',
+    'period30d',
+    'period90d',
+    'periodMonth',
+    'refresh',
+    'lastUpdated',
+    'noComparison',
+    'retry',
+    'forbidden',
+    'viewModule',
+  ]) {
+    assert.ok(baseKeys.includes(required), `Falta la clave dashboard.${required}`);
+  }
 });

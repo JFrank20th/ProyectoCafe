@@ -1,3 +1,5 @@
+import { DashboardView } from '@/components/dashboard/dashboard-view';
+
 export default function DashboardPage() {
-  return null;
+  return <DashboardView />;
 }
