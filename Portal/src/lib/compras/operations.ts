@@ -45,7 +45,6 @@ export type SecadoCafeFormValues = {
   fechaRecoleccion: string;
   pesoFinalKg: string;
   completo: boolean;
-  fechaPesajeFinal: string;
   observacion: string;
 };
 
@@ -56,7 +55,6 @@ export type SecadoCafeFieldError =
   | 'invalidWeight'
   | 'tooManyDecimals'
   | 'greaterThanInitial'
-  | 'beforeRecoleccion'
   | 'maxLength';
 
 export type SecadoCafeFieldErrors = Partial<
@@ -151,21 +149,6 @@ export function validateSecadoCafeInput(
     errors.pesoFinalKg = 'greaterThanInitial';
   }
 
-  const pesaje = input.fechaPesajeFinal.trim();
-  if (pesaje) {
-    if (!isIsoDate(pesaje)) {
-      errors.fechaPesajeFinal = 'invalidDate';
-    } else if (
-      !errors.fechaRecoleccion &&
-      input.fechaRecoleccion.trim() &&
-      pesaje < input.fechaRecoleccion.trim()
-    ) {
-      errors.fechaPesajeFinal = 'beforeRecoleccion';
-    } else if (pesaje > todayIso) {
-      errors.fechaPesajeFinal = 'futureDate';
-    }
-  }
-
   if (input.observacion.trim().length > OBSERVACION_MAX_LENGTH) {
     errors.observacion = 'maxLength';
   }
@@ -179,7 +162,6 @@ export function buildSecadoCafePayload(
   return {
     fechaRecoleccion: input.fechaRecoleccion.trim(),
     pesoFinalKg: parseDecimalInput(input.pesoFinalKg) ?? 0,
-    fechaPesajeFinal: input.fechaPesajeFinal.trim() || null,
     completo: input.completo,
     observacion: input.observacion.trim() || null,
   };

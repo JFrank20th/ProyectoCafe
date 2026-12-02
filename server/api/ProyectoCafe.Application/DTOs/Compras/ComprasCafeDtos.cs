@@ -93,6 +93,12 @@ public sealed class RegistrarSecadoCompraCafeRequest
 
     public decimal PesoFinalKg { get; set; }
 
+    /// <summary>
+    /// Conservado por compatibilidad con clientes anteriores. El valor enviado
+    /// se ignora: la fecha de pesaje final se calcula automáticamente con la
+    /// fecha actual cuando el secado se marca como completo y queda vacía en
+    /// caso contrario.
+    /// </summary>
     public DateTime? FechaPesajeFinal { get; set; }
 
     public bool Completo { get; set; }

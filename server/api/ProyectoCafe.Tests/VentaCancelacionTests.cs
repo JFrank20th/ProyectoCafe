@@ -46,6 +46,15 @@ public sealed class VentaCancelacionTests
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 1,
+                },
+            },
         });
         var loteId = (await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -54,7 +63,7 @@ public sealed class VentaCancelacionTests
             tipoMovimiento = TipoMovimientoLoteCafe.Ingreso,
             presentacionCafeId = catalogs.Presentacion250Id,
             tipoCafeId = catalogs.TipoGranoId,
-            cantidadPaquetes = 4,
+            cantidadPaquetes = 3,
             referencia = (string?)null,
             observacion = (string?)null,
         });
@@ -162,6 +171,15 @@ public sealed class VentaCancelacionTests
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 1,
+                },
+            },
         });
         var loteId = (await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -170,7 +188,7 @@ public sealed class VentaCancelacionTests
             tipoMovimiento = TipoMovimientoLoteCafe.Ingreso,
             presentacionCafeId = catalogs.Presentacion250Id,
             tipoCafeId = catalogs.TipoGranoId,
-            cantidadPaquetes = 2,
+            cantidadPaquetes = 1,
             referencia = (string?)null,
             observacion = (string?)null,
         });
@@ -542,6 +560,15 @@ public sealed class VentaCancelacionTests
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 1,
+                },
+            },
         });
         var loteId = (await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -550,7 +577,7 @@ public sealed class VentaCancelacionTests
             tipoMovimiento = TipoMovimientoLoteCafe.Ingreso,
             presentacionCafeId = catalogs.Presentacion250Id,
             tipoCafeId = catalogs.TipoGranoId,
-            cantidadPaquetes = 4,
+            cantidadPaquetes = 3,
             referencia = (string?)null,
             observacion = (string?)null,
         });

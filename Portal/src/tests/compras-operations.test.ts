@@ -33,7 +33,6 @@ function secado(patch: Partial<SecadoCafeFormValues> = {}): SecadoCafeFormValues
     fechaRecoleccion: '2026-11-25',
     pesoFinalKg: '200',
     completo: false,
-    fechaPesajeFinal: today,
     observacion: '',
     ...patch,
   };
@@ -205,7 +204,7 @@ test('purchase validation limits the observation length', () => {
   );
 });
 
-test('drying validation checks weight, dates and order', () => {
+test('drying validation checks the dried weight and harvest date', () => {
   assert.deepEqual(validateSecadoCafeInput(secado(), 250, today), {});
   assert.deepEqual(
     validateSecadoCafeInput(secado({ pesoFinalKg: '0' }), 250, today),
@@ -230,32 +229,6 @@ test('drying validation checks weight, dates and order', () => {
       today,
     ),
     { fechaRecoleccion: 'futureDate' },
-  );
-  assert.deepEqual(
-    validateSecadoCafeInput(
-      secado({ fechaPesajeFinal: '2026-11-24' }),
-      250,
-      today,
-    ),
-    { fechaPesajeFinal: 'beforeRecoleccion' },
-  );
-  assert.deepEqual(
-    validateSecadoCafeInput(
-      secado({ fechaPesajeFinal: '2026-12-01' }),
-      250,
-      today,
-    ),
-    { fechaPesajeFinal: 'futureDate' },
-  );
-});
-
-test('drying validation accepts the backend default of today when weighing date is empty', () => {
-  assert.deepEqual(
-    validateSecadoCafeInput(secado({ fechaPesajeFinal: '' }), {
-      pesoInicialKg: 250,
-      todayIso: today,
-    }),
-    {},
   );
 });
 
@@ -326,20 +299,18 @@ test('purchase payload converts values and sends null or one manual incentive', 
   assert.deepEqual(buildCompraCafePayload(compra({ observacion: ' ' })).observacion, null);
 });
 
-test('drying payload converts the weight, sends the complete flag and normalizes the optional date', () => {
+test('drying payload converts the weight, sends the complete flag and normalizes the observation', () => {
   assert.deepEqual(
     buildSecadoCafePayload(
       secado({
         pesoFinalKg: '200,5',
         completo: true,
-        fechaPesajeFinal: '',
         observacion: '  Secado  ',
       }),
     ),
     {
       fechaRecoleccion: '2026-11-25',
       pesoFinalKg: 200.5,
-      fechaPesajeFinal: null,
       completo: true,
       observacion: 'Secado',
     },

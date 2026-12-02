@@ -274,7 +274,7 @@ public sealed class CompraCafeService(
                     SecadoCompraCafe = secado,
                     TipoMovimiento = TipoMovimientoInventarioCompraCafe.EntradaSecado,
                     PesoKg = data.PesoFinalKg,
-                    FechaMovimiento = data.FechaPesajeFinal,
+                    FechaMovimiento = data.FechaPesajeFinal ?? now.Date,
                     Referencia = $"SECADO-{compra.NumeroCompra}",
                     Observacion = data.Observacion,
                     UsuarioId = usuarioId,
@@ -411,7 +411,7 @@ public sealed class CompraCafeService(
                         SecadoCompraCafeId = secado.SecadoCompraCafeId,
                         TipoMovimiento = TipoMovimientoInventarioCompraCafe.EntradaSecado,
                         PesoKg = data.PesoFinalKg,
-                        FechaMovimiento = data.FechaPesajeFinal,
+                        FechaMovimiento = data.FechaPesajeFinal ?? now.Date,
                         Referencia = $"SECADO-{compra.NumeroCompra}",
                         Observacion = data.Observacion,
                         UsuarioId = usuarioId,
@@ -421,7 +421,7 @@ public sealed class CompraCafeService(
                 else
                 {
                     movimiento.PesoKg = data.PesoFinalKg;
-                    movimiento.FechaMovimiento = data.FechaPesajeFinal;
+                    movimiento.FechaMovimiento = data.FechaPesajeFinal ?? now.Date;
                     movimiento.Observacion = data.Observacion;
                 }
 
@@ -687,33 +687,10 @@ public sealed class CompraCafeService(
 
         data.Completo = request.Completo;
 
-        var fechaPesaje = (request.FechaPesajeFinal ?? now).Date;
-        if (request.FechaPesajeFinal is not null &&
-            request.FechaPesajeFinal.Value == default)
-        {
-            AddError(
-                errors,
-                nameof(RegistrarSecadoCompraCafeRequest.FechaPesajeFinal),
-                "La fecha de pesaje final no es válida.");
-        }
-        else if (fechaRecoleccion != default && fechaPesaje < fechaRecoleccion)
-        {
-            AddError(
-                errors,
-                nameof(RegistrarSecadoCompraCafeRequest.FechaPesajeFinal),
-                "La fecha de pesaje final no puede ser anterior a la recolección.");
-        }
-        else if (fechaPesaje > now.Date)
-        {
-            AddError(
-                errors,
-                nameof(RegistrarSecadoCompraCafeRequest.FechaPesajeFinal),
-                "La fecha de pesaje final no puede ser futura.");
-        }
-        else
-        {
-            data.FechaPesajeFinal = fechaPesaje;
-        }
+        // La fecha de pesaje final ya no la envía el cliente. Se registra
+        // automáticamente con la fecha actual al completar el secado y queda
+        // vacía mientras el secado permanezca parcial.
+        data.FechaPesajeFinal = request.Completo ? now.Date : null;
 
         var observacion = NormalizeOptional(request.Observacion);
         if (observacion is { Length: > 250 })
@@ -888,7 +865,7 @@ public sealed class CompraCafeService(
     {
         public DateTime FechaRecoleccion { get; set; }
         public decimal PesoFinalKg { get; set; }
-        public DateTime FechaPesajeFinal { get; set; }
+        public DateTime? FechaPesajeFinal { get; set; }
         public bool Completo { get; set; }
         public string? Observacion { get; set; }
     }

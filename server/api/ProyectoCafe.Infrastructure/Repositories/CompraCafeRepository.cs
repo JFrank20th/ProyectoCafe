@@ -50,8 +50,8 @@ public sealed class CompraCafeRepository(ProyectoCafeDbContext db) : ICompraCafe
         }
 
         return await query
-            .OrderByDescending(x => x.FechaCompra)
-            .ThenByDescending(x => x.NumeroCompra)
+            .OrderBy(x => x.FechaCompra)
+            .ThenBy(x => x.NumeroCompra)
             .ToListAsync(ct);
     }
 

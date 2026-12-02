@@ -401,6 +401,67 @@ public sealed class ComprasCafeEndpointTests
     }
 
     [Fact]
+    public async Task GetCompras_ReturnsAscendingByFechaCompraThenNumero()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-orden@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "333", "Caficultor Orden");
+        var tipoId = await CreateTipoAsync(client, "SECO", "Café seco", requiereSecado: false);
+
+        // Se crean en orden no cronológico para comprobar que el orden lo define la API.
+        var compraReciente = await CreateCompraAsync(
+            client, caficultorId, tipoId, fechaCompra: Today.AddDays(-1));
+        var compraAntigua = await CreateCompraAsync(
+            client, caficultorId, tipoId, fechaCompra: Today.AddDays(-3));
+        var compraIntermedia = await CreateCompraAsync(
+            client, caficultorId, tipoId, fechaCompra: Today.AddDays(-2));
+        var compraAntigua2 = await CreateCompraAsync(
+            client, caficultorId, tipoId, fechaCompra: Today.AddDays(-3));
+
+        var list = await GetFromJsonAsync<CompraCafeResumenDto[]>(
+            client,
+            "/api/v1/compras/compras");
+
+        Assert.Equal(
+            new[] { compraAntigua, compraAntigua2, compraIntermedia, compraReciente },
+            list.Select(x => x.CompraCafeId));
+        Assert.Equal(Today.AddDays(-3), list[0].FechaCompra.Date);
+        Assert.True(list[0].NumeroCompra < list[1].NumeroCompra);
+    }
+
+    [Fact]
+    public async Task GetInventario_ReturnsAscendingByFechaCompraThenNumero()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(
+            factory,
+            "compras-inventario-orden@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "444", "Caficultor Inventario");
+        var tipoId = await CreateTipoAsync(client, "SECO", "Café seco", requiereSecado: false);
+
+        var compraReciente = await CreateCompraAsync(
+            client, caficultorId, tipoId, fechaCompra: Today.AddDays(-1));
+        var compraAntigua = await CreateCompraAsync(
+            client, caficultorId, tipoId, fechaCompra: Today.AddDays(-3));
+        var compraIntermedia = await CreateCompraAsync(
+            client, caficultorId, tipoId, fechaCompra: Today.AddDays(-2));
+        var compraAntigua2 = await CreateCompraAsync(
+            client, caficultorId, tipoId, fechaCompra: Today.AddDays(-3));
+
+        var list = await GetFromJsonAsync<InventarioCompraCafeResumenDto[]>(
+            client,
+            "/api/v1/compras/inventario");
+
+        Assert.Equal(
+            new[] { compraAntigua, compraAntigua2, compraIntermedia, compraReciente },
+            list.Select(x => x.CompraCafeId));
+        Assert.Equal(Today.AddDays(-3), list[0].FechaCompra.Date);
+        Assert.True(list[0].NumeroCompra < list[1].NumeroCompra);
+    }
+
+    [Fact]
     public async Task RegistrarSecado_ReturnsCreatedWithReductionAndFrozenPayment()
     {
         await using var factory = new ProyectoCafeApiFactory();
@@ -773,14 +834,15 @@ public sealed class ComprasCafeEndpointTests
         int tipoCompraCafeId,
         decimal pesoInicialKg = 250m,
         decimal? precioCarga = 1_000_000m,
-        CreateCompraCafeIncentivoRequest? incentivo = null)
+        CreateCompraCafeIncentivoRequest? incentivo = null,
+        DateTime? fechaCompra = null)
     {
         var variedadCafeId = await GetOrCreateVariedadAsync(client);
 
         return await client.PostAsJsonAsync("/api/v1/compras/compras", new
         {
             caficultorId,
-            fechaCompra = Today,
+            fechaCompra = fechaCompra ?? Today,
             tipoCompraCafeId,
             variedadCafeId,
             pesoInicialKg,
@@ -814,7 +876,8 @@ public sealed class ComprasCafeEndpointTests
         int tipoCompraCafeId,
         decimal pesoInicialKg = 250m,
         CreateCompraCafeIncentivoRequest? incentivo = null,
-        decimal? precioCarga = 1_000_000m)
+        decimal? precioCarga = 1_000_000m,
+        DateTime? fechaCompra = null)
     {
         var response = await PostCompraAsync(
             client,
@@ -822,7 +885,8 @@ public sealed class ComprasCafeEndpointTests
             tipoCompraCafeId,
             pesoInicialKg,
             precioCarga,
-            incentivo);
+            incentivo,
+            fechaCompra);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<CompraCafeDetalleDto>();

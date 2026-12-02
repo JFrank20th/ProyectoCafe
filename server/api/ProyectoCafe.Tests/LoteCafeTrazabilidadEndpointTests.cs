@@ -101,6 +101,7 @@ public sealed class LoteCafeTrazabilidadEndpointTests
     {
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateClientAsync(factory, "trazabilidad-saldo@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 10m);
 
         var response = await PostLoteAsync(
@@ -112,6 +113,15 @@ public sealed class LoteCafeTrazabilidadEndpointTests
                 observacion = "Consumo mayor al saldo",
                 tipoTuesteCafeId = compra.TipoTuesteCafeId,
                 consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 11m } },
+                ingresos = new[]
+                {
+                    new
+                    {
+                        presentacionCafeId = catalogs.Presentacion250Id,
+                        tipoCafeId = catalogs.TipoGranoId,
+                        cantidadPaquetes = 1,
+                    },
+                },
             });
 
         var problem = await AssertValidationProblemAsync(
@@ -139,6 +149,7 @@ public sealed class LoteCafeTrazabilidadEndpointTests
     {
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateClientAsync(factory, "trazabilidad-sin-inventario@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 10m);
 
         var response = await PostLoteAsync(
@@ -152,6 +163,15 @@ public sealed class LoteCafeTrazabilidadEndpointTests
                 consumos = new[]
                 {
                     new { compraCafeId = int.MaxValue, pesoKg = 1m },
+                },
+                ingresos = new[]
+                {
+                    new
+                    {
+                        presentacionCafeId = catalogs.Presentacion250Id,
+                        tipoCafeId = catalogs.TipoGranoId,
+                        cantidadPaquetes = 1,
+                    },
                 },
             });
 
@@ -174,6 +194,7 @@ public sealed class LoteCafeTrazabilidadEndpointTests
     {
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateClientAsync(factory, "trazabilidad-repetida@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
 
         var response = await PostLoteAsync(
@@ -188,6 +209,15 @@ public sealed class LoteCafeTrazabilidadEndpointTests
                 {
                     new { compraCafeId = compra.CompraCafeId, pesoKg = 1m },
                     new { compraCafeId = compra.CompraCafeId, pesoKg = 2m },
+                },
+                ingresos = new[]
+                {
+                    new
+                    {
+                        presentacionCafeId = catalogs.Presentacion250Id,
+                        tipoCafeId = catalogs.TipoGranoId,
+                        cantidadPaquetes = 1,
+                    },
                 },
             });
 

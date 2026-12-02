@@ -57,7 +57,6 @@ export function SecadoDialog({
   const locale = useLocale();
 
   const [fechaRecoleccion, setFechaRecoleccion] = useState('');
-  const [fechaPesajeFinal, setFechaPesajeFinal] = useState(todayIsoUtc());
   const [pesoFinalKg, setPesoFinalKg] = useState('');
   const [completo, setCompleto] = useState(false);
   const [observacion, setObservacion] = useState('');
@@ -73,12 +72,17 @@ export function SecadoDialog({
     fechaRecoleccion,
     pesoFinalKg,
     completo,
-    fechaPesajeFinal,
     observacion,
   };
   const errors = submitted
     ? validateSecadoCafeInput(values, { pesoInicialKg: pesoComprado })
     : {};
+
+  const fechaPesajeMostrada = completo
+    ? secado?.fechaPesajeFinal
+      ? toDateOnly(secado.fechaPesajeFinal)
+      : todayIsoUtc()
+    : '';
 
   useEffect(() => {
     if (!open) return;
@@ -86,11 +90,6 @@ export function SecadoDialog({
     const currentSecado = compra?.secados[0] ?? null;
     setFechaRecoleccion(
       currentSecado ? toDateOnly(currentSecado.fechaRecoleccion) : '',
-    );
-    setFechaPesajeFinal(
-      currentSecado?.fechaPesajeFinal
-        ? toDateOnly(currentSecado.fechaPesajeFinal)
-        : todayIsoUtc(),
     );
     setPesoFinalKg(
       currentSecado ? String(currentSecado.pesoFinalKg) : '',
@@ -130,17 +129,13 @@ export function SecadoDialog({
       case 'invalidDate':
         return tco('invalidDate');
       case 'futureDate':
-        return field === 'fechaRecoleccion'
-          ? tco('dryingDateFuture')
-          : tco('dryingWeighingFuture');
+        return tco('dryingDateFuture');
       case 'invalidWeight':
         return tco('dryingWeightInvalid');
       case 'tooManyDecimals':
         return tco('dryingWeightTooManyDecimals');
       case 'greaterThanInitial':
         return tco('dryingWeightGreaterThanInitial');
-      case 'beforeRecoleccion':
-        return tco('dryingWeighingBeforeHarvest');
       case 'maxLength':
         return tco('fieldTooLong', { max: OBSERVACION_MAX_LENGTH });
       default:
@@ -247,11 +242,11 @@ export function SecadoDialog({
             <TextField
               type="date"
               label={tco('fechaPesajeFinal')}
-              value={fechaPesajeFinal}
-              onChange={(event) => setFechaPesajeFinal(event.target.value)}
-              error={Boolean(errors.fechaPesajeFinal)}
-              helperText={fieldErrorText('fechaPesajeFinal', errors.fechaPesajeFinal)}
-              disabled={saving || locked}
+              value={fechaPesajeMostrada}
+              helperText={
+                completo ? undefined : tco('dryingWeighingAuto')
+              }
+              disabled
               fullWidth
               slotProps={{ inputLabel: { shrink: true } }}
             />

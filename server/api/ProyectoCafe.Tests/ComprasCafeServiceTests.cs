@@ -415,6 +415,7 @@ public sealed class ComprasCafeServiceTests
         var secado = Assert.Single(detalle.Secados);
         Assert.Equal(200m, secado.PesoFinalKg);
         Assert.True(secado.Completo);
+        Assert.Equal(Today, secado.FechaPesajeFinal);
         Assert.Equal(50m, secado.ReduccionKg);
         Assert.Equal(20m, secado.ReduccionPorcentaje);
         Assert.Equal(9, secado.RegistradoPorUsuarioId);
@@ -453,6 +454,7 @@ public sealed class ComprasCafeServiceTests
         Assert.Equal(EstadoCompraCafe.Registrada, detalle.Estado);
         var secado = Assert.Single(detalle.Secados);
         Assert.False(secado.Completo);
+        Assert.Null(secado.FechaPesajeFinal);
         Assert.Equal(90m, secado.PesoFinalKg);
         Assert.Equal(160m, secado.ReduccionKg);
         Assert.Equal(64m, secado.ReduccionPorcentaje);
@@ -467,6 +469,44 @@ public sealed class ComprasCafeServiceTests
             TipoMovimientoInventarioCompraCafe.EntradaSecado,
             movimiento.TipoMovimiento);
         Assert.Equal(90m, movimiento.PesoKg);
+    }
+
+    [Fact]
+    public async Task RegistrarSecado_CompletoIgnoraLaFechaDePesajeEnviadaPorElCliente()
+    {
+        await using var db = CreateDbContext();
+        var seed = await SeedCatalogosAsync(db);
+        var service = CreateCompraService(db);
+
+        var creada = await service.CreateCompraAsync(
+            CompraRequest(seed),
+            usuarioId: null,
+            CancellationToken.None);
+        var compraId = creada.Value!.CompraCafeId;
+
+        var result = await service.RegistrarSecadoAsync(
+            compraId,
+            new RegistrarSecadoCompraCafeRequest
+            {
+                FechaRecoleccion = Today.AddDays(-2),
+                PesoFinalKg = 200m,
+                FechaPesajeFinal = Today.AddDays(-5),
+                Completo = true,
+                Observacion = "Secado completo",
+            },
+            usuarioId: null,
+            CancellationToken.None);
+
+        Assert.Equal(OperationStatus.Success, result.Status);
+
+        var detalle = Assert.IsType<CompraCafeDetalleDto>(result.Value);
+        var secado = Assert.Single(detalle.Secados);
+        Assert.Equal(Today, secado.FechaPesajeFinal);
+        var movimiento = Assert.Single(
+            detalle.MovimientosInventario,
+            x => x.TipoMovimiento ==
+                 TipoMovimientoInventarioCompraCafe.EntradaSecado);
+        Assert.Equal(Today, movimiento.FechaMovimiento);
     }
 
     [Fact]
@@ -512,7 +552,7 @@ public sealed class ComprasCafeServiceTests
         Assert.False(secado.Completo);
         Assert.Equal(100m, secado.PesoFinalKg);
         Assert.Equal(Today.AddDays(-3), secado.FechaRecoleccion);
-        Assert.Equal(Today.AddDays(-1), secado.FechaPesajeFinal);
+        Assert.Null(secado.FechaPesajeFinal);
         Assert.Equal("Ajuste parcial", secado.Observacion);
         Assert.Equal(150m, secado.ReduccionKg);
         Assert.Equal(60m, secado.ReduccionPorcentaje);
@@ -561,6 +601,7 @@ public sealed class ComprasCafeServiceTests
         var secado = Assert.Single(detalle.Secados);
         Assert.True(secado.Completo);
         Assert.Equal(200m, secado.PesoFinalKg);
+        Assert.Equal(Today, secado.FechaPesajeFinal);
         Assert.Equal(0m, detalle.Inventario!.PesoPendienteSecadoKg);
         Assert.Contains(
             detalle.Eventos,

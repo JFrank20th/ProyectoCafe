@@ -33,6 +33,35 @@ public sealed class LoteCafeConcurrenciaSqlTests
         var codigo1 = $"LOTE-CONCURRENTE-1-{suffix}";
         var codigo2 = $"LOTE-CONCURRENTE-2-{suffix}";
 
+        int presentacionCafeId;
+        int tipoCafeId;
+        using (var catalogScope = _factory.Services.CreateScope())
+        {
+            var catalogDb = catalogScope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+            var presentacion = new PresentacionCafe
+            {
+                Codigo = $"P-{suffix}",
+                Nombre = $"Presentación {suffix}",
+                PesoUnitarioGramos = 250,
+                Estado = EstadoCatalogoCafe.Activo,
+                CreadoEn = DateTime.UtcNow,
+            };
+            var tipoCafe = new TipoCafe
+            {
+                Codigo = $"T-{suffix}",
+                Nombre = $"Tipo {suffix}",
+                Estado = EstadoCatalogoCafe.Activo,
+                CreadoEn = DateTime.UtcNow,
+            };
+
+            catalogDb.PresentacionesCafe.Add(presentacion);
+            catalogDb.TiposCafe.Add(tipoCafe);
+            await catalogDb.SaveChangesAsync();
+
+            presentacionCafeId = presentacion.PresentacionCafeId;
+            tipoCafeId = tipoCafe.TipoCafeId;
+        }
+
         using var scope1 = _factory.Services.CreateScope();
         using var scope2 = _factory.Services.CreateScope();
         var service1 = scope1.ServiceProvider.GetRequiredService<LoteCafeService>();
@@ -42,12 +71,16 @@ public sealed class LoteCafeConcurrenciaSqlTests
             codigo1,
             compra.TipoTuesteCafeId,
             compra.CompraCafeId,
-            80m);
+            80m,
+            presentacionCafeId,
+            tipoCafeId);
         var request2 = CreateRequest(
             codigo2,
             compra.TipoTuesteCafeId,
             compra.CompraCafeId,
-            80m);
+            80m,
+            presentacionCafeId,
+            tipoCafeId);
 
         var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var task1 = RunAsync(
@@ -92,7 +125,9 @@ public sealed class LoteCafeConcurrenciaSqlTests
         string codigoLote,
         int tipoTuesteCafeId,
         int compraCafeId,
-        decimal pesoKg) =>
+        decimal pesoKg,
+        int presentacionCafeId,
+        int tipoCafeId) =>
         new()
         {
             CodigoLote = codigoLote,
@@ -105,6 +140,15 @@ public sealed class LoteCafeConcurrenciaSqlTests
                 {
                     CompraCafeId = compraCafeId,
                     PesoKg = pesoKg,
+                },
+            ],
+            Ingresos =
+            [
+                new IngresoLoteCafeRequest
+                {
+                    PresentacionCafeId = presentacionCafeId,
+                    TipoCafeId = tipoCafeId,
+                    CantidadPaquetes = 1,
                 },
             ],
         };

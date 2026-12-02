@@ -27,6 +27,20 @@ export const NAV: NavSection[] = [
     items: [{ labelKey: 'dashboard', href: DASHBOARD_ROUTE }],
   },
   {
+    labelKey: 'ventas',
+    items: [
+      {
+        labelKey: 'ventasCafe',
+        href: VENTAS_ROUTE,
+        permissions: [
+          'perm:Ventas.Ventas:Ver',
+          'perm:Ventas.Precios:Ver',
+          'perm:Ventas.Clientes:Ver',
+        ],
+      },
+    ],
+  },
+  {
     labelKey: 'inventario',
     items: [
       {
@@ -52,20 +66,6 @@ export const NAV: NavSection[] = [
           'perm:Compras.Caficultores:Ver',
           'perm:Compras.Tipos:Ver',
           'perm:Compras.Variedades:Ver',
-        ],
-      },
-    ],
-  },
-  {
-    labelKey: 'ventas',
-    items: [
-      {
-        labelKey: 'ventasCafe',
-        href: VENTAS_ROUTE,
-        permissions: [
-          'perm:Ventas.Ventas:Ver',
-          'perm:Ventas.Precios:Ver',
-          'perm:Ventas.Clientes:Ver',
         ],
       },
     ],

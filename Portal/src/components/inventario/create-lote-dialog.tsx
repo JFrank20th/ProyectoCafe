@@ -30,7 +30,10 @@ import Typography from '@mui/material/Typography';
 
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
-import type { InventarioCompraCafeResumen } from '@/lib/compras/cafe';
+import {
+  formatFecha,
+  type InventarioCompraCafeResumen,
+} from '@/lib/compras/cafe';
 import {
   formatGrams,
   formatKg,
@@ -204,12 +207,18 @@ export function CreateLoteDialog({
     setObservacion('');
     setTipoTuesteCafeId('');
     setConsumoLineas(canLoadInventario ? [createEmptyConsumoLine()] : []);
-    setLineas(catalogsReady ? [createEmptyLine()] : []);
+    setLineas([createEmptyLine()]);
     setSubmitted(false);
     setSaving(false);
     setDialogError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !catalogsReady) return;
+
+    setLineas((current) => (current.length > 0 ? current : [createEmptyLine()]));
+  }, [open, catalogsReady]);
 
   function closeDialog() {
     if (saving) return;
@@ -333,11 +342,14 @@ export function CreateLoteDialog({
       tiposCafe,
     );
 
+    const missingEntryLines = currentLineResolution.lines.length === 0;
+
     if (
       Object.keys(currentLotErrors).length > 0 ||
       Object.keys(currentConsumoResolution.errors).length > 0 ||
       currentConsumoResolution.lines.length === 0 ||
-      Object.keys(currentLineResolution.errors).length > 0
+      Object.keys(currentLineResolution.errors).length > 0 ||
+      missingEntryLines
     ) {
       const hasMateriaPrimaError = Object.values(
         currentConsumoResolution.errors,
@@ -349,7 +361,9 @@ export function CreateLoteDialog({
       setDialogError(
         hasMateriaPrimaError
           ? ti('noInventoryAvailable')
-          : ti('validationErrorSummary'),
+          : missingEntryLines
+            ? ti('entryLinesRequired')
+            : ti('validationErrorSummary'),
       );
       return;
     }
@@ -505,10 +519,11 @@ export function CreateLoteDialog({
               ) : (
                 <Card variant="outlined">
                   <TableContainer>
-                    <Table size="small" sx={{ minWidth: 860 }}>
+                    <Table size="small" sx={{ minWidth: 1000 }}>
                       <TableHead>
                         <TableRow>
                           <TableCell>{ti('purchaseLabel')}</TableCell>
+                          <TableCell>{ti('purchaseDate')}</TableCell>
                           <TableCell align="right">{ti('availableKg')}</TableCell>
                           <TableCell>{tf('coffeeType')}</TableCell>
                           <TableCell align="right">{ti('consumeKg')}</TableCell>
@@ -563,6 +578,9 @@ export function CreateLoteDialog({
                                     </FormHelperText>
                                   ) : null}
                                 </FormControl>
+                              </TableCell>
+                              <TableCell>
+                                {selected ? formatFecha(locale, selected.fechaCompra) : '—'}
                               </TableCell>
                               <TableCell align="right">
                                 {selected ? formatKg(locale, selected.pesoDisponibleKg) : '—'}
@@ -658,7 +676,9 @@ export function CreateLoteDialog({
                 <Alert severity="warning">{ti('inactiveCatalogsWarning')}</Alert>
               ) : null}
 
-              {lineas.length === 0 ? (
+              {submitted && lineResolution.lines.length === 0 ? (
+                <Alert severity="error">{ti('entryLinesRequired')}</Alert>
+              ) : lineas.length === 0 ? (
                 <Alert severity="info">{ti('noEntryLines')}</Alert>
               ) : (
                 <Card variant="outlined">

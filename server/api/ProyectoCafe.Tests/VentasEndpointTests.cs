@@ -39,6 +39,15 @@ public sealed class VentasEndpointTests
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 1,
+                },
+            },
         });
         loteResponse.EnsureSuccessStatusCode();
         var loteBody = await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>();
@@ -51,7 +60,7 @@ public sealed class VentasEndpointTests
                 tipoMovimiento = TipoMovimientoLoteCafe.Ingreso,
                 presentacionCafeId = catalogs.Presentacion250Id,
                 tipoCafeId = catalogs.TipoGranoId,
-                cantidadPaquetes = 5,
+                cantidadPaquetes = 4,
                 referencia = (string?)null,
                 observacion = (string?)null,
             });
@@ -139,6 +148,15 @@ public sealed class VentasEndpointTests
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 1,
+                },
+            },
         });
         loteResponse.EnsureSuccessStatusCode();
         var loteBody = await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>();
@@ -176,7 +194,7 @@ public sealed class VentasEndpointTests
                     presentacionCafeId = catalogs.Presentacion250Id,
                     tipoCafeId = catalogs.TipoGranoId,
                     precioVentaId = precioId,
-                    cantidadPaquetes = 2,
+                    cantidadPaquetes = 3,
                 },
             },
         });
@@ -215,6 +233,15 @@ public sealed class VentasEndpointTests
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 1,
+                },
+            },
         });
         var lote1Id = (await lote1Response.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -225,6 +252,15 @@ public sealed class VentasEndpointTests
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 1,
+                },
+            },
         });
         var lote2Id = (await lote2Response.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -235,7 +271,7 @@ public sealed class VentasEndpointTests
                 tipoMovimiento = TipoMovimientoLoteCafe.Ingreso,
                 presentacionCafeId = catalogs.Presentacion250Id,
                 tipoCafeId = catalogs.TipoGranoId,
-                cantidadPaquetes = 2,
+                cantidadPaquetes = 1,
                 referencia = (string?)null,
                 observacion = (string?)null,
             });
@@ -329,6 +365,15 @@ public sealed class VentasEndpointTests
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 1,
+                },
+            },
         });
         var loteId = (await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -337,7 +382,7 @@ public sealed class VentasEndpointTests
             tipoMovimiento = TipoMovimientoLoteCafe.Ingreso,
             presentacionCafeId = catalogs.Presentacion250Id,
             tipoCafeId = catalogs.TipoGranoId,
-            cantidadPaquetes = 2,
+            cantidadPaquetes = 1,
             referencia = (string?)null,
             observacion = (string?)null,
         });
@@ -421,6 +466,15 @@ public sealed class VentasEndpointTests
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 1,
+                },
+            },
         });
         var loteId = (await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -494,6 +548,15 @@ public sealed class VentasEndpointTests
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 1,
+                },
+            },
         });
         var lote1Id = (await lote1Response.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -504,6 +567,15 @@ public sealed class VentasEndpointTests
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 1,
+                },
+            },
         });
         var lote2Id = (await lote2Response.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -514,7 +586,7 @@ public sealed class VentasEndpointTests
                 tipoMovimiento = TipoMovimientoLoteCafe.Ingreso,
                 presentacionCafeId = catalogs.Presentacion250Id,
                 tipoCafeId = catalogs.TipoGranoId,
-                cantidadPaquetes = 2,
+                cantidadPaquetes = 1,
                 referencia = (string?)null,
                 observacion = (string?)null,
             });
@@ -593,6 +665,15 @@ public sealed class VentasEndpointTests
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 1,
+                },
+            },
         });
         var loteId = (await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -675,6 +756,15 @@ public sealed class VentasEndpointTests
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 1,
+                },
+            },
         });
         var loteId = (await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
 
@@ -1020,6 +1110,15 @@ public sealed class VentasEndpointTests
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 1,
+                },
+            },
         });
         loteResponse.EnsureSuccessStatusCode();
         var loteId = (await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
@@ -1029,7 +1128,7 @@ public sealed class VentasEndpointTests
             tipoMovimiento = TipoMovimientoLoteCafe.Ingreso,
             presentacionCafeId = catalogs.Presentacion250Id,
             tipoCafeId = catalogs.TipoGranoId,
-            cantidadPaquetes = 4,
+            cantidadPaquetes = 3,
             referencia = (string?)null,
             observacion = (string?)null,
         });

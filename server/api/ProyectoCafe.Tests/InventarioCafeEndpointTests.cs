@@ -45,15 +45,17 @@ public sealed class InventarioCafeEndpointTests
     {
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateInventoryClientAsync(factory, "inventory-admin@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
 
-        var loteId = await CreateLoteAsync(client, factory, "lote-001");
+        var loteId = await CreateLoteAsync(
+            client, factory, "lote-001", catalogs.Presentacion250Id, catalogs.TipoGranoId);
 
         var lotes = await GetLotesAsync(client);
         var lote = Assert.Single(lotes);
         Assert.Equal(loteId, lote.LoteCafeId);
         Assert.Equal("LOTE-001", lote.CodigoLote);
         Assert.Equal(EstadoLoteCafe.Activo, lote.Estado);
-        Assert.Equal(0, lote.TotalPaquetes);
+        Assert.Equal(1, lote.TotalPaquetes);
 
         var detail = await GetLoteAsync(client, loteId);
         Assert.Equal("LOTE-001", detail.CodigoLote);
@@ -70,6 +72,15 @@ public sealed class InventarioCafeEndpointTests
             {
                 new { compraCafeId = duplicateCompra.CompraCafeId, pesoKg = 1m },
             },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 1,
+                },
+            },
         });
 
         await AssertValidationProblemAsync(duplicate, nameof(CreateLoteCafeRequest.CodigoLote));
@@ -81,7 +92,8 @@ public sealed class InventarioCafeEndpointTests
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateInventoryClientAsync(factory, "inventory-admin@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
-        var loteId = await CreateLoteAsync(client, factory, "LOTE-ACUMULADO");
+        var loteId = await CreateLoteAsync(
+            client, factory, "LOTE-ACUMULADO", catalogs.Presentacion250Id, catalogs.TipoGranoId);
 
         var first = await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Ingreso,
@@ -95,18 +107,18 @@ public sealed class InventarioCafeEndpointTests
 
         var existencias = await GetExistenciasAsync(client, loteId);
         var existencia = Assert.Single(existencias);
-        Assert.Equal(15, existencia.CantidadPaquetes);
+        Assert.Equal(16, existencia.CantidadPaquetes);
         Assert.Equal(250, existencia.PesoUnitarioGramos);
-        Assert.Equal(3.750m, existencia.PesoNetoKg);
+        Assert.Equal(4.000m, existencia.PesoNetoKg);
 
         var movimientos = await GetMovimientosAsync(client, loteId);
-        Assert.Equal(2, movimientos.Length);
+        Assert.Equal(3, movimientos.Length);
         Assert.All(movimientos, movimiento =>
             Assert.Equal(TipoMovimientoLoteCafe.Ingreso, movimiento.TipoMovimiento));
 
         var detail = await GetLoteAsync(client, loteId);
-        Assert.Equal(15, detail.TotalPaquetes);
-        Assert.Equal(3.750m, detail.TotalPesoNetoKg);
+        Assert.Equal(16, detail.TotalPaquetes);
+        Assert.Equal(4.000m, detail.TotalPesoNetoKg);
         Assert.Equal(EstadoLoteCafe.Activo, detail.Estado);
     }
 
@@ -116,7 +128,8 @@ public sealed class InventarioCafeEndpointTests
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateInventoryClientAsync(factory, "inventory-admin@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
-        var loteId = await CreateLoteAsync(client, factory, "LOTE-COMBINADO");
+        var loteId = await CreateLoteAsync(
+            client, factory, "LOTE-COMBINADO", catalogs.Presentacion250Id, catalogs.TipoGranoId);
 
         Assert.Equal(HttpStatusCode.Created, (await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Ingreso,
@@ -138,19 +151,19 @@ public sealed class InventarioCafeEndpointTests
         var molido250 = existencias.Single(x =>
             x.PresentacionCodigo == "250G" && x.TipoCafeCodigo == "MOLIDO");
 
-        Assert.Equal(10, grano250.CantidadPaquetes);
-        Assert.Equal(2.500m, grano250.PesoNetoKg);
+        Assert.Equal(11, grano250.CantidadPaquetes);
+        Assert.Equal(2.750m, grano250.PesoNetoKg);
         Assert.Equal(4, molido454.CantidadPaquetes);
         Assert.Equal(1.816m, molido454.PesoNetoKg);
         Assert.Equal(2, molido250.CantidadPaquetes);
 
         var detail = await GetLoteAsync(client, loteId);
-        Assert.Equal(16, detail.TotalPaquetes);
-        Assert.Equal(4.816m, detail.TotalPesoNetoKg);
+        Assert.Equal(17, detail.TotalPaquetes);
+        Assert.Equal(5.066m, detail.TotalPesoNetoKg);
 
         var resumen = Assert.Single(await GetLotesAsync(client));
-        Assert.Equal(16, resumen.TotalPaquetes);
-        Assert.Equal(4.816m, resumen.TotalPesoNetoKg);
+        Assert.Equal(17, resumen.TotalPaquetes);
+        Assert.Equal(5.066m, resumen.TotalPesoNetoKg);
     }
 
     [Fact]
@@ -159,11 +172,12 @@ public sealed class InventarioCafeEndpointTests
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateInventoryClientAsync(factory, "inventory-admin@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
-        var loteId = await CreateLoteAsync(client, factory, "LOTE-SALIDAS");
+        var loteId = await CreateLoteAsync(
+            client, factory, "LOTE-SALIDAS", catalogs.Presentacion250Id, catalogs.TipoGranoId);
 
         await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Ingreso,
-            catalogs.Presentacion250Id, catalogs.TipoGranoId, 10);
+            catalogs.Presentacion250Id, catalogs.TipoGranoId, 9);
 
         var salida = await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Salida,
@@ -196,7 +210,8 @@ public sealed class InventarioCafeEndpointTests
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateInventoryClientAsync(factory, "inventory-admin@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
-        var loteId = await CreateLoteAsync(client, factory, "LOTE-TRANSACCION");
+        var loteId = await CreateLoteAsync(
+            client, factory, "LOTE-TRANSACCION", catalogs.Presentacion250Id, catalogs.TipoGranoId);
 
         await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Ingreso,
@@ -204,7 +219,7 @@ public sealed class InventarioCafeEndpointTests
 
         var salidaInsuficiente = await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Salida,
-            catalogs.Presentacion250Id, catalogs.TipoGranoId, 4);
+            catalogs.Presentacion250Id, catalogs.TipoGranoId, 5);
         await AssertValidationProblemAsync(
             salidaInsuficiente, nameof(RegistrarMovimientoRequest.CantidadPaquetes));
 
@@ -232,8 +247,8 @@ public sealed class InventarioCafeEndpointTests
         Assert.Equal(HttpStatusCode.NotFound, loteInexistente.StatusCode);
 
         var existencia = Assert.Single(await GetExistenciasAsync(client, loteId));
-        Assert.Equal(3, existencia.CantidadPaquetes);
-        Assert.Single(await GetMovimientosAsync(client, loteId));
+        Assert.Equal(4, existencia.CantidadPaquetes);
+        Assert.Equal(2, (await GetMovimientosAsync(client, loteId)).Length);
 
         await factory.SetLoteCafeEstadoAsync(loteId, EstadoLoteCafe.Bloqueado);
         var loteBloqueado = await RegisterMovementAsync(
@@ -242,8 +257,8 @@ public sealed class InventarioCafeEndpointTests
         await AssertValidationProblemAsync(loteBloqueado, "Estado");
 
         existencia = Assert.Single(await GetExistenciasAsync(client, loteId));
-        Assert.Equal(3, existencia.CantidadPaquetes);
-        Assert.Single(await GetMovimientosAsync(client, loteId));
+        Assert.Equal(4, existencia.CantidadPaquetes);
+        Assert.Equal(2, (await GetMovimientosAsync(client, loteId)).Length);
     }
 
     [Fact]
@@ -252,11 +267,12 @@ public sealed class InventarioCafeEndpointTests
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateInventoryClientAsync(factory, "inventory-admin@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
-        var loteId = await CreateLoteAsync(client, factory, "LOTE-AJUSTES");
+        var loteId = await CreateLoteAsync(
+            client, factory, "LOTE-AJUSTES", catalogs.Presentacion250Id, catalogs.TipoGranoId);
 
         await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Ingreso,
-            catalogs.Presentacion250Id, catalogs.TipoGranoId, 10);
+            catalogs.Presentacion250Id, catalogs.TipoGranoId, 9);
 
         var positivo = await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.AjustePositivo,
@@ -284,7 +300,7 @@ public sealed class InventarioCafeEndpointTests
         Assert.Equal(7, existencia.CantidadPaquetes);
 
         var movimientos = await GetMovimientosAsync(client, loteId);
-        Assert.Equal(3, movimientos.Length);
+        Assert.Equal(4, movimientos.Length);
         Assert.Contains(movimientos, x => x.TipoMovimiento == TipoMovimientoLoteCafe.AjustePositivo);
         Assert.Contains(movimientos, x => x.TipoMovimiento == TipoMovimientoLoteCafe.AjusteNegativo);
     }
@@ -300,7 +316,8 @@ public sealed class InventarioCafeEndpointTests
         var tipoActivo = await factory.SeedTipoCafeAsync("GRANO", "Grano");
         var tipoInactivo = await factory.SeedTipoCafeAsync(
             "MOLIDO", "Molido", EstadoCatalogoCafe.Inactivo);
-        var loteId = await CreateLoteAsync(client, factory, "LOTE-CATALOGOS");
+        var loteId = await CreateLoteAsync(
+            client, factory, "LOTE-CATALOGOS", presentacionActiva, tipoActivo);
 
         var presentacionInvalida = await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Ingreso,
@@ -314,8 +331,10 @@ public sealed class InventarioCafeEndpointTests
         await AssertValidationProblemAsync(
             tipoInvalido, nameof(RegistrarMovimientoRequest.TipoCafeId));
 
-        Assert.Empty(await GetMovimientosAsync(client, loteId));
-        Assert.Empty(await GetExistenciasAsync(client, loteId));
+        var movimientos = await GetMovimientosAsync(client, loteId);
+        var existencia = Assert.Single(await GetExistenciasAsync(client, loteId));
+        Assert.Single(movimientos);
+        Assert.Equal(1, existencia.CantidadPaquetes);
     }
 
     [Fact]
@@ -343,7 +362,8 @@ public sealed class InventarioCafeEndpointTests
         await AssertValidationProblemAsync(
             envasadoInvalido, nameof(CreateLoteCafeRequest.FechaEnvasado));
 
-        var loteId = await CreateLoteAsync(client, factory, "LOTE-FECHAS");
+        var loteId = await CreateLoteAsync(
+            client, factory, "LOTE-FECHAS", catalogs.Presentacion250Id, catalogs.TipoGranoId);
         var movimientoFuturo = await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Ingreso,
             catalogs.Presentacion250Id, catalogs.TipoGranoId, 1,
@@ -367,11 +387,12 @@ public sealed class InventarioCafeEndpointTests
 
         var presentacionId = await CreatePresentacionAsync(client, "250G", "250 g", 250);
         var tipoId = await CreateTipoCafeAsync(client, "GRANO", "Grano");
-        var loteId = await CreateLoteAsync(client, factory, "LOTE-PRESENTACION");
+        var loteId = await CreateLoteAsync(
+            client, factory, "LOTE-PRESENTACION", presentacionId, tipoId);
 
         await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Ingreso,
-            presentacionId, tipoId, 10);
+            presentacionId, tipoId, 9);
 
         var pesoConHistorial = await client.PutAsJsonAsync(
             $"/api/v1/inventario/presentaciones/{presentacionId}",
@@ -423,11 +444,12 @@ public sealed class InventarioCafeEndpointTests
 
         var presentacionId = await factory.SeedPresentacionCafeAsync("250G", "250 g", 250);
         var tipoId = await CreateTipoCafeAsync(client, "GRANO", "Grano");
-        var loteId = await CreateLoteAsync(client, factory, "LOTE-TIPO");
+        var loteId = await CreateLoteAsync(
+            client, factory, "LOTE-TIPO", presentacionId, tipoId);
 
         await RegisterMovementAsync(
             client, loteId, TipoMovimientoLoteCafe.Ingreso,
-            presentacionId, tipoId, 5);
+            presentacionId, tipoId, 4);
 
         var eliminarConStock = await client.DeleteAsync($"/api/v1/inventario/tipos-cafe/{tipoId}");
         await AssertValidationProblemAsync(eliminarConStock, "Estado");
@@ -592,6 +614,7 @@ public sealed class InventarioCafeEndpointTests
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateInventoryClientAsync(factory, "lote-catalogos@test.local");
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
 
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
@@ -602,6 +625,15 @@ public sealed class InventarioCafeEndpointTests
             consumos = new[]
             {
                 new { compraCafeId = compra.CompraCafeId, pesoKg = 30m },
+            },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 1,
+                },
             },
         });
         Assert.Equal(HttpStatusCode.Created, loteResponse.StatusCode);
@@ -624,10 +656,34 @@ public sealed class InventarioCafeEndpointTests
             fechaProduccion = DateTime.UtcNow.AddDays(-1),
             observacion = "Sin materia prima",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 1,
+                },
+            },
         });
         await AssertValidationProblemAsync(
             sinConsumos,
             nameof(CreateLoteCafeRequest.Consumos));
+
+        var sinIngresos = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
+        {
+            codigoLote = "LOTE-SIN-INGRESOS",
+            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            observacion = "Sin líneas de ingreso",
+            tipoTuesteCafeId = compra.TipoTuesteCafeId,
+            consumos = new[]
+            {
+                new { compraCafeId = compra.CompraCafeId, pesoKg = 1m },
+            },
+        });
+        await AssertValidationProblemAsync(
+            sinIngresos,
+            nameof(CreateLoteCafeRequest.Ingresos));
     }
 
     private static async Task<HttpClient> CreateInventoryClientAsync(
@@ -641,7 +697,9 @@ public sealed class InventarioCafeEndpointTests
     private static async Task<int> CreateLoteAsync(
         HttpClient client,
         ProyectoCafeApiFactory factory,
-        string codigoLote)
+        string codigoLote,
+        int presentacionCafeId,
+        int tipoCafeId)
     {
         var compra = await factory.SeedCompraCafeConSaldoAsync();
 
@@ -654,6 +712,15 @@ public sealed class InventarioCafeEndpointTests
             consumos = new[]
             {
                 new { compraCafeId = compra.CompraCafeId, pesoKg = 1m },
+            },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId,
+                    tipoCafeId,
+                    cantidadPaquetes = 1,
+                },
             },
         });
 

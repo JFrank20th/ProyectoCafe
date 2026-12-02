@@ -157,3 +157,24 @@ test('home route points to the dashboard', () => {
   assert.equal(HOME_ROUTE, '/dashboard');
   assert.equal(DASHBOARD_ROUTE, HOME_ROUTE);
 });
+
+test('navigation sections keep the expected order with ventas right after dashboard', () => {
+  assert.deepEqual(
+    NAV.map((section) => section.labelKey),
+    ['main', 'ventas', 'inventario', 'compras', 'administration'],
+  );
+
+  const sectionLabelKeys = NAV.flatMap((section) =>
+    section.items.map((item) => item.labelKey),
+  );
+
+  assert.equal(sectionLabelKeys[0], 'dashboard');
+  assert.equal(sectionLabelKeys[1], 'ventasCafe');
+
+  assert.ok(
+    sectionLabelKeys.indexOf('ventasCafe') < sectionLabelKeys.indexOf('inventarioCafe'),
+  );
+  assert.ok(
+    sectionLabelKeys.indexOf('ventasCafe') < sectionLabelKeys.indexOf('comprasCafe'),
+  );
+});

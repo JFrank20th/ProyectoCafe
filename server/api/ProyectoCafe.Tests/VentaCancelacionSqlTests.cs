@@ -207,6 +207,15 @@ public sealed class VentaCancelacionSqlTests : IClassFixture<ProyectoCafeSqlInte
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 1,
+                },
+            },
         });
         loteResponse.EnsureSuccessStatusCode();
         var loteId = (await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
@@ -216,7 +225,7 @@ public sealed class VentaCancelacionSqlTests : IClassFixture<ProyectoCafeSqlInte
             tipoMovimiento = TipoMovimientoLoteCafe.Ingreso,
             presentacionCafeId = catalogs.Presentacion250Id,
             tipoCafeId = catalogs.TipoGranoId,
-            cantidadPaquetes = cantidad,
+            cantidadPaquetes = cantidad - 1,
             referencia = (string?)null,
             observacion = (string?)null,
         });

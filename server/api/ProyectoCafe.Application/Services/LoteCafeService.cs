@@ -991,6 +991,12 @@ public sealed class LoteCafeService(
         }
 
         var ingresos = request.Ingresos ?? [];
+        if (ingresos.Count == 0)
+        {
+            AddError(errors, nameof(CreateLoteCafeRequest.Ingresos),
+                "El lote debe registrar al menos una línea de ingreso de productos.");
+        }
+
         var combinaciones = new Dictionary<(int PresentacionCafeId, int TipoCafeId), int>();
         foreach (var ingreso in ingresos)
         {

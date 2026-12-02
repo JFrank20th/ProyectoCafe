@@ -55,8 +55,8 @@ public sealed class InventarioCompraCafeRepository(ProyectoCafeDbContext db)
         }
 
         return await query
-            .OrderByDescending(x => x.CompraCafe!.FechaCompra)
-            .ThenByDescending(x => x.CompraCafe!.NumeroCompra)
+            .OrderBy(x => x.CompraCafe!.FechaCompra)
+            .ThenBy(x => x.CompraCafe!.NumeroCompra)
             .ToListAsync(ct);
     }
 
