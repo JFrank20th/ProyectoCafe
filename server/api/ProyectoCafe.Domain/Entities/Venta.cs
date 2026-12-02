@@ -19,6 +19,12 @@ public sealed class Venta
 
     public Cliente? Cliente { get; set; }
 
+    public int? VendedorId { get; set; }
+
+    public Vendedor? Vendedor { get; set; }
+
+    public ComisionVenta? ComisionVenta { get; set; }
+
     public EstadoVenta Estado { get; set; } = EstadoVenta.Registrada;
 
     public EstadoEntregaVenta EstadoEntrega { get; set; } = EstadoEntregaVenta.PendientePreparacion;

@@ -8,6 +8,14 @@ public interface IPrecioVentaRepository
 
     Task<PrecioVenta?> FindAsync(int precioVentaId, CancellationToken ct);
 
+    /// <summary>
+    /// Primera tarifa activa de la presentación. Se usa en la previsualización
+    /// cuando el formulario no selecciona una tarifa explícita.
+    /// </summary>
+    Task<PrecioVenta?> FindActivoByPresentacionAsync(
+        int presentacionCafeId,
+        CancellationToken ct);
+
     Task<bool> NombreExistsAsync(
         string nombre,
         int presentacionCafeId,

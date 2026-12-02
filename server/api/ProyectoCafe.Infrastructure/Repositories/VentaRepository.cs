@@ -13,10 +13,14 @@ public sealed class VentaRepository(ProyectoCafeDbContext db) : IVentaRepository
         return await db.Set<Venta>()
             .AsNoTracking()
             .Include(x => x.Cliente)
+            .Include(x => x.Vendedor)
+            .Include(x => x.ComisionVenta)
             .Include(x => x.Detalles)
                 .ThenInclude(x => x.PresentacionCafe)
             .Include(x => x.Detalles)
                 .ThenInclude(x => x.TipoCafe)
+            .Include(x => x.Detalles)
+                .ThenInclude(x => x.LoteCafe)
             .Include(x => x.Pagos)
             .OrderByDescending(x => x.FechaVenta)
             .ToListAsync(ct);
@@ -26,12 +30,16 @@ public sealed class VentaRepository(ProyectoCafeDbContext db) : IVentaRepository
     {
         return db.Set<Venta>()
             .Include(x => x.Cliente)
+            .Include(x => x.Vendedor)
+            .Include(x => x.ComisionVenta)
             .Include(x => x.Detalles)
                 .ThenInclude(x => x.PresentacionCafe)
             .Include(x => x.Detalles)
                 .ThenInclude(x => x.TipoCafe)
             .Include(x => x.Detalles)
                 .ThenInclude(x => x.PrecioVenta)
+            .Include(x => x.Detalles)
+                .ThenInclude(x => x.LoteCafe)
             .Include(x => x.Pagos)
             .FirstOrDefaultAsync(x => x.VentaId == ventaId, ct);
     }
@@ -40,12 +48,16 @@ public sealed class VentaRepository(ProyectoCafeDbContext db) : IVentaRepository
     {
         return db.Set<Venta>()
             .Include(x => x.Cliente)
+            .Include(x => x.Vendedor)
+            .Include(x => x.ComisionVenta)
             .Include(x => x.Detalles)
                 .ThenInclude(x => x.PresentacionCafe)
             .Include(x => x.Detalles)
                 .ThenInclude(x => x.TipoCafe)
             .Include(x => x.Detalles)
                 .ThenInclude(x => x.PrecioVenta)
+            .Include(x => x.Detalles)
+                .ThenInclude(x => x.LoteCafe)
             .Include(x => x.Pagos)
             .FirstOrDefaultAsync(x => x.VentaId == ventaId, ct);
     }
@@ -65,10 +77,14 @@ public sealed class VentaRepository(ProyectoCafeDbContext db) : IVentaRepository
         IQueryable<Venta> query = db.Set<Venta>()
             .AsNoTracking()
             .Include(x => x.Cliente)
+            .Include(x => x.Vendedor)
+            .Include(x => x.ComisionVenta)
             .Include(x => x.Detalles)
                 .ThenInclude(x => x.PresentacionCafe)
             .Include(x => x.Detalles)
                 .ThenInclude(x => x.TipoCafe)
+            .Include(x => x.Detalles)
+                .ThenInclude(x => x.LoteCafe)
             .Include(x => x.Pagos);
 
         if (filtro.NumeroVenta.HasValue)

@@ -20,11 +20,18 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ClienteService>();
         services.AddScoped<VentaService>();
         services.AddScoped<PagoVentaService>();
+        services.AddScoped<VendedorService>();
+        services.AddScoped<ReglaComisionService>();
+        services.AddScoped<ComisionVentaService>();
         services.AddScoped<CaficultorService>();
         services.AddScoped<CompraCafeCatalogoService>();
         services.AddScoped<CompraCafeService>();
         services.AddScoped<InventarioCompraCafeService>();
         services.AddScoped<DashboardService>();
+        services.AddScoped<ConceptoCostoService>();
+        services.AddScoped<CostoLoteService>();
+        services.AddScoped<CostoLoteCalculadora>();
+        services.AddScoped<RentabilidadService>();
 
         services.TryAddSingleton(TimeProvider.System);
 

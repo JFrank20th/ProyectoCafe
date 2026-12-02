@@ -36,6 +36,8 @@ public sealed class CreateVentaRequest
 {
     public int? ClienteId { get; set; }
 
+    public int? VendedorId { get; set; }
+
     public DateTime? FechaVenta { get; set; }
 
     public string? Observacion { get; set; }
@@ -56,6 +58,15 @@ public sealed class VentaDetalleDto
     public required int CantidadPaquetes { get; set; }
     public required decimal PrecioUnitario { get; set; }
     public required decimal Subtotal { get; set; }
+    public int? LoteCafeId { get; set; }
+    public string? CodigoLote { get; set; }
+    public decimal? CostoUnitarioMateriaPrimaAplicado { get; set; }
+    public decimal? CostoUnitarioProduccionAplicado { get; set; }
+    public decimal? CostoMateriaPrimaTotalAplicado { get; set; }
+    public decimal? CostoProduccionTotalAplicado { get; set; }
+    public TipoCosteoAplicado? TipoCosteoAplicado { get; set; }
+    public decimal? UtilidadLinea { get; set; }
+    public decimal? MargenLinea { get; set; }
 }
 
 public sealed class VentaDto
@@ -65,6 +76,8 @@ public sealed class VentaDto
     public required DateTime FechaVenta { get; set; }
     public int? ClienteId { get; set; }
     public string? ClienteNombre { get; set; }
+    public int? VendedorId { get; set; }
+    public string? VendedorNombre { get; set; }
     public required EstadoVenta Estado { get; set; }
     public required EstadoEntregaVenta EstadoEntrega { get; set; }
     public DateTime? CanceladoEn { get; set; }
@@ -76,9 +89,40 @@ public sealed class VentaDto
     public required decimal SaldoPendiente { get; set; }
     public string? Observacion { get; set; }
     public required decimal Total { get; set; }
+    public decimal? CostoProduccionAplicado { get; set; }
+    public decimal? UtilidadBruta { get; set; }
+    public decimal? MargenBruto { get; set; }
+    public ComisionVentaDto? Comision { get; set; }
     public required DateTime CreadoEn { get; set; }
     public List<VentaDetalleDto> Detalles { get; set; } = new();
     public List<PagoVentaDto> Pagos { get; set; } = new();
+}
+
+/// <summary>
+/// Vista previa de costo y margen para el formulario de venta. No escribe datos.
+/// </summary>
+public sealed class PrevisualizacionVentaDto
+{
+    public required int LoteCafeId { get; set; }
+    public required string CodigoLote { get; set; }
+    public required int PresentacionCafeId { get; set; }
+    public required string PresentacionCodigo { get; set; }
+    public required string PresentacionNombre { get; set; }
+    public required int TipoCafeId { get; set; }
+    public required string TipoCafeCodigo { get; set; }
+    public required string TipoCafeNombre { get; set; }
+    public required int CantidadPaquetes { get; set; }
+    public int? PrecioVentaId { get; set; }
+    public decimal? PrecioUnitario { get; set; }
+    public decimal? Subtotal { get; set; }
+    public decimal? CostoUnitarioMateriaPrima { get; set; }
+    public decimal? CostoMateriaPrimaTotal { get; set; }
+    public decimal? CostoUnitarioProduccion { get; set; }
+    public decimal? CostoProduccionTotal { get; set; }
+    public decimal? Utilidad { get; set; }
+    public decimal? MargenPorcentaje { get; set; }
+    public TipoCosteoAplicado TipoCosteoAplicado { get; set; } = TipoCosteoAplicado.SinCosto;
+    public string? Advertencia { get; set; }
 }
 
 public sealed class UpdateEstadoEntregaVentaRequest

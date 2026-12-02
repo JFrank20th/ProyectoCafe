@@ -1,0 +1,337 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+
+import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import CardHeader from '@mui/material/CardHeader';
+import Chip from '@mui/material/Chip';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Select, { type SelectChangeEvent } from '@mui/material/Select';
+import Stack from '@mui/material/Stack';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+
+import { useLocale, useTranslations } from '@/hooks/useTranslations';
+import { getComisiones } from '@/lib/costos/api';
+import {
+  formatCop,
+  formatFecha,
+  formatPorcentaje,
+} from '@/lib/costos/format';
+import {
+  esModalidadPorcentual,
+  estadoComisionColor,
+  estadoComisionKey,
+  modalidadComisionKey,
+} from '@/lib/costos/operations';
+import type { ComisionVenta } from '@/lib/ventas/comisiones';
+
+import { ComisionAnularDialog } from './comision-anular-dialog';
+import { ComisionPagoDialog } from './comision-pago-dialog';
+
+export type ComisionesPanelProps = {
+  canView: boolean;
+  canPay: boolean;
+  canAnnull: boolean;
+};
+
+export function ComisionesPanel({
+  canView,
+  canPay,
+  canAnnull,
+}: ComisionesPanelProps) {
+  const tc = useTranslations('common');
+  const tf = useTranslations('fields');
+  const t = useTranslations('costos');
+  const locale = useLocale();
+
+  const [items, setItems] = useState<ComisionVenta[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const [vendedorId, setVendedorId] = useState('all');
+  const [estado, setEstado] = useState('all');
+  const [fechaDesde, setFechaDesde] = useState('');
+  const [fechaHasta, setFechaHasta] = useState('');
+
+  const [payingItem, setPayingItem] = useState<ComisionVenta | null>(null);
+  const [annullingItem, setAnnullingItem] = useState<ComisionVenta | null>(null);
+
+  async function loadComisiones() {
+    if (!canView) return;
+
+    setLoading(true);
+    setError(null);
+    try {
+      const list = await getComisiones({
+        vendedorId: vendedorId === 'all' ? undefined : Number(vendedorId),
+        estadoComision:
+          estado === 'all' ? undefined : (Number(estado) as 1 | 2 | 3),
+        fechaDesde: fechaDesde || undefined,
+        fechaHasta: fechaHasta || undefined,
+      });
+      setItems(list);
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error ? requestError.message : t('errorLoadingComisiones'),
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadComisiones();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canView, reloadKey]);
+
+  const sellerOptions = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const item of items) {
+      map.set(item.vendedorId, item.vendedorNombreAplicado || item.vendedorNombre);
+    }
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [items]);
+
+  function applyFilters() {
+    setSuccess(null);
+    setReloadKey((value) => value + 1);
+  }
+
+  function clearFilters() {
+    setVendedorId('all');
+    setEstado('all');
+    setFechaDesde('');
+    setFechaHasta('');
+    setSuccess(null);
+    setReloadKey((value) => value + 1);
+  }
+
+  function onPaid() {
+    setSuccess(t('comisionPaid'));
+    void loadComisiones();
+  }
+
+  function onAnnulled() {
+    setSuccess(t('comisionAnnulled'));
+    void loadComisiones();
+  }
+
+  if (!canView) {
+    return <Alert severity="info">{t('noComisionesPermission')}</Alert>;
+  }
+
+  const hasActions = canPay || canAnnull;
+
+  return (
+    <Card variant="outlined">
+      <CardHeader title={t('comisionesTitle')} subheader={t('comisionesSubtitle')} />
+      <CardContent sx={{ pt: 0 }}>
+        <Stack spacing={2}>
+          {success ? (
+            <Alert severity="success" onClose={() => setSuccess(null)}>
+              {success}
+            </Alert>
+          ) : null}
+          {error ? <Alert severity="error">{error}</Alert> : null}
+
+          <Stack
+            direction={{ xs: 'column', md: 'row' }}
+            spacing={2}
+            alignItems={{ xs: 'stretch', md: 'center' }}
+            useFlexGap
+            flexWrap="wrap"
+          >
+            <FormControl size="small" sx={{ minWidth: { xs: '100%', md: 220 } }}>
+              <InputLabel id="comisiones-vendedor-label">{t('filterVendedor')}</InputLabel>
+              <Select
+                labelId="comisiones-vendedor-label"
+                label={t('filterVendedor')}
+                value={vendedorId}
+                onChange={(event: SelectChangeEvent) => setVendedorId(event.target.value)}
+              >
+                <MenuItem value="all">{t('allSellers')}</MenuItem>
+                {sellerOptions.map(([id, nombre]) => (
+                  <MenuItem key={id} value={String(id)}>
+                    {nombre}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            <FormControl size="small" sx={{ minWidth: { xs: '100%', md: 180 } }}>
+              <InputLabel id="comisiones-estado-label">{t('filterEstado')}</InputLabel>
+              <Select
+                labelId="comisiones-estado-label"
+                label={t('filterEstado')}
+                value={estado}
+                onChange={(event: SelectChangeEvent) => setEstado(event.target.value)}
+              >
+                <MenuItem value="all">{t('allStatuses')}</MenuItem>
+                <MenuItem value="1">{t('statusPending')}</MenuItem>
+                <MenuItem value="2">{t('statusPaid')}</MenuItem>
+                <MenuItem value="3">{t('statusAnnulled')}</MenuItem>
+              </Select>
+            </FormControl>
+
+            <TextField
+              size="small"
+              type="date"
+              label={t('filterDesde')}
+              value={fechaDesde}
+              onChange={(event) => setFechaDesde(event.target.value)}
+              sx={{ minWidth: { xs: '100%', md: 180 } }}
+              slotProps={{ inputLabel: { shrink: true } }}
+            />
+            <TextField
+              size="small"
+              type="date"
+              label={t('filterHasta')}
+              value={fechaHasta}
+              onChange={(event) => setFechaHasta(event.target.value)}
+              sx={{ minWidth: { xs: '100%', md: 180 } }}
+              slotProps={{ inputLabel: { shrink: true } }}
+            />
+            <Button variant="outlined" onClick={applyFilters} disabled={loading}>
+              {t('applyFilters')}
+            </Button>
+            <Button
+              variant="text"
+              onClick={clearFilters}
+              disabled={
+                loading ||
+                (vendedorId === 'all' && estado === 'all' && !fechaDesde && !fechaHasta)
+              }
+            >
+              {t('clearFilters')}
+            </Button>
+          </Stack>
+
+          <Typography variant="body2" color="text.secondary">
+            {t('comisionesCount', { count: items.length })}
+          </Typography>
+
+          {loading ? (
+            <Typography variant="body2" color="text.secondary">
+              {tc('loading')}
+            </Typography>
+          ) : items.length === 0 ? (
+            <Alert severity="info">{t('noComisiones')}</Alert>
+          ) : (
+            <TableContainer>
+              <Table size="small" sx={{ minWidth: 1250 }}>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>{t('commissionSale')}</TableCell>
+                    <TableCell>{t('commissionSeller')}</TableCell>
+                    <TableCell>{t('commissionModality')}</TableCell>
+                    <TableCell align="right">{t('commissionValueApplied')}</TableCell>
+                    <TableCell align="right">{t('commissionBase')}</TableCell>
+                    <TableCell align="right">{t('commissionAmount')}</TableCell>
+                    <TableCell>{t('commissionStatus')}</TableCell>
+                    <TableCell>{t('commissionCalculatedAt')}</TableCell>
+                    <TableCell>{t('commissionPaidAt')}</TableCell>
+                    {hasActions ? <TableCell align="right">{tf('actions')}</TableCell> : null}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {items.map((item) => (
+                    <TableRow key={item.comisionVentaId} hover>
+                      <TableCell>
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                          #{item.numeroVenta ?? item.ventaId}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>{item.vendedorNombreAplicado}</TableCell>
+                      <TableCell>{t(modalidadComisionKey(item.modalidadAplicada))}</TableCell>
+                      <TableCell align="right">
+                        {esModalidadPorcentual(item.modalidadAplicada)
+                          ? formatPorcentaje(locale, item.valorAplicado)
+                          : formatCop(locale, item.valorAplicado, 2)}
+                      </TableCell>
+                      <TableCell align="right">
+                        {formatCop(locale, item.baseCalculo, 2)}
+                      </TableCell>
+                      <TableCell align="right">
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                          {formatCop(locale, item.monto, 2)}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        <Chip
+                          size="small"
+                          color={estadoComisionColor(item.estadoComision)}
+                          label={t(estadoComisionKey(item.estadoComision))}
+                        />
+                      </TableCell>
+                      <TableCell>{formatFecha(locale, item.fechaCalculo)}</TableCell>
+                      <TableCell>{formatFecha(locale, item.fechaPago)}</TableCell>
+                      {hasActions ? (
+                        <TableCell align="right">
+                          <Stack
+                            direction="row"
+                            spacing={1}
+                            justifyContent="flex-end"
+                            useFlexGap
+                            flexWrap="wrap"
+                          >
+                            {canPay && item.estadoComision === 1 ? (
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                onClick={() => setPayingItem(item)}
+                              >
+                                {t('markPaid')}
+                              </Button>
+                            ) : null}
+                            {canAnnull && item.estadoComision !== 3 ? (
+                              <Button
+                                size="small"
+                                color="error"
+                                variant="outlined"
+                                onClick={() => setAnnullingItem(item)}
+                              >
+                                {t('annul')}
+                              </Button>
+                            ) : null}
+                          </Stack>
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
+        </Stack>
+      </CardContent>
+
+      <ComisionPagoDialog
+        open={payingItem !== null}
+        comision={payingItem}
+        onClose={() => setPayingItem(null)}
+        onPaid={onPaid}
+      />
+
+      <ComisionAnularDialog
+        open={annullingItem !== null}
+        comision={annullingItem}
+        onClose={() => setAnnullingItem(null)}
+        onAnnulled={onAnnulled}
+      />
+    </Card>
+  );
+}

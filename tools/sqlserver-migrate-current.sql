@@ -2504,3 +2504,661 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    IF SCHEMA_ID(N'Costos') IS NULL EXEC(N'CREATE SCHEMA [Costos];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    CREATE TABLE [Costos].[ConceptosCosto] (
+        [ConceptoCostoId] int NOT NULL IDENTITY,
+        [Codigo] nvarchar(50) NOT NULL,
+        [Nombre] nvarchar(150) NOT NULL,
+        [Descripcion] nvarchar(500) NULL,
+        [Etapa] int NOT NULL,
+        [Categoria] int NOT NULL,
+        [BaseCalculo] int NOT NULL,
+        [MetodoDistribucion] int NOT NULL,
+        [RequierePresentacion] bit NOT NULL DEFAULT CAST(0 AS bit),
+        [GeneraEstimadoAutomatico] bit NOT NULL DEFAULT CAST(0 AS bit),
+        [EsSistema] bit NOT NULL DEFAULT CAST(0 AS bit),
+        [Estado] int NOT NULL DEFAULT 1,
+        [Orden] int NOT NULL DEFAULT 0,
+        [CreadoPorUsuarioId] int NULL,
+        [ActualizadoPorUsuarioId] int NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ActualizadoEn] datetime2(7) NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_ConceptosCosto] PRIMARY KEY ([ConceptoCostoId]),
+        CONSTRAINT [CK_Costos_ConceptosCosto_BaseCalculo] CHECK ([BaseCalculo] IN (1, 2, 3, 4, 5, 6, 7)),
+        CONSTRAINT [CK_Costos_ConceptosCosto_Categoria] CHECK ([Categoria] IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 99)),
+        CONSTRAINT [CK_Costos_ConceptosCosto_Estado] CHECK ([Estado] IN (1, 2, 3)),
+        CONSTRAINT [CK_Costos_ConceptosCosto_Etapa] CHECK ([Etapa] IN (1, 2)),
+        CONSTRAINT [CK_Costos_ConceptosCosto_MetodoDistribucion] CHECK ([MetodoDistribucion] IN (1, 2, 3, 4, 5, 6)),
+        CONSTRAINT [CK_Costos_ConceptosCosto_Orden] CHECK ([Orden] >= 0),
+        CONSTRAINT [FK_ConceptosCosto_Usuarios_ActualizadoPorUsuarioId] FOREIGN KEY ([ActualizadoPorUsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ConceptosCosto_Usuarios_CreadoPorUsuarioId] FOREIGN KEY ([CreadoPorUsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    CREATE TABLE [Costos].[ParametrosCosteo] (
+        [ParametroCosteoId] int NOT NULL,
+        [MargenObjetivoPorcentaje] decimal(9,4) NOT NULL DEFAULT 30.0,
+        [DiasAlertaCostoPendiente] int NOT NULL DEFAULT 7,
+        [UmbralVariacionPorcentaje] decimal(9,4) NOT NULL DEFAULT 10.0,
+        [FechaInicioCosteo] date NOT NULL,
+        [CreadoPorUsuarioId] int NULL,
+        [ActualizadoPorUsuarioId] int NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ActualizadoEn] datetime2(7) NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_ParametrosCosteo] PRIMARY KEY ([ParametroCosteoId]),
+        CONSTRAINT [CK_Costos_ParametrosCosteo_DiasAlerta] CHECK ([DiasAlertaCostoPendiente] >= 1 AND [DiasAlertaCostoPendiente] <= 365),
+        CONSTRAINT [CK_Costos_ParametrosCosteo_FilaUnica] CHECK ([ParametroCosteoId] = 1),
+        CONSTRAINT [CK_Costos_ParametrosCosteo_MargenObjetivo] CHECK ([MargenObjetivoPorcentaje] >= 0 AND [MargenObjetivoPorcentaje] <= 100),
+        CONSTRAINT [CK_Costos_ParametrosCosteo_UmbralVariacion] CHECK ([UmbralVariacionPorcentaje] >= 0 AND [UmbralVariacionPorcentaje] <= 100),
+        CONSTRAINT [FK_ParametrosCosteo_Usuarios_ActualizadoPorUsuarioId] FOREIGN KEY ([ActualizadoPorUsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ParametrosCosteo_Usuarios_CreadoPorUsuarioId] FOREIGN KEY ([CreadoPorUsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    CREATE TABLE [Costos].[TarifasConcepto] (
+        [TarifaConceptoId] int NOT NULL IDENTITY,
+        [ConceptoCostoId] int NOT NULL,
+        [PresentacionCafeId] int NULL,
+        [Valor] decimal(18,4) NOT NULL,
+        [PorcentajeDesperdicio] decimal(9,4) NOT NULL DEFAULT 0.0,
+        [VigenteDesde] date NOT NULL,
+        [VigenteHasta] date NULL,
+        [Estado] int NOT NULL DEFAULT 1,
+        [Observacion] nvarchar(250) NULL,
+        [CreadoPorUsuarioId] int NULL,
+        [ActualizadoPorUsuarioId] int NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ActualizadoEn] datetime2(7) NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_TarifasConcepto] PRIMARY KEY ([TarifaConceptoId]),
+        CONSTRAINT [CK_Costos_TarifasConcepto_Estado] CHECK ([Estado] IN (1, 2, 3)),
+        CONSTRAINT [CK_Costos_TarifasConcepto_PorcentajeDesperdicio] CHECK ([PorcentajeDesperdicio] >= 0 AND [PorcentajeDesperdicio] <= 100),
+        CONSTRAINT [CK_Costos_TarifasConcepto_Valor] CHECK ([Valor] >= 0),
+        CONSTRAINT [CK_Costos_TarifasConcepto_Vigencia] CHECK ([VigenteHasta] IS NULL OR [VigenteHasta] >= [VigenteDesde]),
+        CONSTRAINT [FK_TarifasConcepto_ConceptosCosto_ConceptoCostoId] FOREIGN KEY ([ConceptoCostoId]) REFERENCES [Costos].[ConceptosCosto] ([ConceptoCostoId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_TarifasConcepto_PresentacionesCafe_PresentacionCafeId] FOREIGN KEY ([PresentacionCafeId]) REFERENCES [Inventario].[PresentacionesCafe] ([PresentacionCafeId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_TarifasConcepto_Usuarios_ActualizadoPorUsuarioId] FOREIGN KEY ([ActualizadoPorUsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_TarifasConcepto_Usuarios_CreadoPorUsuarioId] FOREIGN KEY ([CreadoPorUsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    CREATE INDEX [IX_ConceptosCosto_ActualizadoPorUsuarioId] ON [Costos].[ConceptosCosto] ([ActualizadoPorUsuarioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    CREATE INDEX [IX_ConceptosCosto_CreadoPorUsuarioId] ON [Costos].[ConceptosCosto] ([CreadoPorUsuarioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    CREATE INDEX [IX_Costos_ConceptosCosto_EsSistema] ON [Costos].[ConceptosCosto] ([EsSistema]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    CREATE INDEX [IX_Costos_ConceptosCosto_Estado_Orden] ON [Costos].[ConceptosCosto] ([Estado], [Orden]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Costos_ConceptosCosto_Codigo] ON [Costos].[ConceptosCosto] ([Codigo]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    CREATE INDEX [IX_ParametrosCosteo_ActualizadoPorUsuarioId] ON [Costos].[ParametrosCosteo] ([ActualizadoPorUsuarioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    CREATE INDEX [IX_ParametrosCosteo_CreadoPorUsuarioId] ON [Costos].[ParametrosCosteo] ([CreadoPorUsuarioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    CREATE INDEX [IX_Costos_TarifasConcepto_ConceptoPresentacion] ON [Costos].[TarifasConcepto] ([ConceptoCostoId], [PresentacionCafeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    CREATE INDEX [IX_Costos_TarifasConcepto_PresentacionCafeId] ON [Costos].[TarifasConcepto] ([PresentacionCafeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    CREATE INDEX [IX_TarifasConcepto_ActualizadoPorUsuarioId] ON [Costos].[TarifasConcepto] ([ActualizadoPorUsuarioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    CREATE INDEX [IX_TarifasConcepto_CreadoPorUsuarioId] ON [Costos].[TarifasConcepto] ([CreadoPorUsuarioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [UQ_Costos_TarifasConcepto_ConceptoPresentacionVigenteDesde] ON [Costos].[TarifasConcepto] ([ConceptoCostoId], [PresentacionCafeId], [VigenteDesde]) WHERE [Estado] = 1');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    INSERT INTO [Costos].[ConceptosCosto]
+        ([Codigo], [Nombre], [Descripcion], [Etapa], [Categoria],
+         [BaseCalculo], [MetodoDistribucion], [RequierePresentacion],
+         [GeneraEstimadoAutomatico], [EsSistema], [Estado], [Orden], [CreadoEn])
+    VALUES
+        (N'MATERIA_PRIMA', N'Materia prima',
+         N'Costo real de las compras consumidas por el lote.',
+         1, 1, 7, 1, 0, 0, 1, 1, 1, SYSUTCDATETIME());
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    INSERT INTO [Costos].[ParametrosCosteo]
+        ([ParametroCosteoId], [MargenObjetivoPorcentaje],
+         [DiasAlertaCostoPendiente], [UmbralVariacionPorcentaje],
+         [FechaInicioCosteo], [CreadoEn])
+    VALUES
+        (1, 30, 7, 10, CAST(SYSUTCDATETIME() AS date), SYSUTCDATETIME());
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261202025624_AddCostosCatalogos', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202031812_AddCostosLote'
+)
+BEGIN
+    CREATE TABLE [Costos].[CostosLote] (
+        [CostoLoteId] int NOT NULL IDENTITY,
+        [LoteCafeId] int NOT NULL,
+        [ConceptoCostoId] int NOT NULL,
+        [PresentacionCafeId] int NULL,
+        [TipoCafeId] int NULL,
+        [EtapaAplicada] int NOT NULL,
+        [CategoriaAplicada] int NOT NULL,
+        [ConceptoCodigoAplicado] nvarchar(50) NOT NULL,
+        [ConceptoNombreAplicado] nvarchar(150) NOT NULL,
+        [TipoCosteo] int NOT NULL,
+        [OrigenCosto] int NOT NULL,
+        [MovimientoInventarioCompraCafeId] int NULL,
+        [CostoRelacionadoId] int NULL,
+        [BaseCantidad] decimal(18,3) NULL,
+        [TarifaAplicada] decimal(18,4) NULL,
+        [PorcentajeDesperdicioAplicado] decimal(9,4) NOT NULL DEFAULT 0.0,
+        [Monto] decimal(18,2) NOT NULL,
+        [FechaCosto] date NOT NULL,
+        [EstadoCosto] int NOT NULL DEFAULT 1,
+        [ProveedorNombre] nvarchar(150) NULL,
+        [ReferenciaDocumento] nvarchar(100) NULL,
+        [Observacion] nvarchar(250) NULL,
+        [UsuarioId] int NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ActualizadoEn] datetime2(7) NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_CostosLote] PRIMARY KEY ([CostoLoteId]),
+        CONSTRAINT [CK_Costos_CostosLote_BaseCantidad] CHECK ([BaseCantidad] IS NULL OR [BaseCantidad] >= 0),
+        CONSTRAINT [CK_Costos_CostosLote_Categoria] CHECK ([CategoriaAplicada] IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 99)),
+        CONSTRAINT [CK_Costos_CostosLote_EstadoCosto] CHECK ([EstadoCosto] IN (1, 2)),
+        CONSTRAINT [CK_Costos_CostosLote_Etapa] CHECK ([EtapaAplicada] IN (1, 2)),
+        CONSTRAINT [CK_Costos_CostosLote_Monto] CHECK (([TipoCosteo] = 3 AND [Monto] <> 0) OR ([TipoCosteo] IN (1, 2) AND [Monto] >= 0)),
+        CONSTRAINT [CK_Costos_CostosLote_OrigenCosto] CHECK ([OrigenCosto] IN (1, 2, 3, 4)),
+        CONSTRAINT [CK_Costos_CostosLote_PorcentajeDesperdicio] CHECK ([PorcentajeDesperdicioAplicado] >= 0 AND [PorcentajeDesperdicioAplicado] <= 100),
+        CONSTRAINT [CK_Costos_CostosLote_TarifaAplicada] CHECK ([TarifaAplicada] IS NULL OR [TarifaAplicada] >= 0),
+        CONSTRAINT [CK_Costos_CostosLote_TipoCosteo] CHECK ([TipoCosteo] IN (1, 2, 3)),
+        CONSTRAINT [FK_CostosLote_ConceptosCosto_ConceptoCostoId] FOREIGN KEY ([ConceptoCostoId]) REFERENCES [Costos].[ConceptosCosto] ([ConceptoCostoId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_CostosLote_CostosLote_CostoRelacionadoId] FOREIGN KEY ([CostoRelacionadoId]) REFERENCES [Costos].[CostosLote] ([CostoLoteId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_CostosLote_LotesCafeTerminado_LoteCafeId] FOREIGN KEY ([LoteCafeId]) REFERENCES [Inventario].[LotesCafeTerminado] ([LoteCafeId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_CostosLote_MovimientosInventarioCompraCafe_MovimientoInventarioCompraCafeId] FOREIGN KEY ([MovimientoInventarioCompraCafeId]) REFERENCES [Compras].[MovimientosInventarioCompraCafe] ([MovimientoInventarioCompraCafeId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_CostosLote_PresentacionesCafe_PresentacionCafeId] FOREIGN KEY ([PresentacionCafeId]) REFERENCES [Inventario].[PresentacionesCafe] ([PresentacionCafeId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_CostosLote_TiposCafe_TipoCafeId] FOREIGN KEY ([TipoCafeId]) REFERENCES [Inventario].[TiposCafe] ([TipoCafeId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_CostosLote_Usuarios_UsuarioId] FOREIGN KEY ([UsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202031812_AddCostosLote'
+)
+BEGIN
+    CREATE INDEX [IX_Costos_CostosLote_ConceptoCostoId] ON [Costos].[CostosLote] ([ConceptoCostoId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202031812_AddCostosLote'
+)
+BEGIN
+    CREATE INDEX [IX_Costos_CostosLote_CostoRelacionadoId] ON [Costos].[CostosLote] ([CostoRelacionadoId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202031812_AddCostosLote'
+)
+BEGIN
+    CREATE INDEX [IX_Costos_CostosLote_LoteCafeId] ON [Costos].[CostosLote] ([LoteCafeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202031812_AddCostosLote'
+)
+BEGIN
+    CREATE INDEX [IX_Costos_CostosLote_PresentacionTipo] ON [Costos].[CostosLote] ([PresentacionCafeId], [TipoCafeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202031812_AddCostosLote'
+)
+BEGIN
+    CREATE INDEX [IX_CostosLote_TipoCafeId] ON [Costos].[CostosLote] ([TipoCafeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202031812_AddCostosLote'
+)
+BEGIN
+    CREATE INDEX [IX_CostosLote_UsuarioId] ON [Costos].[CostosLote] ([UsuarioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202031812_AddCostosLote'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [UQ_Costos_CostosLote_Estimado] ON [Costos].[CostosLote] ([LoteCafeId], [ConceptoCostoId], [PresentacionCafeId], [TipoCafeId]) WHERE [TipoCosteo] = 1 AND [EstadoCosto] = 1');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202031812_AddCostosLote'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [UQ_Costos_CostosLote_MovimientoMateriaPrima] ON [Costos].[CostosLote] ([MovimientoInventarioCompraCafeId]) WHERE [MovimientoInventarioCompraCafeId] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202031812_AddCostosLote'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261202031812_AddCostosLote', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    ALTER TABLE [Ventas].[Ventas] ADD [VendedorId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    ALTER TABLE [Ventas].[VentaDetalles] ADD [CostoMateriaPrimaTotalAplicado] decimal(18,2) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    ALTER TABLE [Ventas].[VentaDetalles] ADD [CostoProduccionTotalAplicado] decimal(18,2) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    ALTER TABLE [Ventas].[VentaDetalles] ADD [CostoUnitarioMateriaPrimaAplicado] decimal(18,6) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    ALTER TABLE [Ventas].[VentaDetalles] ADD [CostoUnitarioProduccionAplicado] decimal(18,6) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    ALTER TABLE [Ventas].[VentaDetalles] ADD [LoteCafeId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    ALTER TABLE [Ventas].[VentaDetalles] ADD [TipoCosteoAplicado] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    CREATE TABLE [Ventas].[ReglasComision] (
+        [ReglaComisionId] int NOT NULL IDENTITY,
+        [Nombre] nvarchar(150) NOT NULL,
+        [Modalidad] int NOT NULL,
+        [Valor] decimal(18,4) NOT NULL,
+        [VigenteDesde] date NOT NULL,
+        [VigenteHasta] date NULL,
+        [Estado] int NOT NULL DEFAULT 1,
+        [Observacion] nvarchar(250) NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ActualizadoEn] datetime2(7) NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_ReglasComision] PRIMARY KEY ([ReglaComisionId]),
+        CONSTRAINT [CK_Ventas_ReglasComision_Estado] CHECK ([Estado] IN (1, 2, 3)),
+        CONSTRAINT [CK_Ventas_ReglasComision_Modalidad] CHECK ([Modalidad] IN (1, 2, 3, 4)),
+        CONSTRAINT [CK_Ventas_ReglasComision_Valor] CHECK ([Valor] >= 0 AND ([Modalidad] NOT IN (1, 4) OR [Valor] <= 100)),
+        CONSTRAINT [CK_Ventas_ReglasComision_Vigencia] CHECK ([VigenteHasta] IS NULL OR [VigenteHasta] >= [VigenteDesde])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    CREATE TABLE [Ventas].[Vendedores] (
+        [VendedorId] int NOT NULL IDENTITY,
+        [Nombre] nvarchar(150) NOT NULL,
+        [Documento] nvarchar(30) NULL,
+        [UsuarioId] int NULL,
+        [ReglaComisionId] int NULL,
+        [Estado] int NOT NULL DEFAULT 1,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ActualizadoEn] datetime2(7) NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_Vendedores] PRIMARY KEY ([VendedorId]),
+        CONSTRAINT [CK_Ventas_Vendedores_Estado] CHECK ([Estado] IN (1, 2, 3)),
+        CONSTRAINT [FK_Vendedores_ReglasComision_ReglaComisionId] FOREIGN KEY ([ReglaComisionId]) REFERENCES [Ventas].[ReglasComision] ([ReglaComisionId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Vendedores_Usuarios_UsuarioId] FOREIGN KEY ([UsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    CREATE TABLE [Ventas].[ComisionesVenta] (
+        [ComisionVentaId] int NOT NULL IDENTITY,
+        [VentaId] int NOT NULL,
+        [VendedorId] int NOT NULL,
+        [ReglaComisionId] int NULL,
+        [VendedorNombreAplicado] nvarchar(150) NOT NULL,
+        [ModalidadAplicada] int NOT NULL,
+        [ValorAplicado] decimal(18,4) NOT NULL,
+        [BaseCalculo] decimal(18,2) NOT NULL,
+        [Monto] decimal(18,2) NOT NULL,
+        [EstadoComision] int NOT NULL DEFAULT 1,
+        [FechaCalculo] datetime2(7) NOT NULL,
+        [FechaPago] date NULL,
+        [ReferenciaPago] nvarchar(100) NULL,
+        [AnuladaEn] datetime2(7) NULL,
+        [MotivoAnulacion] nvarchar(250) NULL,
+        [UsuarioId] int NULL,
+        [Observacion] nvarchar(250) NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ActualizadoEn] datetime2(7) NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_ComisionesVenta] PRIMARY KEY ([ComisionVentaId]),
+        CONSTRAINT [CK_Ventas_ComisionesVenta_Estado] CHECK ([EstadoComision] IN (1, 2, 3)),
+        CONSTRAINT [CK_Ventas_ComisionesVenta_Modalidad] CHECK ([ModalidadAplicada] IN (1, 2, 3, 4)),
+        CONSTRAINT [CK_Ventas_ComisionesVenta_Monto] CHECK ([Monto] >= 0),
+        CONSTRAINT [CK_Ventas_ComisionesVenta_ValorAplicado] CHECK ([ValorAplicado] >= 0),
+        CONSTRAINT [FK_ComisionesVenta_ReglasComision_ReglaComisionId] FOREIGN KEY ([ReglaComisionId]) REFERENCES [Ventas].[ReglasComision] ([ReglaComisionId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ComisionesVenta_Usuarios_UsuarioId] FOREIGN KEY ([UsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ComisionesVenta_Vendedores_VendedorId] FOREIGN KEY ([VendedorId]) REFERENCES [Ventas].[Vendedores] ([VendedorId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_ComisionesVenta_Ventas_VentaId] FOREIGN KEY ([VentaId]) REFERENCES [Ventas].[Ventas] ([VentaId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    CREATE INDEX [IX_Ventas_Ventas_VendedorId] ON [Ventas].[Ventas] ([VendedorId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    CREATE INDEX [IX_Ventas_VentaDetalles_LoteCafeId] ON [Ventas].[VentaDetalles] ([LoteCafeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Ventas].[VentaDetalles] ADD CONSTRAINT [CK_Ventas_VentaDetalles_Costos] CHECK (([CostoUnitarioMateriaPrimaAplicado] IS NULL OR [CostoUnitarioMateriaPrimaAplicado] >= 0) AND ([CostoUnitarioProduccionAplicado] IS NULL OR [CostoUnitarioProduccionAplicado] >= 0) AND ([CostoMateriaPrimaTotalAplicado] IS NULL OR [CostoMateriaPrimaTotalAplicado] >= 0) AND ([CostoProduccionTotalAplicado] IS NULL OR [CostoProduccionTotalAplicado] >= 0))');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Ventas].[VentaDetalles] ADD CONSTRAINT [CK_Ventas_VentaDetalles_TipoCosteoAplicado] CHECK ([TipoCosteoAplicado] IS NULL OR [TipoCosteoAplicado] IN (1, 2, 3, 4))');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    CREATE INDEX [IX_ComisionesVenta_ReglaComisionId] ON [Ventas].[ComisionesVenta] ([ReglaComisionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    CREATE INDEX [IX_ComisionesVenta_UsuarioId] ON [Ventas].[ComisionesVenta] ([UsuarioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    CREATE INDEX [IX_Ventas_ComisionesVenta_EstadoComision] ON [Ventas].[ComisionesVenta] ([EstadoComision]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    CREATE INDEX [IX_Ventas_ComisionesVenta_FechaCalculo] ON [Ventas].[ComisionesVenta] ([FechaCalculo]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    CREATE INDEX [IX_Ventas_ComisionesVenta_VendedorId] ON [Ventas].[ComisionesVenta] ([VendedorId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Ventas_ComisionesVenta_VentaId] ON [Ventas].[ComisionesVenta] ([VentaId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    CREATE INDEX [IX_Ventas_ReglasComision_NombreVigenteDesde] ON [Ventas].[ReglasComision] ([Nombre], [VigenteDesde]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    CREATE INDEX [IX_Vendedores_UsuarioId] ON [Ventas].[Vendedores] ([UsuarioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    CREATE INDEX [IX_Ventas_Vendedores_Estado] ON [Ventas].[Vendedores] ([Estado]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    CREATE INDEX [IX_Ventas_Vendedores_Nombre] ON [Ventas].[Vendedores] ([Nombre]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    CREATE INDEX [IX_Ventas_Vendedores_ReglaComisionId] ON [Ventas].[Vendedores] ([ReglaComisionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    ALTER TABLE [Ventas].[VentaDetalles] ADD CONSTRAINT [FK_VentaDetalles_LotesCafeTerminado_LoteCafeId] FOREIGN KEY ([LoteCafeId]) REFERENCES [Inventario].[LotesCafeTerminado] ([LoteCafeId]) ON DELETE NO ACTION;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    ALTER TABLE [Ventas].[Ventas] ADD CONSTRAINT [FK_Ventas_Vendedores_VendedorId] FOREIGN KEY ([VendedorId]) REFERENCES [Ventas].[Vendedores] ([VendedorId]) ON DELETE NO ACTION;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261202041126_AddVentasVendedoresComisionesYSnapshotCosto', N'10.0.15');
+END;
+
+COMMIT;
+GO
+

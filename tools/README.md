@@ -10,6 +10,9 @@
 - `.github/workflows/ci.yml` (job `deploy`) — aplica el mismo script con
   `azure/sql-action` antes de actualizar `pc-api`; no requiere Docker ni `sqlcmd`
   local.
+- `../DOCS/CONCILIACION-COSTOS.sql` — consultas de solo lectura para validar el
+  ledger de costos, estimados, comisiones, ventas sin costo, asignaciones y
+  backfill histórico después de migrar.
 
 ```powershell
 $env:Database__ConnectionString = "<cadena de conexión>"

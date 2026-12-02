@@ -30,6 +30,8 @@ export default function VentasPage() {
   const canViewVentas = has('Ventas.Ventas', 'Ver');
   const canViewPrecios = has('Ventas.Precios', 'Ver');
   const canViewClientes = has('Ventas.Clientes', 'Ver');
+  const canViewVendedores = has('Ventas.Vendedores', 'Ver');
+  const canViewComisiones = has('Ventas.Comisiones', 'Ver');
 
   const canCreatePrecios = has('Ventas.Precios', 'Crear');
   const canEditPrecios = has('Ventas.Precios', 'Editar');
@@ -170,6 +172,8 @@ export default function VentasPage() {
         canLoadCatalogs={canLoadInventoryCatalogs}
         canLoadClientes={canViewClientes}
         canLoadPrecios={canViewPrecios}
+        canLoadVendedores={canViewVendedores}
+        canLoadReglasComision={canViewComisiones}
       />
     </Stack>
   );

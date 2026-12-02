@@ -9,6 +9,7 @@ import {
 } from '@/lib/navigation';
 import {
   COMPRAS_CAFE_ROUTE,
+  COSTOS_ROUTE,
   DASHBOARD_ROUTE,
   HOME_ROUTE,
   INVENTARIO_CAFE_ROUTE,
@@ -114,6 +115,29 @@ test('coffee purchases are shown with any purchases read permission', () => {
   );
 });
 
+test('costs are shown with profitability or concepts read permission', () => {
+  const costos = NAV.find((section) => section.labelKey === 'costos');
+  assert.ok(costos);
+
+  assert.deepEqual(filterVisibleNavItems([], [], costos.items), []);
+
+  for (const permission of [
+    'PERM:COSTOS.RENTABILIDAD:VER',
+    'perm:Costos.Conceptos:Ver',
+  ]) {
+    const visible = filterVisibleNavItems([], [permission], costos.items);
+
+    assert.equal(visible.length, 1);
+    assert.equal(visible[0].labelKey, 'costos');
+    assert.equal(visible[0].href, COSTOS_ROUTE);
+  }
+
+  assert.deepEqual(
+    filterVisibleNavItems([], ['perm:Costos.Lotes:Ver'], costos.items),
+    [],
+  );
+});
+
 test('navigation filters by role when an item declares one', () => {
   const item: NavItem = { labelKey: 'adminOnly', href: '/admin', roles: ['Admin'] };
   const permissionSet = new Set<string>();
@@ -161,7 +185,7 @@ test('home route points to the dashboard', () => {
 test('navigation sections keep the expected order with ventas right after dashboard', () => {
   assert.deepEqual(
     NAV.map((section) => section.labelKey),
-    ['main', 'ventas', 'inventario', 'compras', 'administration'],
+    ['main', 'ventas', 'inventario', 'compras', 'costos', 'administration'],
   );
 
   const sectionLabelKeys = NAV.flatMap((section) =>

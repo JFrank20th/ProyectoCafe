@@ -1,7 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ProyectoCafe.API.Auth;
 using ProyectoCafe.Domain.Entities;
+using ProyectoCafe.Infrastructure.Data;
 using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
@@ -102,6 +105,13 @@ public sealed class VentasEndpointTests
         Assert.Equal(2, ventas![0].Detalles[0].CantidadPaquetes);
         Assert.Equal(20000m, ventas[0].Detalles[0].PrecioUnitario);
         Assert.Equal(40000m, ventas[0].Total);
+        Assert.Equal(loteId, ventas[0].Detalles[0].LoteCafeId);
+        Assert.Equal("LOTE-VENTA", ventas[0].Detalles[0].CodigoLote);
+        Assert.NotNull(ventas[0].Detalles[0].TipoCosteoAplicado);
+        Assert.NotNull(ventas[0].Detalles[0].CostoUnitarioProduccionAplicado);
+        Assert.NotNull(ventas[0].Detalles[0].CostoProduccionTotalAplicado);
+        Assert.NotNull(ventas[0].Detalles[0].UtilidadLinea);
+        Assert.NotNull(ventas[0].Detalles[0].MargenLinea);
 
         var existencias = await client.GetFromJsonAsync<ExistenciaResponse[]>(
             $"/api/v1/inventario/lotes/{loteId}/existencias");
@@ -1096,6 +1106,276 @@ public sealed class VentasEndpointTests
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Venta_Previsualizacion_DevuelveCostoPrecioUtilidadYMargen()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        var permissions = new (string Modulo, string Accion)[]
+        {
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
+            (Permissions.Modulos.VentasPrecios, Permissions.Actions.Ver),
+            (Permissions.Modulos.VentasPrecios, Permissions.Actions.Crear),
+            (Permissions.Modulos.InventarioPresentaciones, Permissions.Actions.Ver),
+            (Permissions.Modulos.InventarioTiposCafe, Permissions.Actions.Ver),
+            (Permissions.Modulos.InventarioLotes, Permissions.Actions.Ver),
+            (Permissions.Modulos.InventarioLotes, Permissions.Actions.Crear),
+            (Permissions.Modulos.InventarioMovimientos, Permissions.Actions.Ver),
+            (Permissions.Modulos.InventarioMovimientos, Permissions.Actions.Crear),
+        };
+        await factory.SeedUserWithPermissionsAsync("ventas-previsualizacion@test.local", permissions);
+        using var client = await factory.CreateAuthenticatedClientAsync("ventas-previsualizacion@test.local");
+
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+        var compra = await factory.SeedCompraCafeConSaldoAsync();
+        var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
+        {
+            codigoLote = $"LOTE-PREV-{Guid.NewGuid():N}"[..20],
+            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            observacion = "Lote de previsualización",
+            tipoTuesteCafeId = compra.TipoTuesteCafeId,
+            consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
+            ingresos = new[]
+            {
+                new
+                {
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    cantidadPaquetes = 5,
+                },
+            },
+        });
+        loteResponse.EnsureSuccessStatusCode();
+        var loteId = (await loteResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["loteCafeId"];
+
+        var precioResponse = await client.PostAsJsonAsync("/api/v1/ventas/precios", new
+        {
+            nombre = "Publico",
+            presentacionCafeId = catalogs.Presentacion250Id,
+            precio = 20_000m,
+            estado = EstadoCatalogoCafe.Activo,
+        });
+        var precioId = (await precioResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["precioVentaId"];
+
+        var response = await client.GetFromJsonAsync<PrevisualizacionResponse>(
+            $"/api/v1/ventas/previsualizacion?loteCafeId={loteId}" +
+            $"&presentacionCafeId={catalogs.Presentacion250Id}" +
+            $"&tipoCafeId={catalogs.TipoGranoId}" +
+            "&cantidad=2" +
+            $"&precioVentaId={precioId}");
+
+        Assert.NotNull(response);
+        Assert.Equal(loteId, response!.LoteCafeId);
+        Assert.Equal(2, response.CantidadPaquetes);
+        Assert.Equal(20_000m, response.PrecioUnitario);
+        Assert.Equal(40_000m, response.Subtotal);
+        Assert.NotNull(response.CostoUnitarioProduccion);
+        Assert.NotNull(response.CostoProduccionTotal);
+        Assert.NotNull(response.CostoUnitarioMateriaPrima);
+        Assert.NotNull(response.Utilidad);
+        Assert.Equal(
+            response.Subtotal - response.CostoProduccionTotal,
+            response.Utilidad);
+        Assert.NotNull(response.MargenPorcentaje);
+        Assert.NotEqual((int)TipoCosteoAplicado.SinCosto, response.TipoCosteoAplicado);
+        Assert.Null(response.Advertencia);
+    }
+
+    [Fact]
+    public async Task Venta_Previsualizacion_LoteSinCosteo_DevuelveAdvertencia()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        var permissions = new (string Modulo, string Accion)[]
+        {
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
+            (Permissions.Modulos.VentasPrecios, Permissions.Actions.Crear),
+        };
+        await factory.SeedUserWithPermissionsAsync("ventas-prev-sin-costo@test.local", permissions);
+        using var client = await factory.CreateAuthenticatedClientAsync("ventas-prev-sin-costo@test.local");
+
+        var historico = await factory.SeedLoteCafeHistoricoAsync(
+            $"LOTE-PREV-SIN-{Guid.NewGuid():N}"[..20],
+            cantidadPaquetes: 5,
+            pesoUnitarioGramos: 250);
+        var precioResponse = await client.PostAsJsonAsync("/api/v1/ventas/precios", new
+        {
+            nombre = "Publico",
+            presentacionCafeId = historico.PresentacionCafeId,
+            precio = 20_000m,
+            estado = EstadoCatalogoCafe.Activo,
+        });
+        var precioId = (await precioResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["precioVentaId"];
+
+        var response = await client.GetFromJsonAsync<PrevisualizacionResponse>(
+            $"/api/v1/ventas/previsualizacion?loteCafeId={historico.LoteCafeId}" +
+            $"&presentacionCafeId={historico.PresentacionCafeId}" +
+            $"&tipoCafeId={historico.TipoCafeId}" +
+            "&cantidad=1" +
+            $"&precioVentaId={precioId}");
+
+        Assert.NotNull(response);
+        Assert.Equal((int)TipoCosteoAplicado.SinCosto, response!.TipoCosteoAplicado);
+        Assert.Null(response.CostoUnitarioProduccion);
+        Assert.Null(response.CostoProduccionTotal);
+        Assert.Null(response.Utilidad);
+        Assert.Null(response.MargenPorcentaje);
+        Assert.Contains("no tiene costeo", response.Advertencia, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task VentasVendedores_WithoutViewPermission_ReturnsForbidden()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        await factory.SeedUserWithPermissionsAsync(
+            "ventas-vendedores-forbidden@test.local",
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver));
+        using var client = await factory.CreateAuthenticatedClientAsync(
+            "ventas-vendedores-forbidden@test.local");
+
+        var response = await client.GetAsync("/api/v1/ventas/vendedores");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task VentasComisiones_WithoutViewPermission_ReturnsForbidden()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        await factory.SeedUserWithPermissionsAsync(
+            "ventas-comisiones-forbidden@test.local",
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver));
+        using var client = await factory.CreateAuthenticatedClientAsync(
+            "ventas-comisiones-forbidden@test.local");
+
+        var response = await client.GetAsync("/api/v1/ventas/comisiones");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ReglasComision_CreateWithoutEditPermission_ReturnsForbidden()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        await factory.SeedUserWithPermissionsAsync(
+            "ventas-reglas-view@test.local",
+            (Permissions.Modulos.VentasComisiones, Permissions.Actions.Ver));
+        using var client = await factory.CreateAuthenticatedClientAsync(
+            "ventas-reglas-view@test.local");
+
+        var response = await client.PostAsJsonAsync("/api/v1/ventas/reglas-comision", new
+        {
+            nombre = "Regla sin permiso",
+            modalidad = (int)ModalidadComision.PorcentajeVenta,
+            valor = 5m,
+            vigenteDesde = DateTime.UtcNow.Date,
+        });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Comisiones_PagarYAnular_ActualizaEstadoYConservaMonto()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        await factory.SeedUserWithPermissionsAsync(
+            "ventas-comisiones-admin@test.local",
+            (Permissions.Modulos.VentasComisiones, Permissions.Actions.Ver),
+            (Permissions.Modulos.VentasComisiones, Permissions.Actions.Editar),
+            (Permissions.Modulos.VentasComisiones, Permissions.Actions.Anular));
+        using var client = await factory.CreateAuthenticatedClientAsync(
+            "ventas-comisiones-admin@test.local");
+
+        var comisionId = await SeedComisionAsync(factory);
+
+        var listado = await client.GetFromJsonAsync<ComisionResponse[]>(
+            "/api/v1/ventas/comisiones");
+        Assert.NotNull(listado);
+        Assert.Single(listado!);
+        Assert.Equal(100m, listado![0].Monto);
+
+        var pagar = await client.PostAsJsonAsync(
+            $"/api/v1/ventas/comisiones/{comisionId}/pagar",
+            new
+            {
+                fechaPago = DateTime.UtcNow.AddDays(-1),
+                referenciaPago = "TRF-ENDPOINT",
+            });
+        Assert.Equal(HttpStatusCode.NoContent, pagar.StatusCode);
+
+        var pagada = await client.GetFromJsonAsync<ComisionResponse>(
+            $"/api/v1/ventas/comisiones/{comisionId}");
+        Assert.Equal((int)EstadoComision.Pagada, pagada!.EstadoComision);
+
+        var anular = await client.PostAsJsonAsync(
+            $"/api/v1/ventas/comisiones/{comisionId}/anular",
+            new { motivo = "Reverso desde endpoint" });
+        Assert.Equal(HttpStatusCode.NoContent, anular.StatusCode);
+
+        var anulada = await client.GetFromJsonAsync<ComisionResponse>(
+            $"/api/v1/ventas/comisiones/{comisionId}");
+        Assert.Equal((int)EstadoComision.Anulada, anulada!.EstadoComision);
+        Assert.Equal(100m, anulada.Monto);
+        Assert.Equal("Reverso desde endpoint", anulada.MotivoAnulacion);
+    }
+
+    private static async Task<int> SeedComisionAsync(ProyectoCafeApiFactory factory)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var now = DateTime.UtcNow;
+
+        var regla = new ReglaComision
+        {
+            Nombre = "Regla endpoint",
+            Modalidad = ModalidadComision.PorcentajeVenta,
+            Valor = 5m,
+            VigenteDesde = new DateTime(2020, 1, 1),
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = now,
+        };
+        var vendedor = new Vendedor
+        {
+            Nombre = "Vendedor endpoint",
+            ReglaComision = regla,
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = now,
+        };
+        db.ReglasComision.Add(regla);
+        db.Vendedores.Add(vendedor);
+        await db.SaveChangesAsync();
+
+        var venta = new Venta
+        {
+            NumeroVenta = 90_001,
+            FechaVenta = now,
+            Total = 2_000m,
+            Estado = EstadoVenta.Registrada,
+            EstadoEntrega = EstadoEntregaVenta.PendientePreparacion,
+            VendedorId = vendedor.VendedorId,
+            CreadoEn = now,
+        };
+        db.Ventas.Add(venta);
+        await db.SaveChangesAsync();
+
+        var comision = new ComisionVenta
+        {
+            VentaId = venta.VentaId,
+            VendedorId = vendedor.VendedorId,
+            ReglaComisionId = regla.ReglaComisionId,
+            VendedorNombreAplicado = vendedor.Nombre,
+            ModalidadAplicada = ModalidadComision.PorcentajeVenta,
+            ValorAplicado = 5m,
+            BaseCalculo = 2_000m,
+            Monto = 100m,
+            EstadoComision = EstadoComision.Pendiente,
+            FechaCalculo = now,
+            CreadoEn = now,
+        };
+        db.ComisionesVenta.Add(comision);
+        await db.SaveChangesAsync();
+
+        return comision.ComisionVentaId;
+    }
+
     private static async Task<(int VentaId, int LoteId)> CreateSaleForCancelAnulateAsync(
         ProyectoCafeApiFactory factory,
         HttpClient client)
@@ -1164,8 +1444,62 @@ public sealed class VentasEndpointTests
         return (ventaId, loteId);
     }
 
-    private sealed record VentaResponse(int VentaId, int NumeroVenta, decimal Total, int Estado, int EstadoEntrega, VentaDetalleResponse[] Detalles);
-    private sealed record VentaDetalleResponse(int CantidadPaquetes, decimal PrecioUnitario, decimal Subtotal);
+    private sealed record VentaResponse(
+        int VentaId,
+        int NumeroVenta,
+        decimal Total,
+        int Estado,
+        int EstadoEntrega,
+        VentaDetalleResponse[] Detalles,
+        int? VendedorId = null,
+        string? VendedorNombre = null,
+        ComisionResponse? Comision = null,
+        decimal? CostoProduccionAplicado = null,
+        decimal? UtilidadBruta = null,
+        decimal? MargenBruto = null);
+
+    private sealed record VentaDetalleResponse(
+        int CantidadPaquetes,
+        decimal PrecioUnitario,
+        decimal Subtotal,
+        int? LoteCafeId = null,
+        string? CodigoLote = null,
+        decimal? CostoUnitarioMateriaPrimaAplicado = null,
+        decimal? CostoUnitarioProduccionAplicado = null,
+        decimal? CostoMateriaPrimaTotalAplicado = null,
+        decimal? CostoProduccionTotalAplicado = null,
+        int? TipoCosteoAplicado = null,
+        decimal? UtilidadLinea = null,
+        decimal? MargenLinea = null);
+
+    private sealed record ComisionResponse(
+        int ComisionVentaId,
+        int VentaId,
+        int VendedorId,
+        int ModalidadAplicada,
+        decimal ValorAplicado,
+        decimal BaseCalculo,
+        decimal Monto,
+        int EstadoComision,
+        string? MotivoAnulacion);
+
+    private sealed record PrevisualizacionResponse(
+        int LoteCafeId,
+        int PresentacionCafeId,
+        int TipoCafeId,
+        int CantidadPaquetes,
+        int? PrecioVentaId,
+        decimal? PrecioUnitario,
+        decimal? Subtotal,
+        decimal? CostoUnitarioMateriaPrima,
+        decimal? CostoMateriaPrimaTotal,
+        decimal? CostoUnitarioProduccion,
+        decimal? CostoProduccionTotal,
+        decimal? Utilidad,
+        decimal? MargenPorcentaje,
+        int TipoCosteoAplicado,
+        string? Advertencia);
+
     private sealed record ExistenciaResponse(int CantidadPaquetes);
     private sealed record MovimientoResponse(int TipoMovimiento, int CantidadPaquetes, string? Referencia, int? UsuarioId);
 }

@@ -9,9 +9,11 @@ ProyectoCafe migra la funcionalidad de berry-free-react-admin-template a una arq
 >
 > Alcance funcional actual: **Administración** (usuarios, roles y permisos),
 > **Inventario** de café terminado con trazabilidad de materia prima, **Ventas**,
-> **Compras de café** (materia prima, secado único editable e inventario por compra) y
-> **Dashboard** operativo. El Dashboard resume Ventas, Compras, Inventario y
-> Clientes con datos reales de esos módulos. No incluye Producción ni Contabilidad.
+> **Compras de café** (materia prima, secado único editable e inventario por compra),
+> **Costos y rentabilidad por lote** y **Dashboard** operativo. El Dashboard resume
+> Ventas, Compras, Inventario y Clientes con datos reales de esos módulos. El módulo
+> de Costos agrega el ledger económico por lote, tarifas, estimado vs real, comisión
+> del vendedor, márgenes y simulador. No incluye Producción ni Contabilidad.
 
 ## Módulos y pantallas vigentes
 
@@ -21,6 +23,7 @@ ProyectoCafe migra la funcionalidad de berry-free-react-admin-template a una arq
 | Inventario | `/inventario/CafeTostado` | Implementado |
 | Ventas | `/dashboard/ventas` | Implementado |
 | Compras | `/compras/cafe` | Implementado |
+| Costos y rentabilidad | `/costos`, `/costos/lotes/[id]` | Implementado: conceptos, tarifas, parámetros, comisiones, hoja de costos y simulador |
 | Dashboard | `/dashboard` | Implementado: resumen operativo de Ventas, Compras, Inventario y Clientes |
 
 El **Dashboard** es la entrada autenticada del Portal. Muestra KPIs, alertas,
@@ -95,6 +98,43 @@ una regularización auditada. La eliminación de un lote elegible revierte sus
 consumos con `ReversaConsumo` y devuelve el saldo a las compras. El Dashboard
 resume kg de materia prima disponible, consumidos en el período y pendientes de
 secado.
+
+### Costos y rentabilidad por lote
+
+El módulo **Costos** (`/costos` y `/costos/lotes/{id}`) es la capa económica sobre
+la trazabilidad física. No reemplaza Compras, Inventario ni Ventas: se alimenta de
+ellos y conserva snapshots para que un cambio de tarifa no altere la historia.
+
+- **Ledger por lote (`Costos.CostosLote`).** Cada consumo de materia prima genera
+  una fila real enlazada a su movimiento (`UQ_Costos_CostosLote_MovimientoMateriaPrima`).
+  El costo/kg usa `TotalPagar` de la compra y el peso final del secado cuando está
+  completo; si no, el peso inicial. Los conceptos y tarifas con vigencia generan
+  estimados automáticos y los gastos reales se registran contra factura o soporte.
+  La restricción única de estimados evita duplicar el mismo concepto/SKU.
+- **Distribución por presentación.** Los costos compartidos se reparten por kg
+  neto, unidades, partes iguales o valor de venta; empaque y etiqueta son directos
+  por presentación. El residual de redondeo se asigna al SKU de mayor monto, por lo
+  que la suma de asignaciones coincide con el costo total del lote.
+- **Venta con costo y comisión congelados.** Cada línea de `Ventas.VentaDetalles`
+  guarda `LoteCafeId`, costo unitario y total aplicados, tipo de costeo y utilidad.
+  La venta admite un vendedor y crea como máximo una comisión (`VentaId` único), con
+  reglas por porcentaje de venta, valor fijo por venta, valor fijo por unidad o
+  porcentaje de utilidad. Cancelar o anular la venta revierte el stock y anula la
+  comisión conservando monto y motivo.
+- **Rentabilidad y alertas.** El resumen muestra ingresos, costo vendido, comisión,
+  utilidad bruta/neta, márgenes, inventario disponible, Pareto de conceptos y
+  variación estimado/real. El simulador mueve precio, costo y volumen sin escribir
+  datos. Las alertas cubren conceptos sin tarifa, lotes sin costos, ventas sin
+  costo, variación fuera de umbral, margen bajo objetivo y comisiones pendientes.
+- **Histórico protegido.** Los lotes y ventas anteriores a `FechaInicioCosteo` no se
+  recalculan ni reciben costos automáticos. Los reportes los excluyen de márgenes y
+  muestran la cobertura de líneas con costo.
+
+Permisos: `Costos.Conceptos` (Ver/Crear/Editar/Eliminar), `Costos.Lotes`
+(Ver/Crear/Editar/Eliminar), `Costos.Rentabilidad:Ver`, `Ventas.Vendedores`
+(Ver/Crear/Editar/Eliminar) y `Ventas.Comisiones` (Ver/Editar/Anular). El catálogo
+de permisos suma 23 módulos y las pruebas de autorización cubren los nuevos
+endpoints.
 
 ## Arquitectura del backend
 
@@ -175,21 +215,34 @@ antes de actualizar `pc-api`. Procedimiento completo:
 [`DOCS/ENV.md`](DOCS/ENV.md) y [`DOCS/DESPLIEGUE-AZURE.md`](DOCS/DESPLIEGUE-AZURE.md).
 
 La iniciativa de trazabilidad se implementó completa (fases 1–5) y la Fase 6
-dejó la validación integral. Los documentos de cierre son:
+dejó la validación integral. La iniciativa de costos y rentabilidad se cerró con
+los Prompts 1–8 y su validación de cierre. Los documentos son:
 
+- [`DOCS/CIERRE-COSTOS-RENTABILIDAD.md`](DOCS/CIERRE-COSTOS-RENTABILIDAD.md):
+  resultados de build, pruebas, migración idempotente, conciliación, smoke y
+  rollback de costos.
+- [`DOCS/CONCILIACION-COSTOS.sql`](DOCS/CONCILIACION-COSTOS.sql): consultas de
+  anomalías de ledger, estimados, comisiones, ventas sin costo, asignaciones y
+  backfill histórico.
+- [`DOCS/COSTOS-RENTABILIDAD-PROPUESTA.md`](DOCS/COSTOS-RENTABILIDAD-PROPUESTA.md)
+  y [`DOCS/PROMPTS-COSTOS-RENTABILIDAD-LOTES.md`](DOCS/PROMPTS-COSTOS-RENTABILIDAD-LOTES.md):
+  diseño, reglas y plan de implementación por fases.
 - [`DOCS/CIERRE-FASE-6-TRAZABILIDAD.md`](DOCS/CIERRE-FASE-6-TRAZABILIDAD.md):
-  resultados de build, pruebas, migración, conciliación, smoke test y rollback.
+  resultados de build, pruebas, migración, conciliación, smoke test y rollback de
+  trazabilidad.
 - [`DOCS/PLAN-DESPLIEGUE-TRAZABILIDAD.md`](DOCS/PLAN-DESPLIEGUE-TRAZABILIDAD.md):
   ventana de mantenimiento, backup, orden de despliegue y rollback.
 - [`DOCS/CONCILIACION-TRAZABILIDAD.sql`](DOCS/CONCILIACION-TRAZABILIDAD.sql):
-  consultas de conciliación posteriores a la migración.
+  consultas de conciliación de trazabilidad.
 - [`DOCS/MIGRACION-UNIFICAR-CATALOGOS.md`](DOCS/MIGRACION-UNIFICAR-CATALOGOS.md)
   y [`DOCS/MIGRACION-INVENTARIO-MATERIA-PRIMA.md`](DOCS/MIGRACION-INVENTARIO-MATERIA-PRIMA.md):
   detalle de las migraciones de datos.
 
-La migración retira columnas y endpoints de la versión anterior. **El rollback
-real requiere restaurar un backup completo**; el `Down` de EF solo se usa en
-copias de ensayo.
+La migración de costos agrega el esquema `Costos`, las tablas de vendedores y
+comisiones en `Ventas` y columnas nullable de snapshot en `VentaDetalles`. No
+hace backfill: los datos anteriores a `FechaInicioCosteo` quedan como históricos
+sin costeo. **El rollback real requiere restaurar un backup completo**; el `Down`
+de EF solo se usa en copias de ensayo.
 
 # Validación local
 

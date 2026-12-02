@@ -1,7 +1,9 @@
 using ProyectoCafe.Application.Abstractions.Persistence;
 using ProyectoCafe.Application.Common;
+using ProyectoCafe.Application.DTOs.Costos;
 using ProyectoCafe.Application.DTOs.Ventas;
 using ProyectoCafe.Domain.Entities;
+using ProyectoCafe.Domain.Rules;
 
 namespace ProyectoCafe.Application.Services;
 
@@ -11,6 +13,10 @@ public sealed class VentaService(
     ICatalogoCafeRepository catalogos,
     IPrecioVentaRepository precios,
     ILoteCafeRepository lotes,
+    IVendedorRepository vendedores,
+    IReglaComisionRepository reglas,
+    CostoLoteCalculadora calculadora,
+    ComisionVentaService comisiones,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
 {
@@ -19,6 +25,10 @@ public sealed class VentaService(
     private readonly ICatalogoCafeRepository _catalogos = catalogos;
     private readonly IPrecioVentaRepository _precios = precios;
     private readonly ILoteCafeRepository _lotes = lotes;
+    private readonly IVendedorRepository _vendedores = vendedores;
+    private readonly IReglaComisionRepository _reglas = reglas;
+    private readonly CostoLoteCalculadora _calculadora = calculadora;
+    private readonly ComisionVentaService _comisiones = comisiones;
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
     private readonly TimeProvider _timeProvider = timeProvider;
 
@@ -36,6 +46,132 @@ public sealed class VentaService(
         return venta is null
             ? OperationResult<VentaDto>.NotFound()
             : OperationResult<VentaDto>.Success(Map(venta));
+    }
+
+    /// <summary>
+    /// Vista previa sin escritura para el formulario de venta. Devuelve costo,
+    /// precio, utilidad y margen del SKU; si el lote no está costeado lo informa
+    /// con una advertencia y tipo <see cref="TipoCosteoAplicado.SinCosto"/>.
+    /// </summary>
+    public async Task<OperationResult<PrevisualizacionVentaDto>> PrevisualizarVentaAsync(
+        int loteCafeId,
+        int presentacionCafeId,
+        int tipoCafeId,
+        int cantidadPaquetes,
+        int? precioVentaId,
+        CancellationToken ct)
+    {
+        if (cantidadPaquetes <= 0)
+        {
+            return OperationResult<PrevisualizacionVentaDto>.Validation(Error(
+                nameof(cantidadPaquetes),
+                "La cantidad debe ser mayor que cero."));
+        }
+
+        var lote = await _lotes.FindLoteAsync(loteCafeId, ct);
+        if (lote is null)
+        {
+            return OperationResult<PrevisualizacionVentaDto>.Validation(Error(
+                nameof(loteCafeId),
+                "El lote no existe."));
+        }
+
+        var presentacion = await _catalogos.FindPresentacionAsync(presentacionCafeId, ct);
+        if (presentacion is null)
+        {
+            return OperationResult<PrevisualizacionVentaDto>.Validation(Error(
+                nameof(presentacionCafeId),
+                "La presentación no existe."));
+        }
+
+        var tipoCafe = await _catalogos.FindTipoCafeAsync(tipoCafeId, ct);
+        if (tipoCafe is null)
+        {
+            return OperationResult<PrevisualizacionVentaDto>.Validation(Error(
+                nameof(tipoCafeId),
+                "El tipo de café no existe."));
+        }
+
+        PrecioVenta? precio;
+        if (precioVentaId is { } id)
+        {
+            precio = await _precios.FindAsync(id, ct);
+            if (precio is null || precio.Estado != EstadoCatalogoCafe.Activo)
+            {
+                return OperationResult<PrevisualizacionVentaDto>.Validation(Error(
+                    nameof(precioVentaId),
+                    "La tarifa no existe o no está activa."));
+            }
+
+            if (precio.PresentacionCafeId != presentacionCafeId)
+            {
+                return OperationResult<PrevisualizacionVentaDto>.Validation(Error(
+                    nameof(precioVentaId),
+                    "La tarifa no corresponde a la presentación."));
+            }
+        }
+        else
+        {
+            precio = await _precios.FindActivoByPresentacionAsync(presentacionCafeId, ct);
+        }
+
+        var costo = await _calculadora.ObtenerCostoAplicadoAsync(
+            loteCafeId,
+            presentacionCafeId,
+            tipoCafeId,
+            ct);
+
+        decimal? subtotal = precio is null ? null : precio.Precio * cantidadPaquetes;
+        decimal? costoUnitarioProduccion = costo?.CostoUnitarioProduccion;
+        decimal? costoProduccionTotal = costoUnitarioProduccion.HasValue
+            ? CosteoReglas.RedondearMoneda(costoUnitarioProduccion.Value * cantidadPaquetes)
+            : null;
+        decimal? costoUnitarioMateriaPrima = costo?.CostoUnitarioMateriaPrima;
+        decimal? costoMateriaPrimaTotal = costoUnitarioMateriaPrima.HasValue
+            ? CosteoReglas.RedondearMoneda(
+                costoUnitarioMateriaPrima.Value * cantidadPaquetes)
+            : null;
+
+        decimal? utilidad = subtotal.HasValue && costoProduccionTotal.HasValue
+            ? CosteoReglas.RedondearMoneda(subtotal.Value - costoProduccionTotal.Value)
+            : null;
+        decimal? margen = subtotal is > 0m && utilidad.HasValue
+            ? CosteoReglas.RedondearPorcentaje(utilidad.Value / subtotal.Value * 100m)
+            : null;
+
+        string? advertencia = null;
+        if (costo is null || !costoUnitarioProduccion.HasValue)
+        {
+            advertencia = "El lote no tiene costeo registrado; no se puede calcular utilidad ni margen.";
+        }
+        else if (precio is null)
+        {
+            advertencia = "No hay una tarifa de venta activa para la presentación.";
+        }
+
+        return OperationResult<PrevisualizacionVentaDto>.Success(new PrevisualizacionVentaDto
+        {
+            LoteCafeId = loteCafeId,
+            CodigoLote = lote.CodigoLote,
+            PresentacionCafeId = presentacionCafeId,
+            PresentacionCodigo = presentacion.Codigo,
+            PresentacionNombre = presentacion.Nombre,
+            TipoCafeId = tipoCafeId,
+            TipoCafeCodigo = tipoCafe.Codigo,
+            TipoCafeNombre = tipoCafe.Nombre,
+            CantidadPaquetes = cantidadPaquetes,
+            PrecioVentaId = precio?.PrecioVentaId,
+            PrecioUnitario = precio?.Precio,
+            Subtotal = subtotal,
+            CostoUnitarioMateriaPrima = costoUnitarioMateriaPrima,
+            CostoMateriaPrimaTotal = costoMateriaPrimaTotal,
+            CostoUnitarioProduccion = costoUnitarioProduccion,
+            CostoProduccionTotal = costoProduccionTotal,
+            Utilidad = utilidad,
+            MargenPorcentaje = margen,
+            TipoCosteoAplicado = costo?.TipoCosteoAplicado ?? TipoCosteoAplicado.SinCosto,
+            Advertencia = advertencia,
+        });
     }
 
     public async Task<OperationResult<int>> CreateVentaAsync(
@@ -77,6 +213,50 @@ public sealed class VentaService(
             return OperationResult<int>.Validation(Error(
                 nameof(CreateVentaRequest.FechaVenta),
                 "La fecha de la venta no puede ser futura."));
+        }
+
+        Vendedor? vendedor = null;
+        ReglaComision? reglaComision = null;
+
+        if (request.VendedorId.HasValue)
+        {
+            vendedor = await _vendedores.FindAsync(request.VendedorId.Value, ct);
+            if (vendedor is null)
+            {
+                return OperationResult<int>.Validation(Error(
+                    nameof(CreateVentaRequest.VendedorId),
+                    "El vendedor no existe."));
+            }
+
+            if (vendedor.Estado != EstadoCatalogoCafe.Activo)
+            {
+                return OperationResult<int>.Validation(Error(
+                    nameof(CreateVentaRequest.VendedorId),
+                    "El vendedor no está activo."));
+            }
+
+            if (vendedor.ReglaComisionId is not { } reglaComisionId)
+            {
+                return OperationResult<int>.Validation(Error(
+                    nameof(CreateVentaRequest.VendedorId),
+                    "El vendedor no tiene una regla de comisión asignada."));
+            }
+
+            reglaComision = await _reglas.FindAsync(reglaComisionId, ct);
+            if (reglaComision is null ||
+                reglaComision.Estado != EstadoCatalogoCafe.Activo)
+            {
+                return OperationResult<int>.Validation(Error(
+                    nameof(CreateVentaRequest.VendedorId),
+                    "La regla de comisión del vendedor no existe o no está activa."));
+            }
+
+            if (!EstaVigente(reglaComision, fechaVenta))
+            {
+                return OperationResult<int>.Validation(Error(
+                    nameof(CreateVentaRequest.VendedorId),
+                    "La regla de comisión del vendedor no está vigente en la fecha de la venta."));
+            }
         }
 
         var detalles = new List<VentaDetalle>();
@@ -141,6 +321,7 @@ public sealed class VentaService(
                 TipoCafe = tipoCafe,
                 PrecioVentaId = detalleRequest.PrecioVentaId,
                 PrecioVenta = tarifa,
+                LoteCafeId = detalleRequest.LoteCafeId,
                 CantidadPaquetes = detalleRequest.CantidadPaquetes,
                 PrecioUnitario = tarifa.Precio,
                 Subtotal = subtotal,
@@ -157,6 +338,29 @@ public sealed class VentaService(
                 var numeroVenta = await _ventas.GetNextNumeroAsync(token);
 
                 var lotesAfectados = new HashSet<int>();
+                var costosPorSku = new Dictionary<(int LoteCafeId, int PresentacionCafeId, int TipoCafeId), CostoAplicadoSkuDto?>();
+                decimal costoProduccionAplicado = 0m;
+                var todasLineasConCosto = true;
+
+                async Task<CostoAplicadoSkuDto?> ObtenerCostoAsync(
+                    int loteCafeId,
+                    int presentacionCafeId,
+                    int tipoCafeId,
+                    CancellationToken token)
+                {
+                    var key = (loteCafeId, presentacionCafeId, tipoCafeId);
+                    if (!costosPorSku.TryGetValue(key, out var costo))
+                    {
+                        costo = await _calculadora.ObtenerCostoAplicadoAsync(
+                            loteCafeId,
+                            presentacionCafeId,
+                            tipoCafeId,
+                            token);
+                        costosPorSku[key] = costo;
+                    }
+
+                    return costo;
+                }
 
                 for (var index = 0; index < detalles.Count; index++)
                 {
@@ -194,6 +398,37 @@ public sealed class VentaService(
 
                     existencia.CantidadPaquetes -= detalle.CantidadPaquetes;
                     existencia.ActualizadoEn = now;
+
+                    var costoAplicado = await ObtenerCostoAsync(
+                        loteCafeId,
+                        detalle.PresentacionCafeId,
+                        detalle.TipoCafeId,
+                        token);
+
+                    if (costoAplicado?.CostoUnitarioProduccion is { } costoUnitarioProduccion)
+                    {
+                        detalle.CostoUnitarioProduccionAplicado = costoUnitarioProduccion;
+                        detalle.CostoProduccionTotalAplicado = CosteoReglas.RedondearMoneda(
+                            costoUnitarioProduccion * detalle.CantidadPaquetes);
+                        detalle.TipoCosteoAplicado = costoAplicado.TipoCosteoAplicado;
+                        costoProduccionAplicado += detalle.CostoProduccionTotalAplicado.Value;
+
+                        if (costoAplicado.CostoUnitarioMateriaPrima is { } costoUnitarioMateriaPrima)
+                        {
+                            detalle.CostoUnitarioMateriaPrimaAplicado =
+                                costoUnitarioMateriaPrima;
+                            detalle.CostoMateriaPrimaTotalAplicado =
+                                CosteoReglas.RedondearMoneda(
+                                    costoUnitarioMateriaPrima * detalle.CantidadPaquetes);
+                        }
+                    }
+                    else
+                    {
+                        // Lote sin costeo: se conserva la venta y se marca
+                        // explícitamente para excluirla de márgenes.
+                        detalle.TipoCosteoAplicado = TipoCosteoAplicado.SinCosto;
+                        todasLineasConCosto = false;
+                    }
 
                     var movimiento = new MovimientoLoteCafe
                     {
@@ -252,6 +487,8 @@ public sealed class VentaService(
                     FechaVenta = fechaVenta,
                     ClienteId = request.ClienteId,
                     Cliente = cliente,
+                    VendedorId = vendedor?.VendedorId,
+                    Vendedor = vendedor,
                     Estado = EstadoVenta.Registrada,
                     EstadoEntrega = EstadoEntregaVenta.PendientePreparacion,
                     Observacion = NormalizeOptional(request.Observacion),
@@ -259,6 +496,35 @@ public sealed class VentaService(
                     CreadoEn = now,
                     Detalles = detalles,
                 };
+
+                if (vendedor is not null && reglaComision is not null)
+                {
+                    if (reglaComision.Modalidad == ModalidadComision.PorcentajeUtilidad &&
+                        !todasLineasConCosto)
+                    {
+                        return OperationResult<int>.Validation(Error(
+                            nameof(CreateVentaRequest.VendedorId),
+                            "La regla de comisión por utilidad exige costo aplicado en todas las líneas. " +
+                            "Seleccione un lote costeado o cambie la regla del vendedor."));
+                    }
+
+                    var comision = await _comisiones.RegistrarComisionAsync(
+                        venta,
+                        vendedor,
+                        reglaComision,
+                        total,
+                        detalles.Sum(d => d.CantidadPaquetes),
+                        todasLineasConCosto ? costoProduccionAplicado : null,
+                        now,
+                        usuarioId,
+                        token);
+
+                    if (!comision.IsSuccess)
+                    {
+                        return OperationResult<int>.Validation(
+                            new Dictionary<string, string[]>(comision.Errors));
+                    }
+                }
 
                 await _ventas.AddAsync(venta, token);
                 await _unitOfWork.SaveChangesAsync(token);
@@ -395,6 +661,18 @@ public sealed class VentaService(
                         "No se puede cancelar o anular una venta entregada."));
                 }
 
+                if (venta.ComisionVenta is { } comision &&
+                    comision.EstadoComision != EstadoComision.Anulada)
+                {
+                    // La comisión se conserva con su monto y snapshots; solo
+                    // cambia de estado para auditoría.
+                    comision.EstadoComision = EstadoComision.Anulada;
+                    comision.AnuladaEn = now;
+                    comision.MotivoAnulacion = motivoNormalizado;
+                    comision.UsuarioId = usuarioId ?? comision.UsuarioId;
+                    comision.ActualizadoEn = now;
+                }
+
                 var movimientos = await _lotes.ListMovimientosByReferenciaAsync(
                     $"VENTA-{venta.NumeroVenta}",
                     TipoMovimientoLoteCafe.Salida,
@@ -499,27 +777,24 @@ public sealed class VentaService(
         consumos.Count > 0 ||
         (pesoMateriaPrimaKg.HasValue && pesoMateriaPrimaKg.Value > 0m);
 
-    private static VentaDto Map(Venta venta) =>
-        new()
+    private static bool EstaVigente(ReglaComision regla, DateTime fecha) =>
+        regla.VigenteDesde.Date <= fecha.Date &&
+        (regla.VigenteHasta is null || regla.VigenteHasta.Value.Date >= fecha.Date);
+
+    private static VentaDto Map(Venta venta)
+    {
+        var detalles = venta.Detalles.Select(detail =>
         {
-            VentaId = venta.VentaId,
-            NumeroVenta = venta.NumeroVenta,
-            FechaVenta = venta.FechaVenta,
-            ClienteId = venta.ClienteId,
-            ClienteNombre = venta.Cliente?.Nombre,
-            Estado = venta.Estado,
-            EstadoEntrega = venta.EstadoEntrega,
-            CanceladoEn = venta.CanceladoEn,
-            MotivoCancelacion = venta.MotivoCancelacion,
-            AnuladoEn = venta.AnuladoEn,
-            MotivoAnulacion = venta.MotivoAnulacion,
-            EstadoPago = venta.EstadoPago,
-            MontoPagado = venta.MontoPagado,
-            SaldoPendiente = venta.SaldoPendiente,
-            Observacion = venta.Observacion,
-            Total = venta.Total,
-            CreadoEn = venta.CreadoEn,
-            Detalles = venta.Detalles.Select(detail => new VentaDetalleDto
+            decimal? utilidadLinea = detail.CostoProduccionTotalAplicado.HasValue
+                ? CosteoReglas.RedondearMoneda(
+                    detail.Subtotal - detail.CostoProduccionTotalAplicado.Value)
+                : null;
+            decimal? margenLinea = utilidadLinea.HasValue && detail.Subtotal > 0m
+                ? CosteoReglas.RedondearPorcentaje(
+                    utilidadLinea.Value / detail.Subtotal * 100m)
+                : null;
+
+            return new VentaDetalleDto
             {
                 VentaDetalleId = detail.VentaDetalleId,
                 PresentacionCafeId = detail.PresentacionCafeId,
@@ -532,7 +807,63 @@ public sealed class VentaService(
                 CantidadPaquetes = detail.CantidadPaquetes,
                 PrecioUnitario = detail.PrecioUnitario,
                 Subtotal = detail.Subtotal,
-            }).ToList(),
+                LoteCafeId = detail.LoteCafeId,
+                CodigoLote = detail.LoteCafe?.CodigoLote,
+                CostoUnitarioMateriaPrimaAplicado =
+                    detail.CostoUnitarioMateriaPrimaAplicado,
+                CostoUnitarioProduccionAplicado =
+                    detail.CostoUnitarioProduccionAplicado,
+                CostoMateriaPrimaTotalAplicado =
+                    detail.CostoMateriaPrimaTotalAplicado,
+                CostoProduccionTotalAplicado =
+                    detail.CostoProduccionTotalAplicado,
+                TipoCosteoAplicado = detail.TipoCosteoAplicado,
+                UtilidadLinea = utilidadLinea,
+                MargenLinea = margenLinea,
+            };
+        }).ToList();
+
+        decimal? costoProduccionAplicado = detalles.Count > 0 &&
+            detalles.All(d => d.CostoProduccionTotalAplicado.HasValue)
+                ? CosteoReglas.RedondearMoneda(
+                    detalles.Sum(d => d.CostoProduccionTotalAplicado!.Value))
+                : null;
+        decimal? utilidadBruta = costoProduccionAplicado.HasValue
+            ? CosteoReglas.RedondearMoneda(venta.Total - costoProduccionAplicado.Value)
+            : null;
+        decimal? margenBruto = utilidadBruta.HasValue && venta.Total > 0m
+            ? CosteoReglas.RedondearPorcentaje(
+                utilidadBruta.Value / venta.Total * 100m)
+            : null;
+
+        return new VentaDto
+        {
+            VentaId = venta.VentaId,
+            NumeroVenta = venta.NumeroVenta,
+            FechaVenta = venta.FechaVenta,
+            ClienteId = venta.ClienteId,
+            ClienteNombre = venta.Cliente?.Nombre,
+            VendedorId = venta.VendedorId,
+            VendedorNombre = venta.Vendedor?.Nombre,
+            Estado = venta.Estado,
+            EstadoEntrega = venta.EstadoEntrega,
+            CanceladoEn = venta.CanceladoEn,
+            MotivoCancelacion = venta.MotivoCancelacion,
+            AnuladoEn = venta.AnuladoEn,
+            MotivoAnulacion = venta.MotivoAnulacion,
+            EstadoPago = venta.EstadoPago,
+            MontoPagado = venta.MontoPagado,
+            SaldoPendiente = venta.SaldoPendiente,
+            Observacion = venta.Observacion,
+            Total = venta.Total,
+            CostoProduccionAplicado = costoProduccionAplicado,
+            UtilidadBruta = utilidadBruta,
+            MargenBruto = margenBruto,
+            Comision = venta.ComisionVenta is null
+                ? null
+                : MapComision(venta.ComisionVenta, venta),
+            CreadoEn = venta.CreadoEn,
+            Detalles = detalles,
             Pagos = venta.Pagos.Select(pago => new PagoVentaDto
             {
                 PagoVentaId = pago.PagoVentaId,
@@ -544,6 +875,34 @@ public sealed class VentaService(
                 UsuarioId = pago.UsuarioId,
                 CreadoEn = pago.CreadoEn,
             }).ToList(),
+        };
+    }
+
+    private static ComisionVentaDto MapComision(ComisionVenta comision, Venta venta) =>
+        new()
+        {
+            ComisionVentaId = comision.ComisionVentaId,
+            VentaId = comision.VentaId,
+            NumeroVenta = venta.NumeroVenta,
+            VendedorId = comision.VendedorId,
+            VendedorNombre = comision.Vendedor?.Nombre ??
+                comision.VendedorNombreAplicado,
+            ReglaComisionId = comision.ReglaComisionId,
+            VendedorNombreAplicado = comision.VendedorNombreAplicado,
+            ModalidadAplicada = comision.ModalidadAplicada,
+            ValorAplicado = comision.ValorAplicado,
+            BaseCalculo = comision.BaseCalculo,
+            Monto = comision.Monto,
+            EstadoComision = comision.EstadoComision,
+            FechaCalculo = comision.FechaCalculo,
+            FechaPago = comision.FechaPago,
+            ReferenciaPago = comision.ReferenciaPago,
+            AnuladaEn = comision.AnuladaEn,
+            MotivoAnulacion = comision.MotivoAnulacion,
+            UsuarioId = comision.UsuarioId,
+            Observacion = comision.Observacion,
+            CreadoEn = comision.CreadoEn,
+            ActualizadoEn = comision.ActualizadoEn,
         };
 
     private static Dictionary<string, string[]> Error(string key, string message) =>

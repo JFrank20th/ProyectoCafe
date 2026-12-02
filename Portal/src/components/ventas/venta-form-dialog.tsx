@@ -37,6 +37,20 @@ import {
 } from '@/lib/inventario/cafe';
 import { type Cliente } from '@/lib/ventas/clientes';
 import { type PrecioVenta } from '@/lib/ventas/precios';
+import {
+  calcularComisionVenta,
+  findReglaVigente,
+  modalidadComisionKey,
+  vendedoresSeleccionables,
+  type ReglaComision,
+  type Vendedor,
+} from '@/lib/ventas/comisiones';
+import { formatCop, formatPercent } from '@/lib/costos/format';
+import {
+  getPrevisualizacionVenta,
+  tieneCostoPrevisualizacion,
+  type PrevisualizacionVenta,
+} from '@/lib/ventas/previsualizacion';
 import { withAlpha } from '@/theme/berry/color-utils';
 
 type LineaForm = {
@@ -46,6 +60,12 @@ type LineaForm = {
   loteCafeId: string;
   cantidad: string;
   precioVentaId: string;
+};
+
+type LineaPreviewState = {
+  loading: boolean;
+  data: PrevisualizacionVenta | null;
+  error: string | null;
 };
 
 let nextLineId = 1;
@@ -70,6 +90,8 @@ export type VentaFormDialogProps = {
   canLoadCatalogs: boolean;
   canLoadClientes: boolean;
   canLoadPrecios: boolean;
+  canLoadVendedores: boolean;
+  canLoadReglasComision: boolean;
 };
 
 export function VentaFormDialog({
@@ -79,6 +101,8 @@ export function VentaFormDialog({
   canLoadCatalogs,
   canLoadClientes,
   canLoadPrecios,
+  canLoadVendedores,
+  canLoadReglasComision,
 }: VentaFormDialogProps) {
   const tc = useTranslations('common');
   const tf = useTranslations('fields');
@@ -95,8 +119,11 @@ export function VentaFormDialog({
   const [precios, setPrecios] = useState<PrecioVenta[]>([]);
   const [existencias, setExistencias] = useState<ExistenciaCafe[]>([]);
   const [lotes, setLotes] = useState<LoteCafeResumen[]>([]);
+  const [vendedores, setVendedores] = useState<Vendedor[]>([]);
+  const [reglasComision, setReglasComision] = useState<ReglaComision[]>([]);
 
   const [clienteId, setClienteId] = useState<string>('');
+  const [vendedorId, setVendedorId] = useState<string>('');
   const [lineas, setLineas] = useState<LineaForm[]>([createEmptyLine()]);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -104,6 +131,7 @@ export function VentaFormDialog({
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [previews, setPreviews] = useState<Record<string, LineaPreviewState>>({});
 
   const stockByLotSku = useMemo(() => {
     const map = new Map<string, number>();
@@ -215,6 +243,22 @@ export function VentaFormDialog({
         );
       }
 
+      if (canLoadVendedores) {
+        tasks.push(
+          apiFetch<Vendedor[]>('/api/v1/ventas/vendedores').then((list) => {
+            setVendedores(list);
+          }),
+        );
+      }
+
+      if (canLoadReglasComision) {
+        tasks.push(
+          apiFetch<ReglaComision[]>('/api/v1/ventas/reglas-comision').then((list) => {
+            setReglasComision(list);
+          }),
+        );
+      }
+
       if (canQueryInventory) {
         tasks.push(
           (async () => {
@@ -243,13 +287,98 @@ export function VentaFormDialog({
   useEffect(() => {
     if (!open) return;
     setClienteId('');
+    setVendedorId('');
     setLineas([createEmptyLine()]);
     setSubmitted(false);
     setDialogError(null);
     setSuccess(null);
+    setPreviews({});
     void loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const validLines = lineas.filter((linea) => {
+      const cantidad = Number(linea.cantidad.trim());
+      return (
+        Boolean(linea.presentacionCafeId) &&
+        Boolean(linea.tipoCafeId) &&
+        Boolean(linea.loteCafeId) &&
+        Number.isInteger(cantidad) &&
+        cantidad > 0
+      );
+    });
+    const validIds = new Set(validLines.map((linea) => linea.id));
+
+    setPreviews((current) => {
+      const next: Record<string, LineaPreviewState> = {};
+      for (const [id, value] of Object.entries(current)) {
+        if (validIds.has(id)) next[id] = value;
+      }
+      for (const linea of validLines) {
+        next[linea.id] = {
+          loading: true,
+          data: next[linea.id]?.data ?? null,
+          error: null,
+        };
+      }
+      return next;
+    });
+
+    const controller = new AbortController();
+    let active = true;
+
+    const timeout = window.setTimeout(() => {
+      void Promise.all(
+        validLines.map(async (linea) => {
+          try {
+            const data = await getPrevisualizacionVenta(
+              {
+                loteCafeId: Number(linea.loteCafeId),
+                presentacionCafeId: Number(linea.presentacionCafeId),
+                tipoCafeId: Number(linea.tipoCafeId),
+                cantidad: Number(linea.cantidad.trim()),
+                precioVentaId: linea.precioVentaId
+                  ? Number(linea.precioVentaId)
+                  : null,
+              },
+              controller.signal,
+            );
+
+            if (active) {
+              setPreviews((current) => ({
+                ...current,
+                [linea.id]: { loading: false, data, error: null },
+              }));
+            }
+          } catch (requestError) {
+            if (active && !controller.signal.aborted) {
+              setPreviews((current) => ({
+                ...current,
+                [linea.id]: {
+                  loading: false,
+                  data: null,
+                  error:
+                    requestError instanceof Error
+                      ? requestError.message
+                      : ts('lineCostError'),
+                },
+              }));
+            }
+          }
+        }),
+      );
+    }, 400);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, lineas]);
 
   function updateLine(id: string, patch: Partial<LineaForm>) {
     setLineas((current) =>
@@ -351,6 +480,64 @@ export function VentaFormDialog({
     }, 0);
   }, [lineas, activePrecios]);
 
+  const vendedoresDisponibles = useMemo(
+    () =>
+      vendedoresSeleccionables(
+        vendedores,
+        canLoadReglasComision ? reglasComision : undefined,
+      ),
+    [vendedores, reglasComision, canLoadReglasComision],
+  );
+
+  const vendedorSeleccionado = useMemo(
+    () =>
+      vendedoresDisponibles.find(
+        (vendedor) => String(vendedor.vendedorId) === vendedorId,
+      ) ?? null,
+    [vendedoresDisponibles, vendedorId],
+  );
+
+  const reglaSeleccionada = useMemo(
+    () =>
+      vendedorSeleccionado
+        ? findReglaVigente(vendedorSeleccionado.reglaComisionId, reglasComision)
+        : null,
+    [vendedorSeleccionado, reglasComision],
+  );
+
+  const unidadesVendidas = useMemo(
+    () =>
+      lineas.reduce((sum, linea) => {
+        const cantidad = Number(linea.cantidad.trim());
+        return Number.isInteger(cantidad) && cantidad > 0 ? sum + cantidad : sum;
+      }, 0),
+    [lineas],
+  );
+
+  const costoPrevisualizado = useMemo(() => {
+    if (lineas.length === 0) return null;
+
+    let totalCosto = 0;
+    for (const linea of lineas) {
+      const data = previews[linea.id]?.data;
+      if (!data || !tieneCostoPrevisualizacion(data)) return null;
+      totalCosto += data.costoProduccionTotal ?? 0;
+    }
+
+    return totalCosto;
+  }, [lineas, previews]);
+
+  const calculoComision = useMemo(() => {
+    if (!reglaSeleccionada) return null;
+    return calcularComisionVenta({
+      modalidad: reglaSeleccionada.modalidad,
+      valor: reglaSeleccionada.valor,
+      totalVenta: total,
+      unidadesVendidas,
+      costoProduccionAplicado: costoPrevisualizado,
+    });
+  }, [reglaSeleccionada, total, unidadesVendidas, costoPrevisualizado]);
+
   function closeDialog() {
     if (loading) return;
     onClose();
@@ -372,6 +559,7 @@ export function VentaFormDialog({
 
     const payload = {
       clienteId: clienteId ? Number(clienteId) : null,
+      vendedorId: vendedorId ? Number(vendedorId) : null,
       fechaVenta: null,
       observacion: null,
       detalles: lineas.map((linea) => ({
@@ -392,6 +580,7 @@ export function VentaFormDialog({
       setSuccess(ts('ventaRegistered'));
       setLineas([createEmptyLine()]);
       setClienteId('');
+      setVendedorId('');
       setSubmitted(false);
     } catch (requestError) {
       setDialogError(
@@ -464,6 +653,59 @@ export function VentaFormDialog({
             </Select>
           </FormControl>
 
+          <FormControl fullWidth disabled={loading || !canLoadVendedores}>
+            <InputLabel id="venta-vendedor-label">{ts('vendedorOptional')}</InputLabel>
+            <Select
+              labelId="venta-vendedor-label"
+              label={ts('vendedorOptional')}
+              value={vendedorId}
+              onChange={(event: SelectChangeEvent) => setVendedorId(event.target.value)}
+            >
+              <MenuItem value="">{ts('noVendedor')}</MenuItem>
+              {vendedoresDisponibles.map((vendedor) => (
+                <MenuItem key={vendedor.vendedorId} value={String(vendedor.vendedorId)}>
+                  {vendedor.nombre}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+
+          {vendedorSeleccionado ? (
+            <Alert severity={calculoComision ? 'info' : 'warning'}>
+              <Stack spacing={0.5}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  {ts('commissionPreviewTitle')}
+                </Typography>
+                {reglaSeleccionada ? (
+                  <Typography variant="body2">
+                    {ts('commissionPreviewRule', {
+                      rule: reglaSeleccionada.nombre,
+                      modality: ts(
+                        modalidadComisionKey(reglaSeleccionada.modalidad),
+                      ),
+                    })}
+                  </Typography>
+                ) : (
+                  <Typography variant="body2">{ts('commissionPreviewNoRule')}</Typography>
+                )}
+                {calculoComision ? (
+                  <>
+                    <Typography variant="body2">
+                      {ts('commissionPreviewBase')}: {formatCop(locale, calculoComision.base)}
+                    </Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      {ts('commissionPreviewAmount')}: {formatCop(locale, calculoComision.monto)}
+                    </Typography>
+                  </>
+                ) : reglaSeleccionada ? (
+                  <Typography variant="body2">
+                    {ts('commissionPreviewRequiresCost')}
+                  </Typography>
+                ) : null}
+              </Stack>
+            </Alert>
+          ) : null}
+
           {loading ? (
             <Typography variant="body2" color="text.secondary">
               {tc('loading')}
@@ -471,7 +713,7 @@ export function VentaFormDialog({
           ) : (
             <Stack spacing={2}>
               <TableContainer>
-                <Table size="small" sx={{ minWidth: 900 }}>
+                <Table size="small" sx={{ minWidth: 1180 }}>
                   <TableHead>
                     <TableRow>
                       <TableCell>{tf('presentation')}</TableCell>
@@ -481,6 +723,9 @@ export function VentaFormDialog({
                       <TableCell>{ts('priceLabel')}</TableCell>
                       <TableCell align="right">{ts('unitPriceLabel')}</TableCell>
                       <TableCell align="right">{ts('subtotalLabel')}</TableCell>
+                      <TableCell align="right">{ts('lineCostLabel')}</TableCell>
+                      <TableCell align="right">{ts('lineProfitLabel')}</TableCell>
+                      <TableCell align="right">{ts('lineMarginLabel')}</TableCell>
                       <TableCell align="right">{tf('actions')}</TableCell>
                     </TableRow>
                   </TableHead>
@@ -495,6 +740,12 @@ export function VentaFormDialog({
                         selectedPrecio && Number.isFinite(cantidad)
                           ? cantidad * selectedPrecio.precio
                           : 0;
+                      const preview = previews[linea.id];
+                      const previewData = preview?.data ?? null;
+                      const sinCosteo = previewData
+                        ? !tieneCostoPrevisualizacion(previewData)
+                        : false;
+                      const margen = previewData?.margenPorcentaje ?? null;
 
                       return (
                         <TableRow key={linea.id}>
@@ -597,11 +848,11 @@ export function VentaFormDialog({
                                   return (
                                     <Box sx={{ mt: 0.75, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1, width: '100%' }}>
                                       <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0.25, px: 1, py: 0.5, borderRadius: 1, bgcolor: 'action.hover', minHeight: 44 }}>
-                                        <Typography variant="caption" color="text.secondary">Disponibles</Typography>
+                                        <Typography variant="caption" color="text.secondary">{ts('availableLabel')}</Typography>
                                         <Typography variant="caption" fontWeight={600}>{disponible}</Typography>
                                       </Box>
                                       <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0.25, px: 1, py: 0.5, borderRadius: 1, bgcolor: 'action.hover', minHeight: 44 }}>
-                                        <Typography variant="caption" color="text.secondary">Cantidad</Typography>
+                                        <Typography variant="caption" color="text.secondary">{ts('quantityLabel')}</Typography>
                                         <Typography variant="caption" fontWeight={600}>{cantidadMostrada}</Typography>
                                       </Box>
                                       <Box sx={{
@@ -621,7 +872,7 @@ export function VentaFormDialog({
                                           color: excede ? errorPalette.light : successPalette.light,
                                         }),
                                       }}>
-                                        <Typography variant="caption" sx={{ opacity: 0.9 }}>Restantes</Typography>
+                                        <Typography variant="caption" sx={{ opacity: 0.9 }}>{ts('remainingLabel')}</Typography>
                                         <Typography variant="caption" fontWeight={700}>{restante}</Typography>
                                       </Box>
                                     </Box>
@@ -718,6 +969,69 @@ export function VentaFormDialog({
                                   maximumFractionDigits: 0,
                                 }).format(subtotal)
                               : '-'}
+                          </TableCell>
+
+                          <TableCell align="right" sx={{ minWidth: 130 }}>
+                            {preview?.loading ? (
+                              <Typography variant="caption" color="text.secondary">
+                                {ts('lineCostLoading')}
+                              </Typography>
+                            ) : previewData ? (
+                              <Stack spacing={0.25} alignItems="flex-end">
+                                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                  {formatCop(locale, previewData.costoProduccionTotal, 0)}
+                                </Typography>
+                                {previewData.costoUnitarioProduccion != null ? (
+                                  <Typography variant="caption" color="text.secondary">
+                                    {`${ts('lineUnitCostLabel')}: ${formatCop(
+                                      locale,
+                                      previewData.costoUnitarioProduccion,
+                                      0,
+                                    )}`}
+                                  </Typography>
+                                ) : null}
+                                {sinCosteo ? (
+                                  <Typography variant="caption" color="error.main">
+                                    {ts('lineNoCostWarning')}
+                                  </Typography>
+                                ) : null}
+                              </Stack>
+                            ) : preview?.error ? (
+                              <Typography variant="caption" color="error.main">
+                                {ts('lineCostError')}
+                              </Typography>
+                            ) : (
+                              '-'
+                            )}
+                          </TableCell>
+
+                          <TableCell align="right">
+                            {previewData ? (
+                              <Typography variant="body2">
+                                {formatCop(locale, previewData.utilidad ?? null, 0)}
+                              </Typography>
+                            ) : (
+                              '-'
+                            )}
+                          </TableCell>
+
+                          <TableCell align="right">
+                            {previewData ? (
+                              <Typography
+                                variant="body2"
+                                sx={{
+                                  fontWeight: 600,
+                                  color:
+                                    margen !== null && margen < 0
+                                      ? 'error.main'
+                                      : 'text.primary',
+                                }}
+                              >
+                                {formatPercent(locale, margen)}
+                              </Typography>
+                            ) : (
+                              '-'
+                            )}
                           </TableCell>
 
                           <TableCell align="right">

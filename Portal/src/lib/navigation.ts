@@ -3,6 +3,7 @@ import { normalizePermission } from '@/lib/auth/permissions';
 import { hasAnyRole } from '@/lib/auth/roles';
 import {
   COMPRAS_CAFE_ROUTE,
+  COSTOS_ROUTE,
   DASHBOARD_ROUTE,
   INVENTARIO_CAFE_ROUTE,
   VENTAS_ROUTE,
@@ -66,6 +67,19 @@ export const NAV: NavSection[] = [
           'perm:Compras.Caficultores:Ver',
           'perm:Compras.Tipos:Ver',
           'perm:Compras.Variedades:Ver',
+        ],
+      },
+    ],
+  },
+  {
+    labelKey: 'costos',
+    items: [
+      {
+        labelKey: 'costos',
+        href: COSTOS_ROUTE,
+        permissions: [
+          'perm:Costos.Rentabilidad:Ver',
+          'perm:Costos.Conceptos:Ver',
         ],
       },
     ],

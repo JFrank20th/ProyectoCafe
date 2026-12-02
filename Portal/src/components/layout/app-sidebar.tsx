@@ -34,6 +34,7 @@ import { styled, useTheme, type CSSObject } from '@mui/material/styles';
 import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
 
 import {
+  IconChartPie,
   IconChevronDown,
   IconChevronUp,
   IconCoffee,
@@ -105,6 +106,7 @@ const navIconByKey: Record<string, ComponentType<{ size?: number; stroke?: numbe
   usuarios: IconUsers,
   roles: IconShield,
   seguridad: IconShield,
+  costos: IconChartPie,
 };
 
 export function AppSidebar({ open, onClose }: AppSidebarProps) {

@@ -21,7 +21,7 @@ import type { MetricaComparada } from '@/lib/dashboard/types';
 
 import { SectionCard } from './section-card';
 
-export type KpiTone = 'primary' | 'secondary' | 'warning' | 'info';
+export type KpiTone = 'primary' | 'secondary' | 'warning' | 'info' | 'success';
 
 export type KpiRow = {
   label: string;

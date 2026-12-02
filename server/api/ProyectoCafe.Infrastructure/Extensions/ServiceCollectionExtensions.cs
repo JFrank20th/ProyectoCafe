@@ -37,12 +37,18 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IClienteRepository, ClienteRepository>();
         services.AddScoped<IVentaRepository, VentaRepository>();
         services.AddScoped<IPagoVentaRepository, PagoVentaRepository>();
+        services.AddScoped<IVendedorRepository, VendedorRepository>();
+        services.AddScoped<IReglaComisionRepository, ReglaComisionRepository>();
+        services.AddScoped<IComisionVentaRepository, ComisionVentaRepository>();
         services.AddScoped<ICaficultorRepository, CaficultorRepository>();
         services.AddScoped<ITipoCompraCafeRepository, TipoCompraCafeRepository>();
         services.AddScoped<IVariedadCafeRepository, VariedadCafeRepository>();
         services.AddScoped<ICompraCafeRepository, CompraCafeRepository>();
         services.AddScoped<IInventarioCompraCafeRepository, InventarioCompraCafeRepository>();
         services.AddScoped<IDashboardRepository, DashboardRepository>();
+        services.AddScoped<ICatalogoCostoRepository, CatalogoCostoRepository>();
+        services.AddScoped<ICostoLoteRepository, CostoLoteRepository>();
+        services.AddScoped<IRentabilidadRepository, RentabilidadRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<ISecurityBootstrapStore, SecurityBootstrapStore>();
 

@@ -18,7 +18,8 @@ public sealed class LoteCafeService(
     ITipoCompraCafeRepository tiposCompra,
     IInventarioCompraCafeRepository inventarios,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    CostoLoteService costos)
 {
     private readonly ILoteCafeRepository _lotes = lotes;
     private readonly ICatalogoCafeRepository _catalogos = catalogos;
@@ -27,6 +28,7 @@ public sealed class LoteCafeService(
     private readonly IInventarioCompraCafeRepository _inventarios = inventarios;
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
     private readonly TimeProvider _timeProvider = timeProvider;
+    private readonly CostoLoteService _costos = costos;
 
     public async Task<OperationResult<int>> CreateLoteAsync(
         CreateLoteCafeRequest request,
@@ -222,6 +224,12 @@ public sealed class LoteCafeService(
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // El lote y sus consumos ya tienen Id. El costeo inicial se genera en la
+        // misma transacción para que no exista un lote visible sin su ledger.
+        await _costos.GenerarCostosInicialesAsync(lote.LoteCafeId, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
         return OperationResult<int>.Success(lote.LoteCafeId);
     }
 
@@ -707,6 +715,12 @@ public sealed class LoteCafeService(
         lote.ActualizadoEn = now;
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // Genera únicamente los costos que falten. El servicio omite los lotes
+        // históricos anteriores a FechaInicioCosteo.
+        await _costos.GenerarCostosInicialesAsync(lote.LoteCafeId, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
         return OperationResult<int>.Success(lote.LoteCafeId);
     }
 
@@ -785,6 +799,8 @@ public sealed class LoteCafeService(
 
                 lote.Estado = EstadoLoteCafe.Eliminado;
                 lote.ActualizadoEn = now;
+
+                await _costos.AnularCostosLoteAsync(loteCafeId, usuarioId, token);
 
                 await _unitOfWork.SaveChangesAsync(token);
                 return OperationResult.Success();

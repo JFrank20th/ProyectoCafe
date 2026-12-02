@@ -1,5 +1,13 @@
 namespace ProyectoCafe.Domain.Entities;
 
+public enum TipoCosteoAplicado
+{
+    Estimado = 1,
+    Real = 2,
+    SinCosto = 3,
+    Mixto = 4,
+}
+
 public sealed class VentaDetalle
 {
     public int VentaDetalleId { get; set; }
@@ -20,11 +28,30 @@ public sealed class VentaDetalle
 
     public PrecioVenta? PrecioVenta { get; set; }
 
+    /// <summary>Lote del que salió la línea. Nulo en ventas históricas.</summary>
+    public int? LoteCafeId { get; set; }
+
+    public LoteCafeTerminado? LoteCafe { get; set; }
+
     public int CantidadPaquetes { get; set; }
 
     public decimal PrecioUnitario { get; set; }
 
     public decimal Subtotal { get; set; }
+
+    public decimal? CostoUnitarioMateriaPrimaAplicado { get; set; }
+
+    public decimal? CostoUnitarioProduccionAplicado { get; set; }
+
+    public decimal? CostoMateriaPrimaTotalAplicado { get; set; }
+
+    public decimal? CostoProduccionTotalAplicado { get; set; }
+
+    /// <summary>
+    /// Tipo de costeo congelado al vender. Nulo en ventas históricas; en ventas
+    /// nuevas siempre se informa, incluso como <see cref="TipoCosteoAplicado.SinCosto"/>.
+    /// </summary>
+    public TipoCosteoAplicado? TipoCosteoAplicado { get; set; }
 
     public DateTime CreadoEn { get; set; }
 }

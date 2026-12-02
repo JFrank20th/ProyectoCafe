@@ -15,6 +15,7 @@ public static class WebApplicationExtensions
         app.MapInventarioCafeEndpoints();
         app.MapVentasEndpoints();
         app.MapComprasCafeEndpoints();
+        app.MapCostosEndpoints();
         app.MapDashboardEndpoints();
 
         // Liveness: solo confirma que el proceso responde. No consulta la BD.

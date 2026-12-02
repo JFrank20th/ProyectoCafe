@@ -24,6 +24,18 @@ public sealed class PrecioVentaRepository(ProyectoCafeDbContext db) : IPrecioVen
             .FirstOrDefaultAsync(x => x.PrecioVentaId == precioVentaId, ct);
     }
 
+    public Task<PrecioVenta?> FindActivoByPresentacionAsync(
+        int presentacionCafeId,
+        CancellationToken ct)
+    {
+        return db.PreciosVenta
+            .Include(x => x.PresentacionCafe)
+            .Where(x => x.PresentacionCafeId == presentacionCafeId &&
+                        x.Estado == EstadoCatalogoCafe.Activo)
+            .OrderBy(x => x.PrecioVentaId)
+            .FirstOrDefaultAsync(ct);
+    }
+
     public async Task<bool> NombreExistsAsync(
         string nombre,
         int presentacionCafeId,

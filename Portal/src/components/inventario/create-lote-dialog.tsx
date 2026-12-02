@@ -427,6 +427,10 @@ export function CreateLoteDialog({
         <Stack spacing={2} sx={{ pt: 1 }}>
           {dialogError ? <Alert severity="error">{dialogError}</Alert> : null}
 
+          <Alert severity="info" icon={false}>
+            {ti('costEstimateNote')}
+          </Alert>
+
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
             <TextField
               label={tf('lotCode')}

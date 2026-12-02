@@ -29,6 +29,9 @@ public static class Permissions
         public const string ComprasSecado = "Compras.Secado";
         public const string ComprasTipos = "Compras.Tipos";
         public const string ComprasVariedades = "Compras.Variedades";
+        public const string CostosConceptos = "Costos.Conceptos";
+        public const string CostosLotes = "Costos.Lotes";
+        public const string CostosRentabilidad = "Costos.Rentabilidad";
         public const string InventarioLotes = "Inventario.Lotes";
         public const string InventarioExistencias = "Inventario.Existencias";
         public const string InventarioMovimientos = "Inventario.Movimientos";
@@ -38,6 +41,8 @@ public static class Permissions
         public const string VentasVentas = "Ventas.Ventas";
         public const string VentasPrecios = "Ventas.Precios";
         public const string VentasClientes = "Ventas.Clientes";
+        public const string VentasVendedores = "Ventas.Vendedores";
+        public const string VentasComisiones = "Ventas.Comisiones";
 
         public static readonly string[] All = [
             AdministracionUsuarios,
@@ -49,6 +54,9 @@ public static class Permissions
             ComprasSecado,
             ComprasTipos,
             ComprasVariedades,
+            CostosConceptos,
+            CostosLotes,
+            CostosRentabilidad,
             InventarioLotes,
             InventarioExistencias,
             InventarioMovimientos,
@@ -58,6 +66,8 @@ public static class Permissions
             VentasVentas,
             VentasPrecios,
             VentasClientes,
+            VentasVendedores,
+            VentasComisiones,
         ];
     }
 

@@ -327,6 +327,7 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
         int TipoTuesteCafeId,
         int TipoCompraCafeId)> SeedInventarioCafeCatalogsAsync()
     {
+        await EnsureCosteoBaseAsync();
         var presentacion250 = await SeedPresentacionCafeAsync("250G", "250 g", 250);
         var presentacion454 = await SeedPresentacionCafeAsync("454G", "454 g", 454);
         var tipoGrano = await SeedTipoCafeAsync("GRANO", "Grano");
@@ -346,9 +347,49 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
     public async Task<(int VariedadCafeId, int TipoTuesteCafeId, int TipoCompraCafeId)>
         SeedLoteCafeCatalogsAsync()
     {
+        await EnsureCosteoBaseAsync();
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
         return await CatalogoCafeTestData.SeedLoteCafeAsync(db);
+    }
+
+    /// <summary>
+    /// Garantiza el mínimo del módulo de costos que la migración crea en SQL
+    /// Server pero que la base en memoria de las pruebas no ejecuta.
+    /// </summary>
+    private async Task EnsureCosteoBaseAsync()
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var now = DateTime.UtcNow;
+
+        if (!await db.ConceptosCosto.AnyAsync(c => c.Codigo == "MATERIA_PRIMA"))
+        {
+            db.ConceptosCosto.Add(new ConceptoCosto
+            {
+                Codigo = "MATERIA_PRIMA",
+                Nombre = "Materia prima",
+                Etapa = EtapaCosto.Produccion,
+                Categoria = CategoriaCosto.MateriaPrima,
+                BaseCalculo = BaseCalculoConcepto.Manual,
+                MetodoDistribucion = MetodoDistribucionCosto.PorKgNeto,
+                EsSistema = true,
+                Estado = EstadoCatalogoCafe.Activo,
+                CreadoEn = now,
+            });
+        }
+
+        if (!await db.ParametrosCosteo.AnyAsync())
+        {
+            db.ParametrosCosteo.Add(new ParametroCosteo
+            {
+                ParametroCosteoId = ParametroCosteo.FilaUnicaId,
+                FechaInicioCosteo = new DateTime(2020, 1, 1),
+                CreadoEn = now,
+            });
+        }
+
+        await db.SaveChangesAsync();
     }
 
     /// <summary>
@@ -363,6 +404,7 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
         decimal pesoInicialKg = 1000m,
         bool requiereSecado = false)
     {
+        await EnsureCosteoBaseAsync();
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
@@ -477,6 +519,7 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
         int cantidadPaquetes = 20,
         int pesoUnitarioGramos = 250)
     {
+        await EnsureCosteoBaseAsync();
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
         var now = DateTime.UtcNow;

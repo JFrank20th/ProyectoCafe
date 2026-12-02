@@ -57,7 +57,13 @@ public sealed class InventarioCafeServiceTests
             new TipoCompraCafeRepository(db),
             new InventarioCompraCafeRepository(db),
             new ConflictUnitOfWork(),
-            TimeProvider.System);
+            TimeProvider.System,
+            new CostoLoteService(
+                new CostoLoteRepository(db),
+                new CatalogoCostoRepository(db),
+                new CatalogoCafeRepository(db),
+                new UnitOfWork(db),
+                TimeProvider.System));
 
         var result = await service.RegisterMovementAsync(
             lote.LoteCafeId,

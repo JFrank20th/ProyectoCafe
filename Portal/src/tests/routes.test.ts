@@ -8,7 +8,11 @@ import {
   PUBLIC_ROUTES,
   REGISTER_ROUTE,
   RETURN_URL_PARAM,
+  COSTOS_LOTE_ROUTE,
+  COSTOS_ROUTE,
+  buildCostosLoteRoute,
   buildLoginRedirect,
+  costosLotePath,
   isApiRoute,
   isPublicRoute,
   normalizePathname,
@@ -76,4 +80,13 @@ test('sanitizeReturnUrl accepts only internal, non-public paths', () => {
 
 test('RETURN_URL_PARAM matches the login query parameter', () => {
   assert.equal(RETURN_URL_PARAM, 'returnUrl');
+});
+
+test('cost routes expose base and lot detail helpers', () => {
+  assert.equal(COSTOS_ROUTE, '/costos');
+  assert.equal(COSTOS_LOTE_ROUTE, '/costos/lotes');
+  assert.equal(buildCostosLoteRoute(12), '/costos/lotes/12');
+  assert.equal(costosLotePath('ABC'), '/costos/lotes/ABC');
+  assert.equal(isPublicRoute(COSTOS_ROUTE), false);
+  assert.equal(isPublicRoute(COSTOS_LOTE_ROUTE), false);
 });

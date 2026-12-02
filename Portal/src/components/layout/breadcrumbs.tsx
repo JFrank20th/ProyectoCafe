@@ -73,7 +73,9 @@ export function AppBreadcrumbs() {
               {t('dashboard')}
             </Typography>
 
-            {match.sectionLabelKey && match.sectionLabelKey !== 'main' ? (
+            {match.sectionLabelKey &&
+            match.sectionLabelKey !== 'main' &&
+            match.sectionLabelKey !== match.itemLabelKey ? (
               <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}>
                 {t(match.sectionLabelKey)}
               </Typography>

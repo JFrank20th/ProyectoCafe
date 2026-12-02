@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
+import Link from 'next/link';
+
 import { IconSearch } from '@tabler/icons-react';
 
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -43,6 +45,7 @@ import {
   resolveInventoryError,
   type CreateLoteOperationResult,
 } from '@/lib/inventario/operations';
+import { costosLotePath } from '@/lib/routes';
 
 import { CatalogoCafeDeleteDialog } from '@/components/inventario/catalogo-cafe-delete-dialog';
 import {
@@ -109,6 +112,8 @@ export default function InventarioCafePage() {
   const canEditTiposCafe = has('Inventario.TiposCafe', 'Editar');
   const canDeleteTiposCafe = has('Inventario.TiposCafe', 'Eliminar');
   const canViewComprasInventario = has('Compras.Inventario', 'Ver');
+  const canOpenCostSheet =
+    has('Costos.Lotes', 'Ver') || has('Costos.Rentabilidad', 'Ver');
   const canCreateComprasInventario = has('Compras.Inventario', 'Crear');
   const canRegularize =
     canEditLotes && canViewComprasInventario && canCreateComprasInventario;
@@ -902,6 +907,17 @@ export default function InventarioCafePage() {
               ))}
             </Box>
           )}
+          {canOpenCostSheet ? (
+            <Button
+              component={Link}
+              href={costosLotePath(createReport.loteCafeId)}
+              size="small"
+              variant="outlined"
+              sx={{ mt: 1 }}
+            >
+              {ti('openCostSheet')}
+            </Button>
+          ) : null}
         </Alert>
       ) : null}
 
@@ -1086,13 +1102,25 @@ export default function InventarioCafePage() {
                           {formatKg(locale, lote.totalPesoNetoKg)}
                         </TableCell>
                         <TableCell align="right">
-                          <Button
-                            size="small"
-                            variant={selected ? 'contained' : 'outlined'}
-                            onClick={() => selectLote(lote.loteCafeId)}
-                          >
-                            {ti('viewDetail')}
-                          </Button>
+                          <Stack direction="row" spacing={1} justifyContent="flex-end">
+                            <Button
+                              size="small"
+                              variant={selected ? 'contained' : 'outlined'}
+                              onClick={() => selectLote(lote.loteCafeId)}
+                            >
+                              {ti('viewDetail')}
+                            </Button>
+                            {canOpenCostSheet ? (
+                              <Button
+                                component={Link}
+                                href={costosLotePath(lote.loteCafeId)}
+                                size="small"
+                                variant="outlined"
+                              >
+                                {ti('openCostSheet')}
+                              </Button>
+                            ) : null}
+                          </Stack>
                         </TableCell>
                       </TableRow>
                     );

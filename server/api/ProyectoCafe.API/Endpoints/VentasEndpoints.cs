@@ -6,7 +6,7 @@ using ProyectoCafe.Application.Services;
 
 namespace ProyectoCafe.API.Endpoints;
 
-public static class VentasEndpoints
+public static partial class VentasEndpoints
 {
     public static IEndpointRouteBuilder MapVentasEndpoints(
         this IEndpointRouteBuilder endpoints)
@@ -18,6 +18,7 @@ public static class VentasEndpoints
         MapPrecios(group);
         MapClientes(group);
         MapVentas(group);
+        MapVentasComisiones(group);
 
         return endpoints;
     }
@@ -187,6 +188,29 @@ public static class VentasEndpoints
             Permissions.Modulos.VentasVentas,
             Permissions.Actions.Ver));
 
+        group.MapGet("/previsualizacion", async (
+            int loteCafeId,
+            int presentacionCafeId,
+            int tipoCafeId,
+            int cantidad,
+            int? precioVentaId,
+            [FromServices] VentaService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.PrevisualizarVentaAsync(
+                loteCafeId,
+                presentacionCafeId,
+                tipoCafeId,
+                cantidad,
+                precioVentaId,
+                ct);
+
+            return result.IsSuccess ? Results.Ok(result.Value) : Failure(result);
+        })
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.VentasVentas,
+            Permissions.Actions.Ver));
+
         ventas.MapPost("", async (
             [FromBody] CreateVentaRequest request,
             [FromServices] VentaService service,
@@ -323,7 +347,7 @@ public static class VentasEndpoints
             OperationStatus.Conflict => Results.Problem(
                 statusCode: StatusCodes.Status409Conflict,
                 title: "Conflicto de concurrencia",
-                detail: "El precio fue modificado por otra operación. Vuelva a consultar e intentar de nuevo."),
+                detail: "El registro fue modificado por otra operación. Vuelva a consultar e intentar de nuevo."),
             _ => Results.Problem(),
         };
 }

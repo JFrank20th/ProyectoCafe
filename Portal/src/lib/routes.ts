@@ -3,13 +3,23 @@ export const DASHBOARD_ROUTE = HOME_ROUTE;
 export const INVENTARIO_CAFE_ROUTE = '/inventario/CafeTostado';
 export const COMPRAS_CAFE_ROUTE = '/compras/cafe';
 export const VENTAS_ROUTE = '/dashboard/ventas';
+export const COSTOS_ROUTE = '/costos';
+export const COSTOS_LOTE_ROUTE = '/costos/lotes';
 export const LOGIN_ROUTE = '/login';
 export const REGISTER_ROUTE = '/register';
 export const FORBIDDEN_ROUTE = '/acceso-denegado';
 
+export function costosLotePath(loteCafeId: number | string): string {
+  return `${COSTOS_LOTE_ROUTE}/${loteCafeId}`;
+}
+
 export const PUBLIC_ROUTES = [LOGIN_ROUTE, REGISTER_ROUTE] as const;
 
 export const RETURN_URL_PARAM = 'returnUrl';
+
+export function buildCostosLoteRoute(loteId: number | string): string {
+  return `${COSTOS_LOTE_ROUTE}/${loteId}`;
+}
 
 /**
  * Normaliza una ruta para comparaciones estables:

@@ -8,7 +8,7 @@ import {
   PERMISSION_ROUTES,
 } from '@/lib/auth/route-access';
 import { createPermissionSet } from '@/lib/auth/permissions';
-import { COMPRAS_CAFE_ROUTE, INVENTARIO_CAFE_ROUTE } from '@/lib/routes';
+import { COMPRAS_CAFE_ROUTE, COSTOS_LOTE_ROUTE, COSTOS_ROUTE, INVENTARIO_CAFE_ROUTE } from '@/lib/routes';
 
 test('public routes do not require a session', () => {
   assert.deepEqual(getRouteAccess('/login'), { access: 'public' });
@@ -125,6 +125,37 @@ test('coffee purchases route allows any purchases catalog read permission', () =
     canAccessRoute(['perm:Compras.Secado:Crear'], COMPRAS_CAFE_ROUTE),
     false,
   );
+});
+
+test('costs route allows concepts or profitability read permission', () => {
+  const access = getRouteAccess(COSTOS_ROUTE);
+
+  assert.equal(access.access, 'protected');
+  assert.deepEqual(
+    access.access === 'protected' ? access.permissions : null,
+    ['perm:Costos.Conceptos:Ver', 'perm:Costos.Rentabilidad:Ver'],
+  );
+
+  assert.equal(canAccessRoute(['perm:Costos.Conceptos:Ver'], COSTOS_ROUTE), true);
+  assert.equal(canAccessRoute(['PERM:COSTOS.RENTABILIDAD:VER'], COSTOS_ROUTE), true);
+  assert.equal(canAccessRoute(['perm:Costos.Lotes:Ver'], COSTOS_ROUTE), false);
+  assert.equal(canAccessRoute(['perm:Ventas.Comisiones:Ver'], COSTOS_ROUTE), false);
+});
+
+test('cost lot detail allows lot or profitability read permission', () => {
+  const detailPath = `${COSTOS_LOTE_ROUTE}/42`;
+  const access = getRouteAccess(detailPath);
+
+  assert.equal(access.access, 'protected');
+  assert.deepEqual(
+    access.access === 'protected' ? access.permissions : null,
+    ['perm:Costos.Lotes:Ver', 'perm:Costos.Rentabilidad:Ver'],
+  );
+
+  assert.deepEqual(getRouteAccess(COSTOS_LOTE_ROUTE), access);
+  assert.equal(canAccessRoute(['perm:Costos.Lotes:Ver'], detailPath), true);
+  assert.equal(canAccessRoute(['perm:Costos.Rentabilidad:Ver'], detailPath), true);
+  assert.equal(canAccessRoute(['perm:Costos.Conceptos:Ver'], detailPath), false);
 });
 
 test('hasRoutePermission is case-insensitive and denies missing permissions', () => {
