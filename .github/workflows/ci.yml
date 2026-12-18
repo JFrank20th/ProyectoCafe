@@ -2,12 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, Development]
   pull_request:
   workflow_dispatch:
     inputs:
       deploy:
-        description: "Desplegar a producción (solo desde la rama main)"
+        description: "Desplegar a producción (solo desde main o Development)"
         required: false
         default: false
         type: boolean
@@ -122,10 +122,10 @@ jobs:
   deploy:
     name: Deploy to Azure Container Apps
     needs: [ci-success]
-    # Automático solo en push a main; manual con deploy=true y desde main.
+    # Automático en push a main o Development; manual con deploy=true desde esas ramas.
     if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'workflow_dispatch' && inputs.deploy == true && github.ref == 'refs/heads/main')
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/Development')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.deploy == true && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/Development'))
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 60

@@ -934,7 +934,7 @@ el despliegue:
    anteriores. Confirma `https://app.tudominio.com/login` y
    `https://api.tudominio.com/health` con `200`.
 4. En GitHub, abre **Actions → CI → Run workflow**.
-5. Selecciona la rama `main` y marca `deploy` (valor `true`).
+5. Selecciona la rama `main` o `Development` y marca `deploy` (valor `true`).
 6. Sin `deploy` marcado, el workflow ejecuta solo las validaciones de CI.
 7. Sin credenciales u OIDC configurados, el job `deploy` fallará en
    `Validate deployment configuration` o en `Azure login (OIDC)`. Eso es lo
@@ -943,7 +943,7 @@ el despliegue:
    personalizados. Si devuelve un código distinto de `0`, no promociones y aplica
    el rollback.
 
-El `push` a `main` es el único disparador automático. El workflow no despliega
+El `push` a `main` o `Development` es el disparador automático. El workflow no despliega
 desde `master`, ramas de feature ni `pull_request`.
 
 Validación local útil antes de subir cambios:

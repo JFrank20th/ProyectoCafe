@@ -304,12 +304,12 @@ el environment de GitHub y el rollback están en [`infra/README.md`](infra/READM
 # Integración continua y despliegue
 
 `.github/workflows/ci.yml` ejecuta las validaciones del backend y del frontend en cada
-`push` a `main`/`master` y en cada `pull_request`. Cualquier fallo de compilación,
+`push` a `main`/`master`/`Development` y en cada `pull_request`. Cualquier fallo de compilación,
 lint, TypeScript o pruebas marca el workflow como fallido (incluido el job agregador
 `CI required`).
 
-El job `deploy` se ejecuta después de `CI required`, solo en `push` a `main` (o
-manualmente desde `main` con `deploy=true`), con el environment `production`. Usa
+El job `deploy` se ejecuta después de `CI required`, en `push` a `main` o `Development` (o
+manualmente desde esas ramas con `deploy=true`), con el environment `production`. Usa
 OIDC para autenticarse en Azure, construye y publica las imágenes de `pc-api` y
 `pc-portal` en ACR, aplica las migraciones idempotentes desde Key Vault y actualiza
 ambas Container Apps esperando una revisión saludable. El smoke test comprueba
