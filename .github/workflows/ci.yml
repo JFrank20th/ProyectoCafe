@@ -29,6 +29,15 @@ jobs:
   backend:
     name: Backend (.NET)
     runs-on: ubuntu-latest
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "ProyectoCafe_CI_2026!"
+          MSSQL_PID: "Developer"
+        ports:
+          - 1433:1433
     defaults:
       run:
         working-directory: server/api
@@ -55,7 +64,21 @@ jobs:
       - name: Build (warnings as errors)
         run: dotnet build ProyectoCafe.sln --configuration Release --no-restore -warnaserror
 
+      - name: Wait for SQL Server
+        run: |
+          for attempt in $(seq 1 30); do
+            if timeout 1 bash -c 'exec 3<>/dev/tcp/127.0.0.1/1433' 2>/dev/null; then
+              echo "SQL Server está disponible."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "SQL Server no inició a tiempo."
+          exit 1
+
       - name: Test
+        env:
+          PROYECTOCAFE_INTEGRATION_CONNECTION_STRING: "Server=127.0.0.1,1433;Database=ProyectoCafe_IntegrationTests;User ID=sa;Password=ProyectoCafe_CI_2026!;TrustServerCertificate=True;Encrypt=False;"
         run: >
           dotnet test ProyectoCafe.sln
           --configuration Release
