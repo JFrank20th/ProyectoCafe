@@ -76,6 +76,21 @@ jobs:
           echo "SQL Server no inició a tiempo."
           exit 1
 
+      - name: Initialize SQL Server test database
+        run: |
+          container_id="$(docker ps --filter ancestor=mcr.microsoft.com/mssql/server:2022-latest --format '{{.ID}}' | head -n 1)"
+          if [ -z "$container_id" ]; then
+            echo "No se encontró el contenedor de SQL Server."
+            exit 1
+          fi
+          docker exec "$container_id" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P 'ProyectoCafe_CI_2026!' -C \
+            -Q "IF DB_ID(N'ProyectoCafe_IntegrationTests') IS NULL CREATE DATABASE [ProyectoCafe_IntegrationTests];"
+          docker cp ../../tools/sqlserver-migrate-current.sql "$container_id:/tmp/migrate.sql"
+          docker exec "$container_id" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P 'ProyectoCafe_CI_2026!' -C -I \
+            -d ProyectoCafe_IntegrationTests -i /tmp/migrate.sql -b
+
       - name: Test
         env:
           PROYECTOCAFE_INTEGRATION_CONNECTION_STRING: "Server=127.0.0.1,1433;Database=ProyectoCafe_IntegrationTests;User ID=sa;Password=ProyectoCafe_CI_2026!;TrustServerCertificate=True;Encrypt=False;"
