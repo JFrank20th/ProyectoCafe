@@ -5,7 +5,11 @@ import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import { type Cliente } from '@/lib/ventas/clientes';
-import { type VentaHistorial } from '@/lib/ventas/ventas';
+import {
+  estadoEntregaTranslationKey,
+  estadoPagoTranslationKey,
+  type VentaHistorial,
+} from '@/lib/ventas/ventas';
 
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
@@ -36,6 +40,7 @@ export type VentasHistorialPanelProps = {
   canUpdateDelivery?: boolean;
   canCancelSale?: boolean;
   canAnulateSale?: boolean;
+  refreshToken?: number;
 };
 
 export function VentasHistorialPanel({
@@ -45,6 +50,7 @@ export function VentasHistorialPanel({
   canUpdateDelivery = false,
   canCancelSale = false,
   canAnulateSale = false,
+  refreshToken = 0,
 }: VentasHistorialPanelProps) {
   const tc = useTranslations('common');
   const tf = useTranslations('fields');
@@ -103,7 +109,7 @@ export function VentasHistorialPanel({
   useEffect(() => {
     void loadVentas();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canView, numeroFiltro, clienteFiltro, estadoFiltro, estadoPagoFiltro, estadoEntregaFiltro, fechaDesde, fechaHasta]);
+  }, [canView, numeroFiltro, clienteFiltro, estadoFiltro, estadoPagoFiltro, estadoEntregaFiltro, fechaDesde, fechaHasta, refreshToken]);
 
   useEffect(() => {
     void loadClientes();
@@ -119,16 +125,11 @@ export function VentasHistorialPanel({
   }
 
   function estadoPagoLabel(estado: number) {
-    if (estado === 2) return ts('paymentStatusPartial');
-    if (estado === 3) return ts('paymentStatusPaid');
-    return ts('paymentStatusPending');
+    return ts(estadoPagoTranslationKey(estado));
   }
 
   function estadoEntregaLabel(estado: number) {
-    if (estado === 2) return ts('deliveryStatusInPreparation');
-    if (estado === 3) return ts('deliveryStatusReadyToDeliver');
-    if (estado === 4) return ts('deliveryStatusDelivered');
-    return ts('deliveryStatusPendingPreparation');
+    return ts(estadoEntregaTranslationKey(estado));
   }
 
   function openDetail(venta: VentaHistorial) {
@@ -227,7 +228,6 @@ export function VentasHistorialPanel({
               >
                 <MenuItem value="all">{ts('allOption')}</MenuItem>
                 <MenuItem value="1">{ts('deliveryStatusPendingPreparation')}</MenuItem>
-                <MenuItem value="2">{ts('deliveryStatusInPreparation')}</MenuItem>
                 <MenuItem value="3">{ts('deliveryStatusReadyToDeliver')}</MenuItem>
                 <MenuItem value="4">{ts('deliveryStatusDelivered')}</MenuItem>
               </Select>

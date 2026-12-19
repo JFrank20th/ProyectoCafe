@@ -25,14 +25,13 @@ test('login and register share the same responsive card dimensions', () => {
   }
 });
 
-test('el fondo de autenticación usa Hueso y un patrón decorativo con máscara', () => {
+test('el fondo de autenticación usa Hueso y un patrón decorativo de pantalla completa', () => {
   assert.match(authWrapperSource, /BRAND_ASSETS\.patterns\.grieta/);
   assert.match(authWrapperSource, /background\.default/);
   assert.match(authWrapperSource, /aria-hidden="true"/);
   assert.match(authWrapperSource, /pointerEvents:\s*'none'/);
-  assert.match(authWrapperSource, /opacity:\s*0\.1/);
-  assert.match(authWrapperSource, /maskImage/);
-  assert.match(authWrapperSource, /WebkitMaskImage/);
+  assert.match(authWrapperSource, /opacity:\s*0\.\d+/);
+  assert.match(authWrapperSource, /backgroundSize:\s*'cover'/);
 });
 
 test('la tarjeta de autenticación usa Paper con borde Arena y la sombra actual', () => {

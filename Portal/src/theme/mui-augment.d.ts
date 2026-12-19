@@ -2,11 +2,13 @@ import type { CSSProperties } from 'react';
 
 declare module '@mui/material/styles' {
   interface Palette {
+    accent: Palette['primary'];
     orange: Palette['primary'];
     dark: Palette['primary'];
   }
 
   interface PaletteOptions {
+    accent?: PaletteOptions['primary'];
     orange?: PaletteOptions['primary'];
     dark?: PaletteOptions['primary'];
   }
@@ -50,5 +52,23 @@ declare module '@mui/material/styles' {
 
   interface ThemeOptions {
     customShadows?: Record<string, string>;
+  }
+}
+
+declare module '@mui/material/Button' {
+  interface ButtonPropsColorOverrides {
+    accent: true;
+  }
+}
+
+declare module '@mui/material/Chip' {
+  interface ChipPropsColorOverrides {
+    accent: true;
+  }
+}
+
+declare module '@mui/material/Fab' {
+  interface FabPropsColorOverrides {
+    accent: true;
   }
 }

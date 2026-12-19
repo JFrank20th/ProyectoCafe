@@ -50,6 +50,90 @@ export type VentaHistorial = {
 import { apiFetch } from '@/lib/api/client';
 import type { LoteCafeResumen } from '@/lib/inventario/cafe';
 
+export type EstadoEntregaVenta = 1 | 3 | 4;
+
+export const ESTADO_ENTREGA_PENDIENTE_PREPARACION: EstadoEntregaVenta = 1;
+export const ESTADOS_ENTREGA_VENTA: readonly EstadoEntregaVenta[] = [1, 3, 4];
+
+export const METODOS_PAGO_VENTA = ['Efectivo', 'Transferencia', 'Consignación', 'Otro'] as const;
+
+const ESTADO_ENTREGA_KEYS: Record<number, string> = {
+  1: 'deliveryStatusPendingPreparation',
+  3: 'deliveryStatusReadyToDeliver',
+  4: 'deliveryStatusDelivered',
+};
+
+const ESTADO_PAGO_KEYS: Record<number, string> = {
+  1: 'paymentStatusPending',
+  2: 'paymentStatusPartial',
+  3: 'paymentStatusPaid',
+};
+
+export function estadoEntregaTranslationKey(value: number): string {
+  return ESTADO_ENTREGA_KEYS[value] ?? ESTADO_ENTREGA_KEYS[ESTADO_ENTREGA_PENDIENTE_PREPARACION];
+}
+
+export function estadoPagoTranslationKey(value: number): string {
+  return ESTADO_PAGO_KEYS[value] ?? ESTADO_PAGO_KEYS[1];
+}
+
+export type CreatePagoVentaPayload = {
+  monto: number;
+  fechaPago: string | null;
+  metodoPago: string;
+  referencia: string | null;
+};
+
+export type CreateVentaDetallePayload = {
+  loteCafeId: number;
+  presentacionCafeId: number;
+  tipoCafeId: number;
+  precioVentaId: number;
+  cantidadPaquetes: number;
+};
+
+export type CreateVentaPayload = {
+  clienteId: number | null;
+  vendedorId: number | null;
+  fechaVenta: string | null;
+  observacion: string | null;
+  estadoEntrega: number;
+  pagos: CreatePagoVentaPayload[];
+  detalles: CreateVentaDetallePayload[];
+};
+
+export type VentaPaymentSummary = {
+  totalVenta: number;
+  totalPagado: number;
+  saldoPendiente: number;
+};
+
+export function calculateVentaPaymentSummary(
+  totalVenta: number,
+  pagos: readonly { monto: number }[],
+): VentaPaymentSummary {
+  const totalPagado = pagos.reduce((sum, pago) => sum + pago.monto, 0);
+  return {
+    totalVenta,
+    totalPagado,
+    saldoPendiente: totalVenta - totalPagado,
+  };
+}
+
+export function validatePagoVentaInput(
+  montoInput: string,
+  saldoPendiente: number,
+): 'invalid' | 'exceeds' | null {
+  const monto = Number(montoInput.trim());
+  if (!Number.isFinite(monto) || monto <= 0) {
+    return 'invalid';
+  }
+  if (monto > saldoPendiente) {
+    return 'exceeds';
+  }
+  return null;
+}
+
 export function isLoteVendible(lote: LoteCafeResumen): boolean {
   return lote.trazabilidadCompleta !== false;
 }
@@ -86,5 +170,32 @@ export async function anulateVenta(ventaId: number, motivo: string): Promise<voi
   await apiFetch<void>(`/api/v1/ventas/ventas/${ventaId}/anular`, {
     method: 'POST',
     body: JSON.stringify({ motivo }),
+  });
+}
+
+export async function createVenta(payload: CreateVentaPayload): Promise<{ ventaId: number }> {
+  return apiFetch<{ ventaId: number }>('/api/v1/ventas/ventas', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function registerPagoVenta(
+  ventaId: number,
+  payload: CreatePagoVentaPayload,
+): Promise<PagoVentaHistorial> {
+  return apiFetch<PagoVentaHistorial>(`/api/v1/ventas/ventas/${ventaId}/pagos`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateEstadoEntregaVenta(
+  ventaId: number,
+  estadoEntrega: number,
+): Promise<void> {
+  await apiFetch<void>(`/api/v1/ventas/ventas/${ventaId}/estado-entrega`, {
+    method: 'PUT',
+    body: JSON.stringify({ estadoEntrega }),
   });
 }

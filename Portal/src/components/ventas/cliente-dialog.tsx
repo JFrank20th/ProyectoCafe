@@ -24,6 +24,12 @@ import {
   type ClienteSaved,
   validateClienteInput,
 } from '@/lib/ventas/clientes';
+import {
+  TIPOS_IDENTIFICACION_COLOMBIA,
+  TIPO_IDENTIFICACION_PREDETERMINADO,
+  formatearTipoIdentificacion,
+  obtenerTipoIdentificacion,
+} from '@/lib/tipos-identificacion';
 
 export type ClienteDialogProps = {
   open: boolean;
@@ -37,7 +43,9 @@ export function ClienteDialog({ open, item, onClose, onSaved }: ClienteDialogPro
   const tf = useTranslations('fields');
   const ts = useTranslations('sales');
 
-  const [tipoIdentificacion, setTipoIdentificacion] = useState('');
+  const [tipoIdentificacion, setTipoIdentificacion] = useState(
+    TIPO_IDENTIFICACION_PREDETERMINADO,
+  );
   const [numeroIdentificacion, setNumeroIdentificacion] = useState('');
   const [nombre, setNombre] = useState('');
   const [telefono, setTelefono] = useState('');
@@ -62,10 +70,24 @@ export function ClienteDialog({ open, item, onClose, onSaved }: ClienteDialogPro
   };
   const errors = submitted ? validateClienteInput(values) : {};
 
+  const tipoIdentificacionConocido = obtenerTipoIdentificacion(tipoIdentificacion);
+  const tipoIdentificacionLegacy =
+    tipoIdentificacion.trim().length > 0 && !tipoIdentificacionConocido
+      ? tipoIdentificacion.trim()
+      : null;
+
   useEffect(() => {
     if (!open) return;
 
-    setTipoIdentificacion(item?.tipoIdentificacion ?? '');
+    const storedTipoIdentificacion = item?.tipoIdentificacion?.trim() ?? '';
+    const knownTipoIdentificacion = obtenerTipoIdentificacion(
+      storedTipoIdentificacion,
+    );
+
+    setTipoIdentificacion(
+      knownTipoIdentificacion?.codigo ??
+        (storedTipoIdentificacion || TIPO_IDENTIFICACION_PREDETERMINADO),
+    );
     setNumeroIdentificacion(item?.numeroIdentificacion ?? '');
     setNombre(item?.nombre ?? '');
     setTelefono(item?.telefono ?? '');
@@ -146,16 +168,41 @@ export function ClienteDialog({ open, item, onClose, onSaved }: ClienteDialogPro
           {dialogError ? <Alert severity="error">{dialogError}</Alert> : null}
 
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-            <TextField
-              required
-              label={ts('idTypeLabel')}
-              value={tipoIdentificacion}
-              onChange={(event) => setTipoIdentificacion(event.target.value)}
-              error={Boolean(errors.tipoIdentificacion)}
-              helperText={errors.tipoIdentificacion ? ts('idTypeRequired') : undefined}
-              disabled={saving}
+            <FormControl
               fullWidth
-            />
+              required
+              error={Boolean(errors.tipoIdentificacion)}
+              disabled={saving}
+            >
+              <InputLabel id="cliente-tipo-identificacion-label">
+                {ts('idTypeLabel')}
+              </InputLabel>
+              <Select
+                autoFocus
+                labelId="cliente-tipo-identificacion-label"
+                label={ts('idTypeLabel')}
+                value={tipoIdentificacion}
+                onChange={(event: SelectChangeEvent) =>
+                  setTipoIdentificacion(event.target.value)
+                }
+              >
+                {TIPOS_IDENTIFICACION_COLOMBIA.map((opcion) => (
+                  <MenuItem key={opcion.codigo} value={opcion.codigo}>
+                    {formatearTipoIdentificacion(opcion)}
+                  </MenuItem>
+                ))}
+                {tipoIdentificacionLegacy ? (
+                  <MenuItem value={tipoIdentificacionLegacy}>
+                    {tipoIdentificacionLegacy} — {ts('idTypeLegacyValue')}
+                  </MenuItem>
+                ) : null}
+              </Select>
+              <FormHelperText>
+                {errors.tipoIdentificacion
+                  ? ts('idTypeRequired')
+                  : ts('idTypeHelp')}
+              </FormHelperText>
+            </FormControl>
 
             <TextField
               required

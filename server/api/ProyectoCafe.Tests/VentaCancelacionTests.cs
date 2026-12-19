@@ -16,6 +16,15 @@ namespace ProyectoCafe.Tests;
 public sealed class VentaCancelacionTests
 {
     [Fact]
+    public void EstadoEntregaVenta_RemovedStatus_KeepsStableNumericValues()
+    {
+        Assert.Equal(
+            new[] { 1, 3, 4 },
+            Enum.GetValues<EstadoEntregaVenta>().Select(estado => (int)estado).OrderBy(valor => valor).ToArray());
+        Assert.Equal(EstadoEntregaVenta.PendientePreparacion, new Venta().EstadoEntrega);
+    }
+
+    [Fact]
     public async Task CancelVenta_RestoresStockAndMarksCancelled()
     {
         await using var factory = new ProyectoCafeApiFactory();
@@ -355,7 +364,7 @@ public sealed class VentaCancelacionTests
 
         var result = await ventaService.UpdateEstadoEntregaAsync(
             ventaId,
-            EstadoEntregaVenta.EnPreparacion,
+            EstadoEntregaVenta.ListaParaEntregar,
             CancellationToken.None);
 
         Assert.False(result.IsSuccess);
@@ -376,11 +385,33 @@ public sealed class VentaCancelacionTests
 
         var result = await ventaService.UpdateEstadoEntregaAsync(
             ventaId,
-            EstadoEntregaVenta.EnPreparacion,
+            EstadoEntregaVenta.ListaParaEntregar,
             CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(OperationStatus.ValidationFailed, result.Status);
+    }
+
+    [Fact]
+    public async Task ActiveSale_RejectsRemovedInPreparationDeliveryStatus()
+    {
+        var (factory, ventaId) = await SeedSaleForCancellationAsync("ventas-removed-delivery@test.local");
+        using var scope = factory.Services.CreateScope();
+        var ventaService = scope.ServiceProvider.GetRequiredService<VentaService>();
+
+        var result = await ventaService.UpdateEstadoEntregaAsync(
+            ventaId,
+            (EstadoEntregaVenta)2,
+            CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(OperationStatus.ValidationFailed, result.Status);
+        Assert.Equal(
+            "El estado de entrega no es válido.",
+            result.Errors[nameof(UpdateEstadoEntregaVentaRequest.EstadoEntrega)].Single());
+
+        var venta = await ventaService.GetVentaAsync(ventaId, CancellationToken.None);
+        Assert.Equal(EstadoEntregaVenta.PendientePreparacion, venta.Value!.EstadoEntrega);
     }
 
     [Fact]

@@ -35,7 +35,8 @@ export function Customization() {
     resetState();
   };
 
-  const secondaryShadow = theme.customShadows?.secondary ?? theme.shadows[8];
+  const accentShadow = theme.customShadows?.accent ?? theme.customShadows?.secondary ?? theme.shadows[8];
+  const accent = theme.vars?.palette.accent ?? theme.palette.accent;
 
   return (
     <>
@@ -45,7 +46,7 @@ export function Customization() {
           onClick={handleToggle}
           size="medium"
           variant="circular"
-          color="secondary"
+          color="accent"
           sx={{
             borderRadius: 0,
             borderTopLeftRadius: '50%',
@@ -56,7 +57,15 @@ export function Customization() {
             position: 'fixed',
             right: 10,
             zIndex: 1200,
-            boxShadow: secondaryShadow,
+            boxShadow: accentShadow,
+            '&:hover': {
+              backgroundColor: accent.dark,
+              color: accent.light,
+              ...theme.applyStyles('dark', {
+                backgroundColor: accent.light,
+                color: accent.contrastText,
+              }),
+            },
           }}
           aria-label={t('liveCustomize')}
         >

@@ -56,6 +56,16 @@ export default function VentasPage() {
 
   const [activeTab, setActiveTab] = useState<SalesTab | null>(null);
   const [ventaDialogOpen, setVentaDialogOpen] = useState(false);
+  const [refreshToken, setRefreshToken] = useState(0);
+
+  function refreshData() {
+    setRefreshToken((current) => current + 1);
+  }
+
+  function handleVentaCreated() {
+    setVentaDialogOpen(false);
+    refreshData();
+  }
 
   const availableTabs = useMemo<SalesTab[]>(() => {
     const tabs: SalesTab[] = [];
@@ -100,7 +110,7 @@ export default function VentasPage() {
         </Box>
 
         <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-          <Button variant="outlined" disabled>
+          <Button variant="outlined" onClick={refreshData}>
             {tc('refresh')}
           </Button>
           <Button
@@ -134,6 +144,7 @@ export default function VentasPage() {
           <InventarioDisponiblePanel
             canQuery={canQueryInventory}
             canLoadCatalogs={canLoadInventoryCatalogs}
+            refreshToken={refreshToken}
           />
         </Stack>
       ) : null}
@@ -146,6 +157,7 @@ export default function VentasPage() {
           canUpdateDelivery={canUpdateDelivery}
           canCancelSale={canCancelSale}
           canAnulateSale={canAnulateSale}
+          refreshToken={refreshToken}
         />
       ) : null}
 
@@ -168,6 +180,7 @@ export default function VentasPage() {
       <VentaFormDialog
         open={ventaDialogOpen}
         onClose={() => setVentaDialogOpen(false)}
+        onCreated={handleVentaCreated}
         canQueryInventory={canQueryInventory}
         canLoadCatalogs={canLoadInventoryCatalogs}
         canLoadClientes={canViewClientes}

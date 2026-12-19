@@ -5,12 +5,15 @@ import type { Theme } from '@mui/material/styles';
 import { withAlpha } from '../color-utils';
 
 /**
- * Botones de la marca: Oliva (primario) y Café (secundario), sin sombras ni
- * degradados. El foco se dibuja con el color primario, que en oscuro es el
- * Oliva claro para mantenerlo visible sobre las superficies Café.
+ * Botones de la marca: las acciones principales contenidas usan el acento
+ * Naranja Ámbar (con texto Tinta para mantener contraste AA); el Oliva sigue
+ * siendo el primario de la marca para foco, contornos y navegación. El
+ * secundario es Café. Sin sombras ni degradados.
  */
 export default function Button(theme: Theme) {
   const vars = theme.vars ?? { palette: theme.palette };
+  const accent = vars.palette.accent;
+  const action = vars.palette.action;
 
   return {
     MuiIconButton: {
@@ -55,16 +58,28 @@ export default function Button(theme: Theme) {
           }
         },
         containedPrimary: {
-          '&:hover': {
-            backgroundColor: vars.palette.primary.dark,
-            color: vars.palette.primary.contrastText
+          backgroundColor: accent.main,
+          color: accent.contrastText,
+          '&:hover, &:active': {
+            backgroundColor: accent.dark,
+            color: '#FFFFFF'
+          },
+          '&.Mui-disabled': {
+            backgroundColor: action.disabledBackground,
+            color: action.disabled
           },
           ...theme.applyStyles('dark', {
-            // Sobre fondo oscuro se aclara en hover: el Oliva oscuro no
-            // alcanza AA con el texto Tinta.
-            '&:hover': {
-              backgroundColor: vars.palette.primary.light,
-              color: vars.palette.primary.contrastText
+            // Sobre fondo oscuro el hover se aclara para conservar contraste
+            // con el texto oscuro del acento.
+            backgroundColor: accent.main,
+            color: accent.contrastText,
+            '&:hover, &:active': {
+              backgroundColor: accent.light,
+              color: accent.contrastText
+            },
+            '&.Mui-disabled': {
+              backgroundColor: action.disabledBackground,
+              color: action.disabled
             }
           })
         },

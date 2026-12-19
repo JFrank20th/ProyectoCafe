@@ -6,55 +6,61 @@
   Objetivo
   --------
   Vaciar las tablas operativas y de negocio, conservar la estructura
-  (tablas, relaciones, PK, FK, indices, restricciones y columnas calculadas)
-  y restablecer los contadores IDENTITY de las tablas vaciadas para que el
-  siguiente registro vuelva a comenzar en 1.
+  (esquemas, tablas, relaciones, PK, FK, indices, restricciones, triggers y
+  columnas calculadas) y restablecer los contadores IDENTITY de las tablas
+  vaciadas para que el siguiente registro vuelva a comenzar en 1.
 
-  Se conservan:
-  - dbo.__EFMigrationsHistory (historial de EF Core).
+  Se conservan (16 tablas):
+  - dbo.__EFMigrationsHistory (historial de migraciones de EF Core).
   - Seguridad.Usuarios, Seguridad.Roles, Seguridad.UsuariosRoles y
     Seguridad.RolesPermisos (acceso y autorizacion).
-  - Catalogos/configuracion vigente de la aplicacion:
-      Inventario.PresentacionesCafe
-      Inventario.TiposCafe
-      Inventario.TiposTuesteCafe
-      Compras.VariedadesCafe
-      Compras.TiposCompraCafe
-      Ventas.PreciosVenta
-    (Los precios de venta y los catalogos de compra son configuracion necesaria
-    para operar Ventas y Compras; no son movimientos.)
+  - Catalogos de inventario: Inventario.PresentacionesCafe,
+    Inventario.TiposCafe, Inventario.TiposTuesteCafe.
+  - Catalogos de compras: Compras.VariedadesCafe, Compras.TiposCompraCafe.
+  - Configuracion de ventas: Ventas.PreciosVenta, Ventas.ReglasComision y
+    Ventas.Vendedores (catalogo de vendedores).
+  - Configuracion de costos: Costos.ConceptosCosto, Costos.ParametrosCosteo
+    y Costos.TarifasConcepto.
 
-  Se eliminan (y se reinicia su IDENTITY):
-  - Ventas: Ventas, VentaDetalles, PagosVenta, Clientes.
-  - Compras: ComprasCafe, ComprasCafeIncentivos, SecadosCompraCafe,
-    InventarioCompraCafe, MovimientosInventarioCompraCafe,
-    EventosCompraCafe, Caficultores.
-  - Inventario vigente: LotesCafeTerminado, LotesCafeExistencias,
-    MovimientosLoteCafe.
-  - Inventario heredado del modulo retirado: Lotes, LotesDetalle, Precios,
+  Se vacian y se reinicia su IDENTITY (23 tablas):
+  - Ventas: ComisionesVenta, VentaDetalles, PagosVenta, Ventas, Clientes.
+  - Costos: CostosLote.
+  - Compras: ComprasCafeIncentivos, EventosCompraCafe,
+    MovimientosInventarioCompraCafe, InventarioCompraCafe, SecadosCompraCafe,
+    ComprasCafe, Caficultores.
+  - Inventario: MovimientosLoteCafe, LotesCafeExistencias,
+    LotesCafeTerminado.
+  - Inventario heredado del modulo retirado: LotesDetalle, Precios, Lotes,
     Categorias, Presentaciones, TiposCliente, TiposProducto. Se vacian, pero
     no se eliminan, para conservar la estructura existente.
 
-  El script falla de forma segura si aparece una tabla no contemplada, si
-  desaparece una tabla esperada, si quedan filas en una tabla a vaciar, si
-  cambian los conteos de las tablas preservadas o si DBCC CHECKCONSTRAINTS
-  detecta violaciones.
+  El script falla de forma segura y revierte todo si:
+  - la base no tiene el esquema esperado o aparece una tabla no contemplada;
+  - queda alguna fila en una tabla a vaciar;
+  - cambian los conteos de las tablas preservadas;
+  - DBCC CHECKCONSTRAINTS detecta violaciones;
+  - un contador IDENTITY no queda en el valor inicial.
 
   Uso
   ---
   Vista previa (ejecuta todo y hace ROLLBACK):
-    sqlcmd -S "<servidor>" -d "proyectcoffee.dev" -U "<usuario>" -P "<clave>" ^
+    sqlcmd -S "<servidor>" -d "<base>" -U "<usuario>" -P "<clave>" ^
            -N -C -b -v ApplyChanges=0 -i tools\sqlserver-reset-datos-operativos.sql
 
   Aplicar y confirmar:
-    sqlcmd -S "<servidor>" -d "proyectcoffee.dev" -U "<usuario>" -P "<clave>" ^
+    sqlcmd -S "<servidor>" -d "<base>" -U "<usuario>" -P "<clave>" ^
            -N -C -b -v ApplyChanges=1 -i tools\sqlserver-reset-datos-operativos.sql
 
   En SSMS: habilitar modo SQLCMD y ejecutar con el boton "SQLCMD Mode", o
   reemplazar $(ApplyChanges) por 0 (vista previa) o 1 (aplicar).
 
-  Nota: el script esta pensado para la base de datos de este repositorio.
-  Si la base tiene otro nombre, cambie @ExpectedDatabase de forma consciente.
+  Si se desea exigir un nombre de base concreto, asignar @ExpectedDatabase
+  (por ejemplo, N'proyectcoffee.dev'). Por defecto se valida por el esquema,
+  no por el nombre de la base.
+
+  Nota: si una migracion futura agrega o retira tablas, este script aborta
+  hasta que se actualice el plan de tablas. Para alinear el esquema usar
+  tools/sqlserver-migrate-current.sql.
   ============================================================================
 */
 
@@ -69,10 +75,9 @@ SET QUOTED_IDENTIFIER ON;
 SET NUMERIC_ROUNDABORT OFF;
 
 DECLARE @ApplyChanges bit = ISNULL(TRY_CONVERT(bit, '$(ApplyChanges)'), 0);
-DECLARE @PreserveConfigurationCatalogs bit = 1;
-DECLARE @ExpectedDatabase sysname = N'proyectcoffee.dev';
+DECLARE @ExpectedDatabase sysname = NULL;
 
-IF DB_NAME() <> @ExpectedDatabase
+IF @ExpectedDatabase IS NOT NULL AND DB_NAME() <> @ExpectedDatabase
 BEGIN
     THROW 50100, N'Abortado: la base actual no coincide con la base esperada por este script.', 1;
 END;
@@ -98,65 +103,52 @@ CREATE TABLE #ResetPlan
     )
 );
 
--- Tablas que nunca se vacian.
+-- Tablas que nunca se vacian: historial, seguridad, catalogos y configuracion.
 INSERT INTO #ResetPlan (SchemaName, TableName, Action, DeleteOrder)
 VALUES
-    (N'dbo',       N'__EFMigrationsHistory', N'PRESERVAR', NULL),
-    (N'Seguridad', N'Usuarios',              N'PRESERVAR', NULL),
-    (N'Seguridad', N'Roles',                 N'PRESERVAR', NULL),
-    (N'Seguridad', N'UsuariosRoles',         N'PRESERVAR', NULL),
-    (N'Seguridad', N'RolesPermisos',         N'PRESERVAR', NULL);
+    (N'dbo',        N'__EFMigrationsHistory', N'PRESERVAR', NULL),
+    (N'Seguridad',  N'Usuarios',              N'PRESERVAR', NULL),
+    (N'Seguridad',  N'Roles',                 N'PRESERVAR', NULL),
+    (N'Seguridad',  N'UsuariosRoles',         N'PRESERVAR', NULL),
+    (N'Seguridad',  N'RolesPermisos',         N'PRESERVAR', NULL),
+    (N'Inventario', N'PresentacionesCafe',    N'PRESERVAR', NULL),
+    (N'Inventario', N'TiposCafe',             N'PRESERVAR', NULL),
+    (N'Inventario', N'TiposTuesteCafe',       N'PRESERVAR', NULL),
+    (N'Compras',    N'VariedadesCafe',        N'PRESERVAR', NULL),
+    (N'Compras',    N'TiposCompraCafe',       N'PRESERVAR', NULL),
+    (N'Ventas',     N'PreciosVenta',          N'PRESERVAR', NULL),
+    (N'Ventas',     N'ReglasComision',        N'PRESERVAR', NULL),
+    (N'Ventas',     N'Vendedores',            N'PRESERVAR', NULL),
+    (N'Costos',     N'ConceptosCosto',        N'PRESERVAR', NULL),
+    (N'Costos',     N'ParametrosCosteo',      N'PRESERVAR', NULL),
+    (N'Costos',     N'TarifasConcepto',       N'PRESERVAR', NULL);
 
 -- Tablas operativas y de negocio a vaciar, en orden hijo -> padre.
 INSERT INTO #ResetPlan (SchemaName, TableName, Action, DeleteOrder)
 VALUES
-    (N'Compras',    N'ComprasCafeIncentivos',             N'ELIMINAR', 10),
-    (N'Compras',    N'EventosCompraCafe',                 N'ELIMINAR', 20),
-    (N'Compras',    N'MovimientosInventarioCompraCafe',   N'ELIMINAR', 30),
-    (N'Compras',    N'InventarioCompraCafe',              N'ELIMINAR', 40),
-    (N'Compras',    N'SecadosCompraCafe',                 N'ELIMINAR', 50),
-    (N'Compras',    N'ComprasCafe',                       N'ELIMINAR', 60),
-    (N'Compras',    N'Caficultores',                      N'ELIMINAR', 70),
-    (N'Inventario', N'MovimientosLoteCafe',               N'ELIMINAR', 80),
-    (N'Inventario', N'LotesCafeExistencias',              N'ELIMINAR', 90),
-    (N'Inventario', N'LotesCafeTerminado',                N'ELIMINAR', 100),
-    (N'Ventas',     N'VentaDetalles',                     N'ELIMINAR', 110),
-    (N'Ventas',     N'PagosVenta',                        N'ELIMINAR', 120),
-    (N'Ventas',     N'Ventas',                            N'ELIMINAR', 130),
-    (N'Ventas',     N'Clientes',                          N'ELIMINAR', 140),
-    (N'Inventario', N'LotesDetalle',                      N'ELIMINAR', 150),
-    (N'Inventario', N'Precios',                           N'ELIMINAR', 160),
-    (N'Inventario', N'Lotes',                             N'ELIMINAR', 170),
-    (N'Inventario', N'Categorias',                        N'ELIMINAR', 180),
-    (N'Inventario', N'Presentaciones',                    N'ELIMINAR', 190),
-    (N'Inventario', N'TiposCliente',                      N'ELIMINAR', 200),
-    (N'Inventario', N'TiposProducto',                     N'ELIMINAR', 210);
-
--- Catalogos/configuracion: se conservan por defecto.
-IF @PreserveConfigurationCatalogs = 1
-BEGIN
-    INSERT INTO #ResetPlan (SchemaName, TableName, Action, DeleteOrder)
-    VALUES
-        (N'Inventario', N'PresentacionesCafe', N'PRESERVAR', NULL),
-        (N'Inventario', N'TiposCafe',          N'PRESERVAR', NULL),
-        (N'Inventario', N'TiposTuesteCafe',    N'PRESERVAR', NULL),
-        (N'Compras',    N'VariedadesCafe',     N'PRESERVAR', NULL),
-        (N'Compras',    N'TiposCompraCafe',    N'PRESERVAR', NULL),
-        (N'Ventas',     N'PreciosVenta',       N'PRESERVAR', NULL);
-END
-ELSE
-BEGIN
-    -- Si se decide vaciar tambien los catalogos, se hace despues de las
-    -- tablas que los referencian.
-    INSERT INTO #ResetPlan (SchemaName, TableName, Action, DeleteOrder)
-    VALUES
-        (N'Ventas',     N'PreciosVenta',          N'ELIMINAR', 220),
-        (N'Compras',    N'TiposCompraCafe',       N'ELIMINAR', 240),
-        (N'Compras',    N'VariedadesCafe',        N'ELIMINAR', 250),
-        (N'Inventario', N'TiposTuesteCafe',       N'ELIMINAR', 260),
-        (N'Inventario', N'TiposCafe',             N'ELIMINAR', 270),
-        (N'Inventario', N'PresentacionesCafe',    N'ELIMINAR', 280);
-END;
+    (N'Ventas',     N'ComisionesVenta',                N'ELIMINAR',  10),
+    (N'Ventas',     N'VentaDetalles',                  N'ELIMINAR',  20),
+    (N'Ventas',     N'PagosVenta',                     N'ELIMINAR',  30),
+    (N'Ventas',     N'Ventas',                         N'ELIMINAR',  40),
+    (N'Ventas',     N'Clientes',                       N'ELIMINAR',  50),
+    (N'Costos',     N'CostosLote',                      N'ELIMINAR',  60),
+    (N'Compras',    N'ComprasCafeIncentivos',          N'ELIMINAR',  70),
+    (N'Compras',    N'EventosCompraCafe',              N'ELIMINAR',  80),
+    (N'Compras',    N'MovimientosInventarioCompraCafe',N'ELIMINAR',  90),
+    (N'Compras',    N'InventarioCompraCafe',           N'ELIMINAR', 100),
+    (N'Compras',    N'SecadosCompraCafe',              N'ELIMINAR', 110),
+    (N'Compras',    N'ComprasCafe',                    N'ELIMINAR', 120),
+    (N'Compras',    N'Caficultores',                   N'ELIMINAR', 130),
+    (N'Inventario', N'MovimientosLoteCafe',            N'ELIMINAR', 140),
+    (N'Inventario', N'LotesCafeExistencias',           N'ELIMINAR', 150),
+    (N'Inventario', N'LotesCafeTerminado',             N'ELIMINAR', 160),
+    (N'Inventario', N'LotesDetalle',                   N'ELIMINAR', 170),
+    (N'Inventario', N'Precios',                        N'ELIMINAR', 180),
+    (N'Inventario', N'Lotes',                          N'ELIMINAR', 190),
+    (N'Inventario', N'Categorias',                     N'ELIMINAR', 200),
+    (N'Inventario', N'Presentaciones',                 N'ELIMINAR', 210),
+    (N'Inventario', N'TiposCliente',                   N'ELIMINAR', 220),
+    (N'Inventario', N'TiposProducto',                  N'ELIMINAR', 230);
 
 -- Validar que todas las tablas esperadas existan.
 IF EXISTS
@@ -192,7 +184,7 @@ BEGIN
 END;
 
 -- Cualquier tabla no contemplada aborta el proceso: evita vaciar o dejar datos
--- operativos por alto.
+-- operativos por alto o preservar tablas nuevas sin revision.
 IF EXISTS
 (
     SELECT 1
@@ -263,7 +255,7 @@ EXEC sys.sp_executesql @CountsSql;
 PRINT N'============================================================================';
 PRINT N'MODO: ' + CASE WHEN @ApplyChanges = 1 THEN N'APLICAR CAMBIOS' ELSE N'VISTA PREVIA (ROLLBACK)' END;
 PRINT N'Base de datos: ' + CONVERT(nvarchar(200), DB_NAME());
-PRINT N'Catalogos de configuracion: ' + CASE WHEN @PreserveConfigurationCatalogs = 1 THEN N'CONSERVAR' ELSE N'VACIAR' END;
+PRINT N'Catalogos, configuracion y seguridad: CONSERVAR';
 PRINT N'============================================================================';
 
 PRINT N'Resumen por accion (conteo actual):';
@@ -540,7 +532,7 @@ BEGIN TRY
     IF @ApplyChanges = 1
     BEGIN
         COMMIT TRANSACTION;
-        PRINT N'Reinicio confirmado. Estructura, usuarios, roles, permisos y catalogos conservados.';
+        PRINT N'Reinicio confirmado. Estructura, seguridad, catalogos y configuracion conservados.';
     END
     ELSE
     BEGIN

@@ -41,11 +41,13 @@ type ConsolidatedExistencia = ExistenciaCafe & { loteCodigo: string };
 export type InventarioDisponiblePanelProps = {
   canQuery: boolean;
   canLoadCatalogs: boolean;
+  refreshToken?: number;
 };
 
 export function InventarioDisponiblePanel({
   canQuery,
   canLoadCatalogs,
+  refreshToken = 0,
 }: InventarioDisponiblePanelProps) {
   const tc = useTranslations('common');
   const tf = useTranslations('fields');
@@ -128,7 +130,7 @@ export function InventarioDisponiblePanel({
   useEffect(() => {
     void loadAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canQuery, loteFiltro]);
+  }, [canQuery, loteFiltro, refreshToken]);
 
   useEffect(() => {
     void loadCatalogs();

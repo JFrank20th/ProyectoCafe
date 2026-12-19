@@ -42,6 +42,10 @@ public sealed class CreateVentaRequest
 
     public string? Observacion { get; set; }
 
+    public EstadoEntregaVenta EstadoEntrega { get; set; } = EstadoEntregaVenta.PendientePreparacion;
+
+    public List<CreatePagoVentaRequest> Pagos { get; set; } = new();
+
     public List<CreateVentaDetalleRequest> Detalles { get; set; } = new();
 }
 

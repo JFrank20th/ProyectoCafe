@@ -264,7 +264,7 @@ function SearchSection() {
                             <HeaderAvatar
                               ariaLabel={t('close')}
                               onClick={() => setOpen(false)}
-                              sx={softAccentSx(theme, 'orange')}
+                              sx={softAccentSx(theme, 'accent')}
                             >
                               <IconX stroke={1.5} size={20} />
                             </HeaderAvatar>
@@ -317,7 +317,7 @@ function NotificationSection() {
   const anchorRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
 
-  const warning = theme.vars?.palette.warning ?? theme.palette.warning;
+  const accent = theme.vars?.palette.accent ?? theme.palette.accent;
 
   const handleToggle = () => setOpen((prev) => !prev);
   const handleClose = (event: MouseEvent | TouchEvent) => {
@@ -335,13 +335,13 @@ function NotificationSection() {
           onClick={handleToggle}
           sx={{
             transition: 'all .2s ease-in-out',
-            ...softAccentSx(theme, 'warning', false),
+            ...softAccentSx(theme, 'accent', false),
             '&:hover, &[aria-controls="notification-menu"]': {
-              color: warning.light,
-              backgroundColor: warning.dark,
+              color: accent.light,
+              backgroundColor: accent.dark,
               ...theme.applyStyles('dark', {
-                color: warning.contrastText,
-                backgroundColor: warning.main,
+                color: accent.contrastText,
+                backgroundColor: accent.main,
               }),
             },
           }}
@@ -377,9 +377,9 @@ function NotificationSection() {
                         <Chip
                           size="small"
                           label="0"
-                          color="warning"
+                          color="accent"
                           variant="filled"
-                          sx={{ color: 'warning.contrastText', bgcolor: 'warning.main' }}
+                          sx={{ color: 'accent.contrastText', bgcolor: 'accent.main' }}
                         />
                       </Stack>
                       <Button size="small" disableElevation disabled>

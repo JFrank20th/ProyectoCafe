@@ -28,7 +28,7 @@ export function ParetoCostosChart({ rows, loading = false }: ParetoCostosChartPr
       title={t('paretoTitle')}
       subtitle={t('paretoSubtitle')}
       icon={<IconChartBar size={20} />}
-      iconColor="warning.main"
+      iconColor="accent.main"
       minHeight={320}
     >
       {loading ? (
@@ -104,7 +104,7 @@ export function ParetoCostosChart({ rows, loading = false }: ParetoCostosChartPr
                       width: `${width}%`,
                       height: '100%',
                       borderRadius: 1,
-                      bgcolor: 'warning.main',
+                      bgcolor: 'accent.main',
                     }}
                   />
                 </Box>

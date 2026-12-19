@@ -23,6 +23,14 @@ export function buildPalette() {
       800: c.secondary800,
       contrastText: '#FFFFFF',
     },
+    accent: {
+      light: c.accentLight,
+      main: c.accentMain,
+      dark: c.accentDark,
+      200: c.accent200,
+      800: c.accent800,
+      contrastText: c.grey900,
+    },
     error: {
       light: c.errorLight,
       main: c.errorMain,
@@ -102,6 +110,14 @@ export function buildPalette() {
       dark: c.darkSecondaryDark,
       200: c.darkSecondary200,
       800: c.darkSecondary800,
+      contrastText: c.darkBackground,
+    },
+    accent: {
+      light: c.darkAccentLight,
+      main: c.darkAccentMain,
+      dark: c.darkAccentDark,
+      200: c.darkAccent200,
+      800: c.darkAccent800,
       contrastText: c.darkBackground,
     },
     error: {

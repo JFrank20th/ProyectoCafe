@@ -239,7 +239,7 @@ Es un registro que modifica las existencias de un lote: ingreso, salida, ajuste 
 
 1. **Venta**: operación comercial con número único, cliente opcional, productos y total.
 2. **Pago**: abono registrado contra una venta. La venta puede quedar pendiente, con abono parcial o pagada.
-3. **Entrega**: estado logístico de la venta: pendiente de preparación, en preparación, lista para entregar o entregada.
+3. **Entrega**: estado logístico de la venta: pendiente de preparación, lista para entregar o entregada.
 
 ### 4.13 Caficultor
 
@@ -712,7 +712,7 @@ Permite consultar las ventas registradas y filtrarlas por:
 2. Cliente.
 3. Estado de la venta (registrada, cancelada o anulada).
 4. Estado de pago (pendiente de pago, abono parcial o pagada).
-5. Estado de entrega (pendiente de preparación, en preparación, lista para entregar o entregada).
+5. Estado de entrega (pendiente de preparación, lista para entregar o entregada).
 6. Rango de fechas.
 
 La acción **Ver detalle** abre el detalle de la venta con tres pestañas:
@@ -790,7 +790,7 @@ Flujo de uso:
 1. Abra **Ventas > Clientes**.
 2. Use el buscador o el filtro de estado para localizar un cliente.
 3. Haga clic en **Nuevo cliente** para crear uno.
-4. Complete los datos obligatorios: tipo y número de identificación, y nombre.
+4. Complete los datos obligatorios: seleccione el **tipo de identificación** en la lista desplegable (CC – Cédula de ciudadanía, CE – Cédula de extranjería, TI – Tarjeta de identidad, NIT – Número de Identificación Tributaria, PPT – Permiso por Protección Temporal o PA – Pasaporte; CC es la opción predeterminada), e indique el número de identificación y el nombre.
 5. Guarde.
 6. Use **Editar** para actualizar los datos.
 
@@ -803,7 +803,7 @@ El número de identificación no puede repetirse. El cliente es opcional en la v
 3. Se consulta el inventario disponible y se elige un lote.
 4. Se registra la venta con dos líneas de producto.
 5. Se registra un abono parcial; la venta queda con saldo pendiente.
-6. Se actualiza la entrega a **En preparación** y luego a **Entregada**.
+6. Se actualiza la entrega a **Lista para entregar** y luego a **Entregada**.
 7. Cuando la venta queda entregada, ya no se puede cancelar ni anular.
 8. Si el cliente hubiera desistido antes de la entrega, se cancelaría la venta con un motivo y el inventario se restituiría.
 

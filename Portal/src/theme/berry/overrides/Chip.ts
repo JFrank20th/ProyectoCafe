@@ -17,6 +17,7 @@ type ChipVariantArgs = {
 function getSemanticChipOpacity(color: ChipProps['color']) {
   switch (color) {
     case 'warning':
+    case 'accent':
       return 0.22;
     case 'success':
       return 0.18;
@@ -54,15 +55,17 @@ export default function Chip(theme: Theme) {
                     ? innerVars.palette.primary
                     : colorKey === 'secondary'
                       ? innerVars.palette.secondary
-                      : colorKey === 'error'
-                        ? innerVars.palette.error
-                        : colorKey === 'warning'
-                          ? innerVars.palette.warning
-                          : colorKey === 'success'
-                            ? innerVars.palette.success
-                            : colorKey === 'info'
-                              ? innerVars.palette.info
-                              : undefined;
+                      : colorKey === 'accent'
+                        ? innerVars.palette.accent
+                        : colorKey === 'error'
+                          ? innerVars.palette.error
+                          : colorKey === 'warning'
+                            ? innerVars.palette.warning
+                            : colorKey === 'success'
+                              ? innerVars.palette.success
+                              : colorKey === 'info'
+                                ? innerVars.palette.info
+                                : undefined;
 
                 if (!paletteColor) return {};
 
@@ -129,6 +132,17 @@ export default function Chip(theme: Theme) {
                 ...theme.applyStyles('dark', {
                   borderColor: withAlpha(vars.palette.warning.main, 0.6),
                   color: vars.palette.warning.light
+                })
+              }
+            },
+            {
+              props: { variant: 'outlined', color: 'accent' },
+              style: {
+                borderColor: vars.palette.accent.dark,
+                color: vars.palette.accent.dark,
+                ...theme.applyStyles('dark', {
+                  borderColor: withAlpha(vars.palette.accent.main, 0.6),
+                  color: vars.palette.accent.light
                 })
               }
             },

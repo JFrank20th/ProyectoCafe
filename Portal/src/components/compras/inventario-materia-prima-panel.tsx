@@ -38,12 +38,16 @@ import { InventarioCompraDetalleDialog } from './inventario-compra-detalle-dialo
 
 export type InventarioMateriaPrimaPanelProps = {
   canView: boolean;
+  canRegisterSecado: boolean;
   refreshToken: number;
+  onSecadoRegistered?: () => void;
 };
 
 export function InventarioMateriaPrimaPanel({
   canView,
+  canRegisterSecado,
   refreshToken,
+  onSecadoRegistered,
 }: InventarioMateriaPrimaPanelProps) {
   const tco = useTranslations('compras');
   const tc = useTranslations('common');
@@ -61,6 +65,7 @@ export function InventarioMateriaPrimaPanel({
   const [soloDisponibles, setSoloDisponibles] = useState(false);
   const [selectedCompraId, setSelectedCompraId] = useState<number | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [localRefreshToken, setLocalRefreshToken] = useState(0);
 
   useEffect(() => {
     if (!canView) {
@@ -96,7 +101,7 @@ export function InventarioMateriaPrimaPanel({
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canView, refreshToken]);
+  }, [canView, refreshToken, localRefreshToken]);
 
   const caficultorOptions = useMemo(() => {
     const map = new Map<number, string>();
@@ -177,6 +182,14 @@ export function InventarioMateriaPrimaPanel({
   function openDetail(compraCafeId: number) {
     setSelectedCompraId(compraCafeId);
     setDetailOpen(true);
+  }
+
+  function handleSecadoRegistered() {
+    if (onSecadoRegistered) {
+      onSecadoRegistered();
+      return;
+    }
+    setLocalRefreshToken((value) => value + 1);
   }
 
   const filtersActive =
@@ -418,7 +431,9 @@ export function InventarioMateriaPrimaPanel({
       <InventarioCompraDetalleDialog
         open={detailOpen}
         compraCafeId={selectedCompraId}
+        canRegisterSecado={canRegisterSecado}
         onClose={() => setDetailOpen(false)}
+        onSecadoRegistered={handleSecadoRegistered}
       />
     </>
   );

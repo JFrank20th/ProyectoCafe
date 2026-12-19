@@ -22,7 +22,7 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: '/',
     display: 'standalone',
     background_color: '#E9E6DC',
-    theme_color: '#68633E',
+    theme_color: '#333C24',
     icons: [
       {
         src: '/brand/exports/favicon/icon-192.png',

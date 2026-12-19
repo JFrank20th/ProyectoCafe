@@ -38,9 +38,14 @@ import {
 } from '@/lib/compras/operations';
 import { resolveInventoryError } from '@/lib/inventario/operations';
 
+export type SecadoDialogCompra = Pick<
+  CompraCafeDetalle,
+  'compraCafeId' | 'pesoInicialKg' | 'requiereSecadoAplicado' | 'secados'
+>;
+
 export type SecadoDialogProps = {
   open: boolean;
-  compra: CompraCafeDetalle | null;
+  compra: SecadoDialogCompra | null;
   onClose: () => void;
   onRegistered: (compra: CompraCafeDetalle, updated: boolean) => void;
 };

@@ -8,9 +8,9 @@ import { styled } from '@mui/material/styles';
 import { BRAND_ASSETS } from '@/brand/tokens';
 
 /**
- * Fondo de autenticación: Hueso con el patrón `grieta.svg` recortado en la
- * esquina inferior derecha. La capa decorativa es puramente visual: no recibe
- * eventos de puntero ni aparece en el árbol de accesibilidad.
+ * Fondo de autenticación: Hueso con el patrón `grieta.svg` cubriendo toda la
+ * pantalla. La capa decorativa es puramente visual: no recibe eventos de
+ * puntero ni aparece en el árbol de accesibilidad.
  */
 const AuthRoot = styled('div')(({ theme }) => ({
   position: 'relative',
@@ -31,16 +31,10 @@ export function AuthWrapper1({ children }: { children: ReactNode }) {
           pointerEvents: 'none',
           backgroundImage: `url(${BRAND_ASSETS.patterns.grieta})`,
           backgroundRepeat: 'no-repeat',
-          backgroundSize: { xs: '560px auto', sm: '760px auto', md: '960px auto' },
-          backgroundPosition: {
-            xs: 'right -160px bottom -140px',
-            sm: 'right -120px bottom -160px',
-            md: 'right -80px bottom -180px',
-          },
-          opacity: 0.1,
-          maskImage: 'linear-gradient(315deg, #000 0%, transparent 70%)',
-          WebkitMaskImage: 'linear-gradient(315deg, #000 0%, transparent 70%)',
-          ...theme.applyStyles('dark', { opacity: 0.08 }),
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          opacity: 0.28,
+          ...theme.applyStyles('dark', { opacity: 0.14 }),
         })}
       />
       <Box component="main" sx={{ position: 'relative', zIndex: 1 }}>

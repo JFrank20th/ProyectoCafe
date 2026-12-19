@@ -1,13 +1,13 @@
 /**
  * Tokens de marca GRIETA
  * ---------------------------------------------------------------------------
- * Fuente: manual de identidad de marca (carpeta `Marca`).
+ * Fuente: manual de identidad de marca (carpeta `Marca`) y ajuste de identidad
+ * visual del Portal.
  * Este archivo es la fuente de verdad para la implementación en el Portal.
- * En la fase de análisis todavía no se importa desde el tema; se conectará en
- * la Etapa 1 del plan (`DOCS/MARCA/04-PLAN-IMPLEMENTACION.md`).
  *
  * Reglas:
- * - Los cinco colores oficiales son Ocre, Arena, Oliva, Café y Hueso.
+ * - Los colores base del manual son Ocre, Arena, Oliva, Café y Hueso; el
+ *   acento ámbar es el color de acción y destaque del Portal.
  * - `ink` y `crema` son colores de apoyo tomados de los archivos de isotipo e
  *   iconos; no sustituyen a la paleta oficial.
  * - Las fuentes son variables y se cargan localmente desde `src/assets/fonts`.
@@ -20,13 +20,15 @@ export const BRAND = {
   descriptor: 'Gestión cafetalera',
 } as const;
 
-/** Paleta oficial del manual (Colorimetría Grieta). */
+/** Paleta de marca del Portal (Colorimetría Grieta + acento ámbar). */
 export const BRAND_COLORS = {
   ocre: '#CC8B3F',
   arena: '#D1C4A1',
-  oliva: '#68633E',
+  oliva: '#333C24',
   cafe: '#533C2F',
   hueso: '#E9E6DC',
+  /** Naranja ámbar de acento para acciones principales y destaque. */
+  ambar: '#D98B36',
 } as const;
 
 /** Colores de apoyo derivados de los recursos gráficos del manual. */
@@ -71,7 +73,7 @@ export const BRAND_SEMANTIC = {
     primaryContrast: '#FFFFFF',
     secondary: BRAND_COLORS.cafe,
     secondaryContrast: '#FFFFFF',
-    accent: BRAND_COLORS.ocre,
+    accent: BRAND_COLORS.ambar,
     accentContrast: BRAND_SUPPORT_COLORS.ink,
     background: BRAND_COLORS.hueso,
     paper: BRAND_SUPPORT_COLORS.paper,
@@ -80,11 +82,11 @@ export const BRAND_SEMANTIC = {
     divider: BRAND_COLORS.arena,
   },
   dark: {
-    primary: '#B9B68A',
+    primary: '#B7C0A5',
     primaryContrast: '#241E1A',
     secondary: '#C2A28E',
     secondaryContrast: '#241E1A',
-    accent: '#E0A45C',
+    accent: '#D98B36',
     accentContrast: '#241E1A',
     background: '#241E1A',
     paper: '#2F2621',

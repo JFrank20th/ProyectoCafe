@@ -233,7 +233,7 @@ export function DashboardView() {
             key="compras"
             title={t('comprasTitle')}
             icon={<IconTruckDelivery size={20} />}
-            tone="warning"
+            tone="accent"
             value={formatCopCompact(locale, data.totalComprado.actual)}
             valueLabel={`${t('comprasTitle')}: ${formatCop(locale, data.totalComprado.actual)}`}
             rows={[

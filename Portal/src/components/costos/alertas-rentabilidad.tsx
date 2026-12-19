@@ -77,7 +77,7 @@ export function AlertasRentabilidad({ alertas }: AlertasRentabilidadProps) {
       title={t('alertsTitle')}
       subtitle={t('alertsSubtitle')}
       icon={<IconBell size={20} />}
-      iconColor="warning.main"
+      iconColor="accent.main"
       minHeight={160}
     >
       {ordered.length === 0 ? (

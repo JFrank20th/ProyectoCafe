@@ -7,10 +7,13 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
 import FormControl from '@mui/material/FormControl';
 import FormHelperText from '@mui/material/FormHelperText';
 import InputLabel from '@mui/material/InputLabel';
@@ -51,7 +54,22 @@ import {
   tieneCostoPrevisualizacion,
   type PrevisualizacionVenta,
 } from '@/lib/ventas/previsualizacion';
+import {
+  createVenta,
+  ESTADO_ENTREGA_PENDIENTE_PREPARACION,
+  estadoPagoTranslationKey,
+  validatePagoVentaInput,
+  type CreatePagoVentaPayload,
+} from '@/lib/ventas/ventas';
 import { withAlpha } from '@/theme/berry/color-utils';
+
+import { EstadoEntregaSelect } from './estado-entrega-select';
+import {
+  VentaPagoForm,
+  VENTA_PAGO_DRAFT_VACIO,
+  type VentaPagoDraft,
+} from './venta-pago-form';
+import { VentaPagosTable } from './venta-pagos-table';
 
 type LineaForm = {
   id: string;
@@ -62,6 +80,11 @@ type LineaForm = {
   precioVentaId: string;
 };
 
+type PagoLocal = CreatePagoVentaPayload & {
+  id: string;
+  fechaMostrada: string;
+};
+
 type LineaPreviewState = {
   loading: boolean;
   data: PrevisualizacionVenta | null;
@@ -69,6 +92,7 @@ type LineaPreviewState = {
 };
 
 let nextLineId = 1;
+let nextPagoId = 1;
 
 function createEmptyLine(): LineaForm {
   const id = `venta-linea-${nextLineId}`;
@@ -83,6 +107,16 @@ function createEmptyLine(): LineaForm {
   };
 }
 
+function createPagoLocal(pago: CreatePagoVentaPayload): PagoLocal {
+  const id = `venta-pago-${nextPagoId}`;
+  nextPagoId += 1;
+  return {
+    ...pago,
+    id,
+    fechaMostrada: pago.fechaPago ?? new Date().toISOString(),
+  };
+}
+
 export type VentaFormDialogProps = {
   open: boolean;
   onClose: () => void;
@@ -92,6 +126,7 @@ export type VentaFormDialogProps = {
   canLoadPrecios: boolean;
   canLoadVendedores: boolean;
   canLoadReglasComision: boolean;
+  onCreated?: () => void;
 };
 
 export function VentaFormDialog({
@@ -103,6 +138,7 @@ export function VentaFormDialog({
   canLoadPrecios,
   canLoadVendedores,
   canLoadReglasComision,
+  onCreated,
 }: VentaFormDialogProps) {
   const tc = useTranslations('common');
   const tf = useTranslations('fields');
@@ -124,9 +160,13 @@ export function VentaFormDialog({
 
   const [clienteId, setClienteId] = useState<string>('');
   const [vendedorId, setVendedorId] = useState<string>('');
+  const [estadoEntrega, setEstadoEntrega] = useState<number>(ESTADO_ENTREGA_PENDIENTE_PREPARACION);
+  const [pagos, setPagos] = useState<PagoLocal[]>([]);
+  const [paymentDraft, setPaymentDraft] = useState<VentaPagoDraft>(VENTA_PAGO_DRAFT_VACIO);
   const [lineas, setLineas] = useState<LineaForm[]>([createEmptyLine()]);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [inventoryLoaded, setInventoryLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -169,6 +209,24 @@ export function VentaFormDialog({
       ),
     [lotes],
   );
+
+  const hasAvailableInventory = useMemo(
+    () =>
+      existencias.some(
+        (existencia) =>
+          existencia.cantidadPaquetes > 0 &&
+          !blockedLoteIds.has(existencia.loteCafeId),
+      ),
+    [existencias, blockedLoteIds],
+  );
+
+  const noInventoryAvailable =
+    open &&
+    inventoryLoaded &&
+    !loading &&
+    !loadError &&
+    canQueryInventory &&
+    !hasAvailableInventory;
 
   function lotesForLine(presentacionId: string, tipoId: string) {
     const ids = new Set(
@@ -280,6 +338,7 @@ export function VentaFormDialog({
     } catch (requestError) {
       setLoadError(requestError instanceof Error ? requestError.message : ts('inventoryLoadError'));
     } finally {
+      if (canQueryInventory) setInventoryLoaded(true);
       setLoading(false);
     }
   }
@@ -288,8 +347,12 @@ export function VentaFormDialog({
     if (!open) return;
     setClienteId('');
     setVendedorId('');
+    setEstadoEntrega(ESTADO_ENTREGA_PENDIENTE_PREPARACION);
+    setPagos([]);
+    setPaymentDraft(VENTA_PAGO_DRAFT_VACIO);
     setLineas([createEmptyLine()]);
     setSubmitted(false);
+    setInventoryLoaded(false);
     setDialogError(null);
     setSuccess(null);
     setPreviews({});
@@ -480,6 +543,15 @@ export function VentaFormDialog({
     }, 0);
   }, [lineas, activePrecios]);
 
+  const totalPagado = useMemo(
+    () => pagos.reduce((sum, pago) => sum + pago.monto, 0),
+    [pagos],
+  );
+
+  const saldoPendiente = total - totalPagado;
+  const pagosExcedenTotal = saldoPendiente < 0;
+  const estadoPagoBorrador = totalPagado <= 0 ? 1 : totalPagado >= total ? 3 : 2;
+
   const vendedoresDisponibles = useMemo(
     () =>
       vendedoresSeleccionables(
@@ -543,6 +615,14 @@ export function VentaFormDialog({
     onClose();
   }
 
+  function handleAddPago(pago: CreatePagoVentaPayload) {
+    setPagos((current) => [...current, createPagoLocal(pago)]);
+  }
+
+  function handleRemovePago(id: string | number) {
+    setPagos((current) => current.filter((pago) => pago.id !== id));
+  }
+
   async function submit() {
     if (saving) return;
 
@@ -555,6 +635,37 @@ export function VentaFormDialog({
       return;
     }
 
+    if (pagosExcedenTotal) {
+      setDialogError(ts('paymentExceedsBalance'));
+      return;
+    }
+
+    const pagosPayload = pagos.map((pago) => ({
+      monto: pago.monto,
+      fechaPago: pago.fechaPago,
+      metodoPago: pago.metodoPago,
+      referencia: pago.referencia,
+    }));
+
+    if (paymentDraft.monto.trim()) {
+      const paymentValidation = validatePagoVentaInput(paymentDraft.monto, saldoPendiente);
+      if (paymentValidation === 'invalid') {
+        setDialogError(ts('paymentAmountInvalid'));
+        return;
+      }
+      if (paymentValidation === 'exceeds') {
+        setDialogError(ts('paymentExceedsBalance'));
+        return;
+      }
+
+      pagosPayload.push({
+        monto: Number(paymentDraft.monto.trim()),
+        fechaPago: paymentDraft.fecha ? new Date(paymentDraft.fecha).toISOString() : null,
+        metodoPago: paymentDraft.metodo,
+        referencia: paymentDraft.referencia.trim() || null,
+      });
+    }
+
     setSaving(true);
 
     const payload = {
@@ -562,6 +673,8 @@ export function VentaFormDialog({
       vendedorId: vendedorId ? Number(vendedorId) : null,
       fechaVenta: null,
       observacion: null,
+      estadoEntrega: Number(estadoEntrega),
+      pagos: pagosPayload,
       detalles: lineas.map((linea) => ({
         loteCafeId: Number(linea.loteCafeId),
         presentacionCafeId: Number(linea.presentacionCafeId),
@@ -572,16 +685,18 @@ export function VentaFormDialog({
     };
 
     try {
-      await apiFetch<{ ventaId: number }>('/api/v1/ventas/ventas', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
+      await createVenta(payload);
 
       setSuccess(ts('ventaRegistered'));
       setLineas([createEmptyLine()]);
       setClienteId('');
       setVendedorId('');
+      setEstadoEntrega(ESTADO_ENTREGA_PENDIENTE_PREPARACION);
+      setPagos([]);
+      setPaymentDraft(VENTA_PAGO_DRAFT_VACIO);
       setSubmitted(false);
+      onCreated?.();
+      onClose();
     } catch (requestError) {
       setDialogError(
         requestError instanceof Error ? requestError.message : ts('ventaRegisterError'),
@@ -633,10 +748,16 @@ export function VentaFormDialog({
               {ts('blockedLotsWarning', { count: blockedLoteIds.size })}
             </Alert>
           ) : null}
+          {noInventoryAvailable ? (
+            <Alert severity="warning">{ts('noInventoryForSale')}</Alert>
+          ) : null}
           {dialogError ? <Alert severity="error">{dialogError}</Alert> : null}
           {success ? <Alert severity="success">{success}</Alert> : null}
 
-          <FormControl fullWidth disabled={loading || !canLoadClientes}>
+          <FormControl
+            fullWidth
+            disabled={loading || !canLoadClientes || noInventoryAvailable}
+          >
             <InputLabel id="venta-cliente-label">{ts('clienteOptional')}</InputLabel>
             <Select
               labelId="venta-cliente-label"
@@ -653,7 +774,10 @@ export function VentaFormDialog({
             </Select>
           </FormControl>
 
-          <FormControl fullWidth disabled={loading || !canLoadVendedores}>
+          <FormControl
+            fullWidth
+            disabled={loading || !canLoadVendedores || noInventoryAvailable}
+          >
             <InputLabel id="venta-vendedor-label">{ts('vendedorOptional')}</InputLabel>
             <Select
               labelId="venta-vendedor-label"
@@ -669,6 +793,15 @@ export function VentaFormDialog({
               ))}
             </Select>
           </FormControl>
+
+          <EstadoEntregaSelect
+            id="venta-estado-entrega"
+            value={estadoEntrega}
+            onChange={setEstadoEntrega}
+            disabled={loading || saving || noInventoryAvailable}
+            size="medium"
+            fullWidth
+          />
 
           {vendedorSeleccionado ? (
             <Alert severity={calculoComision ? 'info' : 'warning'}>
@@ -710,7 +843,7 @@ export function VentaFormDialog({
             <Typography variant="body2" color="text.secondary">
               {tc('loading')}
             </Typography>
-          ) : (
+          ) : noInventoryAvailable ? null : (
             <Stack spacing={2}>
               <TableContainer>
                 <Table size="small" sx={{ minWidth: 1180 }}>
@@ -1072,6 +1205,84 @@ export function VentaFormDialog({
                   }).format(total)}
                 </Typography>
               </Stack>
+
+              <Card variant="outlined" sx={{ borderRadius: 2 }}>
+                <CardContent>
+                  <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+                    {ts('paymentManagementTitle')}
+                  </Typography>
+                  <Stack
+                    direction={{ xs: 'column', sm: 'row' }}
+                    spacing={3}
+                    useFlexGap
+                    flexWrap="wrap"
+                    sx={{ mb: 2 }}
+                  >
+                    <Box>
+                      <Typography variant="caption" color="text.secondary">
+                        {ts('totalPaidLabel')}
+                      </Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        {new Intl.NumberFormat(locale, {
+                          style: 'currency',
+                          currency: 'COP',
+                          maximumFractionDigits: 0,
+                        }).format(totalPagado)}
+                      </Typography>
+                    </Box>
+                    <Box>
+                      <Typography variant="caption" color="text.secondary">
+                        {ts('pendingBalanceLabel')}
+                      </Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        {new Intl.NumberFormat(locale, {
+                          style: 'currency',
+                          currency: 'COP',
+                          maximumFractionDigits: 0,
+                        }).format(saldoPendiente)}
+                      </Typography>
+                    </Box>
+                    <Box>
+                      <Typography variant="caption" color="text.secondary">
+                        {ts('paymentStatusLabel')}
+                      </Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        {ts(estadoPagoTranslationKey(estadoPagoBorrador))}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                  {pagosExcedenTotal ? (
+                    <Alert severity="warning" sx={{ mb: 1 }}>
+                      {ts('paymentExceedsBalance')}
+                    </Alert>
+                  ) : null}
+                  <VentaPagoForm
+                    resetKey={open ? 'open' : 'closed'}
+                    saldoPendiente={Math.max(saldoPendiente, 0)}
+                    onRegister={handleAddPago}
+                    onDraftChange={setPaymentDraft}
+                    disabled={loading || saving}
+                    successMessage={ts('paymentAddedSuccess')}
+                    noBalanceMessage={
+                      total > 0 ? ts('paymentAlreadyPaid') : ts('paymentSelectProducts')
+                    }
+                  />
+                  <Divider sx={{ my: 2 }} />
+                  <Typography variant="subtitle2" fontWeight={600} gutterBottom>
+                    {ts('paymentHistoryTitle')}
+                  </Typography>
+                  <VentaPagosTable
+                    pagos={pagos.map((pago) => ({
+                      id: pago.id,
+                      fechaPago: pago.fechaMostrada,
+                      metodoPago: pago.metodoPago,
+                      referencia: pago.referencia,
+                      monto: pago.monto,
+                    }))}
+                    onRemove={handleRemovePago}
+                  />
+                </CardContent>
+              </Card>
             </Stack>
           )}
         </Stack>
@@ -1080,7 +1291,11 @@ export function VentaFormDialog({
         <Button onClick={closeDialog} disabled={loading}>
           {tc('cancel')}
         </Button>
-        <Button variant="contained" onClick={() => void submit()} disabled={loading || saving || hasErrors}>
+        <Button
+          variant="contained"
+          onClick={() => void submit()}
+          disabled={loading || saving || hasErrors || noInventoryAvailable || pagosExcedenTotal}
+        >
           {saving ? ts('savingVenta') : ts('registerSale')}
         </Button>
       </DialogActions>

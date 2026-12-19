@@ -66,14 +66,14 @@ export function MargenSeriesChart({ series, loading }: MargenSeriesChartProps) {
         id: 'margen',
         label: t('seriesMargen'),
         data: puntos.map((punto) => punto.margenNeto),
-        color: theme.palette.warning.main,
+        color: theme.palette.accent.main,
         curve: 'monotoneX',
         showMark: puntos.length <= 18,
         yAxisId: 'porcentaje',
         valueFormatter: (value) => (value === null ? '' : formatPercent(locale, value, 1)),
       },
     ];
-  }, [locale, puntos, t, theme.palette.primary.main, theme.palette.success.main, theme.palette.warning.main]);
+  }, [locale, puntos, t, theme.palette.accent.main, theme.palette.primary.main, theme.palette.success.main]);
 
   const tickStride = Math.max(1, Math.ceil(puntos.length / (compact ? 4 : 8)));
 

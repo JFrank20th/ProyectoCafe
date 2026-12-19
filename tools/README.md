@@ -13,6 +13,13 @@
 - `../DOCS/CONCILIACION-COSTOS.sql` — consultas de solo lectura para validar el
   ledger de costos, estimados, comisiones, ventas sin costo, asignaciones y
   backfill histórico después de migrar.
+- `sqlserver-reset-datos-operativos.sql` — reinicia los datos operativos sin
+  tocar la estructura: vacía tablas transaccionales, reinicia sus `IDENTITY` y
+  conserva seguridad, catálogos, configuración de ventas/costos y el historial
+  de migraciones. Se ejecuta con `sqlcmd -b -v ApplyChanges=0` para vista previa
+  (ROLLBACK) o `-v ApplyChanges=1` para aplicar. Aborta si el esquema tiene
+  tablas no contempladas; actualízalo cuando una migración agregue o retire
+  tablas.
 
 ```powershell
 $env:Database__ConnectionString = "<cadena de conexión>"

@@ -2001,7 +2001,10 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.HasIndex("VendedorId")
                         .HasDatabaseName("IX_Ventas_Ventas_VendedorId");
 
-                    b.ToTable("Ventas", "Ventas");
+                    b.ToTable("Ventas", "Ventas", t =>
+                        {
+                            t.HasCheckConstraint("CK_Ventas_Ventas_EstadoEntrega", "[EstadoEntrega] IN (1, 3, 4)");
+                        });
                 });
 
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.VentaDetalle", b =>

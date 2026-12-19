@@ -1,21 +1,21 @@
 /**
  * Paleta base del tema Berry alineada con la identidad GRIETA.
  *
- * Fuente de verdad: `src/brand/tokens.ts`. Los cinco colores oficiales son
- * Ocre (#CC8B3F), Arena (#D1C4A1), Oliva (#68633E), Café (#533C2F) y
- * Hueso (#E9E6DC). El resto de valores son neutros y variantes derivadas
- * para estados interactivos y modo oscuro.
+ * Fuente de verdad: `src/brand/tokens.ts`. Los colores base son Ocre
+ * (#CC8B3F), Arena (#D1C4A1), Oliva (#333C24), Café (#533C2F), Hueso
+ * (#E9E6DC) y el acento Naranja Ámbar (#D98B36). El resto de valores son
+ * neutros y variantes derivadas para estados interactivos y modo oscuro.
  */
 export const berryDefaultColors = {
   // paper & background
   paper: '#FBF8F1',
 
-  // primary (Oliva)
-  primaryLight: '#EFEBDD',
-  primary200: '#C9C6A8',
-  primaryMain: '#68633E',
-  primaryDark: '#4F4B2E',
-  primary800: '#3C3923',
+  // primary (Oliva principal)
+  primaryLight: '#E7EBDD',
+  primary200: '#BEC7AD',
+  primaryMain: '#333C24',
+  primaryDark: '#232A18',
+  primary800: '#191F11',
 
   // secondary (Café)
   secondaryLight: '#F0E6DF',
@@ -23,6 +23,13 @@ export const berryDefaultColors = {
   secondaryMain: '#533C2F',
   secondaryDark: '#3C2A21',
   secondary800: '#2E2018',
+
+  // accent (Naranja ámbar para acciones principales y destaque)
+  accentLight: '#FBEAD5',
+  accent200: '#F1C999',
+  accentMain: '#D98B36',
+  accentDark: '#8E5317',
+  accent800: '#6B3E10',
 
   // success (verde oliva funcional, distinto del primario)
   successLight: '#E3EBDD',
@@ -79,11 +86,11 @@ export const berryDefaultColors = {
   darkTextSecondary: '#B9A99A',
 
   // primary dark (Oliva claro para contraste sobre fondo oscuro)
-  darkPrimaryLight: '#D6D3AE',
-  darkPrimaryMain: '#B9B68A',
-  darkPrimaryDark: '#8E8B62',
-  darkPrimary200: '#C9C6A8',
-  darkPrimary800: '#A5A279',
+  darkPrimaryLight: '#D5DCC8',
+  darkPrimaryMain: '#B7C0A5',
+  darkPrimaryDark: '#8E987B',
+  darkPrimary200: '#CBD2BC',
+  darkPrimary800: '#9FA88C',
 
   // secondary dark (Café claro)
   darkSecondaryLight: '#E0CCBC',
@@ -91,6 +98,13 @@ export const berryDefaultColors = {
   darkSecondaryDark: '#A07E6A',
   darkSecondary200: '#CDB4A5',
   darkSecondary800: '#8A6B58',
+
+  // accent dark (Naranja ámbar)
+  darkAccentLight: '#F4C891',
+  darkAccent200: '#E9B77A',
+  darkAccentMain: '#D98B36',
+  darkAccentDark: '#A96521',
+  darkAccent800: '#BE782D',
 
   // success dark
   darkSuccessLight: '#B7D8B8',

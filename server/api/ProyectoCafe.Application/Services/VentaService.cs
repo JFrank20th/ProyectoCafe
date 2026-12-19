@@ -188,6 +188,13 @@ public sealed class VentaService(
                 "La venta debe tener al menos un producto."));
         }
 
+        if (!Enum.IsDefined(request.EstadoEntrega))
+        {
+            return OperationResult<int>.Validation(Error(
+                nameof(CreateVentaRequest.EstadoEntrega),
+                "El estado de entrega no es válido."));
+        }
+
         Cliente? cliente = null;
         if (request.ClienteId.HasValue)
         {
@@ -329,6 +336,38 @@ public sealed class VentaService(
             });
 
             loteIds.Add(detalleRequest.LoteCafeId);
+        }
+
+        var pagosValidados = new List<PagoVentaService.PagoVentaValidado>();
+        var totalPagos = 0m;
+        foreach (var pagoRequest in request.Pagos ?? [])
+        {
+            if (pagoRequest is null)
+            {
+                return OperationResult<int>.Validation(Error(
+                    nameof(CreateVentaRequest.Pagos),
+                    "El pago no es válido."));
+            }
+
+            var validacionPago = PagoVentaService.ValidarPago(pagoRequest, now);
+            if (!validacionPago.IsSuccess)
+            {
+                return OperationResult<int>.Validation(
+                    validacionPago.Errors.ToDictionary(pair => pair.Key, pair => pair.Value));
+            }
+
+            var pagoValidado = validacionPago.Value!;
+            var validacionSaldo = PagoVentaService.ValidarMontoContraSaldo(
+                pagoValidado.Monto,
+                total - totalPagos);
+            if (validacionSaldo is not null)
+            {
+                return OperationResult<int>.Validation(
+                    validacionSaldo.Errors.ToDictionary(pair => pair.Key, pair => pair.Value));
+            }
+
+            pagosValidados.Add(pagoValidado);
+            totalPagos += pagoValidado.Monto;
         }
 
         try
@@ -490,7 +529,7 @@ public sealed class VentaService(
                     VendedorId = vendedor?.VendedorId,
                     Vendedor = vendedor,
                     Estado = EstadoVenta.Registrada,
-                    EstadoEntrega = EstadoEntregaVenta.PendientePreparacion,
+                    EstadoEntrega = request.EstadoEntrega,
                     Observacion = NormalizeOptional(request.Observacion),
                     Total = total,
                     CreadoEn = now,
@@ -528,6 +567,18 @@ public sealed class VentaService(
 
                 await _ventas.AddAsync(venta, token);
                 await _unitOfWork.SaveChangesAsync(token);
+
+                if (pagosValidados.Count > 0)
+                {
+                    foreach (var pagoValidado in pagosValidados)
+                    {
+                        var pago = PagoVentaService.CrearPago(venta, pagoValidado, usuarioId, now);
+                        pago.VentaId = venta.VentaId;
+                        venta.Pagos.Add(pago);
+                    }
+
+                    await _unitOfWork.SaveChangesAsync(token);
+                }
 
                 return OperationResult<int>.Success(venta.VentaId);
             }, ct);

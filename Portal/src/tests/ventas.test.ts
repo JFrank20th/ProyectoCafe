@@ -5,10 +5,17 @@ import { ApiError } from '@/lib/api/client';
 import type { LoteCafeResumen } from '@/lib/inventario/cafe';
 import {
   anulateVenta,
+  calculateVentaPaymentSummary,
   cancelVenta,
   countLotesSinTrazabilidad,
+  createVenta,
+  estadoEntregaTranslationKey,
+  estadoPagoTranslationKey,
   filterLotesVendibles,
   isLoteVendible,
+  registerPagoVenta,
+  updateEstadoEntregaVenta,
+  validatePagoVentaInput,
 } from '@/lib/ventas/ventas';
 
 const originalFetch = globalThis.fetch;
@@ -118,4 +125,105 @@ test('only lots with complete traceability are sellable', () => {
     [1, 3],
   );
   assert.equal(countLotesSinTrazabilidad(lotes), 1);
+});
+
+test('sale payment summary calculates pending balance from total and registered payments', () => {
+  assert.deepEqual(calculateVentaPaymentSummary(150000, []), {
+    totalVenta: 150000,
+    totalPagado: 0,
+    saldoPendiente: 150000,
+  });
+  assert.deepEqual(
+    calculateVentaPaymentSummary(150000, [{ monto: 50000 }, { monto: 25000 }]),
+    {
+      totalVenta: 150000,
+      totalPagado: 75000,
+      saldoPendiente: 75000,
+    },
+  );
+  assert.deepEqual(calculateVentaPaymentSummary(150000, [{ monto: 150000 }]), {
+    totalVenta: 150000,
+    totalPagado: 150000,
+    saldoPendiente: 0,
+  });
+});
+
+test('payment validation mirrors the sale detail rules', () => {
+  assert.equal(validatePagoVentaInput('', 40000), 'invalid');
+  assert.equal(validatePagoVentaInput('0', 40000), 'invalid');
+  assert.equal(validatePagoVentaInput('-5', 40000), 'invalid');
+  assert.equal(validatePagoVentaInput('50000', 40000), 'exceeds');
+  assert.equal(validatePagoVentaInput('40000', 40000), null);
+  assert.equal(validatePagoVentaInput(' 12500 ', 40000), null);
+});
+
+test('sale creation and payment/delivery endpoints use the shared contracts', async () => {
+  installBrowser();
+  respond(201, { ventaId: 42 });
+
+  await createVenta({
+    clienteId: null,
+    vendedorId: null,
+    fechaVenta: null,
+    observacion: null,
+    estadoEntrega: 3,
+    pagos: [
+      {
+        monto: 10000,
+        fechaPago: '2026-12-19T00:00:00.000Z',
+        metodoPago: 'Efectivo',
+        referencia: null,
+      },
+    ],
+    detalles: [
+      {
+        loteCafeId: 1,
+        presentacionCafeId: 2,
+        tipoCafeId: 3,
+        precioVentaId: 4,
+        cantidadPaquetes: 2,
+      },
+    ],
+  });
+
+  assert.equal(calls[0].url, 'https://api.test/api/v1/ventas/ventas');
+  assert.equal(calls[0].init.method, 'POST');
+  const createBody = JSON.parse(String(calls[0].init.body));
+  assert.equal(createBody.estadoEntrega, 3);
+  assert.equal(createBody.pagos.length, 1);
+  assert.equal(createBody.pagos[0].monto, 10000);
+
+  calls = [];
+  respond(201, { pagoVentaId: 9 });
+  await registerPagoVenta(42, {
+    monto: 5000,
+    fechaPago: null,
+    metodoPago: 'Transferencia',
+    referencia: 'TRX-1',
+  });
+  assert.equal(calls[0].url, 'https://api.test/api/v1/ventas/ventas/42/pagos');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.deepEqual(JSON.parse(String(calls[0].init.body)), {
+    monto: 5000,
+    fechaPago: null,
+    metodoPago: 'Transferencia',
+    referencia: 'TRX-1',
+  });
+
+  calls = [];
+  respond(204);
+  await updateEstadoEntregaVenta(42, 4);
+  assert.equal(calls[0].url, 'https://api.test/api/v1/ventas/ventas/42/estado-entrega');
+  assert.equal(calls[0].init.method, 'PUT');
+  assert.deepEqual(JSON.parse(String(calls[0].init.body)), { estadoEntrega: 4 });
+});
+
+test('delivery and payment state helpers map stable translation keys', () => {
+  assert.equal(estadoEntregaTranslationKey(1), 'deliveryStatusPendingPreparation');
+  assert.equal(estadoEntregaTranslationKey(3), 'deliveryStatusReadyToDeliver');
+  assert.equal(estadoEntregaTranslationKey(4), 'deliveryStatusDelivered');
+  assert.equal(estadoEntregaTranslationKey(99), 'deliveryStatusPendingPreparation');
+  assert.equal(estadoPagoTranslationKey(1), 'paymentStatusPending');
+  assert.equal(estadoPagoTranslationKey(2), 'paymentStatusPartial');
+  assert.equal(estadoPagoTranslationKey(3), 'paymentStatusPaid');
 });

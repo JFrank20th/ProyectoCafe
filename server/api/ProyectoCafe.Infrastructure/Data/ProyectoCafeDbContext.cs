@@ -917,7 +917,12 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
         modelBuilder.Entity<Venta>(entity =>
         {
-            entity.ToTable("Ventas", schema: "Ventas");
+            entity.ToTable("Ventas", schema: "Ventas", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_Ventas_Ventas_EstadoEntrega",
+                    "[EstadoEntrega] IN (1, 3, 4)");
+            });
             entity.HasKey(x => x.VentaId);
 
             entity.Property(x => x.VentaId)

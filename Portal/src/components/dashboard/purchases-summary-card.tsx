@@ -19,6 +19,7 @@ import Typography from '@mui/material/Typography';
 import { IconCoffee, IconDroplet, IconTruckDelivery, IconUsers } from '@tabler/icons-react';
 
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
+import { accentForegroundSx } from '@/theme/berry/soft-accent';
 import { buildDryingProgress } from '@/lib/dashboard/chart-data';
 import {
   formatCop,
@@ -101,7 +102,7 @@ export function PurchasesSummaryCard({ data }: PurchasesSummaryCardProps) {
       title={t('purchasesSummaryTitle')}
       subtitle={t('purchasesSummarySubtitle')}
       icon={<IconTruckDelivery size={20} />}
-      iconColor="warning.main"
+      iconColor="accent.main"
       tooltip={t('purchasesTooltip')}
       tooltipLabel={t('formulaLabel')}
       action={
@@ -173,7 +174,7 @@ export function PurchasesSummaryCard({ data }: PurchasesSummaryCardProps) {
             }}
           >
             <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 1 }}>
-              <Box aria-hidden="true" sx={{ color: 'warning.main', display: 'flex' }}>
+              <Box aria-hidden="true" sx={(theme) => ({ ...accentForegroundSx(theme), display: 'flex' })}>
                 <IconCoffee size={18} />
               </Box>
               <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -243,7 +244,7 @@ export function PurchasesSummaryCard({ data }: PurchasesSummaryCardProps) {
               sx={{ mb: 0.75 }}
             >
               <Stack direction="row" spacing={0.75} alignItems="center">
-                <Box aria-hidden="true" sx={{ color: 'warning.main', display: 'flex' }}>
+                <Box aria-hidden="true" sx={(theme) => ({ ...accentForegroundSx(theme), display: 'flex' })}>
                   <IconDroplet size={18} />
                 </Box>
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -277,7 +278,7 @@ export function PurchasesSummaryCard({ data }: PurchasesSummaryCardProps) {
                     bgcolor: 'action.hover',
                     '& .MuiLinearProgress-bar': {
                       borderRadius: 1,
-                      bgcolor: 'warning.main',
+                      bgcolor: 'accent.main',
                     },
                   }}
                 />
@@ -357,7 +358,7 @@ export function PurchasesSummaryCard({ data }: PurchasesSummaryCardProps) {
           }}
         >
           <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.75 }}>
-            <Box aria-hidden="true" sx={{ color: 'warning.main', display: 'flex' }}>
+            <Box aria-hidden="true" sx={(theme) => ({ ...accentForegroundSx(theme), display: 'flex' })}>
               <IconUsers size={18} />
             </Box>
             <Typography variant="body2" sx={{ fontWeight: 600 }}>

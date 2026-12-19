@@ -52,6 +52,7 @@ import {
 import { resolveInventoryError } from '@/lib/inventario/operations';
 
 import { SecadoDialog } from './secado-dialog';
+import { SecadoTab } from './secado-tab';
 
 export type CompraCafeDetalleDialogProps = {
   open: boolean;
@@ -142,9 +143,6 @@ export function CompraCafeDetalleDialog({
   }
 
   const eventos = detalle ? ordenarEventosCompra(detalle.eventos) : [];
-  const secadoActual = detalle?.secados[0] ?? null;
-  const secadoCompleto = secadoActual?.completo ?? false;
-  const pendienteSecado = detalle?.inventario?.pesoPendienteSecadoKg ?? 0;
 
   function eventColor(tipo: number): ChipColor {
     return tipo === 2 ? 'success' : 'info';
@@ -498,124 +496,15 @@ export function CompraCafeDetalleDialog({
               ) : null}
 
               {activeTab === 'drying' ? (
-                <Stack spacing={2.5}>
-                  <Card variant="outlined">
-                    <CardContent>
-                      <Typography variant="subtitle1" sx={{ fontWeight: 600 }} gutterBottom>
-                        {tco('detailDryingTitle')}
-                      </Typography>
-
-                      {detalle.secados.length > 0 ? (
-                        <Stack spacing={2}>
-                          <TableContainer>
-                            <Table size="small" sx={{ minWidth: 760 }}>
-                              <TableHead>
-                                <TableRow>
-                                  <TableCell>{tco('fechaRecoleccion')}</TableCell>
-                                  <TableCell>{tco('fechaPesajeFinal')}</TableCell>
-                                  <TableCell align="right">{tco('dryingKgDried')}</TableCell>
-                                  <TableCell align="right">
-                                    {tco('dryingReductionKg')}
-                                  </TableCell>
-                                  <TableCell align="right">
-                                    {tco('dryingReductionPercentage')}
-                                  </TableCell>
-                                  <TableCell>{tco('dryingStatus')}</TableCell>
-                                  <TableCell>{tco('detailDryingRegisteredBy')}</TableCell>
-                                </TableRow>
-                              </TableHead>
-                              <TableBody>
-                                {detalle.secados.map((secado) => (
-                                  <TableRow key={secado.secadoCompraCafeId} hover>
-                                    <TableCell>
-                                      {formatFecha(locale, secado.fechaRecoleccion)}
-                                    </TableCell>
-                                    <TableCell>
-                                      {formatFecha(locale, secado.fechaPesajeFinal)}
-                                    </TableCell>
-                                    <TableCell align="right">
-                                      {formatKg(locale, secado.pesoFinalKg)}
-                                    </TableCell>
-                                    <TableCell align="right">
-                                      {formatKg(locale, secado.reduccionKg)}
-                                    </TableCell>
-                                    <TableCell align="right">
-                                      {formatPorcentaje(locale, secado.reduccionPorcentaje)}
-                                    </TableCell>
-                                    <TableCell>
-                                      <Chip
-                                        size="small"
-                                        color={secado.completo ? 'success' : 'info'}
-                                        label={tco(
-                                          secado.completo
-                                            ? 'dryingCompleted'
-                                            : 'dryingInProgress',
-                                        )}
-                                      />
-                                    </TableCell>
-                                    <TableCell>
-                                      {usuarioLabel(secado.registradoPorUsuarioId)}
-                                    </TableCell>
-                                  </TableRow>
-                                ))}
-                              </TableBody>
-                            </Table>
-                          </TableContainer>
-
-                          {!secadoCompleto ? (
-                            <Stack spacing={1} alignItems="flex-start">
-                              {pendienteSecado > 0.001 ? (
-                                <Alert severity="info">
-                                  {tco('detailDryingPendingKg', {
-                                    kg: formatKg(locale, pendienteSecado),
-                                  })}
-                                </Alert>
-                              ) : null}
-                              {canRegisterSecado ? (
-                                <Button
-                                  variant="contained"
-                                  onClick={() => setSecadoOpen(true)}
-                                >
-                                  {tco('editDrying')}
-                                </Button>
-                              ) : (
-                                <Typography variant="caption" color="text.secondary">
-                                  {tco('dryingUnavailableNoPermission')}
-                                </Typography>
-                              )}
-                            </Stack>
-                          ) : (
-                            <Typography variant="caption" color="text.secondary">
-                              {tco('dryingLocked')}
-                            </Typography>
-                          )}
-
-                          <Typography variant="caption" color="text.secondary">
-                            {tco('paymentFrozenNote')}
-                          </Typography>
-                        </Stack>
-                      ) : !detalle.requiereSecadoAplicado ? (
-                        <Alert severity="info">{tco('detailNoDryingRequired')}</Alert>
-                      ) : (
-                        <Stack spacing={1.5} alignItems="flex-start">
-                          <Alert severity="warning">{tco('detailDryingPending')}</Alert>
-                          {canRegisterSecado ? (
-                            <Button
-                              variant="contained"
-                              onClick={() => setSecadoOpen(true)}
-                            >
-                              {tco('registerDrying')}
-                            </Button>
-                          ) : (
-                            <Typography variant="caption" color="text.secondary">
-                              {tco('dryingUnavailableNoPermission')}
-                            </Typography>
-                          )}
-                        </Stack>
-                      )}
-                    </CardContent>
-                  </Card>
-                </Stack>
+                <SecadoTab
+                  secados={detalle.secados}
+                  requiereSecado={detalle.requiereSecadoAplicado}
+                  pesoPendienteSecadoKg={
+                    detalle.inventario?.pesoPendienteSecadoKg ?? 0
+                  }
+                  canRegisterSecado={canRegisterSecado}
+                  onOpenSecado={() => setSecadoOpen(true)}
+                />
               ) : null}
 
               {activeTab === 'traceability' ? (

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -37,17 +37,22 @@ import {
   formatFecha,
   formatFechaHora,
   formatKg,
-  formatPorcentaje,
   movimientoInventarioEsEntrada,
   movimientoInventarioKey,
+  type CompraCafeDetalle,
   type InventarioCompraCafeDetalle,
 } from '@/lib/compras/cafe';
 import { resolveInventoryError } from '@/lib/inventario/operations';
 
+import { SecadoDialog } from './secado-dialog';
+import { SecadoTab } from './secado-tab';
+
 export type InventarioCompraDetalleDialogProps = {
   open: boolean;
   compraCafeId: number | null;
+  canRegisterSecado: boolean;
   onClose: () => void;
+  onSecadoRegistered?: () => void;
 };
 
 type InventarioCompraDetalleTab =
@@ -59,7 +64,9 @@ type InventarioCompraDetalleTab =
 export function InventarioCompraDetalleDialog({
   open,
   compraCafeId,
+  canRegisterSecado,
   onClose,
+  onSecadoRegistered,
 }: InventarioCompraDetalleDialogProps) {
   const tc = useTranslations('common');
   const tf = useTranslations('fields');
@@ -69,14 +76,48 @@ export function InventarioCompraDetalleDialog({
   const [detalle, setDetalle] = useState<InventarioCompraCafeDetalle | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [secadoOpen, setSecadoOpen] = useState(false);
   const [activeTab, setActiveTab] =
     useState<InventarioCompraDetalleTab>('summary');
+  const requestIdRef = useRef(0);
+
+  async function loadDetalle(showLoading = true): Promise<void> {
+    if (!compraCafeId) return;
+
+    const requestId = ++requestIdRef.current;
+    if (showLoading) setLoading(true);
+    setError(null);
+
+    try {
+      const value = await apiFetch<InventarioCompraCafeDetalle>(
+        `${INVENTARIO_CAFE_PATH}/${compraCafeId}`,
+      );
+      if (requestId === requestIdRef.current) setDetalle(value);
+    } catch (requestError) {
+      if (requestId === requestIdRef.current) {
+        setError(
+          resolveInventoryError(requestError, tco('errorLoadingDetail'), {
+            conflict: tco('conflictError'),
+            forbidden: tco('forbiddenError'),
+            notFound: tco('notFoundError'),
+          }),
+        );
+      }
+    } finally {
+      if (showLoading && requestId === requestIdRef.current) {
+        setLoading(false);
+      }
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
 
     setDetalle(null);
     setError(null);
+    setSuccess(null);
+    setSecadoOpen(false);
     setActiveTab('summary');
 
     if (!compraCafeId) {
@@ -84,35 +125,39 @@ export function InventarioCompraDetalleDialog({
       return;
     }
 
-    let active = true;
-    setLoading(true);
-
-    apiFetch<InventarioCompraCafeDetalle>(
-      `${INVENTARIO_CAFE_PATH}/${compraCafeId}`,
-    )
-      .then((value) => {
-        if (active) setDetalle(value);
-      })
-      .catch((requestError) => {
-        if (active) {
-          setError(
-            resolveInventoryError(requestError, tco('errorLoadingDetail'), {
-              conflict: tco('conflictError'),
-              forbidden: tco('forbiddenError'),
-              notFound: tco('notFoundError'),
-            }),
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    void loadDetalle();
 
     return () => {
-      active = false;
+      requestIdRef.current += 1;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, compraCafeId]);
+
+  function handleSecadoRegistered(
+    _updated: CompraCafeDetalle,
+    wasUpdate: boolean,
+  ) {
+    setSecadoOpen(false);
+    setSuccess(
+      tco(wasUpdate ? 'dryingUpdatedSuccess' : 'dryingRegisteredSuccess'),
+    );
+    onSecadoRegistered?.();
+    // El POST/PUT actualiza el secado, pero se confirma contra el GET.
+    void loadDetalle(false);
+  }
+
+  const compraSecado = useMemo(
+    () =>
+      detalle
+        ? {
+            compraCafeId: detalle.inventario.compraCafeId,
+            pesoInicialKg: detalle.inventario.pesoInicialKg,
+            requiereSecadoAplicado: detalle.inventario.requiereSecadoAplicado,
+            secados: detalle.secados,
+          }
+        : null,
+    [detalle],
+  );
 
   function usuarioLabel(usuarioId?: number | null): string {
     return usuarioId ? tco('detailUserReference', { id: usuarioId }) : '—';
@@ -133,6 +178,12 @@ export function InventarioCompraDetalleDialog({
             </Typography>
           ) : null}
           {error ? <Alert severity="error">{error}</Alert> : null}
+
+          {success ? (
+            <Alert severity="success" onClose={() => setSuccess(null)} sx={{ mb: 2 }}>
+              {success}
+            </Alert>
+          ) : null}
 
           {detalle ? (
             <>
@@ -306,80 +357,15 @@ export function InventarioCompraDetalleDialog({
                   id="inventario-detail-panel-drying"
                   aria-labelledby="inventario-detail-tab-drying"
                 >
-                  <Stack spacing={2.5}>
-                    <Card variant="outlined">
-                      <CardContent>
-                        <Typography
-                          variant="subtitle1"
-                          sx={{ fontWeight: 600 }}
-                          gutterBottom
-                        >
-                          {tco('detailDryingTitle')}
-                        </Typography>
-                        {detalle.secados.length === 0 ? (
-                          detalle.inventario.requiereSecadoAplicado ? (
-                            <Alert severity="warning">
-                              {tco('detailDryingPending')}
-                            </Alert>
-                          ) : (
-                            <Alert severity="info">
-                              {tco('detailNoDryingRequired')}
-                            </Alert>
-                          )
-                        ) : (
-                          <TableContainer>
-                            <Table size="small" sx={{ minWidth: 760 }}>
-                              <TableHead>
-                                <TableRow>
-                                  <TableCell>{tco('fechaRecoleccion')}</TableCell>
-                                  <TableCell>{tco('fechaPesajeFinal')}</TableCell>
-                                  <TableCell align="right">
-                                    {tco('dryingKgDried')}
-                                  </TableCell>
-                                  <TableCell align="right">
-                                    {tco('dryingReductionPercentage')}
-                                  </TableCell>
-                                  <TableCell>{tco('dryingStatus')}</TableCell>
-                                </TableRow>
-                              </TableHead>
-                              <TableBody>
-                                {detalle.secados.map((secado) => (
-                                  <TableRow key={secado.secadoCompraCafeId} hover>
-                                    <TableCell>
-                                      {formatFecha(locale, secado.fechaRecoleccion)}
-                                    </TableCell>
-                                    <TableCell>
-                                      {formatFecha(locale, secado.fechaPesajeFinal)}
-                                    </TableCell>
-                                    <TableCell align="right">
-                                      {formatKg(locale, secado.pesoFinalKg)}
-                                    </TableCell>
-                                    <TableCell align="right">
-                                      {formatPorcentaje(
-                                        locale,
-                                        secado.reduccionPorcentaje,
-                                      )}
-                                    </TableCell>
-                                    <TableCell>
-                                      <Chip
-                                        size="small"
-                                        color={secado.completo ? 'success' : 'info'}
-                                        label={tco(
-                                          secado.completo
-                                            ? 'dryingCompleted'
-                                            : 'dryingInProgress',
-                                        )}
-                                      />
-                                    </TableCell>
-                                  </TableRow>
-                                ))}
-                              </TableBody>
-                            </Table>
-                          </TableContainer>
-                        )}
-                      </CardContent>
-                    </Card>
-                  </Stack>
+                  <SecadoTab
+                    secados={detalle.secados}
+                    requiereSecado={detalle.inventario.requiereSecadoAplicado}
+                    pesoPendienteSecadoKg={
+                      detalle.inventario.pesoPendienteSecadoKg
+                    }
+                    canRegisterSecado={canRegisterSecado}
+                    onOpenSecado={() => setSecadoOpen(true)}
+                  />
                 </Box>
               ) : null}
 
@@ -466,6 +452,13 @@ export function InventarioCompraDetalleDialog({
           <Button onClick={onClose}>{tc('close')}</Button>
         </DialogActions>
       </Dialog>
+
+      <SecadoDialog
+        open={secadoOpen}
+        compra={compraSecado}
+        onClose={() => setSecadoOpen(false)}
+        onRegistered={handleSecadoRegistered}
+      />
     </>
   );
 }

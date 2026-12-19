@@ -5,7 +5,18 @@ import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import { type LoteCafeResumen } from '@/lib/inventario/cafe';
-import { anulateVenta, cancelVenta, type MovimientoAsociado, type VentaHistorial } from '@/lib/ventas/ventas';
+import {
+  anulateVenta,
+  calculateVentaPaymentSummary,
+  cancelVenta,
+  estadoEntregaTranslationKey,
+  estadoPagoTranslationKey,
+  registerPagoVenta,
+  updateEstadoEntregaVenta,
+  type CreatePagoVentaPayload,
+  type MovimientoAsociado,
+  type VentaHistorial,
+} from '@/lib/ventas/ventas';
 
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -17,10 +28,6 @@ import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
-import FormControl from '@mui/material/FormControl';
-import InputLabel from '@mui/material/InputLabel';
-import MenuItem from '@mui/material/MenuItem';
-import Select, { type SelectChangeEvent } from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
@@ -40,6 +47,10 @@ import PaymentIcon from '@mui/icons-material/Payment';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import SaveIcon from '@mui/icons-material/Save';
 import SettingsIcon from '@mui/icons-material/Settings';
+
+import { EstadoEntregaSelect } from './estado-entrega-select';
+import { VentaPagoForm } from './venta-pago-form';
+import { VentaPagosTable } from './venta-pagos-table';
 
 export type VentaDetalleDialogProps = {
   open: boolean;
@@ -75,14 +86,6 @@ export function VentaDetalleDialog({
   const [loadingMovimientos, setLoadingMovimientos] = useState(false);
   const [movimientosError, setMovimientosError] = useState<string | null>(null);
 
-  const [paymentMonto, setPaymentMonto] = useState('');
-  const [paymentFecha, setPaymentFecha] = useState('');
-  const [paymentMetodo, setPaymentMetodo] = useState('Efectivo');
-  const [paymentReferencia, setPaymentReferencia] = useState('');
-  const [savingPayment, setSavingPayment] = useState(false);
-  const [paymentError, setPaymentError] = useState<string | null>(null);
-  const [paymentSuccess, setPaymentSuccess] = useState<string | null>(null);
-
   const [estadoEntrega, setEstadoEntrega] = useState<number>(venta?.estadoEntrega ?? 1);
   const [savingDelivery, setSavingDelivery] = useState(false);
   const [deliveryError, setDeliveryError] = useState<string | null>(null);
@@ -101,10 +104,6 @@ export function VentaDetalleDialog({
     setVentaActual(venta);
     setActiveTab('summary');
     setEstadoEntrega(venta?.estadoEntrega ?? 1);
-    setPaymentMonto('');
-    setPaymentReferencia('');
-    setPaymentError(null);
-    setPaymentSuccess(null);
     setDeliveryError(null);
     setDeliverySuccess(null);
     setCancelMotivo('');
@@ -179,55 +178,19 @@ export function VentaDetalleDialog({
   if (!ventaActual) return null;
 
   const isCancelledOrAnnulled = ventaActual.estado === 2 || ventaActual.estado === 3;
-  const paymentDisabled = savingPayment || isCancelledOrAnnulled || ventaActual.saldoPendiente <= 0;
 
   async function refreshVenta() {
     if (!ventaActual) return;
-    try {
-      const updated = await apiFetch<VentaHistorial>(`/api/v1/ventas/ventas/${ventaActual.ventaId}`);
-      setVentaActual(updated);
-      setEstadoEntrega(updated.estadoEntrega);
-    } catch (requestError) {
-      setPaymentError(requestError instanceof Error ? requestError.message : ts('ventaRegisterError'));
-    }
+    const updated = await apiFetch<VentaHistorial>(`/api/v1/ventas/ventas/${ventaActual.ventaId}`);
+    setVentaActual(updated);
+    setEstadoEntrega(updated.estadoEntrega);
   }
 
-  async function submitPayment() {
-    if (!ventaActual || paymentDisabled) return;
-    setPaymentError(null);
-    setPaymentSuccess(null);
-
-    const monto = Number(paymentMonto.trim());
-    if (!Number.isFinite(monto) || monto <= 0) {
-      setPaymentError(ts('paymentAmountInvalid'));
-      return;
-    }
-    if (monto > ventaActual.saldoPendiente) {
-      setPaymentError(ts('paymentExceedsBalance'));
-      return;
-    }
-
-    setSavingPayment(true);
-    try {
-      await apiFetch(`/api/v1/ventas/ventas/${ventaActual.ventaId}/pagos`, {
-        method: 'POST',
-        body: JSON.stringify({
-          monto,
-          fechaPago: paymentFecha ? new Date(paymentFecha).toISOString() : null,
-          metodoPago: paymentMetodo,
-          referencia: paymentReferencia.trim() || null,
-        }),
-      });
-      setPaymentSuccess(ts('paymentRegisteredSuccess'));
-      setPaymentMonto('');
-      setPaymentReferencia('');
-      await refreshVenta();
-      onUpdated?.();
-    } catch (requestError) {
-      setPaymentError(requestError instanceof Error ? requestError.message : ts('ventaRegisterError'));
-    } finally {
-      setSavingPayment(false);
-    }
+  async function handleRegisterPayment(pago: CreatePagoVentaPayload) {
+    if (!ventaActual) return;
+    await registerPagoVenta(ventaActual.ventaId, pago);
+    await refreshVenta();
+    onUpdated?.();
   }
 
   async function submitDelivery() {
@@ -236,10 +199,7 @@ export function VentaDetalleDialog({
     setDeliverySuccess(null);
     setSavingDelivery(true);
     try {
-      await apiFetch(`/api/v1/ventas/ventas/${ventaActual.ventaId}/estado-entrega`, {
-        method: 'PUT',
-        body: JSON.stringify({ estadoEntrega: Number(estadoEntrega) }),
-      });
+      await updateEstadoEntregaVenta(ventaActual.ventaId, Number(estadoEntrega));
       setDeliverySuccess(ts('deliveryUpdatedSuccess'));
       await refreshVenta();
       onUpdated?.();
@@ -305,16 +265,11 @@ export function VentaDetalleDialog({
   }
 
   function estadoPagoLabel(value: number) {
-    if (value === 2) return ts('paymentStatusPartial');
-    if (value === 3) return ts('paymentStatusPaid');
-    return ts('paymentStatusPending');
+    return ts(estadoPagoTranslationKey(value));
   }
 
   function estadoEntregaLabel(value: number) {
-    if (value === 2) return ts('deliveryStatusInPreparation');
-    if (value === 3) return ts('deliveryStatusReadyToDeliver');
-    if (value === 4) return ts('deliveryStatusDelivered');
-    return ts('deliveryStatusPendingPreparation');
+    return ts(estadoEntregaTranslationKey(value));
   }
 
   const estadoLabel =
@@ -329,6 +284,8 @@ export function VentaDetalleDialog({
 
   const estadoPagoColor =
     ventaActual.estadoPago === 3 ? 'success' : ventaActual.estadoPago === 2 ? 'info' : 'warning';
+
+  const resumenPagos = calculateVentaPaymentSummary(ventaActual.total, ventaActual.pagos);
 
   const tableHeadSx = {
     '& th': {
@@ -521,21 +478,13 @@ export function VentaDetalleDialog({
                   {deliveryError ? <Alert severity="error" sx={{ mb: 1 }}>{deliveryError}</Alert> : null}
                   {deliverySuccess ? <Alert severity="success" sx={{ mb: 1 }}>{deliverySuccess}</Alert> : null}
                   <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} useFlexGap flexWrap="wrap" alignItems="center">
-                    <FormControl size="small" sx={{ minWidth: 240 }}>
-                      <InputLabel id="estado-entrega-label">{ts('deliveryStatusLabel')}</InputLabel>
-                      <Select
-                        labelId="estado-entrega-label"
-                        label={ts('deliveryStatusLabel')}
-                        value={String(estadoEntrega)}
-                        onChange={(event: SelectChangeEvent) => setEstadoEntrega(Number(event.target.value))}
-                        disabled={savingDelivery || isCancelledOrAnnulled}
-                      >
-                        <MenuItem value="1">{ts('deliveryStatusPendingPreparation')}</MenuItem>
-                        <MenuItem value="2">{ts('deliveryStatusInPreparation')}</MenuItem>
-                        <MenuItem value="3">{ts('deliveryStatusReadyToDeliver')}</MenuItem>
-                        <MenuItem value="4">{ts('deliveryStatusDelivered')}</MenuItem>
-                      </Select>
-                    </FormControl>
+                    <EstadoEntregaSelect
+                      id="estado-entrega"
+                      value={estadoEntrega}
+                      onChange={setEstadoEntrega}
+                      disabled={savingDelivery || isCancelledOrAnnulled}
+                      sx={{ minWidth: 240 }}
+                    />
                     <Button
                       variant="contained"
                       startIcon={<SaveIcon />}
@@ -553,67 +502,45 @@ export function VentaDetalleDialog({
 
         {activeTab === 'payments' ? (
           <Stack spacing={2.5}>
+            <Card variant="outlined" sx={{ borderRadius: 2 }}>
+              <CardContent>
+                <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+                  {ts('financialSummaryTitle')}
+                </Typography>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3} useFlexGap flexWrap="wrap">
+                  <BoxInfo
+                    label={ts('saleTotalLabel')}
+                    value={new Intl.NumberFormat(locale, {
+                      style: 'currency',
+                      currency: 'COP',
+                      maximumFractionDigits: 0,
+                    }).format(resumenPagos.totalVenta)}
+                    bold
+                  />
+                  <BoxInfo
+                    label={ts('pendingBalanceLabel')}
+                    value={new Intl.NumberFormat(locale, {
+                      style: 'currency',
+                      currency: 'COP',
+                      maximumFractionDigits: 0,
+                    }).format(resumenPagos.saldoPendiente)}
+                    bold
+                  />
+                </Stack>
+              </CardContent>
+            </Card>
+
             {canRegisterPayments && !isCancelledOrAnnulled ? (
               <Card variant="outlined" sx={{ borderRadius: 2 }}>
                 <CardContent>
                   <Typography variant="subtitle1" fontWeight={600} gutterBottom>
                     {ts('registerPayment')}
                   </Typography>
-                  {paymentError ? <Alert severity="error" sx={{ mb: 1 }}>{paymentError}</Alert> : null}
-                  {paymentSuccess ? <Alert severity="success" sx={{ mb: 1 }}>{paymentSuccess}</Alert> : null}
-                  {ventaActual.saldoPendiente <= 0 ? (
-                    <Alert severity="info">{ts('paymentAlreadyPaid')}</Alert>
-                  ) : (
-                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} useFlexGap flexWrap="wrap" alignItems="center">
-                      <TextField
-                        size="small"
-                        type="number"
-                        label={ts('amountLabel')}
-                        value={paymentMonto}
-                        onChange={(event) => setPaymentMonto(event.target.value)}
-                        disabled={paymentDisabled}
-                        sx={{ minWidth: 140 }}
-                      />
-                      <TextField
-                        size="small"
-                        type="date"
-                        label={tf('date')}
-                        value={paymentFecha}
-                        onChange={(event) => setPaymentFecha(event.target.value)}
-                        slotProps={{ inputLabel: { shrink: true } }}
-                        sx={{ minWidth: 160 }}
-                      />
-                      <FormControl size="small" sx={{ minWidth: 180 }}>
-                        <InputLabel id="metodo-pago-label">{ts('paymentMethodLabel')}</InputLabel>
-                        <Select
-                          labelId="metodo-pago-label"
-                          label={ts('paymentMethodLabel')}
-                          value={paymentMetodo}
-                          onChange={(event: SelectChangeEvent) => setPaymentMetodo(event.target.value)}
-                        >
-                          <MenuItem value="Efectivo">Efectivo</MenuItem>
-                          <MenuItem value="Transferencia">Transferencia</MenuItem>
-                          <MenuItem value="Consignación">Consignación</MenuItem>
-                          <MenuItem value="Otro">Otro</MenuItem>
-                        </Select>
-                      </FormControl>
-                      <TextField
-                        size="small"
-                        label={tf('reference')}
-                        value={paymentReferencia}
-                        onChange={(event) => setPaymentReferencia(event.target.value)}
-                        sx={{ minWidth: 180 }}
-                      />
-                      <Button
-                        variant="contained"
-                        startIcon={<PaymentIcon />}
-                        onClick={() => void submitPayment()}
-                        disabled={paymentDisabled || savingPayment}
-                      >
-                        {savingPayment ? tc('saving') : ts('registerPayment')}
-                      </Button>
-                    </Stack>
-                  )}
+                  <VentaPagoForm
+                    resetKey={`${ventaActual.ventaId}-${open ? 'open' : 'closed'}`}
+                    saldoPendiente={Math.max(resumenPagos.saldoPendiente, 0)}
+                    onRegister={handleRegisterPayment}
+                  />
                 </CardContent>
               </Card>
             ) : null}
@@ -623,38 +550,15 @@ export function VentaDetalleDialog({
                 <Typography variant="subtitle1" fontWeight={600} gutterBottom>
                   {ts('paymentHistoryTitle')}
                 </Typography>
-                {ventaActual.pagos.length === 0 ? (
-                  <Alert severity="info">{ts('noPaymentsRegistered')}</Alert>
-                ) : (
-                  <TableContainer>
-                    <Table size="small" sx={{ minWidth: 640, ...tableHeadSx }}>
-                      <TableHead>
-                        <TableRow>
-                          <TableCell>{tf('date')}</TableCell>
-                          <TableCell>{ts('paymentMethodLabel')}</TableCell>
-                          <TableCell>{tf('reference')}</TableCell>
-                          <TableCell align="right">{ts('amountLabel')}</TableCell>
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {ventaActual.pagos.map((pago) => (
-                          <TableRow key={pago.pagoVentaId} hover>
-                            <TableCell>{new Date(pago.fechaPago).toLocaleString(locale)}</TableCell>
-                            <TableCell>{pago.metodoPago}</TableCell>
-                            <TableCell>{pago.referencia || '-'}</TableCell>
-                            <TableCell align="right" sx={{ fontWeight: 600 }}>
-                              {new Intl.NumberFormat(locale, {
-                                style: 'currency',
-                                currency: 'COP',
-                                maximumFractionDigits: 0,
-                              }).format(pago.monto)}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </TableContainer>
-                )}
+                <VentaPagosTable
+                  pagos={ventaActual.pagos.map((pago) => ({
+                    id: pago.pagoVentaId,
+                    fechaPago: pago.fechaPago,
+                    metodoPago: pago.metodoPago,
+                    referencia: pago.referencia,
+                    monto: pago.monto,
+                  }))}
+                />
               </CardContent>
             </Card>
           </Stack>

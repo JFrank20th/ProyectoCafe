@@ -38,7 +38,7 @@ export function RecentPurchasesTable({ rows }: RecentPurchasesTableProps) {
       title={t('recentPurchasesTitle')}
       subtitle={t('recentPurchasesSubtitle')}
       icon={<IconTruckDelivery size={20} />}
-      iconColor="warning.main"
+      iconColor="accent.main"
       minHeight={240}
       action={
         <Link href={COMPRAS_CAFE_ROUTE} style={{ textDecoration: 'none' }}>

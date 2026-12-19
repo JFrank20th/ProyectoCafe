@@ -3162,3 +3162,34 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219050740_RetirarEstadoEntregaEnPreparacion'
+)
+BEGIN
+    UPDATE [Ventas].[Ventas]
+    SET [EstadoEntrega] = 1
+    WHERE [EstadoEntrega] = 2;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219050740_RetirarEstadoEntregaEnPreparacion'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Ventas].[Ventas] ADD CONSTRAINT [CK_Ventas_Ventas_EstadoEntrega] CHECK ([EstadoEntrega] IN (1, 3, 4))');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261219050740_RetirarEstadoEntregaEnPreparacion'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261219050740_RetirarEstadoEntregaEnPreparacion', N'10.0.15');
+END;
+
+COMMIT;
+GO
+

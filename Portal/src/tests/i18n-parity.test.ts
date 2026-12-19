@@ -61,6 +61,7 @@ test('costos y las claves nuevas de ventas existen en los cuatro idiomas', () =>
       'noVendedor',
       'commissionPreviewTitle',
       'commissionPreviewRequiresCost',
+      'noInventoryForSale',
     ]) {
       assert.ok(
         (messages.sales as Record<string, string>)[key],

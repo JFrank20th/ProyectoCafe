@@ -237,6 +237,12 @@ export default function ComprasCafePage() {
     void loadCompras();
   }
 
+  function onSecadoRegistered() {
+    setSuccess(tco('dryingRegisteredSuccess'));
+    setRefreshToken((value) => value + 1);
+    void loadCompras();
+  }
+
   if (!canAccessCompras) {
     return (
       <Stack spacing={1}>
@@ -583,7 +589,9 @@ export default function ComprasCafePage() {
       {effectiveTab === 'inventario' ? (
         <InventarioMateriaPrimaPanel
           canView={canViewInventario}
+          canRegisterSecado={canRegisterSecado}
           refreshToken={refreshToken}
+          onSecadoRegistered={onSecadoRegistered}
         />
       ) : null}
 
@@ -633,10 +641,7 @@ export default function ComprasCafePage() {
         compraId={selectedCompraId}
         canRegisterSecado={canRegisterSecado}
         onClose={() => setDetailOpen(false)}
-        onSecadoRegistered={() => {
-          setSuccess(tco('dryingRegisteredSuccess'));
-          void loadCompras();
-        }}
+        onSecadoRegistered={onSecadoRegistered}
       />
     </Stack>
   );

@@ -138,7 +138,7 @@ export function DashboardHeader({
 
       <Box
         aria-hidden="true"
-        sx={{ width: 64, height: 3, borderRadius: 1, bgcolor: 'warning.main' }}
+        sx={{ width: 64, height: 3, borderRadius: 1, bgcolor: 'accent.main' }}
       />
     </Stack>
   );

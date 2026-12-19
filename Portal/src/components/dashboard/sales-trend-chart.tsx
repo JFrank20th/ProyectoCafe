@@ -149,7 +149,7 @@ export function SalesTrendChart({
         id: 'compras',
         label: t('seriesCompras'),
         data: dataset.compras,
-        color: theme.palette.warning.main,
+        color: theme.palette.accent.main,
         curve: 'monotoneX',
         showMark: dataset.fechas.length <= 31,
         valueFormatter: (value) => (value === null ? '' : formatCop(locale, value)),
@@ -157,7 +157,7 @@ export function SalesTrendChart({
     }
 
     return result;
-  }, [dataset, locale, t, theme.palette.primary.main, theme.palette.warning.main]);
+  }, [dataset, locale, t, theme.palette.primary.main, theme.palette.accent.main]);
 
   const ariaParts: string[] = [];
 

@@ -4,6 +4,7 @@ type CustomShadowsPalette = {
   mode?: string;
   primary: { main: string };
   secondary: { main: string };
+  accent: { main: string };
   orange: { main: string };
   success: { main: string };
   warning: { main: string };
@@ -26,6 +27,7 @@ function createCustomShadow(palette: CustomShadowsPalette, baseColor: string) {
 
     primary: commonShadow(palette.primary.main),
     secondary: commonShadow(palette.secondary.main),
+    accent: commonShadow(palette.accent.main),
     orange: commonShadow(palette.orange.main),
     success: commonShadow(palette.success.main),
     warning: commonShadow(palette.warning.main),

@@ -43,7 +43,6 @@ function paymentChipColor(
 }
 
 function deliveryLabelKey(estado: number): string {
-  if (estado === 2) return 'deliveryInPreparation';
   if (estado === 3) return 'deliveryReady';
   if (estado === 4) return 'deliveryDelivered';
   return 'deliveryPendingPreparation';

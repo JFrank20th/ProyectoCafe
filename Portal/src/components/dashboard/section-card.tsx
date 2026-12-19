@@ -14,6 +14,8 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import type { SxProps, Theme } from '@mui/material/styles';
 
+import { softAccentSx } from '@/theme/berry/soft-accent';
+
 export type SectionCardProps = {
   title: string;
   subtitle?: ReactNode;
@@ -86,16 +88,20 @@ export function SectionCard({
           icon ? (
             <Box
               aria-hidden="true"
-              sx={{
+              sx={(theme) => ({
                 width: 36,
                 height: 36,
                 borderRadius: '50%',
                 display: 'grid',
                 placeItems: 'center',
-                bgcolor: 'action.hover',
-                color: iconColor ?? 'text.secondary',
                 flex: '0 0 auto',
-              }}
+                ...(iconColor === 'accent.main'
+                  ? softAccentSx(theme, 'accent', false)
+                  : {
+                      bgcolor: 'action.hover',
+                      color: iconColor ?? 'text.secondary',
+                    }),
+              })}
             >
               {icon}
             </Box>

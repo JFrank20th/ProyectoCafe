@@ -16,6 +16,12 @@ public sealed class PagoVentaService(
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
     private readonly TimeProvider _timeProvider = timeProvider;
 
+    public sealed record PagoVentaValidado(
+        decimal Monto,
+        DateTime FechaPago,
+        string MetodoPago,
+        string? Referencia);
+
     public async Task<OperationResult<PagoVentaDto>> RegisterPagoAsync(
         int ventaId,
         CreatePagoVentaRequest request,
@@ -24,42 +30,14 @@ public sealed class PagoVentaService(
     {
         var now = _timeProvider.GetUtcNow().UtcDateTime;
 
-        if (request.Monto <= 0m)
+        var validacion = ValidarPago(request, now);
+        if (!validacion.IsSuccess)
         {
-            return OperationResult<PagoVentaDto>.Validation(Error(
-                nameof(CreatePagoVentaRequest.Monto),
-                "El monto del pago debe ser mayor que cero."));
+            return OperationResult<PagoVentaDto>.Validation(
+                validacion.Errors.ToDictionary(pair => pair.Key, pair => pair.Value));
         }
 
-        if (string.IsNullOrWhiteSpace(request.MetodoPago))
-        {
-            return OperationResult<PagoVentaDto>.Validation(Error(
-                nameof(CreatePagoVentaRequest.MetodoPago),
-                "El método de pago es requerido."));
-        }
-
-        var metodoPago = request.MetodoPago.Trim();
-        if (metodoPago.Length > 50)
-        {
-            return OperationResult<PagoVentaDto>.Validation(Error(
-                nameof(CreatePagoVentaRequest.MetodoPago),
-                "El método de pago no puede exceder 50 caracteres."));
-        }
-
-        if (request.Referencia is { Length: > 100 })
-        {
-            return OperationResult<PagoVentaDto>.Validation(Error(
-                nameof(CreatePagoVentaRequest.Referencia),
-                "La referencia no puede exceder 100 caracteres."));
-        }
-
-        var fechaPago = request.FechaPago ?? now;
-        if (fechaPago > now)
-        {
-            return OperationResult<PagoVentaDto>.Validation(Error(
-                nameof(CreatePagoVentaRequest.FechaPago),
-                "La fecha del pago no puede ser futura."));
-        }
+        var pagoValidado = validacion.Value!;
 
         try
         {
@@ -80,23 +58,15 @@ public sealed class PagoVentaService(
 
                 var montoPagado = venta.MontoPagado;
                 var saldoPendiente = venta.Total - montoPagado;
-                if (request.Monto > saldoPendiente)
+                var validacionSaldo = ValidarMontoContraSaldo(pagoValidado.Monto, saldoPendiente);
+                if (validacionSaldo is not null)
                 {
-                    return OperationResult<PagoVentaDto>.Validation(Error(
-                        nameof(CreatePagoVentaRequest.Monto),
-                        "El pago supera el saldo pendiente de la venta."));
+                    return OperationResult<PagoVentaDto>.Validation(
+                        validacionSaldo.Errors.ToDictionary(pair => pair.Key, pair => pair.Value));
                 }
 
-                var pago = new PagoVenta
-                {
-                    VentaId = venta.VentaId,
-                    Monto = request.Monto,
-                    FechaPago = fechaPago,
-                    MetodoPago = metodoPago,
-                    Referencia = NormalizeOptional(request.Referencia),
-                    UsuarioId = usuarioId,
-                    CreadoEn = now,
-                };
+                var pago = CrearPago(venta, pagoValidado, usuarioId, now);
+                pago.VentaId = venta.VentaId;
 
                 await _pagos.AddAsync(pago, token);
 
@@ -114,6 +84,83 @@ public sealed class PagoVentaService(
         {
             return OperationResult<PagoVentaDto>.Conflict();
         }
+    }
+
+    public static OperationResult<PagoVentaValidado> ValidarPago(
+        CreatePagoVentaRequest request,
+        DateTime now)
+    {
+        if (request.Monto <= 0m)
+        {
+            return OperationResult<PagoVentaValidado>.Validation(Error(
+                nameof(CreatePagoVentaRequest.Monto),
+                "El monto del pago debe ser mayor que cero."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.MetodoPago))
+        {
+            return OperationResult<PagoVentaValidado>.Validation(Error(
+                nameof(CreatePagoVentaRequest.MetodoPago),
+                "El método de pago es requerido."));
+        }
+
+        var metodoPago = request.MetodoPago.Trim();
+        if (metodoPago.Length > 50)
+        {
+            return OperationResult<PagoVentaValidado>.Validation(Error(
+                nameof(CreatePagoVentaRequest.MetodoPago),
+                "El método de pago no puede exceder 50 caracteres."));
+        }
+
+        if (request.Referencia is { Length: > 100 })
+        {
+            return OperationResult<PagoVentaValidado>.Validation(Error(
+                nameof(CreatePagoVentaRequest.Referencia),
+                "La referencia no puede exceder 100 caracteres."));
+        }
+
+        var fechaPago = request.FechaPago ?? now;
+        if (fechaPago > now)
+        {
+            return OperationResult<PagoVentaValidado>.Validation(Error(
+                nameof(CreatePagoVentaRequest.FechaPago),
+                "La fecha del pago no puede ser futura."));
+        }
+
+        return OperationResult<PagoVentaValidado>.Success(new PagoVentaValidado(
+            request.Monto,
+            fechaPago,
+            metodoPago,
+            NormalizeOptional(request.Referencia)));
+    }
+
+    public static OperationResult? ValidarMontoContraSaldo(decimal monto, decimal saldoPendiente)
+    {
+        return monto > saldoPendiente
+            ? OperationResult.Validation(Error(
+                nameof(CreatePagoVentaRequest.Monto),
+                "El pago supera el saldo pendiente de la venta."))
+            : null;
+    }
+
+    public static PagoVenta CrearPago(
+        Venta venta,
+        PagoVentaValidado pago,
+        int? usuarioId,
+        DateTime now)
+    {
+        var entidad = new PagoVenta
+        {
+            Venta = venta,
+            Monto = pago.Monto,
+            FechaPago = pago.FechaPago,
+            MetodoPago = pago.MetodoPago,
+            Referencia = pago.Referencia,
+            UsuarioId = usuarioId,
+            CreadoEn = now,
+        };
+
+        return entidad;
     }
 
     public async Task<OperationResult<IReadOnlyList<PagoVentaDto>>> GetPagosAsync(

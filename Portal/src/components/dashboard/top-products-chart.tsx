@@ -27,7 +27,7 @@ export function TopProductsChart({ rows }: TopProductsChartProps) {
       title={t('topProductsTitle')}
       subtitle={t('topProductsSubtitle')}
       icon={<IconCoffee size={20} />}
-      iconColor="warning.main"
+      iconColor="accent.main"
       minHeight={280}
     >
       {bars.length === 0 ? (
@@ -88,7 +88,7 @@ export function TopProductsChart({ rows }: TopProductsChartProps) {
                       width: `${row.relativePercent}%`,
                       height: '100%',
                       borderRadius: 1,
-                      bgcolor: 'warning.main',
+                      bgcolor: 'accent.main',
                     }}
                   />
                 </Box>

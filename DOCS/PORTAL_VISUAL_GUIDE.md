@@ -25,7 +25,7 @@ se actúa.
 - **Cartera** (`warning`): saldo pendiente de ventas registradas. Es una foto
   actual, no del período; un aumento no se pinta como éxito. Muestra ventas con
   saldo y monto con más de 30 días.
-- **Compras del período** (`warning`, variación neutra): total pagado y kg
+- **Compras del período** (`accent`, variación neutra): total pagado y kg
   recibidos de compras registradas o con secado completado. La variación es
   informativa: no significa mejor o peor desempeño.
 - **Inventario** (`secondary`): kg netos y paquetes disponibles de lotes no
@@ -52,7 +52,7 @@ secciones sin permiso no generan alertas.
 ### Gráficos
 
 - **Evolución de ventas y compras**: líneas con montos diarios en COP. Ventas usa
-  Oliva y compras Ocre; la leyenda y el resumen textual distinguen las series sin
+  Oliva y compras Ámbar; la leyenda y el resumen textual distinguen las series sin
   depender del color. El texto aclara que no es utilidad ni margen.
 - **Estados de pago**: dona con leyenda textual (pendiente, abono parcial,
   pagada); el estado también se escribe en tablas y alertas.
@@ -86,7 +86,7 @@ secciones sin permiso no generan alertas.
 
 - **Usuarios**: usar primario verde cafetal para altas y estado de las cuentas.
 - **Roles**: usar secundario café tostado para la estructura de roles y sus asignaciones.
-- **Permisos**: usar acento cosecha para permisos efectivos, módulos cubiertos y asignaciones por rol.
+- **Permisos**: usar acento ámbar para permisos efectivos, módulos cubiertos y asignaciones por rol.
 - **Riesgo y excepción**: usar warning y error solo para cuentas pendientes, bloqueos, roles inactivos o inconsistencias reales.
 
 ## Semántica de inventario
@@ -101,7 +101,7 @@ secciones sin permiso no generan alertas.
 
 - **Venta registrada**: estado neutro o primario; **cancelada** y **anulada** usan warning/error según el impacto.
 - **Pago pendiente, abono parcial y pagada**: usar warning, info y success respectivamente.
-- **Entrega**: usar una progresión visual discreta (pendiente, en preparación, lista, entregada) sin competir con el estado de pago.
+- **Entrega**: usar una progresión visual discreta (pendiente, lista, entregada) sin competir con el estado de pago.
 - **Inventario disponible**: reutilizar la semántica de existencias; no mostrar acciones de venta si faltan permisos de inventario.
 - **Acciones destructivas**: **Cancelar venta** y **Anular venta** exigen confirmación y motivo; se presentan como operaciones administrativas separadas del flujo normal.
 
@@ -136,7 +136,8 @@ secciones sin permiso no generan alertas.
 ## Identidad y tokens
 
 - La fuente de verdad es `Portal/src/brand/tokens.ts`; no se introducen hex fuera de la paleta.
-- Paleta oficial: Ocre `#CC8B3F`, Arena `#D1C4A1`, Oliva `#68633E`, Café `#533C2F` y Hueso `#E9E6DC`.
+- Paleta de marca: Oliva `#333C24` como primario, Café `#533C2F` como secundario, Naranja Ámbar `#D98B36` como acento, más Ocre `#CC8B3F`, Arena `#D1C4A1` y Hueso `#E9E6DC`.
+- El acento ámbar se reserva para acciones principales contenidas (Guardar, Crear, Confirmar, Registrar), el elemento activo de la navegación lateral, iconos destacados e indicadores de énfasis. El Oliva se mantiene en foco, pestañas, contornos y estructura general.
 - Tipografía: Fraunces en títulos, Montserrat en cuerpo/UI y Bricolage Grotesque en etiquetas y overlines.
 - El logotipo se usa desde `Portal/public/brand/logos` mediante `BrandLogo`; no se recolorea ni se deforma.
 - Los patrones son decorativos: opacidad baja, `pointer-events: none` y `aria-hidden="true"`.

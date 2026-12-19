@@ -2,7 +2,18 @@ import type { Theme } from '@mui/material/styles';
 
 import { withAlpha } from './color-utils';
 
-export type SoftAccentColor = 'primary' | 'secondary' | 'warning' | 'orange' | 'success' | 'error' | 'info';
+export type SoftAccentColor = 'primary' | 'secondary' | 'accent' | 'warning' | 'orange' | 'success' | 'error' | 'info';
+
+export function accentForegroundSx(theme: Theme) {
+  const palette = theme.vars?.palette.accent ?? theme.palette.accent;
+
+  return {
+    color: palette.dark,
+    ...theme.applyStyles('dark', {
+      color: palette.light,
+    }),
+  };
+}
 
 /**
  * Superficie de acento suave para avatares, chips y elementos destacados.

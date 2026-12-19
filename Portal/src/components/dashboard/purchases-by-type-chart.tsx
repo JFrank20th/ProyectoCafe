@@ -27,7 +27,7 @@ export function PurchasesByTypeChart({ rows }: PurchasesByTypeChartProps) {
       title={t('purchasesByTypeTitle')}
       subtitle={t('purchasesByTypeSubtitle')}
       icon={<IconChartBar size={20} />}
-      iconColor="warning.main"
+      iconColor="accent.main"
       minHeight={260}
     >
       {bars.length === 0 ? (
@@ -89,7 +89,7 @@ export function PurchasesByTypeChart({ rows }: PurchasesByTypeChartProps) {
                       width: `${row.relativePercent}%`,
                       height: '100%',
                       borderRadius: 1,
-                      bgcolor: 'warning.main',
+                      bgcolor: 'accent.main',
                     }}
                   />
                 </Box>
