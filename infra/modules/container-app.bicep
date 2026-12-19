@@ -9,12 +9,9 @@ param location string
 @description('Resource ID del Container Apps Environment.')
 param managedEnvironmentId string
 
-@description('Imagen completa del contenedor.')
+@description('Imagen completa del contenedor (registro/repositorio:tag inmutable).')
 @minLength(1)
 param image string
-
-@description('Login server del registro privado. Vacio desactiva la configuracion de registro.')
-param registryServer string = ''
 
 @description('Puerto interno del contenedor.')
 param targetPort int
@@ -25,9 +22,9 @@ param external bool = true
 @description('Permite trafico HTTP ademas de HTTPS.')
 param allowInsecure bool = false
 
-@description('Minimo de replicas.')
+@description('Minimo de replicas (0 para escalar a cero y mantener costo bajo).')
 @minValue(0)
-param minReplicas int = 1
+param minReplicas int = 0
 
 @description('Maximo de replicas.')
 @minValue(1)
@@ -39,30 +36,21 @@ param cpu string = '0.5'
 @description('Memoria del contenedor (ej. 1Gi).')
 param memory string = '1Gi'
 
+@description('Almacenamiento efimero del contenedor (ej. 2Gi).')
+param ephemeralStorage string = '2Gi'
+
 @description('Variables de entorno del contenedor.')
 param environmentVariables array = []
 
-@description('Secretos de la Container App, incluidos keyVaultUrl e identity.')
+@description('Secretos propios de la Container App (nombre/valor); no usa Key Vault.')
 param secrets array = []
 
 @description('Probes de startup, liveness y readiness.')
 param probes array = []
 
-var registryConfiguration = empty(registryServer)
-  ? []
-  : [
-      {
-        server: registryServer
-        identity: 'system'
-      }
-    ]
-
 resource app 'Microsoft.App/containerApps@2024-03-01' = {
   name: name
   location: location
-  identity: {
-    type: 'SystemAssigned'
-  }
   properties: {
     managedEnvironmentId: managedEnvironmentId
     configuration: {
@@ -79,7 +67,6 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           }
         ]
       }
-      registries: registryConfiguration
       secrets: secrets
     }
     template: {
@@ -90,6 +77,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           resources: {
             cpu: json(cpu)
             memory: memory
+            ephemeralStorage: ephemeralStorage
           }
           env: environmentVariables
           probes: probes
@@ -108,6 +96,3 @@ output id string = app.id
 
 @description('FQDN del ingress de la Container App.')
 output fqdn string = app.properties.configuration.ingress.fqdn
-
-@description('Principal ID de la identidad system-assigned.')
-output principalId string = app.identity.principalId

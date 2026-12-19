@@ -14,6 +14,9 @@ param sku string = 'PerGB2018'
 @maxValue(730)
 param retentionInDays int = 30
 
+@description('Cuota diaria de ingesta en GB como cadena decimal (ej. "0.1" = 100 MB/dia).')
+param dailyQuotaGb string = '0.1'
+
 resource workspace 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   name: name
   location: location
@@ -22,6 +25,9 @@ resource workspace 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
       name: sku
     }
     retentionInDays: retentionInDays
+    workspaceCapping: {
+      dailyQuotaGb: json(dailyQuotaGb)
+    }
     features: {
       enableLogAccessUsingOnlyResourcePermissions: true
     }

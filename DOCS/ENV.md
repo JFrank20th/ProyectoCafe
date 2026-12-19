@@ -6,18 +6,23 @@
 flowchart LR
     B[Navegador] -->|HTTPS 443| P[pc-portal<br/>Next.js :3000]
     P -->|HTTPS 443| A[pc-api<br/>.NET :8080]
-    A -->|TDS 1433| S[(Azure SQL)]
-    A -->|secretos| KV[Key Vault]
-    A -->|logs| LA[Log Analytics]
-    ACR[Azure Container Registry] -->|pull| P
-    ACR -->|pull| A
+    A -->|TDS 1433| S[(Azure SQL<br/>coffee.dev<br/>free + auto-pause)]
+    A -->|logs| LA[Log Analytics<br/>tope 0.1 GB/día]
+    DH[Docker Hub público<br/>frank12th/pc-api<br/>frank12th/pc-portal] -->|pull| P
+    DH -->|pull| A
 ```
 
-| Contenedor | Imagen | Puerto interno | Compose local | Ingress ACA | Probes |
+| Contenedor | Imagen actual | Puerto interno | Compose local | Ingress ACA | Probes |
 | --- | --- | --- | --- | --- | --- |
-| `pc-api` | `server/api/Dockerfile` | `8080` | `localhost:5000` → `8080` | Externo `443` → `8080` | HTTP `GET /health` (startup/liveness) y `GET /health/ready` (readiness) |
-| `pc-portal` | `Portal/Dockerfile` | `3000` | `localhost:3010` → `3000` | Externo `443` → `3000` | TCP `3000` |
-| Azure SQL | Base existente | `1433` | No aplica | No expuesto | La API lo valida en `/health/ready` |
+| `pc-api` | Docker Hub `frank12th/pc-api:<tag>` (`e5acf6c`) | `8080` | `localhost:5000` → `8080` | Externo `443` → `8080` | TCP `8080` (revisión actual); HTTP `GET /health` y `GET /health/ready` disponibles |
+| `pc-portal` | Docker Hub `frank12th/pc-portal:<tag>` (`e5acf6c`) | `3000` | `localhost:3010` → `3000` | Externo `443` → `3000` | TCP `3000` |
+| Azure SQL | `databasesqlcoffee` / `coffee.dev` | `1433` | No aplica | No expuesto | Auto-pausa 60 s; la API lo valida en `/health/ready` |
+
+En el entorno productivo actual no hay ACR ni Key Vault. Las imágenes se
+descargan de Docker Hub público, los secretos son secretos propios de Container
+Apps y `storagecoffedev` fue eliminada. El procedimiento de despliegue y el
+inventario de recursos están en
+[`DESPLIEGUE-AZURE.md`](DESPLIEGUE-AZURE.md#despliegue-actual-con-docker-hub-entorno-0).
 
 En Azure Container Apps las dos apps usan ingress externo: el navegador llama
 directamente a la API para enviar cookies y CSRF, y el Portal necesita ser
@@ -39,12 +44,15 @@ Development, la aplicación **falla al arrancar** antes de aceptar tráfico.
   commitearse. Configúrala con la variable de entorno `Auth__Jwt__SigningKey` o con un
   gestor de secretos (Azure Key Vault, AWS Secrets Manager, Docker secrets, etc.).
 
-Generar una clave aleatoria (PowerShell):
+Generar una clave aleatoria (PowerShell 5.1 o 7):
 
 ```powershell
-$key = [Convert]::ToBase64String(
-    [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$bytes = New-Object byte[] 48
+$rng.GetBytes($bytes); $rng.Dispose()
+$key = [Convert]::ToBase64String($bytes)
 $env:Auth__Jwt__SigningKey = $key
+Remove-Variable rng, bytes, key
 ```
 
 En local (Development) se recomienda `dotnet user-secrets`, que guarda el valor fuera
@@ -52,7 +60,12 @@ del repositorio:
 
 ```powershell
 Set-Location -Path "c:\ProyectoCafe\server\api\ProyectoCafe.API"
-dotnet user-secrets set "Auth:Jwt:SigningKey" "$([Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48)))"
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$bytes = New-Object byte[] 48
+$rng.GetBytes($bytes); $rng.Dispose()
+$key = [Convert]::ToBase64String($bytes)
+dotnet user-secrets set "Auth:Jwt:SigningKey" $key
+Remove-Variable rng, bytes, key
 ```
 
 La sección `Auth:Users` solo se admite en Development y almacena exclusivamente
@@ -74,58 +87,86 @@ datos) y no reutilices las credenciales de Development. Al arrancar fuera de Dev
 también se revisa la base de datos y se aborta el inicio si `admin@local` o `user@local`
 conservan las contraseñas históricas `admin`/`user`.
 
-### Variables en Azure Container Apps
+### Variables en Azure Container Apps (entorno actual)
 
-La plantilla [`infra/main.bicep`](../infra/main.bicep) declara el estado deseado de
-cada app. No copies estos valores a archivos versionados: los secretos viven en Key
-Vault y los FQDN se pasan como parámetros.
+El entorno desplegado en `rg-proyectocafe-prod` (`pc-api` y `pc-portal`) define
+estas variables directamente en cada Container App. Los secretos son secretos
+propios de la Container App (no hay Key Vault desplegado) y las variables usan
+`secretRef` sin valores versionados. El FQDN público actual del environment es
+`orangemushroom-7496c01d.centralus.azurecontainerapps.io`; para otro entorno o
+dominio personalizado sustituye los FQDN y el dominio de cookie.
 
 `pc-api`:
 
-| Variable | Valor / origen |
+| Variable | Valor actual / origen |
 | --- | --- |
-| `ASPNETCORE_ENVIRONMENT` | `Production` |
-| `ASPNETCORE_URLS` | `http://+:8080` |
-| `Database__ConnectionString` | `secretRef` a Key Vault (`DatabaseConnectionString`). |
-| `Auth__Jwt__SigningKey` | `secretRef` a Key Vault (`AuthJwtSigningKey`). |
+| `Database__ConnectionString` | `secretRef` a `db-connection-string` (Azure SQL `databasesqlcoffee` / `coffee.dev`). |
+| `Auth__Jwt__SigningKey` | `secretRef` a `jwt-signing-key` (clave HS256 de 64 caracteres). |
 | `Auth__Cookie__Secure` | `true` |
-| `Auth__Cookie__SameSite` | `Lax` por defecto; `None` solo entre sitios distintos. |
-| `Auth__Cookie__Domain` | Dominio común sin esquema (`example.com`) o vacío para host-only. |
-| `Cors__AllowedOrigins__0` | Origen exacto del Portal (`https://<portalFqdn>`). |
-| `Logging__LogLevel__Default` | `Information` (ajustable). |
+| `Auth__Cookie__SameSite` | `Lax` (`None` solo si Portal y API están en sitios distintos). |
+| `Auth__Cookie__Domain` | `orangemushroom-7496c01d.centralus.azurecontainerapps.io` (dominio común de las dos apps). |
+| `Cors__AllowedOrigins__0` | `https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (origen exacto del Portal). |
+
+`ASPNETCORE_ENVIRONMENT=Production` y `ASPNETCORE_URLS=http://+:8080` vienen
+horneados en la imagen Docker; `Logging__LogLevel__Default` no está definido en
+la app y toma `Information` de `appsettings.json`.
 
 `pc-portal`:
 
-| Variable | Valor / origen |
+| Variable | Valor actual / origen |
 | --- | --- |
-| `PROYECTOCAFE_API_URL` | URL pública de la API; se publica al navegador. |
-| `PROYECTOCAFE_API_URL_INTERNAL` | URL que usan middleware y Server Components; en ACA suele ser la misma URL pública. |
+| `PROYECTOCAFE_API_URL` | `https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (URL pública que usa el navegador). |
+| `PROYECTOCAFE_API_URL_INTERNAL` | `https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (misma URL pública; la usan middleware y Server Components). |
 | `PROYECTOCAFE_AUTH_COOKIE_NAME` | `pc_at` |
-| `APP_NAME` | `Grieta` (nombre visible de la marca) |
-| `PORTAL_PUBLIC_ORIGIN` | Origen público del Portal (`https://<portalFqdn>`); resuelve las URLs absolutas de Open Graph y el manifest. |
-| `NEXT_TELEMETRY_DISABLED` | `1` |
+| `APP_NAME` | `ProyectoCafe` en el entorno actual; el valor por defecto de marca en el código es `Grieta`. Cambiarlo crea una revisión nueva. |
+| `PORTAL_PUBLIC_ORIGIN` | Opcional/recomendada: `https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io`; actualmente no está definida y el código usa su fallback. |
+| `NEXT_TELEMETRY_DISABLED` | `1` (viene en la imagen Docker; no hace falta definirla en la app). |
 
 `Cors__AllowedOrigins__0`, `Auth__Cookie__SameSite`, `Auth__Cookie__Domain` y las
-URLs del Portal deben ser coherentes con los dominios personalizados. Si vuelves a
-aplicar Bicep sin `portalPublicFqdn`, `apiPublicFqdn` y `cookieDomain`, las apps
-recuperan los FQDN por defecto y la cookie vuelve a ser host-only.
+URLs del Portal deben ser coherentes con los dominios de las apps. Si se aplica la
+plantilla Bicep sin `portalPublicFqdn`, `apiPublicFqdn` y `cookieDomain`,
+las apps recuperan los FQDN por defecto y la cookie vuelve a ser host-only. El
+ejemplo `infra/main.parameters.example.json` ya incluye los valores del entorno
+actual para esos parámetros.
 
-### Key Vault
+### Secretos en Azure Container Apps (entorno actual)
 
-En Azure los secretos se leen con **referencias de Key Vault** y la identidad
-administrada de `pc-api`; no se copian a variables de entorno en texto plano ni al
-repositorio.
+No hay Key Vault en el entorno $0. `pc-api` lee sus secretos como secretos
+propios de Container Apps mediante `secretRef`; los valores no están en el
+repositorio ni se inyectan en texto plano por variables.
 
-| Secreto de Key Vault | Variable de la API | Uso |
+| Secreto de Container App | Variable de la API | Uso |
 | --- | --- | --- |
-| `DatabaseConnectionString` | `Database__ConnectionString` | Cadena de Azure SQL. |
-| `AuthJwtSigningKey` | `Auth__Jwt__SigningKey` | Clave HS256 de al menos 32 bytes. |
+| `db-connection-string` | `Database__ConnectionString` | Cadena de Azure SQL (`databasesqlcoffee` / `coffee.dev`). |
+| `jwt-signing-key` | `Auth__Jwt__SigningKey` | Clave HS256 de al menos 32 bytes. |
 
-La plantilla de `infra/` crea el vault con RBAC y las referencias, pero **no crea los
-secretos**. La identidad de `pc-api` necesita `Key Vault Secrets User`; el service
-principal de despliegue solo necesita leer la cadena para migrar. La rotación y el
-procedimiento de rollback están en
-[`DESPLIEGUE-AZURE.md`](DESPLIEGUE-AZURE.md#key-vault-secretos-permisos-y-rotación).
+Para actualizar o rotar un secreto sin exponerlo en logs:
+
+```powershell
+# Genera la clave en memoria; no la imprimas.
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$bytes = New-Object byte[] 48
+$rng.GetBytes($bytes); $rng.Dispose()
+$newKey = [Convert]::ToBase64String($bytes)
+
+az containerapp secret set -n pc-api -g rg-proyectocafe-prod `
+  --secrets "jwt-signing-key=$newKey"
+az containerapp revision copy -n pc-api -g rg-proyectocafe-prod `
+  --from-revision (az containerapp revision list -n pc-api -g rg-proyectocafe-prod --query "[?properties.active].name | [0]" -o tsv) `
+  --revision-suffix "jwtrot$(Get-Date -Format yyyyMMddHHmmss)"
+Remove-Variable newKey, bytes, rng
+```
+
+`az containerapp secret set` advierte que la app debe reiniciarse; crear una
+revisión nueva (como arriba) aplica el secreto actualizado. Rotar la clave JWT
+invalida las sesiones existentes. Verifica después `GET /health/ready` = `200` y
+ejecuta el smoke test.
+
+> La plantilla `infra/main.bicep` y el job `deploy` de
+> `.github/workflows/ci.yml` ya están alineados con Docker Hub y secretos propios
+> de Container App. Las secciones históricas de Key Vault/ACR en
+> [`DESPLIEGUE-AZURE.md`](DESPLIEGUE-AZURE.md) se conservan solo como referencia
+> de la topología anterior.
 
 ### CORS
 
@@ -254,10 +295,16 @@ Probes recomendados en Azure Container Apps:
 | `pc-portal` | `3000` | TCP en `3000` | TCP en `3000` |
 
 La API usa `ASPNETCORE_URLS=http://+:8080`. El Portal escucha en `3000`. La
-plantilla [`infra/main.bicep`](../infra/main.bicep) ya declara los tres probes
+plantilla [`infra/main.bicep`](../infra/main.bicep) declara los tres probes
 (`Startup`, `Liveness` y `Readiness`) con esos puertos. Mantén la readiness de la
 API separada de la liveness para que un fallo temporal de SQL no reinicie el
 contenedor.
+
+> **Entorno actual:** las revisiones desplegadas de `pc-api` y `pc-portal`
+> conservan probes **TCP** (`8080` y `3000`, respectivamente) con umbrales de
+> startup/liveness/readiness. Los endpoints HTTP `GET /health` y
+> `GET /health/ready` siguen disponibles y son la opción recomendada para
+> readiness de la API si se migran los probes.
 
 ### Resiliencia SQL
 
@@ -266,6 +313,13 @@ errores transitorios (cortes de red, timeouts, bloqueos) con espera exponencial.
 transacciones explícitas se ejecutan dentro de `CreateExecutionStrategy()` para ser
 compatibles con los reintentos. Un error no transitorio (por ejemplo, una validación
 de negocio o una restricción única) no se reintenta.
+
+- En el entorno actual la base es `databasesqlcoffee` / `coffee.dev` con **oferta
+  gratuita** (`useFreeLimit=true`, `freeLimitExhaustionBehavior=AutoPause`) y
+  auto-pausa a los 60 s. La primera conexión tras inactividad puede tardar en
+  reanudar la base; con `minReplicas=0` en las Container Apps también hay cold
+  start. Para el smoke test, precalienta `/health/ready` con timeout amplio o pasa
+  `-TimeoutSec` mayor (p. ej. `120`).
 
 - En desarrollo, la conexión se resuelve desde `Database__ConnectionString`
   (LocalDB o Azure SQL) o `dotnet user-secrets`; las pruebas siguen usando LocalDB
@@ -308,10 +362,17 @@ versión de `pc-api`.
 > esta release. Procedimiento completo:
 > [`PLAN-DESPLIEGUE-TRAZABILIDAD.md`](PLAN-DESPLIEGUE-TRAZABILIDAD.md).
 
-El job `deploy` de `.github/workflows/ci.yml` aplica automáticamente el script
-idempotente antes de actualizar la API, leyendo la cadena de Azure SQL desde Key
-Vault. El procedimiento manual siguiente se mantiene para la primera puesta en
-marcha, entornos locales o despliegues fuera del workflow. Configuración completa:
+En el entorno actual, `coffee.dev` tiene aplicadas las migraciones hasta
+`20261202041126_AddVentasVendedoresComisionesYSnapshotCosto`, alineadas con el
+commit `e5acf6c` y la imagen desplegada `frank12th/pc-api:e5acf6c`. Si despliegas
+una imagen nueva con cambios de esquema, aplica primero este procedimiento.
+
+En el entorno actual el job `deploy` de `.github/workflows/ci.yml` lee la cadena
+desde el secreto propio `db-connection-string` de la Container App `pc-api`
+(enmascarada en logs, sin Key Vault) y aplica automáticamente el script
+idempotente con `azure/sql-action` antes de actualizar la API. El procedimiento
+manual siguiente se mantiene para la primera puesta en marcha, entornos locales o
+despliegues fuera del workflow. Configuración completa:
 [`DESPLIEGUE-AZURE.md`](DESPLIEGUE-AZURE.md).
 
 1. Genera el script oficial si cambió alguna migración (ya está versionado en
@@ -367,7 +428,8 @@ esquema, configura `pc-api` con `maxReplicas=1` en Azure Container Apps. Varias
 réplicas no corrompen el bootstrap, pero el rate limiting de login es en memoria
 y está pensado por instancia; hasta migrarlo a un almacén distribuido, una sola
 réplica mantiene el comportamiento esperado. Puedes aumentarlas después de
-validar el arranque.
+validar el arranque. En el entorno actual `pc-api` usa `minReplicas=0` y
+`maxReplicas=2`.
 
 ### Rate limiting de login
 

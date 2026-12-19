@@ -3,10 +3,28 @@
   "contentVersion": "1.0.0.0",
   "parameters": {
     "location": {
-      "value": "eastus2"
+      "value": "centralus"
     },
     "namePrefix": {
       "value": "pc"
+    },
+    "logAnalyticsName": {
+      "value": "log-proyectocafe-prod"
+    },
+    "containerAppsEnvironmentName": {
+      "value": "cae-proyectocafe-prod"
+    },
+    "dockerHubNamespace": {
+      "value": "frank12th"
+    },
+    "apiImageName": {
+      "value": "pc-api"
+    },
+    "portalImageName": {
+      "value": "pc-portal"
+    },
+    "imageTag": {
+      "value": "e5acf6c"
     },
     "apiImage": {
       "value": ""
@@ -14,17 +32,11 @@
     "portalImage": {
       "value": ""
     },
-    "imageTag": {
-      "value": "latest"
-    },
     "portalPublicFqdn": {
-      "value": ""
+      "value": "pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io"
     },
     "apiPublicFqdn": {
-      "value": ""
-    },
-    "acrSku": {
-      "value": "Basic"
+      "value": "pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io"
     },
     "logAnalyticsSku": {
       "value": "PerGB2018"
@@ -32,13 +44,22 @@
     "logAnalyticsRetentionInDays": {
       "value": 30
     },
-    "keyVaultSku": {
-      "value": "standard"
+    "logAnalyticsDailyQuotaGb": {
+      "value": "0.1"
     },
     "cookieSameSite": {
       "value": "Lax"
     },
     "cookieDomain": {
+      "value": "orangemushroom-7496c01d.centralus.azurecontainerapps.io"
+    },
+    "portalBrandName": {
+      "value": "ProyectoCafe"
+    },
+    "databaseConnectionString": {
+      "value": ""
+    },
+    "jwtSigningKey": {
       "value": ""
     },
     "deployApps": {

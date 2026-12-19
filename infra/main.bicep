@@ -1,13 +1,14 @@
 // =============================================================================
-// ProyectoCafe - infraestructura base en Azure Container Apps
+// ProyectoCafe - infraestructura base en Azure Container Apps (costo $0)
 // =============================================================================
-// Alcance: resource group. Crea ACR, Log Analytics, Container Apps Environment,
-// Key Vault y las Container Apps pc-api / pc-portal. NO crea Azure SQL: la base
+// Alcance: resource group. Crea Log Analytics, Container Apps Environment y
+// las Container Apps pc-api / pc-portal. NO crea Azure SQL: la base coffee.dev
 // ya existe y se configura fuera de esta plantilla (firewall o private endpoint).
+// Tampoco crea ACR ni Key Vault: las imagenes se publican en Docker Hub publico
+// y los secretos se configuran como secretos propios de la Container App.
 //
-// No hay secretos en esta plantilla ni en los parametros. Las apps leen
-// DatabaseConnectionString y AuthJwtSigningKey de Key Vault con su identidad
-// administrada asignada por el sistema.
+// No hay secretos versionados: databaseConnectionString y jwtSigningKey se
+// pasan como parametros @secure() en tiempo de despliegue.
 //
 // Despliegue y orden recomendado: infra/README.md
 // =============================================================================
@@ -22,22 +23,11 @@ param location string = resourceGroup().location
 @maxLength(6)
 param namePrefix string = 'pc'
 
-@description('Sufijo unico para ACR y Key Vault. Por defecto se deriva del resource group.')
-@minLength(3)
-@maxLength(13)
-param nameSuffix string = uniqueString(resourceGroup().id)
+@description('Nombre del workspace de Log Analytics. Vacio usa <prefijo>-logs.')
+param logAnalyticsName string = 'log-proyectocafe-prod'
 
-@description('Nombre explicito del ACR. Vacio usa acr<prefijo><sufijo>.')
-param acrName string = ''
-
-@description('Nombre explicito del Key Vault. Vacio usa <prefijo>-kv-<sufijo>.')
-param keyVaultName string = ''
-
-@description('Nombre explicito del workspace de Log Analytics. Vacio usa <prefijo>-logs.')
-param logAnalyticsName string = ''
-
-@description('Nombre explicito del Container Apps Environment. Vacio usa <prefijo>-cae.')
-param containerAppsEnvironmentName string = ''
+@description('Nombre del Container Apps Environment. Vacio usa <prefijo>-cae.')
+param containerAppsEnvironmentName string = 'cae-proyectocafe-prod'
 
 @description('Nombre de la Container App de la API.')
 @minLength(2)
@@ -49,30 +39,33 @@ param apiAppName string = 'pc-api'
 @maxLength(30)
 param portalAppName string = 'pc-portal'
 
-@description('Imagen completa de la API (registro/repositorio:tag). Vacia usa el ACR creado y imageTag.')
+@description('Namespace/usuario de Docker Hub para las imagenes publicas.')
+@minLength(1)
+param dockerHubNamespace string = 'frank12th'
+
+@description('Nombre del repositorio de la imagen de la API en Docker Hub.')
+@minLength(1)
+param apiImageName string = 'pc-api'
+
+@description('Nombre del repositorio de la imagen del Portal en Docker Hub.')
+@minLength(1)
+param portalImageName string = 'pc-portal'
+
+@description('Tag inmutable de despliegue (por ejemplo, el commit actual o un SHA completo). Obligatorio; no usar latest para desplegar.')
+@minLength(1)
+param imageTag string
+
+@description('Imagen completa de la API (registro/repositorio:tag). Vacia usa Docker Hub + dockerHubNamespace + apiImageName + imageTag.')
 param apiImage string = ''
 
-@description('Imagen completa del Portal (registro/repositorio:tag). Vacia usa el ACR creado y imageTag.')
+@description('Imagen completa del Portal (registro/repositorio:tag). Vacia usa Docker Hub + dockerHubNamespace + portalImageName + imageTag.')
 param portalImage string = ''
-
-@description('Tag usado cuando apiImage o portalImage estan vacios.')
-@minLength(1)
-@maxLength(128)
-param imageTag string = 'latest'
 
 @description('FQDN publico del Portal para CORS, sin esquema (ej. portal.example.com). Vacio usa el FQDN del ingress.')
 param portalPublicFqdn string = ''
 
 @description('FQDN publico de la API para las variables del Portal, sin esquema. Vacio usa el FQDN del ingress.')
 param apiPublicFqdn string = ''
-
-@description('SKU del Azure Container Registry.')
-@allowed([
-  'Basic'
-  'Standard'
-  'Premium'
-])
-param acrSku string = 'Basic'
 
 @description('SKU del workspace de Log Analytics.')
 @allowed([
@@ -85,22 +78,8 @@ param logAnalyticsSku string = 'PerGB2018'
 @maxValue(730)
 param logAnalyticsRetentionInDays int = 30
 
-@description('SKU del Key Vault.')
-@allowed([
-  'standard'
-  'premium'
-])
-param keyVaultSku string = 'standard'
-
-@description('Activa purge protection del Key Vault. No se puede desactivar despues.')
-param keyVaultPurgeProtection bool = true
-
-@description('Acceso publico al Key Vault. Disabled requiere private endpoint para las apps.')
-@allowed([
-  'Enabled'
-  'Disabled'
-])
-param keyVaultPublicNetworkAccess string = 'Enabled'
+@description('Cuota diaria de ingesta de Log Analytics en GB como cadena decimal (ej. "0.1").')
+param logAnalyticsDailyQuotaGb string = '0.1'
 
 @description('SameSite de las cookies de sesion. Usa None solo si Portal y API estan en sitios distintos.')
 @allowed([
@@ -113,15 +92,18 @@ param cookieSameSite string = 'Lax'
 @description('Dominio de las cookies (atributo Domain), sin esquema ni punto inicial (ej. example.com). Vacio = host-only.')
 param cookieDomain string = ''
 
-@description('Nombre del secreto de Key Vault con la cadena de Azure SQL.')
-@minLength(1)
-@maxLength(127)
-param databaseSecretName string = 'DatabaseConnectionString'
+@description('Nombre visible de la marca en pc-portal (APP_NAME).')
+param portalBrandName string = 'ProyectoCafe'
 
-@description('Nombre del secreto de Key Vault con la clave HS256 de la API.')
+@secure()
 @minLength(1)
-@maxLength(127)
-param jwtSecretName string = 'AuthJwtSigningKey'
+@description('Cadena de conexion completa a Azure SQL (secreto db-connection-string de pc-api). Obligatoria; no usar valores vacios ni de ejemplo.')
+param databaseConnectionString string
+
+@secure()
+@minLength(32)
+@description('Clave HS256 de al menos 32 bytes (secreto jwt-signing-key de pc-api). Obligatoria y nunca debe versionarse.')
+param jwtSigningKey string
 
 @description('Crea las Container Apps. Usa false en la primera fase, antes de cargar imagenes y secretos.')
 param deployApps bool = true
@@ -130,13 +112,11 @@ param deployApps bool = true
 // Nombres resueltos
 // -----------------------------------------------------------------------------
 
-var resolvedAcrName = toLower(empty(acrName) ? 'acr${replace(namePrefix, '-', '')}${nameSuffix}' : acrName)
-var resolvedKeyVaultName = toLower(empty(keyVaultName) ? '${namePrefix}-kv-${nameSuffix}' : keyVaultName)
 var resolvedLogAnalyticsName = empty(logAnalyticsName) ? '${namePrefix}-logs' : logAnalyticsName
 var resolvedEnvironmentName = empty(containerAppsEnvironmentName) ? '${namePrefix}-cae' : containerAppsEnvironmentName
 
-var resolvedApiImage = empty(apiImage) ? '${resolvedAcrName}.azurecr.io/pc-api:${imageTag}' : apiImage
-var resolvedPortalImage = empty(portalImage) ? '${resolvedAcrName}.azurecr.io/pc-portal:${imageTag}' : portalImage
+var resolvedApiImage = empty(apiImage) ? 'index.docker.io/${dockerHubNamespace}/${apiImageName}:${imageTag}' : apiImage
+var resolvedPortalImage = empty(portalImage) ? 'index.docker.io/${dockerHubNamespace}/${portalImageName}:${imageTag}' : portalImage
 
 // -----------------------------------------------------------------------------
 // Recursos base
@@ -149,41 +129,7 @@ module logAnalytics 'modules/log-analytics.bicep' = {
     location: location
     sku: logAnalyticsSku
     retentionInDays: logAnalyticsRetentionInDays
-  }
-}
-
-resource registry 'Microsoft.ContainerRegistry/registries@2023-07-01' = {
-  name: resolvedAcrName
-  location: location
-  sku: {
-    name: acrSku
-  }
-  properties: {
-    adminUserEnabled: false
-    publicNetworkAccess: 'Enabled'
-  }
-}
-
-resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
-  name: resolvedKeyVaultName
-  location: location
-  properties: {
-    tenantId: tenant().tenantId
-    sku: {
-      family: 'A'
-      name: keyVaultSku
-    }
-    enableRbacAuthorization: true
-    enableSoftDelete: true
-    softDeleteRetentionInDays: 90
-    enablePurgeProtection: keyVaultPurgeProtection
-    publicNetworkAccess: keyVaultPublicNetworkAccess
-    networkAcls: {
-      bypass: 'AzureServices'
-      defaultAction: 'Allow'
-      ipRules: []
-      virtualNetworkRules: []
-    }
+    dailyQuotaGb: logAnalyticsDailyQuotaGb
   }
 }
 
@@ -210,25 +156,17 @@ var portalOrigin = 'https://${portalFqdn}'
 var apiOrigin = 'https://${apiFqdn}'
 
 // -----------------------------------------------------------------------------
-// Variables de entorno
+// Variables de entorno y secretos
 // -----------------------------------------------------------------------------
 
 var apiEnvironmentVariables = [
   {
-    name: 'ASPNETCORE_ENVIRONMENT'
-    value: 'Production'
-  }
-  {
-    name: 'ASPNETCORE_URLS'
-    value: 'http://+:8080'
-  }
-  {
     name: 'Database__ConnectionString'
-    secretRef: 'db-conn'
+    secretRef: 'db-connection-string'
   }
   {
     name: 'Auth__Jwt__SigningKey'
-    secretRef: 'jwt-key'
+    secretRef: 'jwt-signing-key'
   }
   {
     name: 'Auth__Cookie__Secure'
@@ -245,10 +183,6 @@ var apiEnvironmentVariables = [
   {
     name: 'Cors__AllowedOrigins__0'
     value: portalOrigin
-  }
-  {
-    name: 'Logging__LogLevel__Default'
-    value: 'Information'
   }
 ]
 
@@ -267,73 +201,57 @@ var portalEnvironmentVariables = [
   }
   {
     name: 'APP_NAME'
-    value: 'Grieta'
-  }
-  {
-    name: 'PORTAL_PUBLIC_ORIGIN'
-    value: portalOrigin
-  }
-  {
-    name: 'NEXT_TELEMETRY_DISABLED'
-    value: '1'
+    value: portalBrandName
   }
 ]
 
 var apiSecrets = [
   {
-    name: 'db-conn'
-    keyVaultUrl: '${vault.properties.vaultUri}secrets/${databaseSecretName}'
-    identity: 'system'
+    name: 'db-connection-string'
+    value: databaseConnectionString
   }
   {
-    name: 'jwt-key'
-    keyVaultUrl: '${vault.properties.vaultUri}secrets/${jwtSecretName}'
-    identity: 'system'
+    name: 'jwt-signing-key'
+    value: jwtSigningKey
   }
 ]
 
 // -----------------------------------------------------------------------------
-// Probes
+// Probes (TCP, alineados con el entorno desplegado actual)
 // -----------------------------------------------------------------------------
 
 var apiProbes = [
   {
     type: 'Startup'
-    httpGet: {
-      path: '/health'
+    tcpSocket: {
       port: 8080
-      scheme: 'HTTP'
     }
-    initialDelaySeconds: 5
-    periodSeconds: 10
+    initialDelaySeconds: 1
+    periodSeconds: 1
     timeoutSeconds: 3
-    failureThreshold: 30
+    failureThreshold: 240
     successThreshold: 1
   }
   {
     type: 'Liveness'
-    httpGet: {
-      path: '/health'
+    tcpSocket: {
       port: 8080
-      scheme: 'HTTP'
     }
-    initialDelaySeconds: 15
-    periodSeconds: 20
-    timeoutSeconds: 3
+    initialDelaySeconds: 0
+    periodSeconds: 10
+    timeoutSeconds: 5
     failureThreshold: 3
     successThreshold: 1
   }
   {
     type: 'Readiness'
-    httpGet: {
-      path: '/health/ready'
+    tcpSocket: {
       port: 8080
-      scheme: 'HTTP'
     }
-    initialDelaySeconds: 10
-    periodSeconds: 10
-    timeoutSeconds: 3
-    failureThreshold: 3
+    initialDelaySeconds: 0
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 48
     successThreshold: 1
   }
 ]
@@ -344,10 +262,10 @@ var portalProbes = [
     tcpSocket: {
       port: 3000
     }
-    initialDelaySeconds: 5
-    periodSeconds: 5
+    initialDelaySeconds: 1
+    periodSeconds: 1
     timeoutSeconds: 3
-    failureThreshold: 24
+    failureThreshold: 240
     successThreshold: 1
   }
   {
@@ -355,9 +273,9 @@ var portalProbes = [
     tcpSocket: {
       port: 3000
     }
-    initialDelaySeconds: 15
-    periodSeconds: 20
-    timeoutSeconds: 3
+    initialDelaySeconds: 0
+    periodSeconds: 10
+    timeoutSeconds: 5
     failureThreshold: 3
     successThreshold: 1
   }
@@ -366,10 +284,10 @@ var portalProbes = [
     tcpSocket: {
       port: 3000
     }
-    initialDelaySeconds: 10
-    periodSeconds: 10
-    timeoutSeconds: 3
-    failureThreshold: 3
+    initialDelaySeconds: 0
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 48
     successThreshold: 1
   }
 ]
@@ -385,10 +303,9 @@ module apiApp 'modules/container-app.bicep' = if (deployApps) {
     location: location
     managedEnvironmentId: environment.outputs.id
     image: resolvedApiImage
-    registryServer: registry.properties.loginServer
     targetPort: 8080
-    minReplicas: 1
-    maxReplicas: 1
+    minReplicas: 0
+    maxReplicas: 2
     cpu: '0.5'
     memory: '1Gi'
     environmentVariables: apiEnvironmentVariables
@@ -404,10 +321,9 @@ module portalApp 'modules/container-app.bicep' = if (deployApps) {
     location: location
     managedEnvironmentId: environment.outputs.id
     image: resolvedPortalImage
-    registryServer: registry.properties.loginServer
     targetPort: 3000
-    minReplicas: 1
-    maxReplicas: 2
+    minReplicas: 0
+    maxReplicas: 3
     cpu: '0.5'
     memory: '1Gi'
     environmentVariables: portalEnvironmentVariables
@@ -416,67 +332,8 @@ module portalApp 'modules/container-app.bicep' = if (deployApps) {
 }
 
 // -----------------------------------------------------------------------------
-// RBAC
-// -----------------------------------------------------------------------------
-// Las identidades son system-assigned: el principalId solo existe despues de
-// crear la app. Por eso el rol se asigna en un recurso separado, en la misma
-// plantilla, y puede tardar unos minutos en propagarse.
-
-var acrPullRoleDefinitionId = subscriptionResourceId(
-  'Microsoft.Authorization/roleDefinitions',
-  '7f951dda-4ed3-4680-a7ca-43fe172d538d'
-)
-var keyVaultSecretsUserRoleDefinitionId = subscriptionResourceId(
-  'Microsoft.Authorization/roleDefinitions',
-  '4633458b-17de-408a-b874-0445c86b69e6'
-)
-
-resource apiAcrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployApps) {
-  name: guid(resourceGroup().id, resolvedAcrName, apiAppName, acrPullRoleDefinitionId)
-  scope: registry
-  properties: {
-    roleDefinitionId: acrPullRoleDefinitionId
-    principalId: apiApp!.outputs.principalId
-    principalType: 'ServicePrincipal'
-  }
-}
-
-resource portalAcrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployApps) {
-  name: guid(resourceGroup().id, resolvedAcrName, portalAppName, acrPullRoleDefinitionId)
-  scope: registry
-  properties: {
-    roleDefinitionId: acrPullRoleDefinitionId
-    principalId: portalApp!.outputs.principalId
-    principalType: 'ServicePrincipal'
-  }
-}
-
-// Solo la API lee secretos de Key Vault. El Portal no necesita este rol.
-resource apiKeyVaultSecretsUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployApps) {
-  name: guid(resourceGroup().id, resolvedKeyVaultName, apiAppName, keyVaultSecretsUserRoleDefinitionId)
-  scope: vault
-  properties: {
-    roleDefinitionId: keyVaultSecretsUserRoleDefinitionId
-    principalId: apiApp!.outputs.principalId
-    principalType: 'ServicePrincipal'
-  }
-}
-
-// -----------------------------------------------------------------------------
 // Salidas
 // -----------------------------------------------------------------------------
-
-@description('Nombre del ACR creado o referenciado.')
-output acrName string = resolvedAcrName
-
-@description('Login server del ACR, usado por el workflow de despliegue.')
-output acrLoginServer string = registry.properties.loginServer
-
-@description('Nombre del Key Vault.')
-output keyVaultName string = resolvedKeyVaultName
-
-@description('URI del Key Vault para las referencias de secretos.')
-output keyVaultUri string = vault.properties.vaultUri
 
 @description('Nombre del workspace de Log Analytics.')
 output logAnalyticsName string = logAnalytics.outputs.name
@@ -516,9 +373,3 @@ output apiImage string = resolvedApiImage
 
 @description('Imagen del Portal configurada en la plantilla.')
 output portalImage string = resolvedPortalImage
-
-@description('Principal ID de la identidad de pc-api (vacio si deployApps=false).')
-output apiPrincipalId string = deployApps ? apiApp!.outputs.principalId : ''
-
-@description('Principal ID de la identidad de pc-portal (vacio si deployApps=false).')
-output portalPrincipalId string = deployApps ? portalApp!.outputs.principalId : ''

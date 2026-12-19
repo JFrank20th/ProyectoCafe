@@ -1,28 +1,44 @@
 # Despliegue en Azure Container Apps
 
-El job `deploy` de `.github/workflows/ci.yml` publica `pc-api` y `pc-portal` en
-Azure Container Apps. Se ejecuta **solo** en un `push` a `main` (o manualmente
-desde `main` con `deploy=true`) y siempre después de que pase el job obligatorio
-`CI required`.
+## Estado actual del entorno (costo $0, Docker Hub)
 
-No hay secretos en el repositorio ni en el workflow. La autenticación con Azure
-usa OIDC federado y la cadena de conexión de Azure SQL se lee de Key Vault en
-tiempo de ejecución.
+El entorno productivo actual está en la suscripción
+`fe111718-3dfb-477b-a126-3f492091bf75`:
 
-## Configuración final (resumen)
-
-| Elemento | Valor de referencia |
+| Elemento | Estado actual |
 | --- | --- |
-| Portal | `https://app.tudominio.com` (Container App `pc-portal`, puerto `3000`). |
-| API | `https://api.tudominio.com` (Container App `pc-api`, puerto `8080`). |
-| Certificados | Gestionados por Container Apps; validación CNAME + TXT `asuid.<subdominio>`. |
-| CORS API | `Cors__AllowedOrigins__0=https://app.tudominio.com` (origen exacto, sin barra final). |
-| Cookies | `SameSite=Lax`, `Secure=true`, `Domain=tudominio.com` (mismo dominio registrable). |
-| Secretos | `DatabaseConnectionString` y `AuthJwtSigningKey` en Key Vault, leídos con la identidad de `pc-api`. |
-| Azure SQL | Private endpoint + VNet (recomendado) o regla `Allow Azure services` con el riesgo documentado. |
-| Verificación | `pwsh -File scripts/smoke-azure.ps1 -ApiBaseUrl ... -PortalBaseUrl ...`. |
+| Resource groups | `rg-proyectocafe-prod` (apps, environment y logs) y `AzureSql` (SQL Server/base). |
+| Container Apps | `pc-api` y `pc-portal` en `cae-proyectocafe-prod`, ingress externo, `minReplicas=0`, CPU `0.5` y memoria `1Gi`. |
+| Imágenes | Docker Hub **público**, sin ACR: `frank12th/pc-api:e5acf6c` y `frank12th/pc-portal:e5acf6c` (tag inmutable = commit actual). |
+| URLs | API: `https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io` · Portal: `https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io`. |
+| Secretos | Secretos propios de Container App en `pc-api`: `db-connection-string` y `jwt-signing-key` (no hay Key Vault). |
+| Base de datos | Azure SQL `databasesqlcoffee` / `coffee.dev` (oferta gratuita con `useFreeLimit=true`, `AutoPause` y auto-pausa a los 60 s), firewall `AllowAllWindowsAzureIps` + reglas de IP de desarrollo. |
+| Costos/limpieza | `storagecoffedev` eliminada; `log-proyectocafe-prod` con cuota diaria `0.1 GB`; sin ACR, Key Vault ni Storage adicional. |
+| Estado validado | Revisiones `pc-api--e5acf6c` y `pc-portal--e5acf6c` Healthy; login, cookies, CORS, CSRF, módulos y pantallas protegidas validados con `scripts/smoke-azure.ps1` (código `0`). |
 
-Los valores concretos de cada entorno se pasan por variables; no se versionan.
+> **Alcance de este documento:** las secciones iniciales describen el entorno
+> actual, el despliegue manual con Docker Hub y el flujo CI/CD ya migrado a
+> Docker Hub + secretos de Container App. El job `deploy` y `infra/main.bicep`
+> ya no usan ACR ni Key Vault. Las secciones posteriores sobre la topología
+> anterior (ACR, Key Vault, Bicep histórico) se conservan como documentación de
+> referencia; no apliques esos pasos ni recrees esos recursos en el entorno $0.
+
+## Configuración final (resumen del entorno actual)
+
+| Elemento | Valor de referencia actual |
+| --- | --- |
+| Portal | `https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (Container App `pc-portal`, puerto `3000`). |
+| API | `https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (Container App `pc-api`, puerto `8080`). |
+| Certificados | Gestionados por Container Apps; en este entorno se usan los FQDN por defecto `*.orangemushroom-7496c01d.centralus.azurecontainerapps.io`. |
+| CORS API | `Cors__AllowedOrigins__0=https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (origen exacto, sin barra final). |
+| Cookies | `SameSite=Lax`, `Secure=true`, `Domain=orangemushroom-7496c01d.centralus.azurecontainerapps.io`. |
+| Secretos | Secretos de Container App `db-connection-string` y `jwt-signing-key` en `pc-api` (sin Key Vault). |
+| Azure SQL | `databasesqlcoffee` / `coffee.dev`, oferta gratuita con auto-pausa; firewall `AllowAllWindowsAzureIps` más IPs de desarrollo. |
+| Imágenes | `index.docker.io/frank12th/pc-api:e5acf6c` y `index.docker.io/frank12th/pc-portal:e5acf6c`. |
+| Verificación | `pwsh -File scripts/smoke-azure.ps1 -ApiBaseUrl ... -PortalBaseUrl ... -ExpectedCookieSameSite Lax -ExpectedCookieDomain orangemushroom-7496c01d.centralus.azurecontainerapps.io`. |
+
+Los valores concretos de otro entorno se pasan por variables; no se versionan
+secretos.
 
 ## Topología desplegada
 
@@ -30,76 +46,185 @@ Los valores concretos de cada entorno se pasan por variables; no se versionan.
 flowchart LR
     B[Navegador] -->|HTTPS 443| P[pc-portal<br/>Next.js :3000]
     P -->|HTTPS 443| A[pc-api<br/>.NET :8080]
-    A -->|TDS 1433| S[(Azure SQL<br/>base existente)]
-    A -->|secretos| KV[Key Vault]
-    A -->|logs| LA[Log Analytics]
-    ACR[Azure Container Registry] -->|pull| P
-    ACR -->|pull| A
+    A -->|TDS 1433| S[(Azure SQL<br/>coffee.dev<br/>free + auto-pause)]
+    A -->|logs| LA[Log Analytics<br/>tope 0.1 GB/día]
+    DH[Docker Hub público<br/>frank12th/pc-api<br/>frank12th/pc-portal] -->|pull| P
+    DH -->|pull| A
 ```
 
-| Contenedor | Imagen | Puerto interno | Ingress ACA | Probes | Configuración |
+| Contenedor | Imagen actual | Puerto interno | Ingress ACA | Probes | Configuración |
 | --- | --- | --- | --- | --- | --- |
-| `pc-api` | `server/api/Dockerfile` | `8080` | Externo `443` → `8080` | HTTP `GET /health` (startup/liveness) y `GET /health/ready` (readiness) | Secretos de Key Vault, CORS y cookies por variables de entorno. |
-| `pc-portal` | `Portal/Dockerfile` | `3000` | Externo `443` → `3000` | TCP `3000` | `PROYECTOCAFE_API_URL`, `PROYECTOCAFE_API_URL_INTERNAL`, `PROYECTOCAFE_AUTH_COOKIE_NAME` y `APP_NAME`. |
-| Azure SQL | Base existente | `1433` | No expuesto | La API lo valida en readiness | No lo crea la plantilla; conectividad por firewall o private endpoint. |
+| `pc-api` | Docker Hub `frank12th/pc-api:e5acf6c` | `8080` | Externo `443` → `8080` | TCP `8080` (revisión actual); HTTP `GET /health` y `GET /health/ready` disponibles | Secretos de Container App, CORS y cookies por variables de entorno. |
+| `pc-portal` | Docker Hub `frank12th/pc-portal:e5acf6c` | `3000` | Externo `443` → `3000` | TCP `3000` | `PROYECTOCAFE_API_URL`, `PROYECTOCAFE_API_URL_INTERNAL`, `PROYECTOCAFE_AUTH_COOKIE_NAME` y `APP_NAME`. |
+| Azure SQL | `databasesqlcoffee` / `coffee.dev` | `1433` | No expuesto | La API lo valida en readiness | Oferta gratuita con auto-pausa; no lo crea la plantilla. |
 
 La API se publica con ingress externo porque el navegador la llama directamente
 con cookies y CSRF. El Portal no actúa como proxy de la API. No abras puertos del
 contenedor fuera del ingress ni agregues CORS en el ingress de Container Apps.
-Las variables exactas por app están en [`ENV.md`](ENV.md#variables-en-azure-container-apps).
+Las variables exactas por app están en
+[`ENV.md`](ENV.md#variables-en-azure-container-apps-entorno-actual).
 
-## Infraestructura como código
+## Despliegue actual con Docker Hub (entorno $0)
 
-[`infra/`](../infra/README.md) contiene la plantilla Bicep que crea ACR, Log
-Analytics, el Container Apps Environment, Key Vault, las identidades y las apps
-`pc-api` y `pc-portal`. La plantilla **no** crea Azure SQL: la base y su
-conectividad se gestionan aparte.
+### 1. Construir y publicar imágenes con tag inmutable
+
+Desde la raíz del repo, usa el SHA completo del commit como tag (no uses
+`latest` para desplegar). Ejemplo:
 
 ```powershell
-az bicep build --file infra/main.bicep
-az deployment group what-if `
-  --resource-group "<resource-group>" `
-  --template-file infra/main.bicep `
-  --parameters @infra/main.parameters.example.json
+$Tag = (git rev-parse HEAD)
+
+docker build -t "frank12th/pc-api:$Tag" -f server/api/Dockerfile server/api
+docker build -t "frank12th/pc-portal:$Tag" -f Portal/Dockerfile Portal
+
+docker push "frank12th/pc-api:$Tag"
+docker push "frank12th/pc-portal:$Tag"
 ```
 
-El orden completo (fase base sin apps, imágenes, secretos, apps), las salidas
-para el environment de GitHub y el rollback están en
-[`infra/README.md`](../infra/README.md). El resto de este documento describe el
-workflow de despliegue continuo y los recursos que ese workflow espera.
+La imagen de la API debe corresponder al esquema de `coffee.dev`; una imagen
+vieja contra una base migrada puede fallar con errores SQL como
+`Invalid column name 'TipoProcesoCafeId'`. El tag `v1` anterior se conserva como
+rollback.
 
-## Flujo del job
+### 2. Actualizar las Container Apps
 
-| Paso | Acción |
-| --- | --- |
-| 1 | Valida que existan las variables del environment `production`. |
-| 2 | Inicia sesión en Azure con `azure/login@v2` y OIDC (sin secretos). |
-| 3 | Resuelve ACR, las etiquetas de imagen y las imágenes actuales para rollback. |
-| 4 | Construye y publica `pc-api` con `az acr build` usando `:<sha-corto>` y `:latest`. |
-| 5 | Construye y publica `pc-portal` con `az acr build` usando `:<sha-corto>` y `:latest`. |
-| 6 | Lee la cadena de Azure SQL desde Key Vault; el valor se enmascara en los logs. |
-| 7 | Aplica `tools/sqlserver-migrate-current.sql` con `azure/sql-action` (go-sqlcmd). |
-| 8 | Actualiza `pc-api` con `az containerapp update --image` y espera una revisión activa y saludable. |
-| 9 | Hace `GET /health` contra `pc-api`; si no responde `200`, falla el job. |
-| 10 | Actualiza `pc-portal`, espera su revisión y hace `GET /login`; si no responde `200`, falla el job. |
-| 11 | Publica un resumen con las imágenes desplegadas y el comando de rollback. |
+```powershell
+$Tag = (git rev-parse HEAD) # usar el SHA completo recién publicado
+$Rg  = 'rg-proyectocafe-prod'
 
-Las migraciones se aplican **después** de construir las imágenes y **antes** de
-actualizar la API. El script es idempotente y el despliegue se detiene si falla.
-No se ejecutan migraciones automáticas desde la API en `Production`.
+az containerapp update -n pc-api -g $Rg `
+  --image "index.docker.io/frank12th/pc-api:$Tag" `
+  --revision-suffix $Tag
 
-> **Release de trazabilidad (fases 1–5):** la migración retira columnas y
-> endpoints que la versión anterior usa. No es una release de cero downtime.
-> Programa una ventana de mantenimiento, verifica el backup y sigue
-> [`PLAN-DESPLIEGUE-TRAZABILIDAD.md`](PLAN-DESPLIEGUE-TRAZABILIDAD.md) antes de
-> ejecutar el job. El workflow aplica el script, pero no detiene el tráfico ni
-> crea el backup.
+az containerapp update -n pc-portal -g $Rg `
+  --image "index.docker.io/frank12th/pc-portal:$Tag" `
+  --revision-suffix $Tag
+```
 
-Cada build publica dos tags: `:<sha-corto>` y `:latest`. El despliegue usa
-siempre el tag con SHA; `latest` queda como referencia de la última imagen
-construida y no se usa para actualizar las Container Apps.
+Verifica que cada revisión quede `Provisioned/Succeeded`, `Running`, `Healthy`
+y con tráfico `100`:
 
-## Prerequisites
+```powershell
+foreach ($app in 'pc-api','pc-portal') {
+  az containerapp revision list -n $app -g $Rg `
+    --query "[?properties.active].{name:name, provision:properties.provisioningState, running:properties.runningState, health:properties.healthState, traffic:properties.trafficWeight, image:properties.template.containers[0].image}" `
+    -o table
+}
+```
+
+### 3. Verificar
+
+```powershell
+$ApiUrl    = 'https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io'
+$PortalUrl = 'https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io'
+
+(Invoke-WebRequest "$ApiUrl/health" -UseBasicParsing).StatusCode
+(Invoke-WebRequest "$ApiUrl/health/ready" -UseBasicParsing -TimeoutSec 120).StatusCode
+(Invoke-WebRequest "$PortalUrl/login" -UseBasicParsing).StatusCode
+```
+
+Para el smoke funcional completo, define las credenciales en variables de entorno
+(sin imprimirlas ni pasarlas por la línea de comandos) y ejecuta
+`scripts/smoke-azure.ps1` con `-ExpectedCookieSameSite Lax` y
+`-ExpectedCookieDomain orangemushroom-7496c01d.centralus.azurecontainerapps.io`.
+Con `minReplicas=0` y la base en auto-pausa, el primer acceso puede tardar >30 s:
+precalienta `/health/ready` o usa un `-TimeoutSec` amplio (p. ej. `120`).
+
+### Secretos y rotación en Container Apps
+
+- `pc-api` usa los secretos de app `db-connection-string` (cadena a
+  `databasesqlcoffee` / `coffee.dev`) y `jwt-signing-key` (HS256, mínimo 32
+  bytes). Se referencian con `secretRef` en `Database__ConnectionString` y
+  `Auth__Jwt__SigningKey`.
+- Actualiza un secreto con `az containerapp secret set -n pc-api -g $Rg --secrets "nombre=valor"`
+  sin imprimir el valor. Después del cambio, Azure avisa que la app debe
+  reiniciarse: crea una revisión nueva con `az containerapp revision copy` (o
+  reinicia la revisión) y verifica `/health/ready` = `200` y el smoke test.
+- Rotar `jwt-signing-key` invalida todas las sesiones existentes.
+- La cadena de conexión debe apuntar a `coffee.dev`; valida el dato sin imprimir
+  la contraseña. El esquema actual corresponde a las migraciones hasta
+  `20261202041126_AddVentasVendedoresComisionesYSnapshotCosto` (commit
+  `e5acf6c`).
+
+## Flujo de CI/CD actual (Docker Hub)
+
+`.github/workflows/ci.yml` conserva los jobs `backend`, `frontend` y `ci-success`
+sin cambios. El job `deploy` se ejecuta después de `CI required`, en `push` a
+`main`/`Development` o manualmente con `deploy=true` desde esas ramas, usando el
+environment `production` y OIDC para Azure:
+
+1. Valida las variables requeridas de Azure (`AZURE_CLIENT_ID`,
+   `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP`),
+   `DOCKERHUB_USERNAME`, y los nombres de apps `API_APP_NAME`/`PORTAL_APP_NAME`;
+   el secreto `DOCKERHUB_TOKEN` se inyecta únicamente en el paso de login a
+   Docker Hub. No requiere `ACR_NAME` ni `KEY_VAULT_NAME`.
+2. Resuelve imágenes Docker Hub con tag inmutable de commit:
+   `index.docker.io/${DOCKERHUB_USERNAME}/${API_IMAGE_NAME:-pc-api}:${GITHUB_SHA}`
+   y el equivalente del Portal. Publica también `:latest` solo como referencia;
+   el despliegue usa siempre el SHA completo (`IMAGE_TAG`). Guarda las imágenes
+   previas para el rollback.
+3. Inicia sesión en Docker Hub con `docker login --password-stdin` (el token no
+   se imprime) y construye/publica ambas imágenes para `linux/amd64` con
+   `docker build`/`docker push`.
+4. Lee la cadena de Azure SQL desde el secreto propio de Container App
+   `db-connection-string` de `pc-api` (`API_DB_SECRET_NAME` permite otro nombre),
+   la enmascara con `::add-mask::` y `printf` antes de escribirla en
+   `GITHUB_OUTPUT`, y la pasa a `azure/sql-action` para aplicar
+   `tools/sqlserver-migrate-current.sql` antes de actualizar la API. No se usa
+   Key Vault ni se imprime la cadena.
+5. Actualiza `pc-api` y `pc-portal` con `az containerapp update --image` usando
+   los tags inmutables, espera revisión Healthy y ejecuta el smoke test con
+   `scripts/aca-verify-revision.sh` (`/health` y `/login`).
+6. Publica el resumen con imágenes y comando de rollback y ejecuta
+   `docker logout` y `az logout`.
+
+**Pendientes de permisos/configuración (no se modifican desde el repo):**
+configurar `DOCKERHUB_USERNAME` y `DOCKERHUB_TOKEN` en el environment
+`production` de GitHub; verificar que el service principal OIDC tenga permiso
+para leer secretos de Container App (`Microsoft.App/containerApps/listSecrets/action`,
+habitualmente incluido en `Container Apps Contributor`), actualizar Container
+Apps y aplicar migraciones SQL (`SQL Security Manager`/firewall o
+`SQL_SKIP_FIREWALL_CHECK=true`). No amplíes roles automáticamente; si falta
+alguno, documéntalo y asígnalo con el mínimo privilegio.
+
+## Infraestructura como código actual
+
+[`infra/main.bicep`](../infra/main.bicep) está alineado con la topología
+actual y **no crea ACR, Key Vault ni Azure SQL**. Crea/actualiza el workspace de
+Log Analytics (cuota diaria `0.1 GB` por defecto), el Container Apps Environment
+y las apps `pc-api`/`pc-portal` con:
+
+- Imágenes públicas de Docker Hub con `imageTag` inmutable **obligatorio** (el
+  ejemplo usa `e5acf6c` para la imagen actual; no usar `latest`).
+- Secretos propios de Container App `db-connection-string` y
+  `jwt-signing-key`, recibidos como parámetros `@secure()` con validación
+  (`minLength` 1 y 32) `databaseConnectionString` y `jwtSigningKey` en tiempo de
+  despliegue. Desplegar la plantilla sobrescribe los secretos con los valores
+  entregados: no usar el ejemplo con campos vacíos ni valores de prueba.
+- `minReplicas: 0`, API `maxReplicas: 2`, Portal `maxReplicas: 3`, CPU `0.5`,
+  memoria `1Gi`, `ephemeralStorage: 2Gi`.
+- Probes TCP en `8080`/`3000` alineados con las revisiones actuales.
+- Nombres `log-proyectocafe-prod` y `cae-proyectocafe-prod` por defecto en la
+  plantilla y en el ejemplo.
+- Sin identidades administradas ni asignaciones de rol ACR/Key Vault.
+
+`infra/main.parameters.example.json` incluye los valores actuales del entorno
+salvo los parámetros `@secure()`, que deben completarse en un archivo local no
+versionado. Validación local sin desplegar:
+
+```powershell
+az bicep build --file infra/main.bicep --stdout > $null
+```
+
+> Las secciones que siguen documentan la topología histórica con ACR y Key
+> Vault. Se conservan como referencia para trazabilidad de la migración; no
+> forman parte del flujo actual.
+
+## Prerrequisitos y operación de la topología histórica (ACR y Key Vault)
+
+Las secciones siguientes documentan la topología anterior (ACR, Key Vault,
+GitHub Actions). Se conservan como referencia histórica para auditoría o para un
+entorno nuevo que decida usar ACR/Key Vault; **no aplican al entorno $0 actual**.
 
 ### 1. Recursos existentes
 
@@ -258,7 +383,10 @@ plantilla y el nombre del role assignment se deriva del nombre de la app, no del
 revisión puede fallar al jalar la imagen o leer Key Vault. Vuelve a desplegar o
 reinicia la revisión cuando el rol esté activo.
 
-### 6. Secretos de runtime en Key Vault
+### 6. Secretos de runtime en Key Vault (topología histórica)
+
+> En el entorno $0 actual **no hay Key Vault**; los secretos son secretos propios
+> de Container App. Ver «Secretos y rotación en Container Apps» arriba.
 
 El workflow solo lee el secreto de conexión para migrar. La API sigue leyendo sus
 secretos en runtime mediante referencias de Key Vault. Nombres de ejemplo:
@@ -616,7 +744,11 @@ Auth__Cookie__Domain=tudominio.com
    el escenario de mismo dominio registrable; `SameSite=None` no garantiza que
    una cookie de otro sitio sea aceptada.
 
-## Key Vault: secretos, permisos y rotación
+## Key Vault: secretos, permisos y rotación (topología histórica)
+
+> En el entorno $0 actual no hay Key Vault. Los secretos están en la Container
+> App `pc-api` (`db-connection-string` y `jwt-signing-key`). Esta sección se
+> conserva como referencia histórica de la topología anterior.
 
 Nombres usados por la plantilla:
 
@@ -661,10 +793,12 @@ az containerapp show -n $ApiApp -g $Rg `
    la anterior todavía):
 
 ```powershell
-$JwtKey = [Convert]::ToBase64String(
-    [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$bytes = New-Object byte[] 48
+$rng.GetBytes($bytes); $rng.Dispose()
+$JwtKey = [Convert]::ToBase64String($bytes)
 az keyvault secret set --vault-name $Kv --name AuthJwtSigningKey --value $JwtKey
-Remove-Variable JwtKey
+Remove-Variable JwtKey, rng, bytes
 ```
 
 2. Fuerza una revisión nueva para que la API resuelva la versión más reciente.
@@ -716,6 +850,11 @@ No rotes la contraseña de SQL antes de que la revisión nueva esté lista si la
 revisión anterior sigue recibiendo tráfico: sus conexiones agrupadas fallarían.
 
 ## Conectividad con Azure SQL
+
+En el entorno actual la base es `coffee.dev` en `databasesqlcoffee` (Resource
+Group `AzureSql`) con oferta gratuita y auto-pausa a los 60 s. El servidor tiene
+`AllowAllWindowsAzureIps` (`0.0.0.0`–`0.0.0.0`) más reglas de IP de desarrollo.
+La API la valida con `GET /health/ready`.
 
 La plantilla de `infra/` **no** crea la base, la red ni reglas de firewall. Elige
 una opción y déjala documentada en el runbook del entorno.
@@ -818,6 +957,11 @@ estables ni exclusivas de tu app y cambian sin aviso. Si necesitas egreso con IP
 fija, usa un environment integrado en VNet con NAT Gateway.
 
 ## Smoke test automatizado
+
+> En el entorno actual con `minReplicas=0` y `coffee.dev` en auto-pausa, la
+> primera petición puede superar los 30 s de timeout por defecto. Precalienta la
+> API con `GET /health/ready` usando `-TimeoutSec 120` o ejecuta el script con
+> `-TimeoutSec 120` (sin subir `minReplicas` si quieres mantener el costo $0).
 
 [`scripts/smoke-azure.ps1`](../scripts/smoke-azure.ps1) valida el flujo completo
 contra las URLs públicas. No necesita Azure CLI; solo PowerShell 5.1+ y HTTPS.
@@ -981,6 +1125,21 @@ registro del despliegue.
 
 ### 2. Volver a la imagen anterior
 
+Con Docker Hub, la imagen anterior se conserva por tag (por ejemplo `v1` o el tag
+del commit anterior). Verifica la imagen actual antes de cambiar y aplica la
+anterior con `az containerapp update`:
+
+```powershell
+$Rg = 'rg-proyectocafe-prod'
+$ApiImagePrevious    = az containerapp show -n pc-api -g $Rg --query "properties.template.containers[0].image" -o tsv
+$PortalImagePrevious = az containerapp show -n pc-portal -g $Rg --query "properties.template.containers[0].image" -o tsv
+Write-Host "API anterior: $ApiImagePrevious"; Write-Host "Portal anterior: $PortalImagePrevious"
+
+# Ejemplo de rollback a v1:
+# az containerapp update -n pc-api -g $Rg --image index.docker.io/frank12th/pc-api:v1
+# az containerapp update -n pc-portal -g $Rg --image index.docker.io/frank12th/pc-portal:v1
+```
+
 La plantilla usa `activeRevisionsMode: Single`; al actualizar la imagen se crea
 una revisión nueva que sustituye a la anterior:
 
@@ -1068,6 +1227,10 @@ en [`PLAN-DESPLIEGUE-TRAZABILIDAD.md`](PLAN-DESPLIEGUE-TRAZABILIDAD.md).
 
 | Síntoma | Causa probable | Solución |
 | --- | --- | --- |
+| `500` con `Invalid column name 'TipoProcesoCafeId'` en `/api/v1/inventario/lotes` | Imagen de `pc-api` antigua contra `coffee.dev` migrada al esquema actual. | Reconstruir y publicar `pc-api` desde el commit actual (`e5acf6c` o posterior), actualizar la app con el tag inmutable y verificar la revisión. |
+| Primer login/request tarda y da timeout con `minReplicas=0` | Cold start de Container Apps + auto-pausa de `coffee.dev` (60 s). | Precalentar `/health/ready` con timeout amplio (p. ej. `Invoke-WebRequest ... -TimeoutSec 120`) o usar `-TimeoutSec 120` en el smoke; mantener `minReplicas=0` si se busca costo $0. |
+| `Containerapp must be restarted in order for secret changes to take effect` | Se actualizó un secreto sin crear/reiniciar revisión. | Crear una revisión nueva (`az containerapp revision copy`) o reiniciar; verificar `/health/ready` y el smoke. |
+| `storagecoffedev` / `acrproyectocafe` aparecen en documentación antigua | Referencias a la topología anterior con ACR/Storage. | En el entorno actual no existen; usar las secciones «Estado actual» y «Despliegue actual con Docker Hub». |
 | `AADSTS70021` / no matching federated identity | El subject OIDC no coincide con el environment. | Crea el credential con `repo:<org>/<repo>:environment:production`. |
 | `403` en `az acr build` | Falta `Container Registry Tasks Contributor`. | Asígnalo en el ACR; `AcrPush` solo no alcanza. |
 | `403` al leer Key Vault | Falta `Key Vault Secrets User` o RBAC aún no propagó. | Asígnalo en el Key Vault; espera 5–10 min y crea una revisión nueva. |
@@ -1090,6 +1253,23 @@ en [`PLAN-DESPLIEGUE-TRAZABILIDAD.md`](PLAN-DESPLIEGUE-TRAZABILIDAD.md).
 | El Portal carga pero las pantallas protegidas redirigen | El servidor del Portal no ve la cookie o la URL interna de la API es incorrecta. | Revisa `PROYECTOCAFE_API_URL_INTERNAL`, `Domain` de la cookie y `/api/v1/auth/me`. |
 
 ## Checklist de verificación
+
+### Entorno actual (Docker Hub, costo $0)
+
+- [ ] Imágenes construidas desde el commit actual y publicadas en Docker Hub con tag inmutable (`frank12th/pc-api:e5acf6c`, `frank12th/pc-portal:e5acf6c`).
+- [ ] Revisiones activas `pc-api--e5acf6c` y `pc-portal--e5acf6c` en `Provisioned/Running/Healthy` con tráfico 100.
+- [ ] `properties.configuration.registries` es `null` en ambas apps y no hay ACR ni Key Vault en la suscripción.
+- [ ] `pc-api` tiene secretos `db-connection-string` (apuntando a `coffee.dev`) y `jwt-signing-key` (rotada, ≥32 bytes).
+- [ ] `minReplicas=0` en ambas apps; `coffee.dev` conserva `useFreeLimit=true` y auto-pausa.
+- [ ] `storagecoffedev` eliminada y backups `.bacpac` resguardados si se necesitan.
+- [ ] `log-proyectocafe-prod` con cuota diaria `0.1 GB`.
+- [ ] `scripts/smoke-azure.ps1` devuelve `0` (API y Portal), incluyendo login real y todas las pantallas protegidas.
+- [ ] Cost Management muestra el gasto esperado dentro de las becas gratuitas.
+
+### Topología histórica (ACR y Key Vault)
+
+Las subsecciones siguientes documentan la topología histórica con ACR/Key Vault
+y no aplican al entorno $0 actual ni a la plantilla Bicep/CI ya migrada.
 
 ### Dominios y certificados
 

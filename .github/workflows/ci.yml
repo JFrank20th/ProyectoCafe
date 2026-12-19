@@ -179,9 +179,8 @@ jobs:
       AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
       AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-      ACR_NAME: ${{ vars.ACR_NAME }}
-      KEY_VAULT_NAME: ${{ vars.KEY_VAULT_NAME }}
-      SQL_CONNECTION_SECRET_NAME: ${{ vars.SQL_CONNECTION_SECRET_NAME }}
+      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+      API_DB_SECRET_NAME: ${{ vars.API_DB_SECRET_NAME }}
       SQL_SKIP_FIREWALL_CHECK: ${{ vars.SQL_SKIP_FIREWALL_CHECK }}
       API_APP_NAME: ${{ vars.API_APP_NAME }}
       PORTAL_APP_NAME: ${{ vars.PORTAL_APP_NAME }}
@@ -203,9 +202,7 @@ jobs:
             AZURE_TENANT_ID
             AZURE_SUBSCRIPTION_ID
             AZURE_RESOURCE_GROUP
-            ACR_NAME
-            KEY_VAULT_NAME
-            SQL_CONNECTION_SECRET_NAME
+            DOCKERHUB_USERNAME
             API_APP_NAME
             PORTAL_APP_NAME
           )
@@ -227,20 +224,22 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Resolve registry, image tags and previous revisions
+      - name: Resolve Docker Hub images and previous revisions
         run: |
           set -euo pipefail
-          SHORT_SHA="${GITHUB_SHA::7}"
-          ACR_LOGIN_SERVER="$(az acr show --name "$ACR_NAME" --query loginServer -o tsv)"
-          if [ -z "$ACR_LOGIN_SERVER" ]; then
-            echo "::error::No se pudo resolver el login server de ACR '$ACR_NAME'."
+          IMAGE_TAG="${GITHUB_SHA}"
+          if [ -z "${DOCKERHUB_USERNAME:-}" ]; then
+            echo "::error::Falta la variable DOCKERHUB_USERNAME en el environment 'production'."
             exit 1
           fi
 
           API_REPOSITORY="${API_IMAGE_NAME:-pc-api}"
           PORTAL_REPOSITORY="${PORTAL_IMAGE_NAME:-pc-portal}"
-          API_IMAGE="${ACR_LOGIN_SERVER}/${API_REPOSITORY}:${SHORT_SHA}"
-          PORTAL_IMAGE="${ACR_LOGIN_SERVER}/${PORTAL_REPOSITORY}:${SHORT_SHA}"
+          API_IMAGE="index.docker.io/${DOCKERHUB_USERNAME}/${API_REPOSITORY}:${IMAGE_TAG}"
+          PORTAL_IMAGE="index.docker.io/${DOCKERHUB_USERNAME}/${PORTAL_REPOSITORY}:${IMAGE_TAG}"
+          # latest es solo una referencia adicional; los deploys usan IMAGE_TAG (SHA completo).
+          API_IMAGE_LATEST="index.docker.io/${DOCKERHUB_USERNAME}/${API_REPOSITORY}:latest"
+          PORTAL_IMAGE_LATEST="index.docker.io/${DOCKERHUB_USERNAME}/${PORTAL_REPOSITORY}:latest"
 
           API_PREVIOUS_IMAGE="$(az containerapp show \
             --name "$API_APP_NAME" \
@@ -254,54 +253,76 @@ jobs:
             -o tsv)"
 
           {
-            echo "SHORT_SHA=$SHORT_SHA"
-            echo "ACR_LOGIN_SERVER=$ACR_LOGIN_SERVER"
+            echo "IMAGE_TAG=$IMAGE_TAG"
             echo "API_REPOSITORY=$API_REPOSITORY"
             echo "PORTAL_REPOSITORY=$PORTAL_REPOSITORY"
             echo "API_IMAGE=$API_IMAGE"
             echo "PORTAL_IMAGE=$PORTAL_IMAGE"
+            echo "API_IMAGE_LATEST=$API_IMAGE_LATEST"
+            echo "PORTAL_IMAGE_LATEST=$PORTAL_IMAGE_LATEST"
             echo "API_PREVIOUS_IMAGE=$API_PREVIOUS_IMAGE"
             echo "PORTAL_PREVIOUS_IMAGE=$PORTAL_PREVIOUS_IMAGE"
           } >> "$GITHUB_ENV"
 
+      - name: Login to Docker Hub
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DOCKERHUB_TOKEN:-}" ]; then
+            echo "::error::Falta el secreto DOCKERHUB_TOKEN en el environment 'production'."
+            exit 1
+          fi
+          printf '%s' "$DOCKERHUB_TOKEN" | docker login \
+            --username "$DOCKERHUB_USERNAME" \
+            --password-stdin
+
       - name: Build and push pc-api image
         run: |
           set -euo pipefail
-          # El despliegue usa el tag SHA; latest es solo una referencia.
-          az acr build \
-            --registry "$ACR_NAME" \
-            --image "$API_REPOSITORY:$SHORT_SHA" \
-            --image "$API_REPOSITORY:latest" \
-            --file Dockerfile \
+          # El despliegue usa el tag SHA; latest es solo una referencia adicional.
+          docker build \
             --platform linux/amd64 \
+            --file server/api/Dockerfile \
+            --tag "$API_IMAGE" \
+            --tag "$API_IMAGE_LATEST" \
             server/api
+          docker push "$API_IMAGE"
+          docker push "$API_IMAGE_LATEST"
 
       - name: Build and push pc-portal image
         run: |
           set -euo pipefail
-          az acr build \
-            --registry "$ACR_NAME" \
-            --image "$PORTAL_REPOSITORY:$SHORT_SHA" \
-            --image "$PORTAL_REPOSITORY:latest" \
-            --file Dockerfile \
+          # El despliegue usa el tag SHA; latest es solo una referencia adicional.
+          docker build \
             --platform linux/amd64 \
+            --file Portal/Dockerfile \
+            --tag "$PORTAL_IMAGE" \
+            --tag "$PORTAL_IMAGE_LATEST" \
             Portal
+          docker push "$PORTAL_IMAGE"
+          docker push "$PORTAL_IMAGE_LATEST"
 
-      - name: Read Azure SQL connection string from Key Vault
+      - name: Read Azure SQL connection string from pc-api secret
         id: sql
         run: |
           set -euo pipefail
-          connection_string="$(az keyvault secret show \
-            --vault-name "$KEY_VAULT_NAME" \
-            --name "$SQL_CONNECTION_SECRET_NAME" \
-            --query value \
+          # Requiere Microsoft.App/containerApps/listSecrets/action sobre pc-api.
+          # No modificar roles desde este workflow; verificar permisos antes de ejecutar.
+          secret_name="${API_DB_SECRET_NAME:-db-connection-string}"
+          connection_string="$(az containerapp secret list \
+            --name "$API_APP_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --show-values \
+            --only-show-errors \
+            --query "[?name=='${secret_name}'].value | [0]" \
             -o tsv)"
           if [ -z "$connection_string" ]; then
-            echo "::error::El secreto '$SQL_CONNECTION_SECRET_NAME' está vacío o no existe en '$KEY_VAULT_NAME'."
+            echo "::error::El secreto '${secret_name}' de '${API_APP_NAME}' está vacío o no existe."
             exit 1
           fi
-          echo "::add-mask::$connection_string"
-          echo "connection-string=$connection_string" >> "$GITHUB_OUTPUT"
+          printf '::add-mask::%s\n' "$connection_string"
+          printf 'connection-string=%s\n' "$connection_string" >> "$GITHUB_OUTPUT"
 
       - name: Apply idempotent EF Core migrations (sqlcmd)
         uses: azure/sql-action@v2.3
@@ -369,10 +390,11 @@ jobs:
             echo "## Despliegue completado"
             echo ""
             echo "- Commit: \`$GITHUB_SHA\`"
-            echo "- Tag: \`$SHORT_SHA\`"
+            echo "- Tag: \`$IMAGE_TAG\`"
+            echo "- Registry: Docker Hub (\`$DOCKERHUB_USERNAME\`)"
             echo "- API: \`$API_IMAGE\`"
             echo "- Portal: \`$PORTAL_IMAGE\`"
-            echo "- Migraciones: \`tools/sqlserver-migrate-current.sql\` aplicado antes de actualizar la API."
+            echo "- Migraciones: \`tools/sqlserver-migrate-current.sql\` aplicado antes de actualizar la API (cadena leída del secreto de Container App \`${API_DB_SECRET_NAME:-db-connection-string}\`)."
             echo ""
             echo "### Rollback de imágenes"
             echo '```bash'
@@ -380,6 +402,10 @@ jobs:
             echo "az containerapp update --name \"$PORTAL_APP_NAME\" --resource-group \"$AZURE_RESOURCE_GROUP\" --image \"$PORTAL_PREVIOUS_IMAGE\""
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Docker logout
+        if: always()
+        run: docker logout || true
 
       - name: Azure logout
         if: always()

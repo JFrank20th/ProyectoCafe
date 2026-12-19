@@ -19,7 +19,12 @@ La API no arranca sin `Auth:Jwt:SigningKey`. Se guarda fuera del repo con
 
 ```powershell
 Set-Location -Path "c:\ProyectoCafe\server\api\ProyectoCafe.API"
-dotnet user-secrets set "Auth:Jwt:SigningKey" "$([Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48)))"
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$bytes = New-Object byte[] 48
+$rng.GetBytes($bytes); $rng.Dispose()
+$key = [Convert]::ToBase64String($bytes)
+dotnet user-secrets set "Auth:Jwt:SigningKey" $key
+Remove-Variable rng, bytes, key
 dotnet user-secrets list   # debe mostrar Auth:Jwt:SigningKey
 ```
 
@@ -105,7 +110,11 @@ Completa como mínimo:
 - `JWT_SIGNING_KEY`: clave aleatoria de al menos 32 bytes:
 
 ```powershell
-[Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$bytes = New-Object byte[] 48
+$rng.GetBytes($bytes); $rng.Dispose()
+[Convert]::ToBase64String($bytes)
+Remove-Variable rng, bytes
 ```
 
 `.env` está en `.gitignore`. No lo commitees ni lo copies a la imagen.
