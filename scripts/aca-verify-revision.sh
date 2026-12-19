@@ -97,7 +97,7 @@ while [ "$elapsed" -lt "$timeout" ]; do
         --name "$app" \
         --resource-group "$resource_group" \
         --query "[?contains(properties.template.containers[].image, '$image')] | sort_by(@, &properties.createdTime) | [-1].[name, properties.provisioningState, properties.runningState, properties.healthState, properties.active, properties.trafficWeight]" \
-        --output tsv 2>&1)"; then
+        --output tsv 2>&1 | tr '\n' '\t')"; then
         if [ "$query_error_printed" -eq 0 ]; then
             echo "No se pudo consultar las revisiones de $app:" >&2
             printf '%s\n' "$row" >&2
