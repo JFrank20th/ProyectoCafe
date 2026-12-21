@@ -8,6 +8,16 @@ export type ServerSession = {
   user: SessionUser;
 };
 
+const DEFAULT_SESSION_TIMEOUT_MS = 5000;
+
+function resolveDefaultSessionTimeoutMs(): number {
+  const raw = process.env['PROYECTOCAFE_SESSION_TIMEOUT_MS'];
+  if (!raw) return DEFAULT_SESSION_TIMEOUT_MS;
+
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_SESSION_TIMEOUT_MS;
+}
+
 type FetchSessionOptions = {
   apiUrl?: string;
   cookieName?: string;
@@ -122,7 +132,7 @@ export async function fetchSessionFromCookie(
   const apiUrl = options.apiUrl ?? getServerApiBaseUrl();
   const cookieName = options.cookieName ?? AUTH_COOKIE_NAME;
   const fetchImpl = options.fetchImpl ?? fetch;
-  const timeoutMs = options.timeoutMs ?? 5000;
+  const timeoutMs = options.timeoutMs ?? resolveDefaultSessionTimeoutMs();
   const cacheKey = `${apiUrl}|${cookieName}|${token}`;
   const cache = getFetchSessionCache(fetchImpl);
   const now = Date.now();

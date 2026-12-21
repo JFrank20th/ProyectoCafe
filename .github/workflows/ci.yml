@@ -322,6 +322,23 @@ jobs:
             exit 1
           fi
           printf '::add-mask::%s\n' "$connection_string"
+          db_name="$(printf '%s' "$connection_string" | tr ';' '\n' | awk -F= '
+            {
+              key=$1
+              gsub(/^[ \t]+|[ \t]+$/, "", key)
+              if (tolower(key)=="database" || tolower(key)=="initial catalog") {
+                value=$2
+                gsub(/^[ \t]+|[ \t]+$/, "", value)
+                gsub(/^"|"$/, "", value)
+                print value
+                exit
+              }
+            }
+          ')"
+          if [ "$db_name" != "coffee.dev" ]; then
+            echo "::error::El secreto '${secret_name}' de '${API_APP_NAME}' debe apuntar a la base 'coffee.dev' (base detectada: '${db_name:-desconocida}')."
+            exit 1
+          fi
           printf 'connection-string=%s\n' "$connection_string" >> "$GITHUB_OUTPUT"
 
       - name: Apply idempotent EF Core migrations (sqlcmd)

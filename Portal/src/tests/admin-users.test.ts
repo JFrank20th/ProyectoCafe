@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
@@ -104,6 +105,20 @@ test('invitation status helpers map backend states to UI kinds and labels', () =
   assert.equal(invitationEstadoLabelKey('accepted'), 'invitationStatusAccepted');
   assert.equal(invitationEstadoLabelKey('cancelled'), 'invitationStatusCancelled');
   assert.equal(invitationEstadoLabelKey('unknown'), undefined);
+});
+
+test('invitation status translation keys exist in es/en/fr/pt', () => {
+  for (const locale of ['es', 'en', 'fr', 'pt']) {
+    const messages = readFileSync(new URL(`../../messages/${locale}.json`, import.meta.url), 'utf8');
+    for (const key of [
+      'invitationStatusPending',
+      'invitationStatusExpired',
+      'invitationStatusAccepted',
+      'invitationStatusCancelled',
+    ]) {
+      assert.ok(messages.includes(`"${key}"`), `${locale} missing ${key}`);
+    }
+  }
 });
 
 test('normalizeAccessOptions trims roles, deduplicates permissions and cleans catalog', () => {

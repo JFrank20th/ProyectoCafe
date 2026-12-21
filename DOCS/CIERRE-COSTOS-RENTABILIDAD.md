@@ -273,10 +273,10 @@ están en la sección 9.
 2. Tomar un **backup completo verificado** de la base:
 
 ```sql
-BACKUP DATABASE [proyectcoffee.dev]
-TO DISK = N'C:\backups\proyectcoffee-dev-20261202.bak'
+BACKUP DATABASE [coffee.dev]
+TO DISK = N'C:\backups\coffee-dev-20261202.bak'
 WITH COPY_ONLY, COMPRESSION, CHECKSUM, STATS = 10;
-RESTORE VERIFYONLY FROM DISK = N'C:\backups\proyectcoffee-dev-20261202.bak'
+RESTORE VERIFYONLY FROM DISK = N'C:\backups\coffee-dev-20261202.bak'
 WITH CHECKSUM;
 ```
 

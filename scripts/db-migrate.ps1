@@ -130,6 +130,10 @@ if ([string]::IsNullOrWhiteSpace($server) -or [string]::IsNullOrWhiteSpace($data
     Stop-WithCode -Code 2 -Message "La cadena de conexión debe incluir 'Data Source' y 'Initial Catalog'."
 }
 
+if ($server -match '(?i)\.database\.windows\.net' -and $database -ne 'coffee.dev') {
+    Stop-WithCode -Code 2 -Message "La conexión a Azure SQL debe apuntar a la base 'coffee.dev'. Base solicitada: '$database'."
+}
+
 if ($CreateDatabaseIfMissing) {
     $masterBuilder = [System.Data.SqlClient.SqlConnectionStringBuilder]::new($connectionString)
     $masterBuilder['Initial Catalog'] = 'master'

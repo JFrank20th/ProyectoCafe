@@ -120,6 +120,7 @@ la app y toma `Information` de `appsettings.json`.
 | `PROYECTOCAFE_AUTH_COOKIE_NAME` | `pc_at` |
 | `APP_NAME` | `ProyectoCafe` en el entorno actual; el valor por defecto de marca en el código es `Grieta`. Cambiarlo crea una revisión nueva. |
 | `PORTAL_PUBLIC_ORIGIN` | Opcional/recomendada: `https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io`; actualmente no está definida y el código usa su fallback. |
+| `PROYECTOCAFE_SESSION_TIMEOUT_MS` | Opcional. Timeout en milisegundos de la validación de sesión del Portal contra `/api/v1/auth/me`; por defecto `5000`. Útil en entornos locales con latencia alta hacia Azure SQL. |
 | `NEXT_TELEMETRY_DISABLED` | `1` (viene en la imagen Docker; no hace falta definirla en la app). |
 
 `Cors__AllowedOrigins__0`, `Auth__Cookie__SameSite`, `Auth__Cookie__Domain` y las

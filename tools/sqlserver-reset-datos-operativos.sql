@@ -57,7 +57,7 @@
   reemplazar $(ApplyChanges) por 0 (vista previa) o 1 (aplicar).
 
   Si se desea exigir un nombre de base concreto, asignar @ExpectedDatabase
-  (por ejemplo, N'proyectcoffee.dev'). Por defecto se valida por el esquema,
+  (por ejemplo, N'coffee.dev'). Por defecto se valida por el esquema,
   no por el nombre de la base.
 
   Nota: si una migracion futura agrega o retira tablas, este script aborta

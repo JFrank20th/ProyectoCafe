@@ -408,7 +408,7 @@ Archivo: `DOCS/MANUAL_USUARIO_SISTEMA.md`.
 
 Consulta ejecutada con `DOCS/LINEA-BASE-AUDITORIA.sql`, en modo de solo lectura
 (`ApplicationIntent=ReadOnly`, `READ UNCOMMITTED`, únicamente `SELECT`).
-Base: `proyectcoffee.dev` (Azure SQL de desarrollo).
+Base: `coffee.dev` (Azure SQL de desarrollo).
 
 | Métrica | Valor |
 | --- | --- |

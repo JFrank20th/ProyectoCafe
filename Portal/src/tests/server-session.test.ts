@@ -186,6 +186,23 @@ test('fetchSessionFromCookie fail-closes on network or parsing errors', async ()
   assert.equal(await fetchSessionFromCookie('token', { fetchImpl: missingEmail.fetchImpl }), null);
 });
 
+test('fetchSessionFromCookie honors PROYECTOCAFE_SESSION_TIMEOUT_MS for slow responses', async () => {
+  const previous = process.env['PROYECTOCAFE_SESSION_TIMEOUT_MS'];
+  process.env['PROYECTOCAFE_SESSION_TIMEOUT_MS'] = '20';
+
+  try {
+    const fetchImpl = ((_: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      })) as typeof fetch;
+
+    assert.equal(await fetchSessionFromCookie('token', { fetchImpl }), null);
+  } finally {
+    if (previous === undefined) delete process.env['PROYECTOCAFE_SESSION_TIMEOUT_MS'];
+    else process.env['PROYECTOCAFE_SESSION_TIMEOUT_MS'] = previous;
+  }
+});
+
 test('ServerSession keeps the expected shape', () => {
   const session: ServerSession = {
     user: {
