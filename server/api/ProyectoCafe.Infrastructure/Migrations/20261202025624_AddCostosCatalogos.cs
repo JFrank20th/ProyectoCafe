@@ -239,14 +239,14 @@ namespace ProyectoCafe.Infrastructure.Migrations
             // Concepto de sistema MATERIA_PRIMA: protegido, sin estimado automático.
             migrationBuilder.Sql(
                 """
-                INSERT INTO [Costos].[ConceptosCosto]
+                EXEC(N'INSERT INTO [Costos].[ConceptosCosto]
                     ([Codigo], [Nombre], [Descripcion], [Etapa], [Categoria],
                      [BaseCalculo], [MetodoDistribucion], [RequierePresentacion],
                      [GeneraEstimadoAutomatico], [EsSistema], [Estado], [Orden], [CreadoEn])
                 VALUES
-                    (N'MATERIA_PRIMA', N'Materia prima',
-                     N'Costo real de las compras consumidas por el lote.',
-                     1, 1, 7, 1, 0, 0, 1, 1, 1, SYSUTCDATETIME());
+                    (N''MATERIA_PRIMA'', N''Materia prima'',
+                     N''Costo real de las compras consumidas por el lote.'',
+                     1, 1, 7, 1, 0, 0, 1, 1, 1, SYSUTCDATETIME());');
                 """);
 
             // Fila única de parámetros con la fecha en que se aplica la migración.
@@ -254,10 +254,10 @@ namespace ProyectoCafe.Infrastructure.Migrations
                 """
                 INSERT INTO [Costos].[ParametrosCosteo]
                     ([ParametroCosteoId], [MargenObjetivoPorcentaje],
-                     [DiasAlertaCostoPendiente], [UmbralVariacionPorcentaje],
+                     [DiasAlertaCostoPendiente],
                      [FechaInicioCosteo], [CreadoEn])
                 VALUES
-                    (1, 30, 7, 10, CAST(SYSUTCDATETIME() AS date), SYSUTCDATETIME());
+                    (1, 30, 7, CAST(SYSUTCDATETIME() AS date), SYSUTCDATETIME());
                 """);
         }
 

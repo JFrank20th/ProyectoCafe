@@ -60,7 +60,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     FROM #MapTipoProceso m
                     WHERE m.[TipoProcesoCafeId] = p.[TipoProcesoCafeId]);
 
-                INSERT INTO [Compras].[TiposCompraCafe]
+                EXEC(N'INSERT INTO [Compras].[TiposCompraCafe]
                     ([Codigo], [Nombre], [RequiereSecado], [PorcentajePrecioCarga],
                      [ValorAdicionalPorKg], [Estado], [CreadoEn], [ActualizadoEn])
                 SELECT
@@ -76,7 +76,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                 WHERE NOT EXISTS (
                     SELECT 1
                     FROM #MapTipoProceso m
-                    WHERE m.[TipoProcesoCafeId] = p.[TipoProcesoCafeId]);
+                    WHERE m.[TipoProcesoCafeId] = p.[TipoProcesoCafeId]);');
 
                 INSERT INTO #MapTipoProceso ([TipoProcesoCafeId], [TipoCompraCafeId])
                 SELECT p.[TipoProcesoCafeId], c.[TipoCompraCafeId]

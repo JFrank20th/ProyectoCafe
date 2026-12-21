@@ -1491,7 +1491,7 @@ BEGIN
         FROM #MapTipoProceso m
         WHERE m.[TipoProcesoCafeId] = p.[TipoProcesoCafeId]);
 
-    INSERT INTO [Compras].[TiposCompraCafe]
+    EXEC(N'INSERT INTO [Compras].[TiposCompraCafe]
         ([Codigo], [Nombre], [RequiereSecado], [PorcentajePrecioCarga],
          [ValorAdicionalPorKg], [Estado], [CreadoEn], [ActualizadoEn])
     SELECT
@@ -1507,7 +1507,7 @@ BEGIN
     WHERE NOT EXISTS (
         SELECT 1
         FROM #MapTipoProceso m
-        WHERE m.[TipoProcesoCafeId] = p.[TipoProcesoCafeId]);
+        WHERE m.[TipoProcesoCafeId] = p.[TipoProcesoCafeId]);');
 
     INSERT INTO #MapTipoProceso ([TipoProcesoCafeId], [TipoCompraCafeId])
     SELECT p.[TipoProcesoCafeId], c.[TipoCompraCafeId]
@@ -2708,14 +2708,14 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20261202025624_AddCostosCatalogos'
 )
 BEGIN
-    INSERT INTO [Costos].[ConceptosCosto]
+    EXEC(N'INSERT INTO [Costos].[ConceptosCosto]
         ([Codigo], [Nombre], [Descripcion], [Etapa], [Categoria],
          [BaseCalculo], [MetodoDistribucion], [RequierePresentacion],
          [GeneraEstimadoAutomatico], [EsSistema], [Estado], [Orden], [CreadoEn])
     VALUES
-        (N'MATERIA_PRIMA', N'Materia prima',
-         N'Costo real de las compras consumidas por el lote.',
-         1, 1, 7, 1, 0, 0, 1, 1, 1, SYSUTCDATETIME());
+        (N''MATERIA_PRIMA'', N''Materia prima'',
+         N''Costo real de las compras consumidas por el lote.'',
+         1, 1, 7, 1, 0, 0, 1, 1, 1, SYSUTCDATETIME());');
 END;
 
 IF NOT EXISTS (
@@ -2725,10 +2725,10 @@ IF NOT EXISTS (
 BEGIN
     INSERT INTO [Costos].[ParametrosCosteo]
         ([ParametroCosteoId], [MargenObjetivoPorcentaje],
-         [DiasAlertaCostoPendiente], [UmbralVariacionPorcentaje],
+         [DiasAlertaCostoPendiente],
          [FechaInicioCosteo], [CreadoEn])
     VALUES
-        (1, 30, 7, 10, CAST(SYSUTCDATETIME() AS date), SYSUTCDATETIME());
+        (1, 30, 7, CAST(SYSUTCDATETIME() AS date), SYSUTCDATETIME());
 END;
 
 IF NOT EXISTS (
