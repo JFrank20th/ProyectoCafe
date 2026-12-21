@@ -75,6 +75,16 @@ test('public routes pass through without validating a session', async () => {
   assert.equal(calls(), 0);
 });
 
+test('register with an invitation token remains a public route', async () => {
+  const calls = mockMe();
+
+  const response = await middleware(request('/register?invitacion=token-123'));
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-middleware-next'), '1');
+  assert.equal(calls(), 0);
+});
+
 test('unauthenticated page requests redirect to login preserving the full path', async () => {
   const calls = mockMe();
 

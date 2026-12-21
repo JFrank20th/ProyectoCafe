@@ -183,4 +183,61 @@ public sealed class AuthorizationEndpointTests
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
+
+    [Fact]
+    public async Task UserAccessEndpoints_RequireViewAndEditPermissions()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        await factory.SeedUserWithPermissionsAsync(
+            "users-viewer@test.local",
+            (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver));
+        await factory.SeedUserAsync("no-permissions@test.local");
+        var targetId = await factory.SeedUserAsync("target@test.local");
+        using var viewerClient = await factory.CreateAuthenticatedClientAsync("users-viewer@test.local");
+        using var noPermissionsClient = await factory.CreateAuthenticatedClientAsync("no-permissions@test.local");
+
+        var optionsForbidden = await noPermissionsClient.GetAsync("/api/v1/admin/users/access-options");
+        Assert.Equal(HttpStatusCode.Forbidden, optionsForbidden.StatusCode);
+
+        var options = await viewerClient.GetAsync("/api/v1/admin/users/access-options");
+        Assert.Equal(HttpStatusCode.OK, options.StatusCode);
+
+        var accessForbidden = await noPermissionsClient.GetAsync($"/api/v1/admin/users/{targetId}/access");
+        Assert.Equal(HttpStatusCode.Forbidden, accessForbidden.StatusCode);
+
+        var access = await viewerClient.GetAsync($"/api/v1/admin/users/{targetId}/access");
+        Assert.Equal(HttpStatusCode.OK, access.StatusCode);
+
+        var update = await viewerClient.PutAsJsonAsync($"/api/v1/admin/users/{targetId}/access", new
+        {
+            roles = Array.Empty<string>(),
+            excepciones = Array.Empty<object>(),
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, update.StatusCode);
+    }
+
+    [Fact]
+    public async Task DuplicateRole_RequiresBothCreateRoleAndEditPermissions()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        await factory.SeedUserWithPermissionsAsync(
+            "roles-creator@test.local",
+            (Permissions.Modulos.AdministracionRoles, Permissions.Actions.Crear));
+        await factory.SeedUserWithPermissionsAsync(
+            "permissions-editor@test.local",
+            (Permissions.Modulos.AdministracionPermisos, Permissions.Actions.Editar));
+        var roleId = await factory.SeedRoleAsync("Operador");
+
+        using var creatorClient = await factory.CreateAuthenticatedClientAsync("roles-creator@test.local");
+        var withoutPermissionsEdit = await creatorClient.PostAsJsonAsync(
+            $"/api/v1/admin/roles/{roleId}/duplicate",
+            new { nombre = "Copia sin editar permisos" });
+        Assert.Equal(HttpStatusCode.Forbidden, withoutPermissionsEdit.StatusCode);
+
+        using var editorClient = await factory.CreateAuthenticatedClientAsync("permissions-editor@test.local");
+        var withoutRolesCreate = await editorClient.PostAsJsonAsync(
+            $"/api/v1/admin/roles/{roleId}/duplicate",
+            new { nombre = "Copia sin crear roles" });
+        Assert.Equal(HttpStatusCode.Forbidden, withoutRolesCreate.StatusCode);
+    }
 }

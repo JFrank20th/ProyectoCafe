@@ -10,7 +10,6 @@ import { NAV, filterVisibleNavItems } from '@/lib/navigation';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { getRuntimeConfig } from '@/lib/runtime-config';
 import { useTranslations } from '@/hooks/useTranslations';
-import { useUiConfig } from '@/hooks/useUiConfig';
 import { berryDrawerWidth, berryHeaderCompactHeight, berryHeaderHeight } from '@/theme/berry/constants';
 
 import Box from '@mui/material/Box';
@@ -105,6 +104,7 @@ const navIconByKey: Record<string, ComponentType<{ size?: number; stroke?: numbe
   ventas: IconReceipt,
   ventasCafe: IconReceipt,
   usuarios: IconUsers,
+  revisionAccesos: IconShield,
   roles: IconShield,
   seguridad: IconShield,
   costos: IconChartPie,
@@ -114,10 +114,7 @@ export function AppSidebar({ open, onClose, headerCompact = false }: AppSidebarP
   const pathname = usePathname();
   const theme = useTheme();
   const downMD = useMediaQuery(theme.breakpoints.down('md'));
-
-  const {
-    state: { borderRadius },
-  } = useUiConfig();
+  const borderRadius = theme.shape.borderRadius;
 
   const { roles, permissions } = useAuth();
   const t = useTranslations('navigation');

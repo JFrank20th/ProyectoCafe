@@ -54,8 +54,8 @@ public sealed class PermissionCatalogEndpointTests
             },
             catalog.Select(item => item.Modulo).ToArray());
 
-        // Usuarios se activa/desactiva y se le asignan roles, pero no se crea desde administración.
-        Assert.Equal(new[] { "Ver", "Editar", "Eliminar" }, byModule["Administracion.Usuarios"]);
+        // Usuarios se crea por invitación y se activa/desactiva con roles y ajustes.
+        Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Administracion.Usuarios"]);
 
         // Roles permite el ciclo CRUD completo.
         Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Administracion.Roles"]);

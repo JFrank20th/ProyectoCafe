@@ -46,6 +46,8 @@ public sealed class SecurityBootstrapHostedService(
                 await EnsureNoDefaultCredentialsAsync(store, cancellationToken);
             }
 
+            await EnsurePredefinedRolesAsync(store, cancellationToken);
+            await EnsurePermissionCatalogAsync(store, cancellationToken);
             await EnsureBootstrapRolesAsync(store, cancellationToken);
 
             // Los usuarios de prueba (admin@local/user@local) solo se siembran
@@ -55,8 +57,6 @@ public sealed class SecurityBootstrapHostedService(
             {
                 await EnsureBootstrapUsersAsync(store, cancellationToken);
             }
-
-            await EnsureAdminPermissionsAsync(store, cancellationToken);
         }
         catch (InsecureConfigurationException ex)
         {
@@ -94,6 +94,104 @@ public sealed class SecurityBootstrapHostedService(
         }
     }
 
+    private async Task EnsurePredefinedRolesAsync(ISecurityBootstrapStore store, CancellationToken ct)
+    {
+        var catalog = _permissionCatalog.GetCatalog();
+        var catalogPermissions = DistinctPermissions(
+            catalog.SelectMany(item => item.Acciones.Select(accion => new SecurityPermission(item.Modulo, accion))));
+
+        // El rol Admin recibe todos los permisos que la API expone en este momento.
+        // Si el catálogo aún no está disponible, se usa el catálogo CRUD base como respaldo.
+        var adminPermissions = catalogPermissions.Length > 0
+            ? catalogPermissions
+            : DistinctPermissions(Permissions.AllCrudPermissions()
+                .Select(p => new SecurityPermission(p.Modulo, p.Accion)));
+
+        static bool StartsWith(string module, string prefix) =>
+            module.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+
+        static bool IsAdministrationModule(string module) =>
+            StartsWith(module, "Administracion.");
+
+        SecurityRoleTemplate[] templates =
+        [
+            new(
+                "Admin",
+                "Acceso completo a todos los módulos de la aplicación.",
+                CompleteMissingPermissions: true,
+                adminPermissions),
+            new(
+                "Supervisor",
+                "Acceso operativo a los módulos fuera de Administración, sin acciones de eliminación.",
+                CompleteMissingPermissions: false,
+                catalogPermissions
+                    .Where(p => !IsAdministrationModule(p.Modulo) &&
+                                !string.Equals(p.Accion, Permissions.Actions.Eliminar, StringComparison.OrdinalIgnoreCase))
+                    .ToArray()),
+            new(
+                "Ventas",
+                "Acceso completo a los módulos de Ventas.",
+                CompleteMissingPermissions: false,
+                catalogPermissions
+                    .Where(p => StartsWith(p.Modulo, "Ventas."))
+                    .ToArray()),
+            new(
+                "Compras",
+                "Acceso completo a los módulos de Compras.",
+                CompleteMissingPermissions: false,
+                catalogPermissions
+                    .Where(p => StartsWith(p.Modulo, "Compras."))
+                    .ToArray()),
+            new(
+                "Inventario y costos",
+                "Acceso completo a los módulos de Inventario y Costos.",
+                CompleteMissingPermissions: false,
+                catalogPermissions
+                    .Where(p => StartsWith(p.Modulo, "Inventario.") || StartsWith(p.Modulo, "Costos."))
+                    .ToArray()),
+            new(
+                "Consulta",
+                "Consulta de los módulos fuera de Administración.",
+                CompleteMissingPermissions: false,
+                catalogPermissions
+                    .Where(p => !IsAdministrationModule(p.Modulo) &&
+                                string.Equals(p.Accion, Permissions.Actions.Ver, StringComparison.OrdinalIgnoreCase))
+                    .ToArray()),
+        ];
+
+        foreach (var template in templates)
+        {
+            var status = await store.EnsurePredefinedRoleAsync(template, ct);
+            if (status == PredefinedRoleSeedStatus.SkippedExistingCustomRole)
+            {
+                _logger.LogWarning(
+                    "No se configuró el rol predefinido '{Rol}' porque ya existe un rol personalizado con ese nombre. Se conservan sus permisos.",
+                    template.Name);
+            }
+        }
+    }
+
+    private async Task EnsurePermissionCatalogAsync(ISecurityBootstrapStore store, CancellationToken ct)
+    {
+        var catalogPermissions = DistinctPermissions(
+            _permissionCatalog.GetCatalog()
+                .SelectMany(item => item.Acciones.Select(accion => new SecurityPermission(item.Modulo, accion))));
+
+        if (catalogPermissions.Length == 0)
+        {
+            return;
+        }
+
+        await store.SyncPermissionCatalogAsync(catalogPermissions, ct);
+    }
+
+    private static SecurityPermission[] DistinctPermissions(IEnumerable<SecurityPermission> permissions) =>
+        permissions
+            .DistinctBy(
+                p => $"{p.Modulo}:{p.Accion}",
+                StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
     private async Task EnsureBootstrapRolesAsync(ISecurityBootstrapStore store, CancellationToken ct)
     {
         var roleNames = _authOptions.Users
@@ -123,22 +221,5 @@ public sealed class SecurityBootstrapHostedService(
             .ToArray();
 
         await store.EnsureUsersAsync(users, ct);
-    }
-
-    private async Task EnsureAdminPermissionsAsync(ISecurityBootstrapStore store, CancellationToken ct)
-    {
-        // El rol Admin recibe todos los permisos que la API expone en este momento.
-        // Si el catálogo aún no está disponible, se usa el catálogo CRUD base como respaldo.
-        var catalogPermissions = _permissionCatalog.GetCatalog()
-            .SelectMany(item => item.Acciones.Select(accion => new SecurityPermission(item.Modulo, accion)))
-            .ToArray();
-
-        var permissions = catalogPermissions.Length > 0
-            ? catalogPermissions
-            : Permissions.AllCrudPermissions()
-                .Select(p => new SecurityPermission(p.Modulo, p.Accion))
-                .ToArray();
-
-        await store.EnsureRolePermissionsAsync("Admin", permissions, ct);
     }
 }

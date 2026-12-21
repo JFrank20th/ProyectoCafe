@@ -149,6 +149,7 @@ public static class ServiceCollectionExtensions
             });
 
         services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUser, CurrentUser>();
 
         services.AddAuthorization(options =>
         {

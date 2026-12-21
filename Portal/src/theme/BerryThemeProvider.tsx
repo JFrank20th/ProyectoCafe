@@ -17,7 +17,7 @@ const DEFAULT_THEME_MODE: 'light' | 'dark' | 'system' = 'system';
 
 export function BerryThemeProvider({ children }: { children: ReactNode }) {
   const {
-    state: { borderRadius, fontFamily },
+    state: { fontFamily },
   } = useUiConfig();
   const outlinedFilled = true;
 
@@ -28,7 +28,7 @@ export function BerryThemeProvider({ children }: { children: ReactNode }) {
     () =>
       ({
         direction: 'ltr',
-        shape: { borderRadius },
+        shape: { borderRadius: 8 },
         mixins: {
           toolbar: {
             minHeight: '48px',
@@ -56,14 +56,14 @@ export function BerryThemeProvider({ children }: { children: ReactNode }) {
           colorSchemeSelector: 'class',
         },
       }) as unknown as ThemeOptions,
-    [themeTypography, palette, borderRadius]
+    [themeTypography, palette]
   );
 
   const theme = useMemo(() => {
     const nextTheme = createTheme(themeOptions);
-    nextTheme.components = componentsOverrides(nextTheme, borderRadius, outlinedFilled);
+    nextTheme.components = componentsOverrides(nextTheme, outlinedFilled);
     return nextTheme;
-  }, [themeOptions, borderRadius, outlinedFilled]);
+  }, [themeOptions, outlinedFilled]);
 
   return (
     <StyledEngineProvider injectFirst>

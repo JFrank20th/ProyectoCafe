@@ -32,6 +32,40 @@ public static class AuthEndpoints
         })
         .AllowAnonymous();
 
+        group.MapGet("/invitations/{token}", async (
+            string token,
+            [FromServices] AuthenticationService authentication,
+            CancellationToken ct) =>
+        {
+            var result = await authentication.GetInvitationInfoAsync(token, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : Results.NotFound();
+        })
+        .AllowAnonymous();
+
+        group.MapPost("/invitations/{token}/accept", async (
+            string token,
+            [FromBody] AcceptInvitationRequest request,
+            [FromServices] AuthenticationService authentication,
+            CancellationToken ct) =>
+        {
+            var result = await authentication.AcceptInvitationAsync(token, request, ct);
+
+            return result.Status switch
+            {
+                ProyectoCafe.Application.Common.OperationStatus.Success => Results.Ok(result.Value),
+                ProyectoCafe.Application.Common.OperationStatus.NotFound => Results.NotFound(),
+                ProyectoCafe.Application.Common.OperationStatus.ValidationFailed =>
+                    Results.ValidationProblem(
+                        result.Errors.ToDictionary(pair => pair.Key, pair => pair.Value)),
+                ProyectoCafe.Application.Common.OperationStatus.Conflict => Results.Problem(
+                    statusCode: StatusCodes.Status409Conflict,
+                    title: "Conflicto",
+                    detail: result.Detail),
+                _ => Results.Problem(),
+            };
+        })
+        .AllowAnonymous();
+
         group.MapPost("/login", async (
             HttpContext http,
             [FromBody] LoginRequest request,

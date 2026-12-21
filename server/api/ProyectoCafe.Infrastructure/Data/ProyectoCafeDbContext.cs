@@ -13,6 +13,12 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
     public DbSet<Rol> Roles => Set<Rol>();
     public DbSet<UsuarioRol> UsuariosRoles => Set<UsuarioRol>();
     public DbSet<RolPermiso> RolesPermisos => Set<RolPermiso>();
+    public DbSet<ExcepcionPermisoUsuario> ExcepcionesPermisosUsuario => Set<ExcepcionPermisoUsuario>();
+    public DbSet<InvitacionUsuario> InvitacionesUsuarios => Set<InvitacionUsuario>();
+    public DbSet<InvitacionUsuarioRol> InvitacionesUsuariosRoles => Set<InvitacionUsuarioRol>();
+    public DbSet<InvitacionUsuarioPermiso> InvitacionesUsuariosPermisos => Set<InvitacionUsuarioPermiso>();
+    public DbSet<AuditoriaAcceso> AuditoriaAccesos => Set<AuditoriaAcceso>();
+    public DbSet<PermisoCatalogo> PermisosCatalogo => Set<PermisoCatalogo>();
 
     public DbSet<PresentacionCafe> PresentacionesCafe => Set<PresentacionCafe>();
     public DbSet<TipoCafe> TiposCafe => Set<TipoCafe>();
@@ -134,6 +140,10 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
             entity.Property(x => x.Estado)
                 .HasDefaultValue(RolEstado.Activo)
                 .IsRequired();
+
+            entity.Property(x => x.EsPredefinido)
+                .HasDefaultValue(false)
+                .IsRequired();
         });
 
         modelBuilder.Entity<UsuarioRol>(entity =>
@@ -169,6 +179,184 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 .WithMany(r => r.Permisos)
                 .HasForeignKey(x => x.RolId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ExcepcionPermisoUsuario>(entity =>
+        {
+            entity.ToTable("ExcepcionesPermisosUsuario", schema: "Seguridad");
+            entity.HasKey(x => new { x.UsuarioId, x.Modulo, x.Accion });
+
+            entity.Property(x => x.Modulo)
+                .HasMaxLength(120)
+                .IsRequired();
+
+            entity.Property(x => x.Accion)
+                .HasMaxLength(12)
+                .IsRequired();
+
+            entity.Property(x => x.Permitido)
+                .IsRequired();
+
+            entity.HasOne(x => x.Usuario)
+                .WithMany(u => u.ExcepcionesPermisos)
+                .HasForeignKey(x => x.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<InvitacionUsuario>(entity =>
+        {
+            entity.ToTable("InvitacionesUsuarios", schema: "Seguridad");
+            entity.HasKey(x => x.InvitacionUsuarioId);
+
+            entity.Property(x => x.InvitacionUsuarioId)
+                .ValueGeneratedOnAdd();
+
+            entity.Property(x => x.Email)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(x => x.EmailNormalizado)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.HasIndex(x => x.EmailNormalizado)
+                .HasDatabaseName("IX_Seguridad_InvitacionesUsuarios_EmailNormalizado");
+
+            entity.Property(x => x.Nombre)
+                .HasMaxLength(150)
+                .IsRequired();
+
+            entity.Property(x => x.TokenHash)
+                .HasMaxLength(64)
+                .IsRequired();
+
+            entity.HasIndex(x => x.TokenHash)
+                .IsUnique()
+                .HasDatabaseName("UQ_Seguridad_InvitacionesUsuarios_TokenHash");
+
+            entity.Property(x => x.CreadoEn)
+                .HasColumnType("datetime2(7)")
+                .HasDefaultValueSql("sysdatetime()")
+                .ValueGeneratedOnAdd()
+                .IsRequired();
+
+            entity.Property(x => x.ExpiraEn)
+                .HasColumnType("datetime2(7)")
+                .IsRequired();
+
+            entity.Property(x => x.UsadoEn)
+                .HasColumnType("datetime2(7)");
+
+            entity.Property(x => x.CanceladaEn)
+                .HasColumnType("datetime2(7)");
+
+            entity.Property(x => x.UsuarioId);
+
+            entity.HasOne(x => x.Usuario)
+                .WithMany()
+                .HasForeignKey(x => x.UsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasMany(x => x.Roles)
+                .WithOne(x => x.Invitacion)
+                .HasForeignKey(x => x.InvitacionUsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasMany(x => x.Permisos)
+                .WithOne(x => x.Invitacion)
+                .HasForeignKey(x => x.InvitacionUsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<InvitacionUsuarioRol>(entity =>
+        {
+            entity.ToTable("InvitacionesUsuariosRoles", schema: "Seguridad");
+            entity.HasKey(x => new { x.InvitacionUsuarioId, x.RolId });
+
+            entity.HasOne(x => x.Rol)
+                .WithMany()
+                .HasForeignKey(x => x.RolId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<InvitacionUsuarioPermiso>(entity =>
+        {
+            entity.ToTable("InvitacionesUsuariosPermisos", schema: "Seguridad");
+            entity.HasKey(x => new { x.InvitacionUsuarioId, x.Modulo, x.Accion });
+
+            entity.Property(x => x.Modulo)
+                .HasMaxLength(120)
+                .IsRequired();
+
+            entity.Property(x => x.Accion)
+                .HasMaxLength(12)
+                .IsRequired();
+
+            entity.Property(x => x.Permitido)
+                .IsRequired();
+        });
+
+        modelBuilder.Entity<AuditoriaAcceso>(entity =>
+        {
+            entity.ToTable("AuditoriaAccesos", schema: "Seguridad");
+            entity.HasKey(x => x.AuditoriaAccesoId);
+
+            entity.Property(x => x.AuditoriaAccesoId)
+                .ValueGeneratedOnAdd();
+
+            entity.Property(x => x.Accion)
+                .HasMaxLength(60)
+                .IsRequired();
+
+            entity.Property(x => x.Entidad)
+                .HasMaxLength(40)
+                .IsRequired();
+
+            entity.Property(x => x.EntidadId)
+                .HasMaxLength(80);
+
+            entity.Property(x => x.Resumen)
+                .HasMaxLength(500)
+                .IsRequired();
+
+            entity.Property(x => x.DatosAntes);
+
+            entity.Property(x => x.DatosDespues);
+
+            entity.Property(x => x.CreadoEn)
+                .HasColumnType("datetime2(7)")
+                .HasDefaultValueSql("sysutcdatetime()")
+                .ValueGeneratedOnAdd()
+                .IsRequired();
+
+            entity.HasIndex(x => x.CreadoEn)
+                .HasDatabaseName("IX_Seguridad_AuditoriaAccesos_CreadoEn");
+
+            entity.HasOne<Usuario>()
+                .WithMany()
+                .HasForeignKey(x => x.ActorUsuarioId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<PermisoCatalogo>(entity =>
+        {
+            entity.ToTable("PermisosCatalogo", schema: "Seguridad");
+            entity.HasKey(x => new { x.Modulo, x.Accion });
+
+            entity.Property(x => x.Modulo)
+                .HasMaxLength(120)
+                .IsRequired();
+
+            entity.Property(x => x.Accion)
+                .HasMaxLength(12)
+                .IsRequired();
+
+            entity.Property(x => x.DetectadoEn)
+                .HasColumnType("datetime2(7)")
+                .IsRequired();
+
+            entity.Property(x => x.RevisadoEn)
+                .HasColumnType("datetime2(7)");
         });
 
         modelBuilder.Entity<PresentacionCafe>(entity =>

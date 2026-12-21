@@ -9,6 +9,7 @@ import {
   type NavItem,
 } from '@/lib/navigation';
 import {
+  ADMIN_USUARIOS_REVISION_ROUTE,
   COMPRAS_CAFE_ROUTE,
   COSTOS_ROUTE,
   DASHBOARD_ROUTE,
@@ -45,7 +46,11 @@ test('users and roles are shown independently according to permissions', () => {
   );
 
   assert.equal(onlyUsers.length, 1);
-  assert.deepEqual(onlyUsers[0].items?.map((item) => item.labelKey), ['usuarios']);
+  assert.deepEqual(onlyUsers[0].items?.map((item) => item.labelKey), [
+    'usuarios',
+    'revisionAccesos',
+  ]);
+  assert.equal(onlyUsers[0].items?.[1]?.href, ADMIN_USUARIOS_REVISION_ROUTE);
 
   const onlyRoles = filterVisibleNavItems(
     [],
@@ -227,6 +232,12 @@ test('findBreadcrumbMatch resuelve rutas, subrutas y rutas anidadas', () => {
   assert.deepEqual(findBreadcrumbMatch('/administracion/usuarios'), {
     sectionLabelKey: 'administration',
     itemLabelKey: 'usuarios',
+    trailLabelKeys: ['seguridad'],
+  });
+
+  assert.deepEqual(findBreadcrumbMatch('/administracion/usuarios/revision'), {
+    sectionLabelKey: 'administration',
+    itemLabelKey: 'revisionAccesos',
     trailLabelKeys: ['seguridad'],
   });
 

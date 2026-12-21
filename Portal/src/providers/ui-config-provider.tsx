@@ -19,16 +19,9 @@ export type UiConfigContextType = {
 
 export const UiConfigContext = createContext<UiConfigContextType | null>(null);
 
-function clampNumber(value: unknown, min: number, max: number, fallback: number) {
-  const n = typeof value === 'number' ? value : Number(value);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(max, Math.max(min, n));
-}
-
 function sanitizeState(input: Partial<UiConfigState> | null | undefined): UiConfigState {
   return {
     fontFamily: sanitizeFontFamily(input?.fontFamily),
-    borderRadius: clampNumber(input?.borderRadius, 4, 24, UI_CONFIG_DEFAULTS.borderRadius),
   };
 }
 

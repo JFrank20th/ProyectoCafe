@@ -3901,3 +3901,210 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221033948_AgregarEsPredefinidoRol'
+)
+BEGIN
+    ALTER TABLE [Seguridad].[Roles] ADD [EsPredefinido] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221033948_AgregarEsPredefinidoRol'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261221033948_AgregarEsPredefinidoRol', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221035755_AgregarExcepcionesPermisosUsuario'
+)
+BEGIN
+    CREATE TABLE [Seguridad].[ExcepcionesPermisosUsuario] (
+        [UsuarioId] int NOT NULL,
+        [Modulo] nvarchar(120) NOT NULL,
+        [Accion] nvarchar(12) NOT NULL,
+        [Permitido] bit NOT NULL,
+        CONSTRAINT [PK_ExcepcionesPermisosUsuario] PRIMARY KEY ([UsuarioId], [Modulo], [Accion]),
+        CONSTRAINT [FK_ExcepcionesPermisosUsuario_Usuarios_UsuarioId] FOREIGN KEY ([UsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221035755_AgregarExcepcionesPermisosUsuario'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261221035755_AgregarExcepcionesPermisosUsuario', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221041357_AgregarInvitacionesUsuario'
+)
+BEGIN
+    CREATE TABLE [Seguridad].[InvitacionesUsuarios] (
+        [InvitacionUsuarioId] int NOT NULL IDENTITY,
+        [Email] nvarchar(100) NOT NULL,
+        [EmailNormalizado] nvarchar(100) NOT NULL,
+        [Nombre] nvarchar(150) NOT NULL,
+        [TokenHash] nvarchar(64) NOT NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ExpiraEn] datetime2(7) NOT NULL,
+        [UsadoEn] datetime2(7) NULL,
+        [CanceladaEn] datetime2(7) NULL,
+        [UsuarioId] int NULL,
+        CONSTRAINT [PK_InvitacionesUsuarios] PRIMARY KEY ([InvitacionUsuarioId]),
+        CONSTRAINT [FK_InvitacionesUsuarios_Usuarios_UsuarioId] FOREIGN KEY ([UsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221041357_AgregarInvitacionesUsuario'
+)
+BEGIN
+    CREATE TABLE [Seguridad].[InvitacionesUsuariosPermisos] (
+        [InvitacionUsuarioId] int NOT NULL,
+        [Modulo] nvarchar(120) NOT NULL,
+        [Accion] nvarchar(12) NOT NULL,
+        [Permitido] bit NOT NULL,
+        CONSTRAINT [PK_InvitacionesUsuariosPermisos] PRIMARY KEY ([InvitacionUsuarioId], [Modulo], [Accion]),
+        CONSTRAINT [FK_InvitacionesUsuariosPermisos_InvitacionesUsuarios_InvitacionUsuarioId] FOREIGN KEY ([InvitacionUsuarioId]) REFERENCES [Seguridad].[InvitacionesUsuarios] ([InvitacionUsuarioId]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221041357_AgregarInvitacionesUsuario'
+)
+BEGIN
+    CREATE TABLE [Seguridad].[InvitacionesUsuariosRoles] (
+        [InvitacionUsuarioId] int NOT NULL,
+        [RolId] int NOT NULL,
+        CONSTRAINT [PK_InvitacionesUsuariosRoles] PRIMARY KEY ([InvitacionUsuarioId], [RolId]),
+        CONSTRAINT [FK_InvitacionesUsuariosRoles_InvitacionesUsuarios_InvitacionUsuarioId] FOREIGN KEY ([InvitacionUsuarioId]) REFERENCES [Seguridad].[InvitacionesUsuarios] ([InvitacionUsuarioId]) ON DELETE CASCADE,
+        CONSTRAINT [FK_InvitacionesUsuariosRoles_Roles_RolId] FOREIGN KEY ([RolId]) REFERENCES [Seguridad].[Roles] ([RolId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221041357_AgregarInvitacionesUsuario'
+)
+BEGIN
+    CREATE INDEX [IX_InvitacionesUsuarios_UsuarioId] ON [Seguridad].[InvitacionesUsuarios] ([UsuarioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221041357_AgregarInvitacionesUsuario'
+)
+BEGIN
+    CREATE INDEX [IX_Seguridad_InvitacionesUsuarios_EmailNormalizado] ON [Seguridad].[InvitacionesUsuarios] ([EmailNormalizado]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221041357_AgregarInvitacionesUsuario'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Seguridad_InvitacionesUsuarios_TokenHash] ON [Seguridad].[InvitacionesUsuarios] ([TokenHash]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221041357_AgregarInvitacionesUsuario'
+)
+BEGIN
+    CREATE INDEX [IX_InvitacionesUsuariosRoles_RolId] ON [Seguridad].[InvitacionesUsuariosRoles] ([RolId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221041357_AgregarInvitacionesUsuario'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261221041357_AgregarInvitacionesUsuario', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221052758_AgregarAuditoriaYCatalogoPermisos'
+)
+BEGIN
+    CREATE TABLE [Seguridad].[AuditoriaAccesos] (
+        [AuditoriaAccesoId] bigint NOT NULL IDENTITY,
+        [ActorUsuarioId] int NULL,
+        [Accion] nvarchar(60) NOT NULL,
+        [Entidad] nvarchar(40) NOT NULL,
+        [EntidadId] nvarchar(80) NULL,
+        [Resumen] nvarchar(500) NOT NULL,
+        [DatosAntes] nvarchar(max) NULL,
+        [DatosDespues] nvarchar(max) NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
+        CONSTRAINT [PK_AuditoriaAccesos] PRIMARY KEY ([AuditoriaAccesoId]),
+        CONSTRAINT [FK_AuditoriaAccesos_Usuarios_ActorUsuarioId] FOREIGN KEY ([ActorUsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE SET NULL
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221052758_AgregarAuditoriaYCatalogoPermisos'
+)
+BEGIN
+    CREATE TABLE [Seguridad].[PermisosCatalogo] (
+        [Modulo] nvarchar(120) NOT NULL,
+        [Accion] nvarchar(12) NOT NULL,
+        [DetectadoEn] datetime2(7) NOT NULL,
+        [RevisadoEn] datetime2(7) NULL,
+        CONSTRAINT [PK_PermisosCatalogo] PRIMARY KEY ([Modulo], [Accion])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221052758_AgregarAuditoriaYCatalogoPermisos'
+)
+BEGIN
+    CREATE INDEX [IX_AuditoriaAccesos_ActorUsuarioId] ON [Seguridad].[AuditoriaAccesos] ([ActorUsuarioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221052758_AgregarAuditoriaYCatalogoPermisos'
+)
+BEGIN
+    CREATE INDEX [IX_Seguridad_AuditoriaAccesos_CreadoEn] ON [Seguridad].[AuditoriaAccesos] ([CreadoEn]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221052758_AgregarAuditoriaYCatalogoPermisos'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261221052758_AgregarAuditoriaYCatalogoPermisos', N'10.0.15');
+END;
+
+COMMIT;
+GO
+

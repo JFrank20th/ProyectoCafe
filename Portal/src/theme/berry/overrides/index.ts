@@ -29,7 +29,7 @@ import TableRow from './TableRow';
 import Tabs from './Tabs';
 import Typography from './Typography';
 
-export default function componentsOverrides(theme: Theme, borderRadius: number, outlinedFilled: boolean): Theme['components'] {
+export default function componentsOverrides(theme: Theme, outlinedFilled: boolean): Theme['components'] {
   return merge(
     Alert(theme),
     Avatar(theme),
@@ -49,8 +49,8 @@ export default function componentsOverrides(theme: Theme, borderRadius: number, 
     ListItemButton(theme),
     ListItemIcon(theme),
     ListItemText(theme),
-    OutlinedInput(theme, borderRadius, outlinedFilled),
-    Paper(theme, borderRadius),
+    OutlinedInput(theme, outlinedFilled),
+    Paper(theme),
     Select(),
     Slider(theme),
     TableCell(theme),

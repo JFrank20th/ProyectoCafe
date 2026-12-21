@@ -4,8 +4,8 @@
 
 ## Edición lista para impresión y PDF
 
-**Versión del documento:** 2.5<br/>
-**Fecha de emisión:** 2 de diciembre de 2026<br/>
+**Versión del documento:** 2.6<br/>
+**Fecha de emisión:** 21 de diciembre de 2026<br/>
 **Formato recomendado:** A4 vertical<br/>
 **Margen recomendado:** 18 mm a 20 mm  
 **Uso sugerido:** impresión física o exportación a PDF
@@ -74,8 +74,9 @@ ProyectoCafe está organizado en los siguientes componentes:
 
 Agrupa las pantallas que controlan quién puede entrar al sistema y qué puede hacer cada usuario:
 
-1. **Usuarios**: consulta de cuentas, activación, desactivación, asignación de roles y eliminación lógica.
-2. **Roles**: creación y mantenimiento de perfiles de acceso y asignación de permisos por módulo y acción.
+1. **Usuarios**: consulta de cuentas, invitaciones, alta y activación con acceso, asignación de roles, ajustes individuales de permisos, desactivación y eliminación lógica.
+2. **Revisión de accesos**: resumen de accesos, usuarios activos sin rol, roles activos sin usuarios, permisos nuevos del catálogo y cambios recientes de auditoría.
+3. **Roles**: creación y mantenimiento de perfiles de acceso, plantillas predefinidas protegidas, duplicado de roles y edición de permisos por módulo y acción con matriz.
 
 ### 2.2 Inventario
 
@@ -165,16 +166,16 @@ Convierte la trazabilidad física en información económica por lote:
 
 ### 2.7 Acceso compartido
 
-Las pantallas de inicio de sesión y registro son infraestructura compartida. No son un módulo de negocio, pero condicionan el uso de todos los módulos.
+Las pantallas de inicio de sesión y registro son infraestructura compartida. No son un módulo de negocio, pero condicionan el uso de todos los módulos. El registro admite tanto el auto-registro público como la aceptación de una invitación mediante el parámetro `invitacion`.
 
 ## 3. Reglas generales de uso
 
 Antes de trabajar en el sistema, tenga presentes estas reglas:
 
 1. Las opciones visibles en el menú dependen de los permisos del usuario. Si no ve una pantalla, normalmente significa que no tiene autorización para usarla.
-2. Toda cuenta nueva queda pendiente de activación hasta que un administrador la habilite.
-3. Un usuario activo sin rol asignado no puede acceder a las secciones protegidas del portal.
-4. Los permisos se agrupan por módulo y acción. Los módulos vigentes son los de Administración, Inventario, Ventas, Compras y Costos; el Dashboard resume los tres últimos según los permisos del usuario.
+2. Toda cuenta creada por auto-registro queda pendiente de activación hasta que un administrador la habilite. Las cuentas invitadas desde Administración quedan activas cuando la persona acepta la invitación y define su contraseña.
+3. Un usuario activo sin rol solo accede a lo que le concedan sus ajustes individuales de permisos; sin roles ni concesiones no puede acceder a las secciones protegidas del portal.
+4. Los permisos se agrupan por módulo y acción. Los módulos vigentes son los de Administración, Inventario, Ventas, Compras y Costos; el Dashboard resume Ventas, Compras, Inventario y Clientes según los permisos del usuario.
 5. El botón **Actualizar** recarga la información visible. Es útil después de activar usuarios, cambiar roles, modificar permisos o registrar movimientos.
 6. La eliminación de usuarios, roles y catálogos es lógica: el registro deja de mostrarse en las listas, pero conserva su historial.
 7. Las ventas no se eliminan: se **cancelan** o se **anulan** con un motivo, y el inventario se restituye cuando la operación lo permite.
@@ -191,6 +192,10 @@ Antes de trabajar en el sistema, tenga presentes estas reglas:
 18. Cualquier costo del lote puede editarse o eliminarse lógicamente, excepto la materia prima automática, que proviene de la compra, conserva su valor original y se sincroniza desde los consumos del lote. Si el lote ya tiene ventas, los cambios actualizan el costo vigente de las líneas activas mediante ajustes trazables sin modificar los snapshots originales; las ventas canceladas o anuladas no se tocan y las comisiones pagadas no se recalculan.
 19. Una venta tiene como máximo un vendedor y una comisión. Al cancelar o anular la venta, la comisión queda anulada y conserva su monto y motivo.
 20. La comisión por porcentaje de utilidad exige costo trazable en todas las líneas; si falta, el sistema rechaza la venta.
+21. Los roles predefinidos (`Admin`, `Supervisor`, `Ventas`, `Compras`, `Inventario y costos` y `Consulta`) son plantillas protegidas de solo lectura: no se editan ni eliminan, solo se duplican.
+22. Los permisos efectivos de un usuario son `(permisos de roles activos ∪ concesiones) − revocaciones`; una revocación explícita prevalece sobre los roles.
+23. Debe existir siempre al menos un usuario activo con el rol activo `Admin`; no se puede desactivar, eliminar ni quitar `Admin` al último administrador activo.
+24. Las invitaciones son de un solo uso, expiran en 72 horas y el enlace solo se muestra una vez al crear la invitación.
 
 ## 4. Conceptos clave
 
@@ -200,7 +205,7 @@ Es una cuenta con correo, nombre, contraseña y estado. Puede estar pendiente de
 
 ### 4.2 Rol
 
-Es un perfil de acceso que agrupa permisos. Se asigna a los usuarios para definir qué pantallas y acciones pueden usar.
+Es un perfil de acceso que agrupa permisos. Se asigna a los usuarios para definir qué pantallas y acciones pueden usar. Puede ser **predefinido** (plantilla protegida de solo lectura que solo se duplica) o **personalizado** (se crea, edita, duplica y elimina lógicamente).
 
 ### 4.3 Permiso
 
@@ -274,18 +279,35 @@ Cada compra exige una variedad activa y guarda snapshots de caficultor, variedad
 
 Es el proceso posterior a la compra para los tipos de café que lo requieren. Se registra por **etapas**: cada etapa tiene peso de entrada, peso final, fechas y observación. La suma de pesos de entrada no puede superar el peso inicial de la compra y cada etapa libera su peso final como saldo disponible. El pendiente es el peso inicial menos la suma de entradas; no hay cierre manual. El secado no modifica los valores de la liquidación.
 
+### 4.16 Rol predefinido
+
+Es una plantilla de permisos administrada por el sistema, marcada como **Rol base**. Se siembra al iniciar y no se puede editar, eliminar ni modificar por API; para personalizarla se duplica y se edita la copia.
+
+### 4.17 Ajuste individual y permisos efectivos
+
+Un **ajuste individual** es una excepción de permiso para un usuario específico: una **concesión** (`Permitido = true`) agrega un permiso que sus roles no otorgan y una **revocación** (`Permitido = false`) quita un permiso aunque algún rol lo otorgue. Los **permisos efectivos** son `(permisos de roles activos ∪ concesiones) − revocaciones`; la revocación prevalece. Los ajustes pueden existir aunque el usuario no tenga roles.
+
+### 4.18 Invitación
+
+Es un enlace de un solo uso creado por un administrador para que una persona cree su cuenta con contraseña y quede activa con roles y ajustes preconfigurados. Expira en 72 horas, no se envía por correo y el token solo se muestra al crearla; después solo se conserva su hash y el estado de la invitación.
+
+### 4.19 Revisión de accesos y auditoría
+
+La **revisión de accesos** es la vista administrativa que resume el estado de usuarios y roles, detecta usuarios sin rol activo, roles sin usuarios activos y permisos nuevos del catálogo, y muestra los cambios recientes. La **auditoría de accesos** registra cada mutación de roles, usuarios, invitaciones y catálogo con actor, acción, entidad, resumen y datos antes/después cuando aplica, sin guardar contraseñas ni tokens.
+
 ## 5. Acceso al sistema
 
 ### 5.1 Descripción general
 
-El acceso se realiza desde las pantallas de inicio de sesión y registro. Un usuario puede entrar con sus credenciales o crear una cuenta, la cual queda pendiente de activación por un administrador.
+El acceso se realiza desde las pantallas de inicio de sesión y registro. Un usuario puede entrar con sus credenciales, crear una cuenta por auto-registro (queda pendiente de activación por un administrador) o aceptar una invitación creada desde Administración (define su contraseña y la cuenta queda activa con roles y ajustes preconfigurados).
 
 ### 5.2 Funcionalidades principales
 
 1. Iniciar sesión con correo y contraseña.
-2. Crear una cuenta nueva.
-3. Volver a la pantalla de inicio desde el registro.
-4. Trabajar con una sesión autenticada para que el sistema muestre solo las opciones permitidas.
+2. Crear una cuenta nueva por auto-registro.
+3. Aceptar una invitación mediante un enlace de un solo uso.
+4. Volver a la pantalla de inicio desde el registro.
+5. Trabajar con una sesión autenticada para que el sistema muestre solo las opciones permitidas.
 
 ### 5.3 Pantallas y opciones
 
@@ -305,18 +327,33 @@ El acceso se realiza desde las pantallas de inicio de sesión y registro. Un usu
 5. Botón **Registrarse**.
 6. Enlace **Volver a iniciar sesión**.
 
+#### Pantalla de registro con invitación
+
+Al abrir un enlace `/register?invitacion=<token>` la pantalla cambia al flujo de invitación:
+
+1. Email y nombre de la persona invitada, en solo lectura.
+2. Campo **Contraseña** para que la persona defina su clave (8 a 100 caracteres).
+3. Botón **Aceptar invitación**.
+4. Si el token no existe, expiró, ya fue usado o fue cancelado, se muestra una alerta de invitación no válida y el botón **Ir al registro normal**.
+5. Si la aceptación es exitosa, se muestra el mensaje de confirmación y el enlace **Ir a iniciar sesión**; la persona no inicia sesión automáticamente.
+
 ### 5.4 Flujo paso a paso
 
 1. Abra el portal.
 2. Ingrese su correo y contraseña.
 3. Haga clic en **Ingresar**.
 4. Si su usuario está activo, verá el menú lateral con las opciones habilitadas.
-5. Si aún no tiene acceso, use **Crear cuenta** y complete el registro.
-6. Espere la activación y la asignación de roles por parte de un administrador.
+5. Si aún no tiene acceso y no recibió invitación, use **Crear cuenta** y complete el registro.
+6. Si recibió una invitación, abra el enlace, defina su contraseña y haga clic en **Aceptar invitación**; luego inicie sesión.
+7. Si se auto-registró, espere la activación y la asignación de roles por parte de un administrador.
 
 ### 5.5 Ejemplo práctico
 
 Una nueva persona del equipo operativo se registra con su correo corporativo. Luego un administrador la activa y le asigna un rol con permisos de Inventario y Ventas. Al iniciar sesión, verá el menú lateral y solo las pantallas que sus permisos permitan.
+
+### 5.6 Ejemplo práctico con invitación
+
+Un administrador crea una invitación con el rol **Ventas** y una revocación individual de `Ventas.Precios:Editar`, copia el enlace y lo comparte por un canal seguro. La persona lo abre, define su contraseña y acepta; la cuenta queda activa de inmediato y puede iniciar sesión con los permisos efectivos configurados. Si el enlace expira o se cancela antes de usarse, la persona debe solicitar una nueva invitación.
 
 <div style="page-break-after: always;"></div>
 
@@ -330,7 +367,7 @@ La navegación se realiza desde el menú lateral. El sistema agrupa las opciones
 2. **Inventario**: Café Tostado.
 3. **Compras**: Compras de café.
 4. **Ventas**: Ventas.
-5. **Administración**: Usuarios y Roles, dentro del grupo Seguridad.
+5. **Administración**: Usuarios, Revisión de accesos y Roles, dentro del grupo Seguridad.
 
 ### 6.2 Funcionalidades principales
 
@@ -490,7 +527,7 @@ demás siguen visibles y la sección afectada ofrece **Reintentar**.
 
 ### 6.6 Ejemplo práctico
 
-Un administrador abre **Administración > Usuarios**, detecta que hay cuentas activas sin rol y les asigna el rol correspondiente. Un operador abre **Inventario > Café Tostado** y consulta las existencias del lote que va a vender.
+Un administrador abre **Administración > Revisión de accesos**, detecta que hay cuentas activas sin rol y las corrige desde **Usuarios** asignándoles el rol correspondiente. Un operador abre **Inventario > Café Tostado** y consulta las existencias del lote que va a vender.
 
 <div style="page-break-after: always;"></div>
 
@@ -498,127 +535,251 @@ Un administrador abre **Administración > Usuarios**, detecta que hay cuentas ac
 
 ### 7.1 Descripción general del propósito
 
-Este módulo controla quién puede entrar al sistema y qué puede hacer cada usuario. Está orientado a la seguridad operativa del portal.
+Este módulo controla quién puede entrar al sistema y qué puede hacer cada usuario. Está orientado a la seguridad operativa del portal e incluye usuarios, invitaciones, ajustes individuales de permisos, roles predefinidos y personalizados, revisión de accesos y auditoría de cambios.
 
 ### 7.2 Funcionalidades principales
 
-1. Consultar usuarios registrados.
-2. Activar o desactivar usuarios.
-3. Asignar roles a usuarios.
-4. Crear, editar y eliminar roles.
-5. Asignar permisos por módulo y acción.
-6. Consultar el catálogo de permisos expuesto por la API.
+1. Consultar usuarios registrados e invitaciones.
+2. Invitar usuarios con roles y ajustes de permisos preconfigurados.
+3. Activar usuarios pendientes y configurar su acceso en una sola operación.
+4. Activar y desactivar usuarios, y asignar roles o ajustes individuales.
+5. Crear, editar, duplicar y eliminar lógicamente roles personalizados.
+6. Consultar y duplicar roles predefinidos protegidos.
+7. Editar permisos por módulo y acción con una matriz, búsqueda, plantillas y selección masiva.
+8. Consultar el catálogo de permisos expuesto por la API.
+9. Revisar accesos: resumen, usuarios sin rol activo, roles sin usuarios activos, permisos nuevos del catálogo y cambios recientes.
+10. Marcar como revisados los permisos nuevos del catálogo.
 
 ### 7.3 Pantalla Usuarios
 
 #### Propósito
 
-Permite administrar el estado operativo de cada usuario y asignarle roles.
-
-Nota operativa: esta pantalla administra cuentas ya registradas. La creación inicial se realiza desde el flujo de registro del portal; luego el administrador activa la cuenta y asigna roles.
+Permite administrar cuentas, invitaciones, estados y acceso (roles y ajustes individuales de permisos).
 
 #### Opciones y campos de la pantalla
 
-1. Email.
-2. Nombre.
-3. Estado del usuario.
-4. Fecha de creación.
-5. Último login.
-6. Roles asignados.
-7. Acción **Editar roles**.
-8. Acción **Activar** o **Desactivar**.
-9. Acción **Eliminar**.
+1. Botones **Revisión de accesos**, **Actualizar** y **Nuevo usuario** (este último requiere `Administracion.Usuarios:Crear`).
+2. Sección **Invitaciones**: email, roles, expiración, estado (**Pendiente**, **Expirada**, **Aceptada** o **Cancelada**) y acción **Cancelar invitación** para invitaciones pendientes (requiere `Administracion.Usuarios:Editar`). El enlace o token no se muestra en esta lista.
+3. Tabla de usuarios:
+   1. Email.
+   2. Nombre.
+   3. Estado del usuario (**Pendiente activación**, **Activo**, **Inactivo** o **Eliminado**).
+   4. Fecha de creación.
+   5. Último login.
+   6. Columna **Acceso**: chips de roles asignados y distintivo **N ajustes** cuando el usuario tiene ajustes individuales de permisos.
+   7. Acciones **Activar y configurar acceso** (usuario pendiente), **Editar acceso** (usuario activo o inactivo), **Activar** o **Desactivar**, y **Eliminar**. Cada acción respeta los permisos `Administracion.Usuarios:Ver`, `Crear`, `Editar` y `Eliminar`.
 
-#### Flujo de uso paso a paso
+#### Invitar a un usuario nuevo
 
-1. Entre a **Administración**.
-2. Abra **Usuarios**.
-3. Revise el estado de la cuenta.
-4. Si el usuario está pendiente, use **Activar**.
-5. Si necesita cambiar el acceso, use **Editar roles**.
-6. Seleccione uno o varios roles.
-7. Guarde los cambios.
-8. Si el usuario no debe seguir operando, desactívelo o elimínelo según la política interna.
+El alta administrativa se hace por invitación con enlace de un solo uso; no se envía correo automático. Requiere `Administracion.Usuarios:Crear`.
+
+1. En **Usuarios**, haga clic en **Nuevo usuario**.
+2. Paso **Cuenta**: capture email y nombre.
+3. Paso **Roles**: seleccione uno o varios roles activos. La pantalla muestra la descripción y cantidad de permisos de cada rol; los permisos heredados se calculan con todos los roles activos seleccionados.
+4. Paso **Resumen de acceso**: revise los permisos efectivos agrupados en la matriz. Puede dejar los permisos heredados o pulsar **Ajustar permisos** para conceder o revocar permisos individuales (ver 7.6).
+5. Haga clic en **Crear invitación**.
+6. En **Invitación creada** copie el enlace `/register?invitacion=<token>` con **Copiar enlace**. El enlace solo se muestra una vez, no se puede recuperar desde la lista de invitaciones y expira en 72 horas. Compártalo por un canal seguro con la persona invitada.
+
+La invitación valida que el email no exista entre usuarios no eliminados ni tenga otra invitación pendiente vigente, que el nombre y el email sean válidos y que los roles y ajustes correspondan a roles activos y permisos vigentes del catálogo.
+
+#### Activar un usuario existente con acceso
+
+El auto-registro público y las cuentas creadas antes de este flujo quedan en **Pendiente activación**. Para habilitarlas sin pasos separados:
+
+1. En la fila del usuario pendiente, haga clic en **Activar y configurar acceso** (requiere `Administracion.Usuarios:Editar`).
+2. Los datos de la cuenta se muestran en solo lectura.
+3. Pulse **Siguiente**, seleccione uno o varios roles y revise o ajuste los permisos individuales en el paso **Resumen de acceso**.
+4. Haga clic en **Activar usuario**. En una sola operación el usuario pasa a **Activo** y guarda sus roles y ajustes.
+
+La acción **Activar** simple sigue disponible para usuarios inactivos y no cambia los roles ni los ajustes. La activación con acceso rechaza usuarios eliminados o que ya estén activos. Debe existir siempre al menos un usuario activo con rol activo **Admin**: no se puede desactivar, eliminar ni quitar el rol **Admin** al último administrador activo; el sistema responde con conflicto.
+
+#### Editar acceso de un usuario
+
+Para usuarios activos o inactivos, **Editar acceso** abre el asistente sin el paso de cuenta:
+
+1. Seleccione los roles activos.
+2. Revise los permisos efectivos en la matriz.
+3. Si necesita excepciones, use **Ajustar permisos**.
+4. Haga clic en **Guardar acceso**. Se reemplazan los roles y las excepciones del usuario en una sola operación.
+
+La edición de roles conserva las excepciones existentes cuando se realiza desde el endpoint de roles; el asistente de acceso guarda en conjunto roles y ajustes.
+
+#### Opciones de estado y eliminación
+
+1. **Desactivar** cambia un usuario activo a inactivo; no permite operar, pero conserva su historial.
+2. **Activar** reactiva un usuario inactivo.
+3. **Eliminar** hace eliminación lógica; la cuenta deja de mostrarse en las listas activas.
+4. Las tres acciones están protegidas por la salvaguarda del último administrador activo.
 
 #### Ejemplo práctico
 
-Una nueva persona se registra en el portal y queda pendiente. El administrador la activa, le asigna el rol **User** o un rol operativo y guarda. A partir de ese momento la cuenta puede iniciar sesión y ver las pantallas que sus permisos habiliten.
+Una persona nueva recibe una invitación con el rol **Ventas** y una revocación individual de `Ventas.Precios:Editar`. Al abrir el enlace y definir su contraseña, la cuenta queda **Activa** y puede iniciar sesión con exactamente los permisos efectivos configurados. Alternativamente, una persona que se auto-registró queda pendiente y el administrador la activa y configura su acceso en un solo paso.
 
 ### 7.4 Pantalla Roles
 
 #### Propósito
 
-Permite crear perfiles de acceso y definir qué módulos y acciones puede usar cada perfil.
+Permite administrar perfiles de acceso. Los roles predefinidos son plantillas protegidas de solo lectura; los roles personalizados se crean, editan, duplican y eliminan lógicamente.
 
 #### Opciones y campos de la pantalla
 
 1. Nombre del rol.
 2. Descripción.
-3. Estado del rol.
+3. Estado del rol (**Activo**, **Inactivo** o **Eliminado**).
 4. Cantidad de permisos asignados.
-5. Acción **Editar**.
-6. Acción **Permisos**.
-7. Acción **Eliminar**.
+5. Cantidad de usuarios activos con ese rol.
+6. Distintivo **Rol base** para roles predefinidos.
+7. Acciones según el tipo de rol:
+   - Predefinido: **Ver permisos** y **Duplicar**.
+   - Personalizado: **Editar**, **Permisos**, **Duplicar** y **Eliminar**.
 8. Botón **Nuevo rol**.
 
-#### Gestión de permisos
+Los permisos de un rol predefinido no se pueden modificar, ni el rol editar o eliminar: la API responde conflicto. Para personalizar una plantilla, duplíquela y edite la copia.
 
-Desde la opción **Permisos** se seleccionan acciones por módulo. El catálogo se construye automáticamente a partir de los endpoints protegidos que expone la API. En el alcance actual aparecen estos módulos:
+#### Crear y editar un rol personalizado
+
+1. Abra **Administración > Roles**.
+2. Haga clic en **Nuevo rol**.
+3. Capture nombre (obligatorio, máximo 50 caracteres), descripción y estado.
+4. Guarde. Al crear un rol, el sistema abre automáticamente el editor de permisos del rol nuevo.
+5. En el editor use la matriz para seleccionar módulos y acciones (ver 7.5).
+6. Si el rol tiene usuarios activos, al guardar aparece una confirmación que advierte cuántos usuarios se verán afectados.
+7. Si intenta cerrar con cambios sin guardar, el sistema pide confirmar que desea descartarlos.
+
+Para editar nombre, descripción o estado de un rol personalizado use **Editar**. Para cambiar sus permisos después use **Permisos**.
+
+#### Duplicar un rol
+
+La acción **Duplicar** está disponible para roles predefinidos y personalizados y requiere `Administracion.Roles:Crear` y `Administracion.Permisos:Editar`.
+
+1. Haga clic en **Duplicar** en la fila del rol origen.
+2. Indique el nombre del nuevo rol (obligatorio, máximo 50, único) y una descripción opcional.
+3. Confirme. El sistema crea un rol activo **personalizado** (sin **Rol base**) con los permisos válidos del rol origen; puede ser predefinido o personalizado, siempre que no esté eliminado.
+4. La lista se actualiza con el nuevo rol y sus permisos quedan listos para editarlos como rol personalizado.
+
+#### Eliminar un rol
+
+La eliminación es lógica y solo aplica a roles personalizados. El rol deja de mostrarse en las listas activas, pero se conserva para el historial.
+
+### 7.5 Editor de permisos en matriz
+
+El editor de permisos muestra una matriz con los módulos agrupados por área (**Administración**, **Compras**, **Inventario**, **Ventas** y **Otros** para módulos futuros) y las acciones como columnas: **Ver**, **Crear**, **Editar**, **Eliminar** y **Otras** (por ejemplo **Cancelar** o **Anular**).
+
+Funciones de la matriz:
+
+1. **Búsqueda** por nombre de módulo.
+2. **Seleccionar todo lo visible** y **Quitar todo lo visible** sobre los módulos filtrados.
+3. **Contadores** de permisos seleccionados por área y en total.
+4. **Plantilla por módulo** con las opciones disponibles según sus acciones: **Sin acceso**, **Consulta** (`Ver`), **Operar** (`Ver`, `Crear` y `Editar` disponibles) y **Total** (todas las acciones del módulo). Si la combinación no coincide con una plantilla, se muestra **Personalizado**.
+5. **Coherencia con Ver**: si el módulo tiene `Ver`, activar cualquier otra acción agrega automáticamente `Ver`, y quitar `Ver` quita las demás acciones del módulo. Si un módulo no tiene `Ver` (por ejemplo `Compras.Secado`), no se fuerza.
+6. **Nombres amigables** traducidos para los módulos y acciones conocidos; si el catálogo expone un módulo nuevo, se muestra su identificador.
+
+En los ajustes individuales de usuarios la misma matriz muestra estados por celda: **Heredado**, **Concedido**, **Revocado** y **Sin acceso** (ver 7.6).
+
+### 7.6 Ajustes individuales de permisos
+
+Además de los roles, un usuario puede tener excepciones individuales de permisos. La regla es:
+
+```text
+permisos efectivos = (permisos de roles activos ∪ concesiones) − revocaciones
+```
+
+1. **Heredado**: el permiso proviene de uno o varios roles activos y no tiene excepción.
+2. **Concedido**: el permiso no está en los roles activos, pero se agregó una excepción `Permitido = true`.
+3. **Revocado**: el permiso está en los roles activos, pero se agregó una excepción `Permitido = false`. La revocación prevalece sobre todos los roles.
+4. **Sin acceso**: el permiso no está en los roles activos ni fue concedido.
+
+Reglas prácticas:
+
+1. Una revocación explícita prevalece aunque otro rol otorgue el mismo permiso.
+2. Los roles inactivos o eliminados no aportan permisos.
+3. Las excepciones pueden existir aunque el usuario no tenga roles.
+4. Los permisos individuales deben pertenecer al catálogo vigente y no se pueden repetir para el mismo módulo y acción.
+5. Si el estado deseado coincide con el heredado, no se guarda excepción para esa clave.
+6. **Limpiar ajustes** elimina todas las concesiones y revocaciones y deja los permisos heredados de los roles seleccionados.
+7. La sesión (login, refresco y consulta de sesión) y la autorización de la API usan siempre los mismos permisos efectivos.
+
+El botón **Ajustar permisos** del asistente de acceso habilita la edición del estado efectivo deseado sobre la matriz. Al guardar, el sistema deriva las excepciones necesarias junto con los roles seleccionados.
+
+### 7.7 Catálogo de permisos
+
+El catálogo de permisos no se mantiene a mano. Se descubre a partir de los endpoints protegidos de la API, de modo que cualquier nueva pantalla que use la política de permisos aparece automáticamente en el editor de roles y en las opciones de acceso. En el alcance actual expone 22 módulos y 70 permisos:
 
 | Módulo | Acciones disponibles |
 | --- | --- |
-| Administracion.Usuarios | Ver, Editar, Eliminar |
+| Administracion.Usuarios | Ver, Crear, Editar, Eliminar |
 | Administracion.Roles | Ver, Crear, Editar, Eliminar |
 | Administracion.Permisos | Ver, Editar |
-| Inventario.Lotes | Ver, Crear |
+| Compras.Caficultores | Ver, Crear, Editar, Eliminar |
+| Compras.Compras | Ver, Crear, Eliminar |
+| Compras.Inventario | Ver, Crear |
+| Compras.Secado | Crear |
+| Compras.Tipos | Ver, Crear, Editar, Eliminar |
+| Compras.Variedades | Ver, Crear, Editar, Eliminar |
+| Costos.Lotes | Ver, Crear, Editar, Eliminar |
+| Costos.Rentabilidad | Ver |
 | Inventario.Existencias | Ver |
+| Inventario.Lotes | Ver, Crear, Editar, Eliminar |
 | Inventario.Movimientos | Ver, Crear |
 | Inventario.Presentaciones | Ver, Crear, Editar, Eliminar |
 | Inventario.TiposCafe | Ver, Crear, Editar, Eliminar |
 | Inventario.TiposTueste | Ver, Crear, Editar, Eliminar |
-| Ventas.Ventas | Ver, Crear, Editar, Cancelar, Anular |
-| Ventas.Precios | Ver, Crear, Editar |
 | Ventas.Clientes | Ver, Crear, Editar |
-| Compras.Compras | Ver, Crear |
-| Compras.Secado | Crear |
-| Compras.Caficultores | Ver, Crear, Editar, Eliminar |
-| Compras.Tipos | Ver, Crear, Editar, Eliminar |
-| Compras.Variedades | Ver, Crear, Editar, Eliminar |
+| Ventas.Comisiones | Ver, Editar, Anular |
+| Ventas.Precios | Ver, Crear, Editar |
+| Ventas.Vendedores | Ver, Crear, Editar, Eliminar |
+| Ventas.Ventas | Ver, Crear, Editar, Anular, Cancelar |
 
 La acción **Eliminar** se usa en la interfaz como capacidad para retirar registros de las listas activas. Las acciones **Cancelar** y **Anular** aplican a ventas y exigen un motivo.
-
-#### Flujo de uso paso a paso
-
-1. Abra **Administración**.
-2. Ingrese a **Roles**.
-3. Haga clic en **Nuevo rol** si necesita crear uno.
-4. Capture nombre, descripción y estado.
-5. Guarde.
-6. Abra la acción **Permisos**.
-7. Marque los módulos y acciones necesarios.
-8. Guarde nuevamente.
-
-#### Ejemplo práctico
-
-La empresa crea el rol **Operador de inventario**. Ese rol recibe permisos para ver y crear lotes, ver existencias y registrar movimientos, pero no recibe permisos de ventas ni de administración. Con ese perfil, la persona puede operar el inventario sin modificar la configuración de seguridad.
-
-### 7.5 Catálogo de permisos
-
-El catálogo de permisos no se mantiene a mano. Se descubre a partir de las rutas protegidas de la API, de modo que cualquier nueva pantalla que use la política de permisos aparece automáticamente en el diálogo de **Permisos**.
 
 Esto implica dos reglas prácticas:
 
 1. Si una acción no existe en la API, no aparece en el catálogo.
 2. Si se retira una funcionalidad, sus permisos dejan de ofrecerse en la administración.
 
-### 7.6 Roles iniciales
+#### Avisos de permisos nuevos
 
-El sistema crea y mantiene dos roles base:
+Al iniciar, la API sincroniza el catálogo con una tabla de seguimiento:
 
-1. **Admin**: recibe automáticamente todos los permisos que la API expone.
-2. **User**: rol de apoyo para cuentas sin privilegios administrativos.
+1. Si la tabla está vacía (primer arranque), registra todos los permisos actuales como ya revisados; es la línea base y no genera avisos falsos.
+2. En arranques posteriores, los permisos que aparecen por primera vez se registran como pendientes de revisión.
+3. Las claves retiradas del catálogo no se borran de la tabla.
 
-El rol **Admin** se sincroniza al iniciar la aplicación: si aparece un permiso nuevo, se agrega a este rol sin intervención manual.
+Los permisos nuevos pendientes se muestran en **Revisión de accesos**. Con `Administracion.Permisos:Editar` se pueden marcar como revisados; la operación registra la auditoría con la cantidad actualizada.
+
+### 7.8 Roles predefinidos
+
+El sistema siembra y mantiene seis roles predefinidos activos con **Rol base**:
+
+1. **Admin**: todos los permisos del catálogo. Se marca como predefinido si ya existía y se le agregan automáticamente los permisos nuevos al iniciar.
+2. **Supervisor**: todos los permisos fuera de módulos `Administracion.*`, excepto la acción `Eliminar`.
+3. **Ventas**: todos los permisos de módulos `Ventas.*`.
+4. **Compras**: todos los permisos de módulos `Compras.*`.
+5. **Inventario y costos**: todos los permisos de módulos `Inventario.*` y `Costos.*`.
+6. **Consulta**: acción `Ver` en todos los módulos fuera de `Administracion.*` que tengan esa acción.
+
+La siembra es idempotente y se calcula desde el catálogo real. Si ya existe un rol personalizado con el nombre de una plantilla distinta de `Admin`, el sistema no lo sobrescribe ni lo marca como predefinido y registra una advertencia. El rol legado **User** se conserva sin cambios como rol personalizado (en una instalación nueva nace sin permisos) y no se marca como predefinido.
+
+### 7.9 Revisión de accesos y auditoría
+
+La ruta `/administracion/usuarios/revision` (**Administración > Seguridad > Revisión de accesos**) requiere `Administracion.Usuarios:Ver` y ofrece:
+
+1. **Resumen de accesos** con seis tarjetas: usuarios activos, roles activos, usuarios sin rol activo, roles sin usuarios activos, usuarios con ajustes y roles predefinidos.
+2. **Permisos nuevos del catálogo**: alerta y tabla con módulo, permiso y fecha de detección. El botón **Marcar como revisados** solo aparece si el usuario tiene `Administracion.Permisos:Editar`.
+3. **Usuarios sin rol**: usuarios activos sin rol activo, con email, nombre y estado.
+4. **Roles sin usuarios**: roles activos sin usuarios activos, con nombre e indicación de si es predefinido.
+5. **Cambios recientes**: últimos 25 eventos de auditoría con fecha, actor (o **Sistema**), acción, entidad e identificador y resumen.
+
+La pantalla muestra estados vacíos claros, carga y error; el botón **Usuarios** vuelve a la gestión de usuarios.
+
+La **auditoría de accesos** registra cada cambio exitoso en la misma transacción de la mutación, con actor, acción, entidad, identificador, resumen legible y, cuando aplica, datos antes y después en JSON. Se auditan:
+
+1. Roles: crear, editar datos/estado, eliminar, duplicar y actualizar permisos.
+2. Usuarios: activar, desactivar, eliminar, actualizar roles, actualizar acceso y activar con acceso.
+3. Invitaciones: crear, cancelar y aceptar.
+4. Catálogo: marcar permisos nuevos como revisados.
+
+Nunca se guardan contraseñas ni tokens en la auditoría. En la aceptación de una invitación el actor es el nuevo usuario. Los cambios se consultan en **Revisión de accesos** como cambios recientes.
 
 <div style="page-break-after: always;"></div>
 
@@ -1277,34 +1438,41 @@ La sección **Resumen** y **Lotes** requieren `Costos.Rentabilidad:Ver`. La secc
 
 ### 12.1 Secuencia recomendada
 
-1. La persona se registra en el portal.
-2. El administrador revisa la cuenta en **Administración > Usuarios**.
-3. El administrador activa la cuenta.
-4. El administrador asigna uno o varios roles.
-5. Si hace falta un perfil nuevo, se crea en **Administración > Roles**.
-6. Se asignan los permisos por módulo y acción.
-7. Se guarda y se verifica que el usuario vea las pantallas esperadas.
+1. Cree la cuenta desde **Administración > Usuarios > Nuevo usuario** mediante invitación o permita que la persona se auto-registre en `/register`.
+2. Si es invitación, comparta el enlace de un solo uso; la persona define su contraseña y la cuenta queda **Activa**. Si es auto-registro, la cuenta queda **Pendiente activación**.
+3. Para cuentas pendientes, use **Activar y configurar acceso** para activar y guardar roles y ajustes en una sola operación.
+4. Si hace falta un perfil nuevo, duplique un rol predefinido o cree un rol personalizado en **Administración > Roles**.
+5. Ajuste los permisos en la matriz o aplique concesiones/revocaciones individuales en el asistente de acceso.
+6. Guarde y verifique que el usuario vea las pantallas esperadas.
+7. Revise periódicamente **Administración > Revisión de accesos** para detectar permisos nuevos, usuarios sin rol y roles sin usuarios.
 
 ### 12.2 Escenario práctico: habilitar a una persona nueva
 
-1. La persona se registra con su correo corporativo.
-2. Queda en estado **Pendiente de activación**.
-3. El administrador la activa.
-4. Le asigna el rol **User** o un rol personalizado.
-5. La persona inicia sesión y confirma que ve las pantallas autorizadas.
+Opción A, por invitación:
+
+1. El administrador crea la invitación con email, nombre, rol y ajustes.
+2. Copia el enlace y lo comparte por un canal seguro.
+3. La persona abre el enlace, define su contraseña y acepta la invitación.
+4. La cuenta queda activa y la persona inicia sesión con los permisos preconfigurados.
+
+Opción B, por auto-registro:
+
+1. La persona se registra con su correo corporativo y queda en estado **Pendiente de activación**.
+2. El administrador la habilita con **Activar y configurar acceso**, eligiendo roles y ajustes en el mismo asistente.
+3. La persona inicia sesión y confirma que ve las pantallas autorizadas.
 
 ### 12.3 Escenario práctico: crear un perfil de solo consulta
 
-1. En **Roles**, crear el rol **Consulta operativa**.
-2. Asignar **Ver** en Administración, Inventario, Ventas y Compras según lo que deba consultar.
-3. Guardar.
-4. En **Usuarios**, asignar ese rol a la persona correspondiente.
+1. En **Roles**, duplique el rol predefinido **Consulta** o cree el rol **Consulta operativa**.
+2. Verifique o asigne **Ver** en los módulos de Inventario, Ventas y Compras que deba consultar; evite permisos de Administración si no los necesita.
+3. Guarde.
+4. En **Usuarios**, asigne ese rol a la persona correspondiente.
 5. Verificar que la persona pueda consultar sin ver botones de edición o eliminación.
 
 ### 12.4 Escenario práctico: separar inventario y ventas
 
-1. Crear el rol **Operador de inventario** con permisos de lotes, existencias y movimientos.
-2. Crear el rol **Vendedor** con permisos de ventas, precios y clientes.
+1. Duplicar el rol predefinido **Inventario y costos** si hace falta un perfil ajustado o crear **Operador de inventario** con permisos de lotes, existencias y movimientos.
+2. Duplicar el rol predefinido **Ventas** o crear **Vendedor** con permisos de ventas, precios y clientes.
 3. Asignar cada rol a las personas correspondientes.
 4. Verificar que el operador no pueda registrar ventas y que el vendedor no pueda modificar movimientos de inventario.
 
@@ -1313,8 +1481,25 @@ La sección **Resumen** y **Lotes** requieren `Costos.Rentabilidad:Ver`. La secc
 1. En **Usuarios**, ubicar la cuenta.
 2. Usar **Desactivar** si el acceso debe poder reactivarse.
 3. Usar **Eliminar** si la cuenta debe salir de las listas activas.
+4. Si la persona tenía una invitación pendiente, usar **Cancelar invitación** en la sección **Invitaciones**.
+5. Recuerde que no se puede desactivar, eliminar ni quitar el rol `Admin` al último administrador activo.
 
-### 12.6 Verificación de consistencia
+### 12.6 Escenario práctico: aplicar una excepción individual
+
+1. En **Usuarios**, abra **Editar acceso** para un usuario activo o inactivo.
+2. Seleccione sus roles y pase al **Resumen de acceso**.
+3. Pulse **Ajustar permisos** y marque o desmarque el permiso necesario: se mostrará como **Concedido** o **Revocado**.
+4. Use **Limpiar ajustes** si desea volver a los permisos heredados de los roles.
+5. Guarde el acceso. La columna **Acceso** mostrará el distintivo **N ajustes**.
+
+### 12.7 Revisión periódica y auditoría
+
+1. Abra **Administración > Revisión de accesos**.
+2. Revise usuarios activos sin rol y roles activos sin usuarios.
+3. Si hay permisos nuevos del catálogo, determine si deben asignarse a algún rol y use **Marcar como revisados**.
+4. Consulte **Cambios recientes** para verificar quién realizó los últimos cambios de acceso y qué acción ejecutó.
+
+### 12.8 Verificación de consistencia
 
 Después de un cambio de seguridad, conviene validar:
 
@@ -1322,6 +1507,8 @@ Después de un cambio de seguridad, conviene validar:
 2. Que vea solo las opciones permitidas.
 3. Que las acciones sensibles estén bloqueadas cuando corresponda.
 4. Que los permisos de inventario y ventas correspondan a la función real de la persona.
+5. Que las excepciones individuales (concesiones y revocaciones) se reflejen en la sesión y en la API.
+6. Que **Revisión de accesos** no muestre pendientes que deban corregirse.
 
 <div style="page-break-after: always;"></div>
 
@@ -1347,6 +1534,10 @@ Después de un cambio de seguridad, conviene validar:
 18. Verifique los consumos y el secado antes de crear el lote: la materia prima automática depende de ellos.
 19. Registre los gastos adicionales con concepto y valor total respaldados, y revise la cobertura antes de tomar decisiones de margen.
 20. Puede editar o eliminar lógicamente cualquier costo existente salvo la materia prima; el lote histórico conserva su bloqueo. Si el lote ya tiene ventas, el cambio genera ajustes trazables por cada línea de venta activa y conserva los snapshots originales; las ventas anuladas o canceladas no se modifican y las comisiones pagadas no se recalculan. Cancele o anule la venta para revertir stock y comisión.
+21. Prefiera duplicar un rol predefinido antes de crear un rol desde cero; los roles predefinidos no se editan ni eliminan.
+22. Trate el enlace de invitación como una credencial de un solo uso: compártalo por un canal seguro, verifique el destinatario y cancélelo si ya no se usará.
+23. Revise **Revisión de accesos** después de cambios de seguridad y cuando aparezcan permisos nuevos del catálogo.
+24. Mantenga siempre al menos un administrador activo con el rol `Admin` y asigne el menor privilegio suficiente.
 
 <div style="page-break-after: always;"></div>
 
@@ -1357,7 +1548,7 @@ Para no inducir a error, tenga en cuenta estos límites del alcance actual:
 1. El sistema no incluye módulos de producción ni contabilidad.
 2. El inventario de café terminado y el inventario de materia prima por compra son independientes. Consumir materia prima descuenta ese saldo, pero no crea existencias de café terminado por sí solo; el alta del lote crea sus ingresos en la misma transacción.
 3. El Dashboard operativo es un resumen de lectura de Ventas, Compras, Inventario y Clientes. Los indicadores económicos (costo, utilidad, margen, comisión y valor de inventario) viven en el módulo **Costos** y no reemplazan el Dashboard operativo.
-4. Los usuarios se crean desde el registro del portal; la administración no crea cuentas manualmente.
+4. Las cuentas se crean por invitación desde **Administración > Usuarios** o por auto-registro público. La administración no captura la contraseña de la persona invitada ni envía correos automáticos: el enlace de invitación se comparte manualmente.
 5. La recuperación de contraseña no forma parte de este manual.
 6. La eliminación de usuarios, roles y catálogos es lógica, no física.
 7. Las ventas no se eliminan: se cancelan o se anulan con motivo.
@@ -1371,6 +1562,9 @@ Para no inducir a error, tenga en cuenta estos límites del alcance actual:
 15. La distribución por presentación se calcula automáticamente por kg neto producido con la producción neta (ingresos y ajustes), no con el stock actual. Vender no cambia el costo unitario.
 16. Si un lote o SKU no tiene producción o costo vigente, el costo unitario queda nulo y se muestra una advertencia; no se divide por cero ni se inventan cifras.
 17. El simulador proyecta escenarios y no escribe datos. La utilidad proyectada del inventario no es utilidad realizada.
+18. Los roles predefinidos son de solo lectura: no se editan ni eliminan, solo se duplican. No se puede quedar sin al menos un administrador activo con rol `Admin`.
+19. Las invitaciones son de un solo uso, expiran a las 72 horas y el enlace solo se muestra al crearlas; no se puede recuperar después desde la lista de invitaciones.
+20. La auditoría de accesos se consulta como los últimos 25 cambios en **Revisión de accesos**; no hay una pantalla histórica completa de auditoría ni exportación en el alcance actual.
 
 <div style="page-break-after: always;"></div>
 
@@ -1380,7 +1574,14 @@ Para no inducir a error, tenga en cuenta estos límites del alcance actual:
 | --- | --- |
 | Usuario | Cuenta que puede iniciar sesión en el portal |
 | Rol | Perfil que agrupa permisos y se asigna a usuarios |
+| Rol predefinido | Plantilla de permisos protegida y de solo lectura que solo se duplica; se muestra con el distintivo **Rol base** |
+| Rol personalizado | Rol creado o duplicado por un administrador, editable y eliminable lógicamente; incluye el rol legado User |
 | Permiso | Combinación de módulo y acción autorizada |
+| Permiso efectivo | Permiso resultante de `(roles activos ∪ concesiones) − revocaciones` |
+| Ajuste individual | Excepción de permiso concedida o revocada para un usuario específico |
+| Invitación | Enlace de un solo uso que permite a una persona crear su contraseña y quedar activa con roles y ajustes preconfigurados |
+| Revisión de accesos | Vista administrativa con resumen, usuarios sin rol, roles sin usuarios, permisos nuevos y cambios recientes |
+| Auditoría de accesos | Registro de cambios de roles, usuarios, invitaciones y catálogo con actor, resumen y datos antes/después |
 | Módulo | Área funcional sobre la que se aplica un permiso |
 | Acción | Operación permitida: Ver, Crear, Editar, Eliminar, Cancelar o Anular |
 | Activación | Cambio de una cuenta pendiente a estado activo |
@@ -1433,18 +1634,19 @@ Para no inducir a error, tenga en cuenta estos límites del alcance actual:
 Si el usuario sigue este manual en el orden propuesto, podrá:
 
 1. Ingresar al portal y entender el estado de su cuenta.
-2. Activar cuentas y asignar roles.
-3. Crear roles y ajustar permisos por módulo y acción.
-4. Gestionar lotes, existencias, movimientos y catálogos de inventario.
-5. Registrar ventas, precios, clientes, pagos y entregas.
-6. Administrar caficultores y tipos de compra con su liquidación, y capturar el incentivo opcional al registrar compras.
-7. Registrar compras de café con su precio de carga, consultar su liquidación y registrar el secado por etapas.
-8. Consultar y ajustar el inventario de materia prima de cada compra.
-9. Crear lotes consumiendo una o varias compras, verificar mezcla y rendimiento y rechazar consumos sin saldo.
-10. Regularizar lotes históricos, venderlos después y eliminar lotes elegibles con reversa del consumo.
-11. Revisar la materia prima automática del lote, registrar, editar o eliminar gastos adicionales con concepto y valor total y verificar la distribución automática por kg producido.
-12. Vender con vendedor y comisión, consultar utilidad y margen, cancelar una venta y verificar la reversa y la anulación de la comisión.
-13. Revisar el Resumen y el simulador, y confirmar que los históricos quedan excluidos con cobertura informada.
-14. Verificar que cada usuario vea las pantallas autorizadas.
+2. Invitar usuarios, aceptar invitaciones y activar cuentas con su acceso.
+3. Crear, duplicar y ajustar roles con la matriz de permisos, aplicar concesiones y revocaciones individuales y consultar los roles predefinidos.
+4. Revisar accesos, permisos nuevos del catálogo y cambios recientes de auditoría.
+5. Gestionar lotes, existencias, movimientos y catálogos de inventario.
+6. Registrar ventas, precios, clientes, pagos y entregas.
+7. Administrar caficultores y tipos de compra con su liquidación, y capturar el incentivo opcional al registrar compras.
+8. Registrar compras de café con su precio de carga, consultar su liquidación y registrar el secado por etapas.
+9. Consultar y ajustar el inventario de materia prima de cada compra.
+10. Crear lotes consumiendo una o varias compras, verificar mezcla y rendimiento y rechazar consumos sin saldo.
+11. Regularizar lotes históricos, venderlos después y eliminar lotes elegibles con reversa del consumo.
+12. Revisar la materia prima automática del lote, registrar, editar o eliminar gastos adicionales con concepto y valor total y verificar la distribución automática por kg producido.
+13. Vender con vendedor y comisión, consultar utilidad y margen, cancelar una venta y verificar la reversa y la anulación de la comisión.
+14. Revisar el Resumen y el simulador, y confirmar que los históricos quedan excluidos con cobertura informada.
+15. Verificar que cada usuario vea las pantallas autorizadas y revisar periódicamente la seguridad de accesos.
 
 La recomendación final es revisar la asignación de roles y permisos después de cada cambio de seguridad, y validar el inventario después de registrar ventas, cancelaciones o anulaciones. Para las compras de café, verifique el precio de la carga ingresado, la liquidación y la trazabilidad de cada operación.

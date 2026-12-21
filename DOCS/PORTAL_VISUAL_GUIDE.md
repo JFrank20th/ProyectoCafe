@@ -4,9 +4,11 @@
 
 El portal vigente cubre los módulos **Administración**, **Inventario**, **Ventas**,
 **Compras de café**, **Costos y rentabilidad** y el **Dashboard** operativo. La guía
-describe cómo comunicar visualmente los indicadores de usuarios, roles, permisos,
-lotes, existencias, movimientos, ventas, pagos, entregas, compras de materia prima,
-el resumen económico de Costos y el resumen del Dashboard.
+describe cómo comunicar visualmente los indicadores de usuarios, invitaciones,
+roles predefinidos y personalizados, permisos efectivos y ajustes individuales,
+revisión de accesos, lotes, existencias, movimientos, ventas, pagos, entregas,
+compras de materia prima, el resumen económico de Costos y el resumen del
+Dashboard.
 
 La interfaz usa la identidad **Grieta** (`Café · Encuentro · Origen`).
 `ProyectoCafe` queda como nombre interno del repositorio y de los identificadores
@@ -132,10 +134,38 @@ pestaña **Resumen** muestra un contador discreto con las alertas pendientes
 
 ## Semántica de administración
 
+- **Navegación Seguridad**: el grupo Seguridad de **Administración** agrupa
+  **Usuarios** (`/administracion/usuarios`), **Revisión de accesos**
+  (`/administracion/usuarios/revision`) y **Roles** (`/administracion/roles`),
+  todos con sus permisos de lectura correspondientes.
 - **Usuarios**: usar primario verde cafetal para altas y estado de las cuentas.
-- **Roles**: usar secundario café tostado para la estructura de roles y sus asignaciones.
-- **Permisos**: usar acento ámbar para permisos efectivos, módulos cubiertos y asignaciones por rol.
-- **Riesgo y excepción**: usar warning y error solo para cuentas pendientes, bloqueos, roles inactivos o inconsistencias reales.
+  La sección **Invitaciones** muestra email, roles, expiración y estado
+  (**Pendiente**, **Expirada**, **Aceptada**, **Cancelada**); el enlace nunca se
+  muestra en la lista, solo en el diálogo **Invitación creada** con una alerta
+  warning de que se muestra una única vez. En la tabla de usuarios, la columna
+  **Acceso** combina chips de roles con el distintivo warning **N ajustes**.
+- **Roles**: usar secundario café tostado para la estructura de roles y sus
+  asignaciones. Los roles predefinidos llevan el chip info **Rol base** y solo
+  ofrecen **Ver permisos** y **Duplicar**; los personalizados ofrecen **Editar**,
+  **Permisos**, **Duplicar** y **Eliminar**.
+- **Permisos**: usar acento ámbar para permisos efectivos, módulos cubiertos y
+  asignaciones por rol. La matriz agrupa módulos por área (**Administración**,
+  **Compras**, **Inventario**, **Ventas** y **Otros**), con columnas de acciones,
+  selector de plantilla por fila, búsqueda, contadores y acciones masivas sobre
+  lo visible. En ajustes individuales, cada celda marca su estado: **Heredado**
+  (neutro), **Concedido** (success), **Revocado** (error) y **Sin acceso**
+  (neutro).
+- **Riesgo y excepción**: usar warning y error solo para cuentas pendientes,
+  bloqueos, roles inactivos, permisos nuevos del catálogo o inconsistencias
+  reales. La advertencia de impacto al guardar permisos de un rol con usuarios
+  activos y la advertencia de enlace de invitación de un solo uso usan warning.
+- **Revisión de accesos**: mostrar las seis tarjetas de resumen en cuadrícula
+  responsive (2 columnas en móvil, 3 en tablet, 6 en pantallas grandes). Los
+  **Permisos nuevos del catálogo** usan alerta warning con botón **Marcar como
+  revisados** solo si el usuario tiene `Administracion.Permisos:Editar`; las
+  tablas de usuarios sin rol, roles sin usuarios y cambios recientes usan
+  `size="small"` y estados vacíos en texto secundario. Los cambios recientes
+  muestran fecha, actor (o **Sistema**), acción como chip, entidad y resumen.
 
 ## Semántica de inventario
 
@@ -208,10 +238,17 @@ pestaña **Resumen** muestra un contador discreto con las alertas pendientes
 
 ## Estados de acceso
 
-- **Acceso completo** (`success`): usuario activo con al menos un rol vigente.
-- **Sin rol asignado** (`info`): cuenta activa que no puede acceder a secciones protegidas.
-- **Pendiente de activación** (`warning`): cuenta registrada que aún requiere acción administrativa.
+- **Acceso completo** (`success`): usuario activo con al menos un rol vigente o
+  permisos concedidos individualmente.
+- **Sin rol asignado** (`info`): cuenta activa sin rol activo; solo accede a lo
+  que le concedan sus ajustes individuales.
+- **Pendiente de activación** (`warning`): cuenta registrada que aún requiere
+  activación, o activación con acceso en un solo paso.
 - **Rol inactivo** (`default`): rol conservado, pero no vigente para asignación.
+- **Invitación**: estados **Pendiente** (`warning`), **Expirada** (`default`),
+  **Aceptada** (`success`) y **Cancelada** (`default`).
+- **Ajustes individuales**: **Heredado**, **Concedido**, **Revocado** y
+  **Sin acceso** como estados por permiso en la matriz del asistente de acceso.
 
 ## Identidad y tokens
 
@@ -249,7 +286,14 @@ pestaña **Resumen** muestra un contador discreto con las alertas pendientes
 - `Portal/src/theme/berry/overrides/Alert.tsx`
 - `Portal/src/theme/berry/overrides/DataGrid.ts`
 - `Portal/src/app/administracion/usuarios/page.tsx`
+- `Portal/src/app/administracion/usuarios/revision/page.tsx`
 - `Portal/src/app/administracion/roles/page.tsx`
+- `Portal/src/components/admin/permission-matrix.tsx`
+- `Portal/src/components/admin/user-access-wizard.tsx`
+- `Portal/src/lib/admin/roles.ts`
+- `Portal/src/lib/admin/users.ts`
+- `Portal/src/lib/admin/user-access.ts`
+- `Portal/src/lib/admin/access-review.ts`
 - `Portal/src/app/inventario/CafeTostado/page.tsx`
 - `Portal/src/app/dashboard/ventas/page.tsx`
 - `Portal/src/app/dashboard/page.tsx`

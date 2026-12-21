@@ -17,6 +17,8 @@ public sealed class Rol
 
     public RolEstado Estado { get; set; } = RolEstado.Activo;
 
+    public bool EsPredefinido { get; set; }
+
     public ICollection<UsuarioRol> UsuariosRoles { get; set; } = new List<UsuarioRol>();
 
     public ICollection<RolPermiso> Permisos { get; set; } = new List<RolPermiso>();

@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  ADMIN_USUARIOS_REVISION_ROUTE,
   FORBIDDEN_ROUTE,
   HOME_ROUTE,
+  INVITATION_QUERY_PARAM,
   LOGIN_ROUTE,
   PUBLIC_ROUTES,
   REGISTER_ROUTE,
@@ -12,7 +14,9 @@ import {
   COSTOS_ROUTE,
   buildCostosLoteRoute,
   buildLoginRedirect,
+  buildRegisterInvitationRoute,
   costosLotePath,
+  getInvitationTokenFromSearch,
   isApiRoute,
   isPublicRoute,
   normalizePathname,
@@ -25,6 +29,21 @@ test('login and register are public routes', () => {
   assert.equal(isPublicRoute('/login/'), true);
   assert.equal(isPublicRoute('/register'), true);
   assert.equal(isPublicRoute('/register?returnUrl=%2Fdashboard'), true);
+  assert.equal(isPublicRoute('/register?invitacion=abc123'), true);
+});
+
+test('invitation query param helpers build and read the public register route', () => {
+  assert.equal(INVITATION_QUERY_PARAM, 'invitacion');
+  assert.equal(
+    buildRegisterInvitationRoute('abc 123'),
+    '/register?invitacion=abc%20123',
+  );
+  assert.equal(getInvitationTokenFromSearch('?invitacion=abc123'), 'abc123');
+  assert.equal(getInvitationTokenFromSearch('invitacion=abc123'), 'abc123');
+  assert.equal(getInvitationTokenFromSearch('?returnUrl=%2Fdashboard'), null);
+  assert.equal(getInvitationTokenFromSearch('?invitacion=%20%20'), null);
+  assert.equal(getInvitationTokenFromSearch(''), null);
+  assert.equal(getInvitationTokenFromSearch(null), null);
 });
 
 test('protected routes are not public', () => {
@@ -80,6 +99,11 @@ test('sanitizeReturnUrl accepts only internal, non-public paths', () => {
 
 test('RETURN_URL_PARAM matches the login query parameter', () => {
   assert.equal(RETURN_URL_PARAM, 'returnUrl');
+});
+
+test('access review route lives under administration users and is protected', () => {
+  assert.equal(ADMIN_USUARIOS_REVISION_ROUTE, '/administracion/usuarios/revision');
+  assert.equal(isPublicRoute(ADMIN_USUARIOS_REVISION_ROUTE), false);
 });
 
 test('cost routes expose base and lot detail helpers', () => {

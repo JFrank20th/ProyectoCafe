@@ -11,11 +11,9 @@ import { useTheme } from '@mui/material/styles';
 
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { AppBreadcrumbs } from '@/components/layout/breadcrumbs';
-import { Customization } from '@/components/layout/customization/Customization';
 import { Header } from '@/components/layout/header';
 import { Footer } from '@/components/layout/footer';
 import MainContentStyled from '@/components/layout/main-content-styled';
-import { useUiConfig } from '@/hooks/useUiConfig';
 import { withAlpha } from '@/theme/berry/color-utils';
 import { berryHeaderCompactHeight, berryHeaderHeight } from '@/theme/berry/constants';
 
@@ -31,10 +29,6 @@ export type MainLayoutProps = {
 export function MainLayout({ children, user, onLogout }: MainLayoutProps) {
   const theme = useTheme();
   const downMD = useMediaQuery(theme.breakpoints.down('md'));
-
-  const {
-    state: { borderRadius },
-  } = useUiConfig();
 
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [compactHeader, setCompactHeader] = useState(false);
@@ -119,7 +113,7 @@ export function MainLayout({ children, user, onLogout }: MainLayoutProps) {
         headerCompact={compactHeader}
       />
 
-      <MainContentStyled open={drawerOpen} borderRadius={borderRadius}>
+      <MainContentStyled open={drawerOpen}>
         <Box
           sx={{
             px: { xs: 0 },
@@ -135,8 +129,6 @@ export function MainLayout({ children, user, onLogout }: MainLayoutProps) {
           <Footer />
         </Box>
       </MainContentStyled>
-
-      <Customization headerCompact={compactHeader} />
     </Box>
   );
 }

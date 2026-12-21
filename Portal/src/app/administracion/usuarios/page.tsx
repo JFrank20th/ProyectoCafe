@@ -2,15 +2,25 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
+import Link from 'next/link';
+
+import { UserAccessWizard, type UserAccessWizardMode } from '@/components/admin/user-access-wizard';
+import { ADMIN_USUARIOS_REVISION_ROUTE } from '@/lib/routes';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { useAuth } from '@/lib/auth/AuthProvider';
-import { normalizeRoleNames } from '@/lib/auth/roles';
 import { apiFetch, invalidateApiCache } from '@/lib/api/client';
 import {
-  activeRoleNames,
+  normalizeAccessOptions,
+  type UserAccessOptions,
+} from '@/lib/admin/user-access';
+import {
   estadoColor,
   formatDateTime,
-  type RolListItem,
+  invitationEstadoColor,
+  invitationEstadoKind,
+  invitationEstadoLabelKey,
+  isUserPendingActivation,
+  type UserInvitation,
   type UsuarioListItem,
 } from '@/lib/admin/users';
 
@@ -19,17 +29,11 @@ import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import CardHeader from '@mui/material/CardHeader';
-import Checkbox from '@mui/material/Checkbox';
 import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
-import FormControl from '@mui/material/FormControl';
-import InputLabel from '@mui/material/InputLabel';
-import ListItemText from '@mui/material/ListItemText';
-import MenuItem from '@mui/material/MenuItem';
-import Select, { type SelectChangeEvent } from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -41,7 +45,10 @@ import Typography from '@mui/material/Typography';
 
 type UserDto = UsuarioListItem;
 
-type RoleDto = RolListItem;
+type WizardState = {
+  mode: UserAccessWizardMode;
+  user: UserDto | null;
+};
 
 export default function UsuariosPage() {
   const nav = useTranslations('navigation');
@@ -53,6 +60,7 @@ export default function UsuariosPage() {
 
   const { has } = useAuth();
   const canViewUsers = has('Administracion.Usuarios', 'Ver');
+  const canCreateUsers = has('Administracion.Usuarios', 'Crear');
   const canEditUsers = has('Administracion.Usuarios', 'Editar');
   const canDeleteUsers = has('Administracion.Usuarios', 'Eliminar');
 
@@ -60,14 +68,21 @@ export default function UsuariosPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [invitations, setInvitations] = useState<UserInvitation[]>([]);
+  const [invitationsLoading, setInvitationsLoading] = useState(true);
+  const [invitationsError, setInvitationsError] = useState<string | null>(null);
+
   const [busyId, setBusyId] = useState<number | null>(null);
 
-  const [rolesOpen, setRolesOpen] = useState(false);
-  const [rolesError, setRolesError] = useState<string | null>(null);
-  const [rolesSaving, setRolesSaving] = useState(false);
-  const [rolesCatalog, setRolesCatalog] = useState<string[]>([]);
-  const [selectedUser, setSelectedUser] = useState<UserDto | null>(null);
-  const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
+  const [wizard, setWizard] = useState<WizardState | null>(null);
+  const [accessOptions, setAccessOptions] = useState<UserAccessOptions | null>(null);
+  const [accessOptionsLoading, setAccessOptionsLoading] = useState(false);
+  const [accessOptionsError, setAccessOptionsError] = useState<string | null>(null);
+
+  const [cancelInvitationOpen, setCancelInvitationOpen] = useState(false);
+  const [cancelInvitationTarget, setCancelInvitationTarget] = useState<UserInvitation | null>(null);
+  const [cancelInvitationError, setCancelInvitationError] = useState<string | null>(null);
+  const [cancellingInvitation, setCancellingInvitation] = useState(false);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -98,15 +113,26 @@ export default function UsuariosPage() {
     }
   }
 
-  async function loadRolesCatalog() {
-    // Roles are dynamic: reload the catalog each time the dialog opens so newly
-    // created or deactivated roles are reflected without reloading the page.
-    const list = await apiFetch<RoleDto[]>('/api/v1/admin/roles');
-    setRolesCatalog(activeRoleNames(list));
+  async function loadInvitations() {
+    if (!canViewUsers) return;
+
+    setInvitationsLoading(true);
+    setInvitationsError(null);
+    try {
+      const list = await apiFetch<UserInvitation[]>('/api/v1/admin/users/invitations');
+      setInvitations(list);
+    } catch (e) {
+      setInvitationsError(
+        e instanceof Error ? e.message : tp('errorLoadingInvitations'),
+      );
+    } finally {
+      setInvitationsLoading(false);
+    }
   }
 
   useEffect(() => {
     void loadUsers();
+    void loadInvitations();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canViewUsers]);
 
@@ -115,7 +141,9 @@ export default function UsuariosPage() {
     setBusyId(user.usuarioId);
     setError(null);
     try {
-      await apiFetch<void>(`/api/v1/admin/users/${user.usuarioId}/activate`, { method: 'POST' });
+      await apiFetch<void>(`/api/v1/admin/users/${user.usuarioId}/activate`, {
+        method: 'POST',
+      });
       await loadUsers();
     } catch (e) {
       setError(e instanceof Error ? e.message : tp('errorUpdatingUser'));
@@ -129,7 +157,9 @@ export default function UsuariosPage() {
     setBusyId(user.usuarioId);
     setError(null);
     try {
-      await apiFetch<void>(`/api/v1/admin/users/${user.usuarioId}/deactivate`, { method: 'POST' });
+      await apiFetch<void>(`/api/v1/admin/users/${user.usuarioId}/deactivate`, {
+        method: 'POST',
+      });
       await loadUsers();
     } catch (e) {
       setError(e instanceof Error ? e.message : tp('errorUpdatingUser'));
@@ -138,44 +168,66 @@ export default function UsuariosPage() {
     }
   }
 
-  function openRolesDialog(user: UserDto) {
-    if (!canEditUsers) return;
-    setSelectedUser(user);
-    setSelectedRoles(normalizeRoleNames(user.roles));
-    setRolesError(null);
-    setRolesOpen(true);
-    void loadRolesCatalog().catch((e) => {
-      setRolesError(e instanceof Error ? e.message : tp('errorLoadingRoles'));
-    });
-  }
+  async function openWizard(mode: UserAccessWizardMode, user: UserDto | null = null) {
+    if (mode === 'invite' && !canCreateUsers) return;
+    if (mode !== 'invite' && (!canEditUsers || !user)) return;
 
-  function closeRolesDialog() {
-    if (rolesSaving) return;
-    setRolesOpen(false);
-    setSelectedUser(null);
-    setSelectedRoles([]);
-    setRolesError(null);
-  }
+    setWizard({ mode, user });
+    setAccessOptions(null);
+    setAccessOptionsError(null);
+    setAccessOptionsLoading(true);
 
-  async function onSaveRoles() {
-    if (!canEditUsers) return;
-    if (!selectedUser) return;
-
-    setRolesSaving(true);
-    setRolesError(null);
     try {
-      await apiFetch<void>(`/api/v1/admin/users/${selectedUser.usuarioId}/roles`, {
-        method: 'PUT',
-        body: JSON.stringify({ roles: normalizeRoleNames(selectedRoles) }),
-      });
-      setRolesOpen(false);
-      setSelectedUser(null);
-      setSelectedRoles([]);
-      await loadUsers();
+      const options = await apiFetch<UserAccessOptions>(
+        '/api/v1/admin/users/access-options',
+        { cache: 'reload' },
+      );
+      setAccessOptions(normalizeAccessOptions(options));
     } catch (e) {
-      setRolesError(e instanceof Error ? e.message : tp('errorSavingRoles'));
+      setAccessOptionsError(e instanceof Error ? e.message : tp('errorLoadingRoles'));
     } finally {
-      setRolesSaving(false);
+      setAccessOptionsLoading(false);
+    }
+  }
+
+  async function handleWizardSaved() {
+    await Promise.all([loadUsers(), loadInvitations()]);
+  }
+
+  function openCancelInvitation(invitation: UserInvitation) {
+    if (!canEditUsers) return;
+    setCancelInvitationTarget(invitation);
+    setCancelInvitationError(null);
+    setCancelInvitationOpen(true);
+  }
+
+  function closeCancelInvitation() {
+    if (cancellingInvitation) return;
+    setCancelInvitationOpen(false);
+    setCancelInvitationTarget(null);
+    setCancelInvitationError(null);
+  }
+
+  async function confirmCancelInvitation() {
+    if (!canEditUsers) return;
+    if (!cancelInvitationTarget) return;
+
+    setCancellingInvitation(true);
+    setCancelInvitationError(null);
+    try {
+      await apiFetch<void>(
+        `/api/v1/admin/users/invitations/${cancelInvitationTarget.invitacionId}`,
+        { method: 'DELETE' },
+      );
+      setCancelInvitationOpen(false);
+      setCancelInvitationTarget(null);
+      await loadInvitations();
+    } catch (e) {
+      setCancelInvitationError(
+        e instanceof Error ? e.message : tp('errorCancellingInvitation'),
+      );
+    } finally {
+      setCancellingInvitation(false);
     }
   }
 
@@ -199,7 +251,9 @@ export default function UsuariosPage() {
     setBusyId(deleteTarget.usuarioId);
     setDeleteError(null);
     try {
-      await apiFetch<void>(`/api/v1/admin/users/${deleteTarget.usuarioId}`, { method: 'DELETE' });
+      await apiFetch<void>(`/api/v1/admin/users/${deleteTarget.usuarioId}`, {
+        method: 'DELETE',
+      });
       setDeleteOpen(false);
       setDeleteTarget(null);
       await loadUsers();
@@ -225,19 +279,115 @@ export default function UsuariosPage() {
     <Stack spacing={2}>
       <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2}>
         <Typography variant="h4">{nav('usuarios')}</Typography>
-        <Button
-          variant="outlined"
-          onClick={() => {
-            invalidateApiCache();
-            void loadUsers();
-          }}
-          disabled={loading}
-        >
-          {tc('refresh')}
-        </Button>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <Button
+            component={Link}
+            href={ADMIN_USUARIOS_REVISION_ROUTE}
+            variant="outlined"
+          >
+            {nav('revisionAccesos')}
+          </Button>
+          <Button
+            variant="outlined"
+            onClick={() => {
+              invalidateApiCache();
+              void loadUsers();
+              void loadInvitations();
+            }}
+            disabled={loading || invitationsLoading}
+          >
+            {tc('refresh')}
+          </Button>
+          <Button
+            variant="contained"
+            onClick={() => void openWizard('invite')}
+            disabled={!canCreateUsers}
+          >
+            {ta('newUser')}
+          </Button>
+        </Stack>
       </Stack>
 
       {error ? <Alert severity="error">{error}</Alert> : null}
+
+      <Card variant="outlined">
+        <CardHeader title={ta('invitationsTitle')} />
+        <CardContent sx={{ pt: 0 }}>
+          {invitationsError ? (
+            <Alert severity="error" sx={{ mb: 1 }}>
+              {invitationsError}
+            </Alert>
+          ) : null}
+
+          {invitationsLoading ? (
+            <Typography variant="body2" color="text.secondary">
+              {tc('loading')}
+            </Typography>
+          ) : invitations.length === 0 ? (
+            <Typography variant="body2" color="text.secondary">
+              {ta('invitationsEmpty')}
+            </Typography>
+          ) : (
+            <TableContainer>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>{tf('email')}</TableCell>
+                    <TableCell>{tf('roles')}</TableCell>
+                    <TableCell>{ta('invitationExpiresColumn')}</TableCell>
+                    <TableCell>{tf('status')}</TableCell>
+                    <TableCell align="right">{tf('actions')}</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {invitations.map((invitation) => {
+                    const kind = invitationEstadoKind(invitation.estado);
+                    const labelKey = invitationEstadoLabelKey(kind);
+
+                    return (
+                      <TableRow key={invitation.invitacionId} hover>
+                        <TableCell>{invitation.email}</TableCell>
+                        <TableCell>
+                          <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap">
+                            {(invitation.roles ?? []).length > 0 ? (
+                              invitation.roles.map((role) => (
+                                <Chip key={role} label={role} size="small" variant="outlined" />
+                              ))
+                            ) : (
+                              <Typography variant="body2" color="text.secondary">
+                                —
+                              </Typography>
+                            )}
+                          </Stack>
+                        </TableCell>
+                        <TableCell>{formatDateTime(locale, invitation.expiraEn)}</TableCell>
+                        <TableCell>
+                          <Chip
+                            size="small"
+                            color={invitationEstadoColor(kind)}
+                            label={labelKey ? ta(labelKey) : invitation.estado}
+                          />
+                        </TableCell>
+                        <TableCell align="right">
+                          <Button
+                            size="small"
+                            color="error"
+                            variant="outlined"
+                            onClick={() => openCancelInvitation(invitation)}
+                            disabled={!canEditUsers || kind !== 'pending'}
+                          >
+                            {ta('cancelInvitation')}
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
+        </CardContent>
+      </Card>
 
       <Card variant="outlined">
         <CardHeader title={tc('listTitle')} />
@@ -256,14 +406,16 @@ export default function UsuariosPage() {
                     <TableCell>{tf('status')}</TableCell>
                     <TableCell>{tf('createdAt')}</TableCell>
                     <TableCell>{tf('lastLogin')}</TableCell>
-                    <TableCell>{tf('roles')}</TableCell>
+                    <TableCell>{ta('accessColumn')}</TableCell>
                     <TableCell align="right">{tf('actions')}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {items.map((u) => {
                     const isBusy = busyId === u.usuarioId;
-                    const canActivate = u.estado !== 4;
+                    const pending = isUserPendingActivation(u.estado);
+                    const isDeleted = u.estado === 4;
+                    const adjustmentsCount = u.ajustesCount ?? 0;
 
                     return (
                       <TableRow key={u.usuarioId} hover>
@@ -279,26 +431,52 @@ export default function UsuariosPage() {
                         <TableCell>{formatDateTime(locale, u.creadoEn)}</TableCell>
                         <TableCell>{formatDateTime(locale, u.ultimoLoginEn)}</TableCell>
                         <TableCell>
-                          <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap">
+                          <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap" alignItems="center">
                             {(u.roles ?? []).length > 0 ? (
-                              u.roles.map((r) => <Chip key={r} label={r} size="small" variant="outlined" />)
+                              u.roles.map((r) => (
+                                <Chip key={r} label={r} size="small" variant="outlined" />
+                              ))
                             ) : (
                               <Typography variant="body2" color="text.secondary">
                                 —
                               </Typography>
                             )}
+                            {adjustmentsCount > 0 ? (
+                              <Chip
+                                size="small"
+                                color="warning"
+                                label={ta('adjustmentsBadge', { count: adjustmentsCount })}
+                              />
+                            ) : null}
                           </Stack>
                         </TableCell>
                         <TableCell align="right">
-                          <Stack direction="row" spacing={1} justifyContent="flex-end">
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              onClick={() => openRolesDialog(u)}
-                              disabled={isBusy || !canEditUsers}
-                            >
-                              {ta('editRoles')}
-                            </Button>
+                          <Stack
+                            direction="row"
+                            spacing={1}
+                            justifyContent="flex-end"
+                            flexWrap="wrap"
+                            useFlexGap
+                          >
+                            {pending ? (
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                onClick={() => void openWizard('activate', u)}
+                                disabled={isBusy || !canEditUsers}
+                              >
+                                {ta('activateWithAccess')}
+                              </Button>
+                            ) : (
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                onClick={() => void openWizard('edit', u)}
+                                disabled={isBusy || isDeleted || !canEditUsers}
+                              >
+                                {ta('editAccess')}
+                              </Button>
+                            )}
 
                             {u.estado === 2 ? (
                               <Button
@@ -310,17 +488,17 @@ export default function UsuariosPage() {
                               >
                                 {ta('deactivate')}
                               </Button>
-                            ) : (
+                            ) : !pending ? (
                               <Button
                                 size="small"
                                 color="success"
                                 variant="contained"
                                 onClick={() => void onActivate(u)}
-                                disabled={isBusy || !canActivate || !canEditUsers}
+                                disabled={isBusy || isDeleted || !canEditUsers}
                               >
                                 {ta('activate')}
                               </Button>
-                            )}
+                            ) : null}
 
                             <Button
                               size="small"
@@ -343,48 +521,40 @@ export default function UsuariosPage() {
         </CardContent>
       </Card>
 
-      <Dialog open={rolesOpen} onClose={closeRolesDialog} fullWidth maxWidth="sm">
-        <DialogTitle>
-          {selectedUser ? ta('rolesDialogTitle', { email: selectedUser.email }) : ta('rolesDialogTitleEmpty')}
-        </DialogTitle>
+      <Dialog
+        open={cancelInvitationOpen}
+        onClose={closeCancelInvitation}
+        fullWidth
+        maxWidth="xs"
+      >
+        <DialogTitle>{ta('confirmCancelInvitationTitle')}</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2} sx={{ pt: 1 }}>
-            {rolesError ? <Alert severity="error">{rolesError}</Alert> : null}
-
-            <FormControl fullWidth>
-              <InputLabel id="roles-label">{tf('roles')}</InputLabel>
-              <Select<string[]>
-                labelId="roles-label"
-                label={tf('roles')}
-                multiple
-                value={selectedRoles}
-                disabled={!canEditUsers}
-                onChange={(e: SelectChangeEvent<string[]>) => {
-                  const value = e.target.value;
-                  setSelectedRoles(typeof value === 'string' ? value.split(',') : value);
-                }}
-                renderValue={(selected) => (selected.length ? selected.join(', ') : '—')}
-              >
-                {rolesCatalog.map((roleName) => (
-                  <MenuItem key={roleName} value={roleName}>
-                    <Checkbox checked={selectedRoles.includes(roleName)} />
-                    <ListItemText primary={roleName} />
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+            {cancelInvitationError ? (
+              <Alert severity="error">{cancelInvitationError}</Alert>
+            ) : null}
+            <Typography variant="body2">
+              {cancelInvitationTarget
+                ? ta('confirmCancelInvitationBody', {
+                    email: cancelInvitationTarget.email,
+                  })
+                : null}
+            </Typography>
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={closeRolesDialog} disabled={rolesSaving}>
+          <Button onClick={closeCancelInvitation} disabled={cancellingInvitation}>
             {tc('cancel')}
           </Button>
           <Button
-            onClick={() => void onSaveRoles()}
+            onClick={() => void confirmCancelInvitation()}
             variant="contained"
-            disabled={rolesSaving || !selectedUser || !canEditUsers}
+            color="error"
+            disabled={
+              cancellingInvitation || !cancelInvitationTarget || !canEditUsers
+            }
           >
-            {tc('save')}
+            {ta('cancelInvitation')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -395,7 +565,9 @@ export default function UsuariosPage() {
           <Stack spacing={2} sx={{ pt: 1 }}>
             {deleteError ? <Alert severity="error">{deleteError}</Alert> : null}
             <Typography variant="body2">
-              {deleteTarget ? ta('confirmDeleteUserBody', { email: deleteTarget.email }) : null}
+              {deleteTarget
+                ? ta('confirmDeleteUserBody', { email: deleteTarget.email })
+                : null}
             </Typography>
           </Stack>
         </DialogContent>
@@ -413,6 +585,17 @@ export default function UsuariosPage() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <UserAccessWizard
+        open={wizard !== null}
+        mode={wizard?.mode ?? 'edit'}
+        user={wizard?.user ?? null}
+        options={accessOptions}
+        optionsLoading={accessOptionsLoading}
+        optionsError={accessOptionsError}
+        onClose={() => setWizard(null)}
+        onSaved={handleWizardSaved}
+      />
     </Stack>
   );
 }

@@ -7,8 +7,10 @@ ProyectoCafe migra la funcionalidad de berry-free-react-admin-template a una arq
 
 > Este repo está en construcción: migración por módulos, evitando copiar la estructura legacy.
 >
-> Alcance funcional actual: **Administración** (usuarios, roles y permisos),
-> **Inventario** de café terminado con trazabilidad de materia prima, **Ventas**,
+> Alcance funcional actual: **Administración** (invitaciones, usuarios, roles
+> predefinidos y personalizados, permisos individuales, revisión de accesos y
+> auditoría), **Inventario** de café terminado con trazabilidad de materia prima,
+> **Ventas**,
 > **Compras de café** (materia prima, secado único editable e inventario por compra),
 > **Costos y rentabilidad por lote** y **Dashboard** operativo. El Dashboard resume
 > Ventas, Compras, Inventario y Clientes con datos reales de esos módulos. El módulo
@@ -20,12 +22,21 @@ ProyectoCafe migra la funcionalidad de berry-free-react-admin-template a una arq
 
 | Módulo | Rutas del Portal | Estado |
 | --- | --- | --- |
-| Administración | `/administracion/usuarios`, `/administracion/roles` | Implementado |
+| Administración | `/administracion/usuarios`, `/administracion/usuarios/revision`, `/administracion/roles` | Implementado: invitaciones y activación con acceso, roles predefinidos protegidos y duplicado, matriz de permisos, ajustes individuales con revocación prevalente, revisión de accesos y auditoría |
 | Inventario | `/inventario/CafeTostado` | Implementado |
 | Ventas | `/dashboard/ventas` | Implementado |
 | Compras | `/compras/cafe` | Implementado |
 | Costos y rentabilidad | `/costos`, `/costos/lotes/[id]` | Implementado: Resumen con simulador integrado, Lotes y Configuración de vendedores y comisiones, hoja de costos con materia prima automática, gastos adicionales y distribución por kg producido |
 | Dashboard | `/dashboard` | Implementado: resumen operativo de Ventas, Compras, Inventario y Clientes |
+
+La **Administración** permite invitar usuarios con un enlace de un solo uso
+(`/register?invitacion=<token>`), activar cuentas pendientes con sus roles y
+ajustes en una sola operación, gestionar roles predefinidos protegidos (solo
+lectura y duplicables), editar permisos en matriz y aplicar concesiones o
+revocaciones individuales con revocación prevalente. La ruta
+`/administracion/usuarios/revision` resume usuarios sin rol activo, roles sin
+usuarios, permisos nuevos del catálogo y los últimos 25 cambios auditados. El
+auto-registro público se mantiene y deja la cuenta pendiente de activación.
 
 El **Dashboard** es la entrada autenticada del Portal. Muestra KPIs, alertas,
 tendencias y tablas del período seleccionado (`7d`, `30d`, `90d` o `mes`) y

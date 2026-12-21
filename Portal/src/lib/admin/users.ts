@@ -10,7 +10,21 @@ export type UsuarioListItem = {
   creadoEn: string;
   ultimoLoginEn?: string | null;
   roles: string[];
+  ajustesCount?: number;
 };
+
+export type UserInvitation = {
+  invitacionId: number;
+  email: string;
+  name: string;
+  roles: string[];
+  estado: string;
+  creadoEn: string;
+  expiraEn: string;
+  usadoEn?: string | null;
+};
+
+export type InvitationEstadoKind = 'pending' | 'expired' | 'accepted' | 'cancelled' | 'unknown';
 
 export type RolEstado = 0 | 1 | 2;
 
@@ -21,6 +35,55 @@ export type RolListItem = {
   descripcion?: string | null;
   permisosCount?: number;
 };
+
+export function isUserPendingActivation(estado: UsuarioEstado): boolean {
+  return estado === 0 || estado === 1;
+}
+
+export function invitationEstadoKind(estado: string | null | undefined): InvitationEstadoKind {
+  switch ((estado ?? '').trim().toLowerCase()) {
+    case 'pendiente':
+      return 'pending';
+    case 'expirada':
+      return 'expired';
+    case 'aceptada':
+      return 'accepted';
+    case 'cancelada':
+      return 'cancelled';
+    default:
+      return 'unknown';
+  }
+}
+
+export function invitationEstadoColor(kind: InvitationEstadoKind): ChipColor {
+  switch (kind) {
+    case 'pending':
+      return 'info';
+    case 'expired':
+      return 'warning';
+    case 'accepted':
+      return 'success';
+    case 'cancelled':
+      return 'error';
+    default:
+      return 'default';
+  }
+}
+
+export function invitationEstadoLabelKey(kind: InvitationEstadoKind): string | undefined {
+  switch (kind) {
+    case 'pending':
+      return 'invitationStatusPending';
+    case 'expired':
+      return 'invitationStatusExpired';
+    case 'accepted':
+      return 'invitationStatusAccepted';
+    case 'cancelled':
+      return 'invitationStatusCancelled';
+    default:
+      return undefined;
+  }
+}
 
 export type ChipColor = 'default' | 'info' | 'success' | 'warning' | 'error';
 

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using ProyectoCafe.Application.Abstractions.Persistence;
 using ProyectoCafe.Application.Abstractions.Security;
@@ -15,6 +16,9 @@ namespace ProyectoCafe.Application.Services;
 /// </summary>
 public sealed class AuthenticationService(
     IUsuarioRepository usuarios,
+    IInvitacionUsuarioRepository invitaciones,
+    IAuditoriaAccesoRepository auditorias,
+    IPermissionCatalog permissionCatalog,
     IUnitOfWork unitOfWork,
     ILoginRateLimiter rateLimiter,
     ILoggerFactory loggerFactory,
@@ -24,7 +28,13 @@ public sealed class AuthenticationService(
     // pruebas que supervisan los eventos de seguridad del login.
     private const string LoginLogCategory = "ProyectoCafe.API.Auth.Login";
 
+    private static readonly JsonSerializerOptions AuditJsonOptions =
+        new(JsonSerializerDefaults.Web);
+
     private readonly IUsuarioRepository _usuarios = usuarios;
+    private readonly IInvitacionUsuarioRepository _invitaciones = invitaciones;
+    private readonly IAuditoriaAccesoRepository _auditorias = auditorias;
+    private readonly IPermissionCatalog _permissionCatalog = permissionCatalog;
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
     private readonly ILoginRateLimiter _rateLimiter = rateLimiter;
     private readonly ILoggerFactory _loggerFactory = loggerFactory;
@@ -104,6 +114,176 @@ public sealed class AuthenticationService(
         {
             Message = "Registro creado. Tu cuenta está pendiente de activación por un administrador."
         });
+    }
+
+    public async Task<OperationResult<InvitationInfoResponse>> GetInvitationInfoAsync(
+        string token,
+        CancellationToken ct)
+    {
+        var tokenHash = InvitationToken.Hash((token ?? string.Empty).Trim());
+        var invitation = await _invitaciones.FindByTokenHashAsync(tokenHash, ct);
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+
+        if (!IsInvitationPending(invitation, now))
+        {
+            return OperationResult<InvitationInfoResponse>.NotFound();
+        }
+
+        return OperationResult<InvitationInfoResponse>.Success(new InvitationInfoResponse
+        {
+            Email = invitation!.Email,
+            Name = invitation.Nombre,
+            ExpiraEn = invitation.ExpiraEn,
+        });
+    }
+
+    public async Task<OperationResult<RegisterResponse>> AcceptInvitationAsync(
+        string token,
+        AcceptInvitationRequest request,
+        CancellationToken ct)
+    {
+        var password = (request.Password ?? string.Empty).Trim();
+        var errors = new Dictionary<string, string[]>();
+
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            errors[nameof(request.Password)] = ["Password es requerido."];
+        }
+        else if (password.Length < 8)
+        {
+            errors[nameof(request.Password)] = ["Password debe tener al menos 8 caracteres."];
+        }
+        else if (password.Length > 100)
+        {
+            errors[nameof(request.Password)] = ["Password no puede exceder 100 caracteres."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return OperationResult<RegisterResponse>.Validation(errors);
+        }
+
+        var tokenHash = InvitationToken.Hash((token ?? string.Empty).Trim());
+
+        try
+        {
+            return await _unitOfWork.ExecuteInTransactionAsync(
+                async txCt =>
+                {
+                    var invitation = await _invitaciones.FindByTokenHashAsync(tokenHash, txCt);
+                    var now = _timeProvider.GetUtcNow().UtcDateTime;
+
+                    if (!IsInvitationPending(invitation, now))
+                    {
+                        return OperationResult<RegisterResponse>.NotFound();
+                    }
+
+                    if (invitation!.Roles.Any(r => r.Rol is null || r.Rol.Estado != RolEstado.Activo))
+                    {
+                        return OperationResult<RegisterResponse>.Conflict(
+                            "La invitación contiene roles que ya no están activos o fueron eliminados.");
+                    }
+
+                    var validKeys = _permissionCatalog.GetPermissionKeys();
+                    if (validKeys.Count > 0 &&
+                        invitation.Permisos.Any(p =>
+                            !validKeys.Contains(PermissionKey.Build(p.Modulo, p.Accion))))
+                    {
+                        return OperationResult<RegisterResponse>.Conflict(
+                            "La invitación contiene permisos que ya no existen en el catálogo vigente.");
+                    }
+
+                    if (await _usuarios.EmailExistsAsync(invitation.EmailNormalizado, txCt))
+                    {
+                        return OperationResult<RegisterResponse>.Conflict(
+                            "El email de la invitación ya está registrado.");
+                    }
+
+                    var user = new Usuario
+                    {
+                        Email = invitation.Email,
+                        EmailNormalizado = invitation.EmailNormalizado,
+                        Nombre = invitation.Nombre,
+                        PasswordHash = PasswordHasher.HashPassword(password),
+                        Estado = UsuarioEstado.Activo,
+                        CreadoEn = now,
+                    };
+
+                    await _usuarios.AddAsync(user, txCt);
+                    await _unitOfWork.SaveChangesAsync(txCt);
+
+                    var roleIds = invitation.Roles
+                        .Select(r => r.RolId)
+                        .Distinct()
+                        .ToArray();
+                    var exceptions = invitation.Permisos
+                        .Select(p => new UserPermissionExceptionRow(p.Modulo, p.Accion, p.Permitido))
+                        .ToArray();
+
+                    await _usuarios.ReplaceRolesAsync(user.UsuarioId, roleIds, txCt);
+                    await _usuarios.ReplacePermissionExceptionsAsync(user.UsuarioId, exceptions, txCt);
+
+                    invitation.UsadoEn = now;
+                    invitation.UsuarioId = user.UsuarioId;
+
+                    var roleNames = invitation.Roles
+                        .Select(r => r.Rol?.Nombre)
+                        .Where(nombre => !string.IsNullOrWhiteSpace(nombre))
+                        .Select(nombre => nombre!)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(nombre => nombre, StringComparer.OrdinalIgnoreCase)
+                        .ToArray();
+                    var exceptionSnapshot = exceptions
+                        .OrderBy(e => e.Modulo, StringComparer.OrdinalIgnoreCase)
+                        .ThenBy(e => e.Accion, StringComparer.OrdinalIgnoreCase)
+                        .Select(e => new
+                        {
+                            modulo = e.Modulo,
+                            accion = e.Accion,
+                            permitido = e.Permitido,
+                        })
+                        .ToArray();
+
+                    await _auditorias.AddAsync(
+                        new AuditoriaAcceso
+                        {
+                            ActorUsuarioId = user.UsuarioId,
+                            Accion = "InvitacionAceptada",
+                            Entidad = "InvitacionUsuario",
+                            EntidadId = invitation.InvitacionUsuarioId.ToString(),
+                            Resumen = $"La invitación de {invitation.Email} fue aceptada y la cuenta quedó activa.",
+                            DatosAntes = JsonSerializer.Serialize(
+                                new { estado = "Pendiente", usuarioId = (int?)null },
+                                AuditJsonOptions),
+                            DatosDespues = JsonSerializer.Serialize(
+                                new
+                                {
+                                    estado = "Aceptada",
+                                    usuarioId = (int?)user.UsuarioId,
+                                    email = user.Email,
+                                    nombre = user.Nombre,
+                                    roles = roleNames,
+                                    excepciones = exceptionSnapshot,
+                                },
+                                AuditJsonOptions),
+                            CreadoEn = now,
+                        },
+                        txCt);
+
+                    await _unitOfWork.SaveChangesAsync(txCt);
+
+                    return OperationResult<RegisterResponse>.Success(new RegisterResponse
+                    {
+                        Message = "Invitación aceptada. Tu cuenta está activa; ya puedes iniciar sesión."
+                    });
+                },
+                ct);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return OperationResult<RegisterResponse>.Conflict(
+                "No se pudo completar la aceptación de la invitación. Inténtalo nuevamente.");
+        }
     }
 
     public async Task<LoginOutcome> LoginAsync(
@@ -299,6 +479,12 @@ public sealed class AuthenticationService(
 
         return (roles, permissions);
     }
+
+    private static bool IsInvitationPending(InvitacionUsuario? invitation, DateTime now) =>
+        invitation is not null &&
+        invitation.UsadoEn is null &&
+        invitation.CanceladaEn is null &&
+        invitation.ExpiraEn > now;
 
     private static LoginOutcome InvalidCredentials() =>
         LoginOutcome.InvalidCredentials("INVALID_CREDENTIALS", "Email o contraseña incorrectos.");

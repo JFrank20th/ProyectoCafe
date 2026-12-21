@@ -187,6 +187,42 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
         return role.RolId;
     }
 
+    public async Task<int> SeedPredefinedRoleAsync(
+        string name,
+        RolEstado state = RolEstado.Activo,
+        params (string Modulo, string Accion)[] permissions)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+
+        var role = await db.Roles.SingleOrDefaultAsync(r => r.Nombre == name);
+        if (role is null)
+        {
+            role = new Rol { Nombre = name, Estado = state, EsPredefinido = true };
+            db.Roles.Add(role);
+            await db.SaveChangesAsync();
+        }
+        else
+        {
+            role.EsPredefinido = true;
+            role.Estado = state;
+            await db.SaveChangesAsync();
+        }
+
+        foreach (var (modulo, accion) in permissions)
+        {
+            db.RolesPermisos.Add(new RolPermiso
+            {
+                RolId = role.RolId,
+                Modulo = modulo,
+                Accion = accion,
+            });
+        }
+
+        await db.SaveChangesAsync();
+        return role.RolId;
+    }
+
     public async Task<HttpClient> CreateAuthenticatedClientAsync(
         string email,
         string? password = null,
@@ -272,6 +308,66 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
             .ThenBy(rp => rp.Accion)
             .Select(rp => new ValueTuple<string, string>(rp.Modulo, rp.Accion))
             .ToArrayAsync();
+    }
+
+    public async Task SeedPermissionExceptionAsync(
+        int userId,
+        string modulo,
+        string accion,
+        bool permitido)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        db.ExcepcionesPermisosUsuario.Add(new ExcepcionPermisoUsuario
+        {
+            UsuarioId = userId,
+            Modulo = modulo,
+            Accion = accion,
+            Permitido = permitido,
+        });
+        await db.SaveChangesAsync();
+    }
+
+    public async Task<(string Modulo, string Accion, bool Permitido)[]> GetPermissionExceptionsAsync(int userId)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        return await db.ExcepcionesPermisosUsuario
+            .AsNoTracking()
+            .Where(e => e.UsuarioId == userId)
+            .OrderBy(e => e.Modulo)
+            .ThenBy(e => e.Accion)
+            .Select(e => new ValueTuple<string, string, bool>(e.Modulo, e.Accion, e.Permitido))
+            .ToArrayAsync();
+    }
+
+    public async Task<InvitacionUsuario> GetInvitationAsync(int invitationId)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        return await db.InvitacionesUsuarios
+            .AsNoTracking()
+            .Include(i => i.Roles)
+            .Include(i => i.Permisos)
+            .SingleAsync(i => i.InvitacionUsuarioId == invitationId);
+    }
+
+    public async Task SetInvitationExpirationAsync(int invitationId, DateTime expiresAt)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var invitation = await db.InvitacionesUsuarios.SingleAsync(i => i.InvitacionUsuarioId == invitationId);
+        invitation.ExpiraEn = expiresAt;
+        await db.SaveChangesAsync();
+    }
+
+    public async Task SetRoleStateAsync(int roleId, RolEstado state)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var role = await db.Roles.SingleAsync(r => r.RolId == roleId);
+        role.Estado = state;
+        await db.SaveChangesAsync();
     }
 
     public async Task<int> SeedPresentacionCafeAsync(

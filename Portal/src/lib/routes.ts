@@ -7,7 +7,20 @@ export const COSTOS_ROUTE = '/costos';
 export const COSTOS_LOTE_ROUTE = '/costos/lotes';
 export const LOGIN_ROUTE = '/login';
 export const REGISTER_ROUTE = '/register';
+export const ADMIN_USUARIOS_REVISION_ROUTE = '/administracion/usuarios/revision';
 export const FORBIDDEN_ROUTE = '/acceso-denegado';
+export const INVITATION_QUERY_PARAM = 'invitacion';
+
+export function buildRegisterInvitationRoute(token: string): string {
+  return `${REGISTER_ROUTE}?${INVITATION_QUERY_PARAM}=${encodeURIComponent((token ?? '').trim())}`;
+}
+
+export function getInvitationTokenFromSearch(search: string | null | undefined): string | null {
+  if (!search) return null;
+  const normalized = search.startsWith('?') ? search.slice(1) : search;
+  const token = new URLSearchParams(normalized).get(INVITATION_QUERY_PARAM)?.trim();
+  return token ? token : null;
+}
 
 export function costosLotePath(loteCafeId: number | string): string {
   return `${COSTOS_LOTE_ROUTE}/${loteCafeId}`;

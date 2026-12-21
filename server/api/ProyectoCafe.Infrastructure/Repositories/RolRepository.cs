@@ -18,6 +18,15 @@ public sealed class RolRepository(ProyectoCafeDbContext db) : IRolRepository
     public async Task<IReadOnlyList<Rol>> ListActiveAsync(CancellationToken ct) =>
         await _db.Roles
             .Where(r => r.Estado == RolEstado.Activo)
+            .OrderBy(r => r.Nombre)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Rol>> ListActiveWithPermissionsAsync(CancellationToken ct) =>
+        await _db.Roles
+            .AsNoTracking()
+            .Where(r => r.Estado == RolEstado.Activo)
+            .Include(r => r.Permisos)
+            .OrderBy(r => r.Nombre)
             .ToListAsync(ct);
 
     public Task<Rol?> FindNotDeletedAsync(int rolId, CancellationToken ct) =>
@@ -27,17 +36,19 @@ public sealed class RolRepository(ProyectoCafeDbContext db) : IRolRepository
 
     public Task<bool> NameExistsAsync(string nombre, int? excludeRolId, CancellationToken ct)
     {
+        var normalized = nombre.Trim().ToLowerInvariant();
+
         if (excludeRolId is null)
         {
             return _db.Roles.AnyAsync(
-                r => r.Estado != RolEstado.Eliminado && r.Nombre == nombre,
+                r => r.Estado != RolEstado.Eliminado && r.Nombre.ToLower() == normalized,
                 ct);
         }
 
         var excluded = excludeRolId.Value;
 
         return _db.Roles.AnyAsync(
-            r => r.RolId != excluded && r.Estado != RolEstado.Eliminado && r.Nombre == nombre,
+            r => r.RolId != excluded && r.Estado != RolEstado.Eliminado && r.Nombre.ToLower() == normalized,
             ct);
     }
 
@@ -62,6 +73,29 @@ public sealed class RolRepository(ProyectoCafeDbContext db) : IRolRepository
             .Where(rp => ids.Contains(rp.RolId))
             .Select(rp => new RolePermissionRow(rp.RolId, rp.Modulo, rp.Accion))
             .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyDictionary<int, int>> CountActiveUsersByRoleIdsAsync(
+        IReadOnlyCollection<int> roleIds,
+        CancellationToken ct)
+    {
+        if (roleIds.Count == 0)
+        {
+            return new Dictionary<int, int>();
+        }
+
+        var ids = roleIds.ToArray();
+
+        var rows = await _db.UsuariosRoles
+            .Where(ur => ids.Contains(ur.RolId))
+            .Join(_db.Usuarios, ur => ur.UsuarioId, u => u.UsuarioId, (ur, u) => new { ur.RolId, u.Estado })
+            .Where(x => x.Estado == UsuarioEstado.Activo)
+            .Select(x => x.RolId)
+            .ToListAsync(ct);
+
+        return rows
+            .GroupBy(id => id)
+            .ToDictionary(group => group.Key, group => group.Count());
     }
 
     public async Task<IReadOnlyList<RolPermiso>> ListPermissionsAsync(int rolId, CancellationToken ct) =>

@@ -95,6 +95,57 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.AuditoriaAcceso", b =>
+                {
+                    b.Property<long>("AuditoriaAccesoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("AuditoriaAccesoId"));
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<int?>("ActorUsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysutcdatetime()");
+
+                    b.Property<string>("DatosAntes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("DatosDespues")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Entidad")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("EntidadId")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Resumen")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("AuditoriaAccesoId");
+
+                    b.HasIndex("ActorUsuarioId");
+
+                    b.HasIndex("CreadoEn")
+                        .HasDatabaseName("IX_Seguridad_AuditoriaAccesos_CreadoEn");
+
+                    b.ToTable("AuditoriaAccesos", "Seguridad");
+                });
+
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.Caficultor", b =>
                 {
                     b.Property<int>("CaficultorId")
@@ -783,6 +834,27 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.ExcepcionPermisoUsuario", b =>
+                {
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Modulo")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Accion")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<bool>("Permitido")
+                        .HasColumnType("bit");
+
+                    b.HasKey("UsuarioId", "Modulo", "Accion");
+
+                    b.ToTable("ExcepcionesPermisosUsuario", "Seguridad");
+                });
+
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.InventarioCompraCafe", b =>
                 {
                     b.Property<int>("InventarioCompraCafeId")
@@ -826,6 +898,101 @@ namespace ProyectoCafe.Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_Compras_InventarioCompraCafe_PesoDisponibleKg", "[PesoDisponibleKg] >= 0");
                         });
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.InvitacionUsuario", b =>
+                {
+                    b.Property<int>("InvitacionUsuarioId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("InvitacionUsuarioId"));
+
+                    b.Property<DateTime?>("CanceladaEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysdatetime()");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("EmailNormalizado")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("ExpiraEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("UsadoEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<int?>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("InvitacionUsuarioId");
+
+                    b.HasIndex("EmailNormalizado")
+                        .HasDatabaseName("IX_Seguridad_InvitacionesUsuarios_EmailNormalizado");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Seguridad_InvitacionesUsuarios_TokenHash");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("InvitacionesUsuarios", "Seguridad");
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.InvitacionUsuarioPermiso", b =>
+                {
+                    b.Property<int>("InvitacionUsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Modulo")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Accion")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<bool>("Permitido")
+                        .HasColumnType("bit");
+
+                    b.HasKey("InvitacionUsuarioId", "Modulo", "Accion");
+
+                    b.ToTable("InvitacionesUsuariosPermisos", "Seguridad");
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.InvitacionUsuarioRol", b =>
+                {
+                    b.Property<int>("InvitacionUsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RolId")
+                        .HasColumnType("int");
+
+                    b.HasKey("InvitacionUsuarioId", "RolId");
+
+                    b.HasIndex("RolId");
+
+                    b.ToTable("InvitacionesUsuariosRoles", "Seguridad");
                 });
 
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.LoteCafeExistencia", b =>
@@ -1224,6 +1391,27 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.PermisoCatalogo", b =>
+                {
+                    b.Property<string>("Modulo")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Accion")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<DateTime>("DetectadoEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<DateTime?>("RevisadoEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.HasKey("Modulo", "Accion");
+
+                    b.ToTable("PermisosCatalogo", "Seguridad");
+                });
+
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.PrecioVenta", b =>
                 {
                     b.Property<int>("PrecioVentaId")
@@ -1403,6 +1591,11 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<string>("Descripcion")
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
+
+                    b.Property<bool>("EsPredefinido")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<int>("Estado")
                         .ValueGeneratedOnAdd()
@@ -2057,6 +2250,14 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Navigation("VentaDetalle");
                 });
 
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.AuditoriaAcceso", b =>
+                {
+                    b.HasOne("ProyectoCafe.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUsuarioId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.ComisionVenta", b =>
                 {
                     b.HasOne("ProyectoCafe.Domain.Entities.ReglaComision", "ReglaComision")
@@ -2221,6 +2422,17 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Navigation("MovimientoInventarioCompraCafe");
                 });
 
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.ExcepcionPermisoUsuario", b =>
+                {
+                    b.HasOne("ProyectoCafe.Domain.Entities.Usuario", "Usuario")
+                        .WithMany("ExcepcionesPermisos")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.InventarioCompraCafe", b =>
                 {
                     b.HasOne("ProyectoCafe.Domain.Entities.CompraCafe", "CompraCafe")
@@ -2230,6 +2442,46 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("CompraCafe");
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.InvitacionUsuario", b =>
+                {
+                    b.HasOne("ProyectoCafe.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.InvitacionUsuarioPermiso", b =>
+                {
+                    b.HasOne("ProyectoCafe.Domain.Entities.InvitacionUsuario", "Invitacion")
+                        .WithMany("Permisos")
+                        .HasForeignKey("InvitacionUsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Invitacion");
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.InvitacionUsuarioRol", b =>
+                {
+                    b.HasOne("ProyectoCafe.Domain.Entities.InvitacionUsuario", "Invitacion")
+                        .WithMany("Roles")
+                        .HasForeignKey("InvitacionUsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ProyectoCafe.Domain.Entities.Rol", "Rol")
+                        .WithMany()
+                        .HasForeignKey("RolId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Invitacion");
+
+                    b.Navigation("Rol");
                 });
 
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.LoteCafeExistencia", b =>
@@ -2517,6 +2769,13 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Navigation("DetallesMateriaPrima");
                 });
 
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.InvitacionUsuario", b =>
+                {
+                    b.Navigation("Permisos");
+
+                    b.Navigation("Roles");
+                });
+
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.LoteCafeExistencia", b =>
                 {
                     b.Navigation("Movimientos");
@@ -2536,6 +2795,8 @@ namespace ProyectoCafe.Infrastructure.Migrations
 
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.Usuario", b =>
                 {
+                    b.Navigation("ExcepcionesPermisos");
+
                     b.Navigation("UsuariosRoles");
                 });
 

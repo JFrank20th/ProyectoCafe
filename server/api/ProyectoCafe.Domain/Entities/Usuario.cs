@@ -33,4 +33,6 @@ public sealed class Usuario
     public DateTime? LockoutFin { get; set; }
 
     public ICollection<UsuarioRol> UsuariosRoles { get; set; } = new List<UsuarioRol>();
+
+    public ICollection<ExcepcionPermisoUsuario> ExcepcionesPermisos { get; set; } = new List<ExcepcionPermisoUsuario>();
 }

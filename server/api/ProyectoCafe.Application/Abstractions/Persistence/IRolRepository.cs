@@ -10,6 +10,8 @@ public interface IRolRepository
 
     Task<IReadOnlyList<Rol>> ListActiveAsync(CancellationToken ct);
 
+    Task<IReadOnlyList<Rol>> ListActiveWithPermissionsAsync(CancellationToken ct);
+
     Task<Rol?> FindNotDeletedAsync(int rolId, CancellationToken ct);
 
     Task<bool> NameExistsAsync(string nombre, int? excludeRolId, CancellationToken ct);
@@ -17,6 +19,10 @@ public interface IRolRepository
     Task AddAsync(Rol rol, CancellationToken ct);
 
     Task<IReadOnlyList<RolePermissionRow>> ListPermissionsByRoleIdsAsync(
+        IReadOnlyCollection<int> roleIds,
+        CancellationToken ct);
+
+    Task<IReadOnlyDictionary<int, int>> CountActiveUsersByRoleIdsAsync(
         IReadOnlyCollection<int> roleIds,
         CancellationToken ct);
 

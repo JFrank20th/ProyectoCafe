@@ -15,7 +15,10 @@ public sealed class UserListRow
     public required DateTime CreadoEn { get; set; }
     public DateTime? UltimoLoginEn { get; set; }
     public string[] Roles { get; set; } = Array.Empty<string>();
+    public int AjustesCount { get; set; }
 }
+
+public sealed record UserPermissionExceptionRow(string Modulo, string Accion, bool Permitido);
 
 public interface IUsuarioRepository
 {
@@ -26,6 +29,8 @@ public interface IUsuarioRepository
     Task<Usuario?> FindActiveByIdAsync(int usuarioId, CancellationToken ct);
 
     Task<Usuario?> FindNotDeletedByIdAsync(int usuarioId, CancellationToken ct);
+
+    Task<Usuario?> FindByIdIncludingDeletedAsync(int usuarioId, CancellationToken ct);
 
     Task<bool> IsActiveAsync(int usuarioId, CancellationToken ct);
 
@@ -39,5 +44,16 @@ public interface IUsuarioRepository
 
     Task<string[]> GetActivePermissionPoliciesAsync(int usuarioId, string policyPrefix, CancellationToken ct);
 
+    Task<int> CountActiveUsersWithActiveRoleAsync(string roleName, CancellationToken ct);
+
     Task ReplaceRolesAsync(int usuarioId, IReadOnlyCollection<int> roleIds, CancellationToken ct);
+
+    Task<IReadOnlyList<UserPermissionExceptionRow>> ListPermissionExceptionsAsync(
+        int usuarioId,
+        CancellationToken ct);
+
+    Task ReplacePermissionExceptionsAsync(
+        int usuarioId,
+        IReadOnlyCollection<UserPermissionExceptionRow> exceptions,
+        CancellationToken ct);
 }

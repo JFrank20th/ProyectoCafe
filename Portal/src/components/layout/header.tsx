@@ -36,7 +36,6 @@ import {
 import { BrandLogo } from '@/components/brand/brand-logo';
 import { HeaderBreadcrumbs } from '@/components/layout/breadcrumbs';
 import { LanguageSelector } from '@/components/layout/language-selector';
-import { useUiConfig } from '@/hooks/useUiConfig';
 import { useTranslations } from '@/hooks/useTranslations';
 import { getRuntimeConfig } from '@/lib/runtime-config';
 import { softAccentSx } from '@/theme/berry/soft-accent';
@@ -57,10 +56,6 @@ export function Header({ user, onLogout, onToggleDrawer, compact = false }: Head
   const downMD = useMediaQuery(theme.breakpoints.down('md'));
   const downSM = useMediaQuery(theme.breakpoints.down('sm'));
   const { APP_NAME } = getRuntimeConfig();
-
-  const {
-    state: { borderRadius },
-  } = useUiConfig();
 
   const { mode, systemMode, setMode } = useColorScheme();
   const resolvedMode = mode === 'system' ? systemMode : mode;
@@ -158,7 +153,6 @@ export function Header({ user, onLogout, onToggleDrawer, compact = false }: Head
 
       {user ? (
         <ProfileSection
-          borderRadius={borderRadius}
           name={user.name}
           email={user.email}
           onLogout={onLogout}
@@ -258,27 +252,42 @@ function NotificationSection() {
       </Box>
 
       <Popper
-        placement={downMD ? 'bottom' : 'bottom-end'}
+        placement="bottom-end"
         open={open}
         anchorEl={anchorRef.current}
         transition
-        disablePortal
-        modifiers={[{ name: 'offset', options: { offset: [downMD ? 5 : 0, 20] } }]}
+        sx={{ zIndex: theme.zIndex.modal }}
+        modifiers={[
+          { name: 'offset', options: { offset: [0, downMD ? 12 : 16] } },
+          { name: 'preventOverflow', options: { padding: 8, altAxis: true } },
+          {
+            name: 'flip',
+            options: { fallbackPlacements: ['bottom-start', 'top-end', 'top-start'] },
+          },
+        ]}
       >
         {({ TransitionProps }) => (
           <ClickAwayListener onClickAway={handleClose}>
             <Grow {...TransitionProps}>
-              <Paper id="notification-menu">
+              <Paper id="notification-menu" sx={{ maxWidth: 'min(330px, calc(100vw - 16px))' }}>
                 <Card
                   variant="outlined"
                   sx={{
-                    maxWidth: 330,
+                    maxWidth: '100%',
                     border: 0,
                     boxShadow: theme.shadows[16],
                   }}
                 >
                   <Stack sx={{ gap: 1.5, p: 2 }}>
-                    <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Stack
+                      direction="row"
+                      sx={{
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: 1,
+                      }}
+                    >
                       <Stack direction="row" sx={{ gap: 1.25, alignItems: 'center' }}>
                         <Typography variant="subtitle1">{t('notifications')}</Typography>
                         <Chip
@@ -311,18 +320,17 @@ function NotificationSection() {
 function ProfileSection({
   name,
   email,
-  borderRadius,
   onLogout,
   compact = false,
 }: {
   name: string;
   email: string;
-  borderRadius: number;
   onLogout?: () => void;
   compact?: boolean;
 }) {
   const theme = useTheme();
   const t = useTranslations('common');
+  const borderRadius = theme.shape.borderRadius;
 
   const anchorRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -391,19 +399,37 @@ function ProfileSection({
         open={open}
         anchorEl={anchorRef.current}
         transition
-        disablePortal
-        modifiers={[{ name: 'offset', options: { offset: [0, 14] } }]}
+        sx={{ zIndex: theme.zIndex.modal }}
+        modifiers={[
+          { name: 'offset', options: { offset: [0, 14] } },
+          { name: 'preventOverflow', options: { padding: 8, altAxis: true } },
+          {
+            name: 'flip',
+            options: { fallbackPlacements: ['bottom-start', 'top-end', 'top-start'] },
+          },
+        ]}
       >
         {({ TransitionProps }) => (
           <ClickAwayListener onClickAway={handleClose}>
             <Grow {...TransitionProps}>
-              <Paper id="profile-menu">
-                <Card variant="outlined" sx={{ border: 0, boxShadow: theme.shadows[16] }}>
+              <Paper id="profile-menu" sx={{ maxWidth: 'calc(100vw - 16px)' }}>
+                <Card
+                  variant="outlined"
+                  sx={{
+                    width: { xs: 'min(312px, calc(100vw - 16px))', sm: 'auto' },
+                    maxWidth: '100%',
+                    border: 0,
+                    boxShadow: theme.shadows[16],
+                  }}
+                >
                   <Box sx={{ px: 2, pt: 2, pb: 1.5 }}>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
                       {name}
                     </Typography>
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                    <Typography
+                      variant="caption"
+                      sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}
+                    >
                       {email}
                     </Typography>
                   </Box>
@@ -414,7 +440,7 @@ function ProfileSection({
                       sx={{
                         width: '100%',
                         maxWidth: 350,
-                        minWidth: 280,
+                        minWidth: { xs: 0, sm: 280 },
                         borderRadius: `${borderRadius}px`,
                         '& .MuiListItemButton-root': { mt: 0.5 },
                       }}

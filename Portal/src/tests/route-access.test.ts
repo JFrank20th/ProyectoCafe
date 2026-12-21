@@ -32,7 +32,17 @@ test('administration routes require their read permission', () => {
   assert.equal(roles.access === 'protected' ? roles.permission : null, 'perm:Administracion.Roles:Ver');
 
   assert.deepEqual(getRouteAccess('/administracion/usuarios/123'), usuarios);
+  assert.deepEqual(getRouteAccess('/administracion/usuarios/revision'), usuarios);
   assert.deepEqual(getRouteAccess('/administracion/usuariosx'), { access: 'protected' });
+
+  assert.equal(
+    canAccessRoute(['perm:Administracion.Usuarios:Ver'], '/administracion/usuarios/revision'),
+    true,
+  );
+  assert.equal(
+    canAccessRoute(['perm:Administracion.Roles:Ver'], '/administracion/usuarios/revision'),
+    false,
+  );
 });
 
 test('permission routes stay in sync with the declared route map', () => {

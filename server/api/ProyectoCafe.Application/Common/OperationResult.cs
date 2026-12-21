@@ -14,15 +14,21 @@ public enum OperationStatus
 /// </summary>
 public class OperationResult
 {
-    protected OperationResult(OperationStatus status, Dictionary<string, string[]>? errors = null)
+    protected OperationResult(
+        OperationStatus status,
+        Dictionary<string, string[]>? errors = null,
+        string? detail = null)
     {
         Status = status;
         Errors = errors ?? new Dictionary<string, string[]>();
+        Detail = detail;
     }
 
     public OperationStatus Status { get; }
 
     public IReadOnlyDictionary<string, string[]> Errors { get; }
+
+    public string? Detail { get; }
 
     public bool IsSuccess => Status == OperationStatus.Success;
 
@@ -33,13 +39,18 @@ public class OperationResult
     public static OperationResult Validation(Dictionary<string, string[]> errors) =>
         new(OperationStatus.ValidationFailed, errors);
 
-    public static OperationResult Conflict() => new(OperationStatus.Conflict);
+    public static OperationResult Conflict(string? detail = null) =>
+        new(OperationStatus.Conflict, detail: detail);
 }
 
 public sealed class OperationResult<T> : OperationResult
 {
-    private OperationResult(OperationStatus status, T? value, Dictionary<string, string[]>? errors = null)
-        : base(status, errors)
+    private OperationResult(
+        OperationStatus status,
+        T? value,
+        Dictionary<string, string[]>? errors = null,
+        string? detail = null)
+        : base(status, errors, detail)
     {
         Value = value;
     }
@@ -53,5 +64,6 @@ public sealed class OperationResult<T> : OperationResult
     public static new OperationResult<T> Validation(Dictionary<string, string[]> errors) =>
         new(OperationStatus.ValidationFailed, default, errors);
 
-    public static new OperationResult<T> Conflict() => new(OperationStatus.Conflict, default);
+    public static new OperationResult<T> Conflict(string? detail = null) =>
+        new(OperationStatus.Conflict, default, detail: detail);
 }

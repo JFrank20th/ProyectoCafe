@@ -2,6 +2,7 @@ import type { Permission, Role } from '@/lib/auth/types';
 import { normalizePermission } from '@/lib/auth/permissions';
 import { hasAnyRole } from '@/lib/auth/roles';
 import {
+  ADMIN_USUARIOS_REVISION_ROUTE,
   COMPRAS_CAFE_ROUTE,
   COSTOS_ROUTE,
   DASHBOARD_ROUTE,
@@ -93,6 +94,11 @@ export const NAV: NavSection[] = [
         labelKey: 'seguridad',
         items: [
           { labelKey: 'usuarios', href: '/administracion/usuarios', permissions: ['perm:Administracion.Usuarios:Ver'] },
+          {
+            labelKey: 'revisionAccesos',
+            href: ADMIN_USUARIOS_REVISION_ROUTE,
+            permissions: ['perm:Administracion.Usuarios:Ver'],
+          },
           { labelKey: 'roles', href: '/administracion/roles', permissions: ['perm:Administracion.Roles:Ver'] },
         ],
       },

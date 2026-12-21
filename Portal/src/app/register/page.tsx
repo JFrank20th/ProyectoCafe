@@ -20,9 +20,24 @@ import { BrandLogo } from '@/components/brand/brand-logo';
 import { useTranslations } from '@/hooks/useTranslations';
 import { ApiError, apiFetch } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/AuthProvider';
-import { HOME_ROUTE, LOGIN_ROUTE } from '@/lib/routes';
+import {
+  getInvitationTokenFromSearch,
+  HOME_ROUTE,
+  LOGIN_ROUTE,
+  REGISTER_ROUTE,
+} from '@/lib/routes';
 
 type RegisterResponse = {
+  message: string;
+};
+
+type InvitationInfoResponse = {
+  email: string;
+  name: string;
+  expiraEn: string;
+};
+
+type AcceptInvitationResponse = {
   message: string;
 };
 
@@ -64,12 +79,26 @@ function describeApiError(err: unknown, fallback: string) {
   return fallback;
 }
 
+const LINK_SX = {
+  color: 'secondary.main',
+  fontWeight: 600,
+  textDecoration: 'none',
+  '&:hover': { color: 'primary.main', textDecoration: 'underline' },
+  '&:focus-visible': {
+    outline: '2px solid',
+    outlineColor: 'primary.main',
+    outlineOffset: 2,
+    borderRadius: 0.5,
+  },
+} as const;
+
 export default function RegisterPage() {
   const router = useRouter();
   const { isAuthenticated } = useAuth();
 
   const t = useTranslations('auth');
   const tf = useTranslations('fields');
+  const tc = useTranslations('common');
 
   const theme = useTheme();
   const downMD = useMediaQuery(theme.breakpoints.down('md'));
@@ -84,10 +113,66 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RegisterResponse | null>(null);
 
+  const [invitationReady, setInvitationReady] = useState(false);
+  const [invitationToken, setInvitationToken] = useState<string | null>(null);
+  const [invitationInfo, setInvitationInfo] = useState<InvitationInfoResponse | null>(null);
+  const [invitationLoading, setInvitationLoading] = useState(false);
+  const [invitationInvalid, setInvitationInvalid] = useState(false);
+  const [invitationError, setInvitationError] = useState<string | null>(null);
+  const [invitationResult, setInvitationResult] = useState<AcceptInvitationResponse | null>(
+    null,
+  );
+
   useEffect(() => {
     if (!isAuthenticated) return;
     router.replace(HOME_ROUTE);
   }, [isAuthenticated, router]);
+
+  useEffect(() => {
+    setInvitationToken(getInvitationTokenFromSearch(window.location.search));
+    setInvitationReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!invitationReady || !invitationToken) return;
+
+    let cancelled = false;
+
+    setInvitationLoading(true);
+    setInvitationInfo(null);
+    setInvitationInvalid(false);
+    setInvitationError(null);
+    setInvitationResult(null);
+    setError(null);
+
+    apiFetch<InvitationInfoResponse>(
+      `/api/v1/auth/invitations/${encodeURIComponent(invitationToken)}`,
+    )
+      .then((info) => {
+        if (!cancelled) {
+          setInvitationInfo(info);
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const isNotFound = err instanceof ApiError && err.status === 404;
+        setInvitationInvalid(true);
+        setInvitationError(
+          isNotFound
+            ? t('invitationInvalidBody')
+            : describeApiError(err, t('invitationInvalidBody')),
+        );
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setInvitationLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [invitationReady, invitationToken, t]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -112,8 +197,195 @@ export default function RegisterPage() {
     }
   }
 
+  async function onAcceptInvitation(e: React.FormEvent) {
+    e.preventDefault();
+    if (!invitationToken) return;
+
+    setError(null);
+    setInvitationResult(null);
+    setLoading(true);
+
+    try {
+      const res = await apiFetch<AcceptInvitationResponse>(
+        `/api/v1/auth/invitations/${encodeURIComponent(invitationToken)}/accept`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ password }),
+        },
+      );
+      setInvitationResult(res);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        setInvitationInvalid(true);
+        setInvitationError(t('invitationInvalidBody'));
+      } else {
+        setError(describeApiError(err, t('invitationAcceptError')));
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
   if (isAuthenticated) {
     return null;
+  }
+
+  const isInvitationMode = Boolean(invitationToken);
+
+  function renderNormalForm() {
+    return (
+      <Box component="form" onSubmit={onSubmit} sx={{ mt: 1 }}>
+        <Stack sx={{ gap: 2 }}>
+          <TextField
+            label={t('email')}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="username"
+            fullWidth
+          />
+          <TextField
+            label={tf('name')}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoComplete="name"
+            fullWidth
+          />
+          <TextField
+            label={t('password')}
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="new-password"
+            fullWidth
+          />
+
+          {error ? <Alert severity="error">{error}</Alert> : null}
+          {result ? <Alert severity="success">{result.message}</Alert> : null}
+
+          <Button
+            fullWidth
+            size="large"
+            variant="contained"
+            color="primary"
+            type="submit"
+            disabled={loading}
+          >
+            {loading ? t('registering') : t('register')}
+          </Button>
+        </Stack>
+      </Box>
+    );
+  }
+
+  function renderInvitationContent() {
+    if (invitationLoading && !invitationInfo) {
+      return (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          {t('invitationLoading')}
+        </Typography>
+      );
+    }
+
+    if (invitationInvalid) {
+      return (
+        <Stack spacing={2} sx={{ mt: 1 }}>
+          <Alert severity="error">
+            {`${t('invitationInvalidTitle')}. ${invitationError ?? t('invitationInvalidBody')}`}
+          </Alert>
+          <Button
+            fullWidth
+            size="large"
+            variant="outlined"
+            color="primary"
+            onClick={() => window.location.assign(REGISTER_ROUTE)}
+          >
+            {t('invitationGoToRegister')}
+          </Button>
+        </Stack>
+      );
+    }
+
+    if (!invitationInfo) {
+      return (
+        <Alert severity="error" sx={{ mt: 1 }}>
+          {invitationError ?? t('invitationInvalidBody')}
+        </Alert>
+      );
+    }
+
+    if (invitationResult) {
+      return (
+        <Stack spacing={2} sx={{ mt: 1 }}>
+          <Alert severity="success">
+            {invitationResult.message || t('invitationAcceptSuccess')}
+          </Alert>
+          <Typography
+            component={Link as unknown as ElementType}
+            href={LOGIN_ROUTE}
+            variant="body2"
+            sx={LINK_SX}
+          >
+            {t('invitationGoToLogin')}
+          </Typography>
+        </Stack>
+      );
+    }
+
+    return (
+      <Box component="form" onSubmit={onAcceptInvitation} sx={{ mt: 1 }}>
+        <Stack sx={{ gap: 2 }}>
+          <TextField
+            label={t('email')}
+            value={invitationInfo.email}
+            fullWidth
+            slotProps={{ htmlInput: { readOnly: true } }}
+          />
+          <TextField
+            label={tf('name')}
+            value={invitationInfo.name}
+            fullWidth
+            slotProps={{ htmlInput: { readOnly: true } }}
+          />
+          <TextField
+            label={t('password')}
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="new-password"
+            fullWidth
+          />
+
+          {error ? <Alert severity="error">{error}</Alert> : null}
+
+          <Button
+            fullWidth
+            size="large"
+            variant="contained"
+            color="primary"
+            type="submit"
+            disabled={loading}
+          >
+            {loading ? t('invitationAccepting') : t('invitationAccept')}
+          </Button>
+        </Stack>
+      </Box>
+    );
+  }
+
+  function renderFormArea() {
+    if (!invitationReady) {
+      return (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          {tc('loading')}
+        </Typography>
+      );
+    }
+
+    if (isInvitationMode) {
+      return renderInvitationContent();
+    }
+
+    return renderNormalForm();
   }
 
   return (
@@ -154,7 +426,7 @@ export default function RegisterPage() {
                     variant={downMD ? 'h3' : 'h2'}
                     sx={{ color: 'secondary.main' }}
                   >
-                    {t('registerTitle')}
+                    {isInvitationMode ? t('invitationTitle') : t('registerTitle')}
                   </Typography>
                   <Typography
                     variant="caption"
@@ -164,73 +436,23 @@ export default function RegisterPage() {
                       textAlign: { xs: 'center', md: 'inherit' },
                     }}
                   >
-                    {t('registerSubtitle')}
+                    {isInvitationMode ? t('invitationSubtitle') : t('registerSubtitle')}
                   </Typography>
                 </Stack>
 
                 <Box sx={{ width: 1 }}>
-                  <Box component="form" onSubmit={onSubmit} sx={{ mt: 1 }}>
-                    <Stack sx={{ gap: 2 }}>
-                      <TextField
-                        label={t('email')}
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        autoComplete="username"
-                        fullWidth
-                      />
-                      <TextField
-                        label={tf('name')}
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        autoComplete="name"
-                        fullWidth
-                      />
-                      <TextField
-                        label={t('password')}
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        autoComplete="new-password"
-                        fullWidth
-                      />
+                  {renderFormArea()}
 
-                      {error ? <Alert severity="error">{error}</Alert> : null}
-                      {result ? <Alert severity="success">{result.message}</Alert> : null}
-
-                      <Button
-                        fullWidth
-                        size="large"
-                        variant="contained"
-                        color="primary"
-                        type="submit"
-                        disabled={loading}
-                      >
-                        {loading ? t('registering') : t('register')}
-                      </Button>
-
-                      <Stack direction="row" justifyContent="space-between" sx={{ pt: 0.5 }}>
-                        <Typography
-                          component={Link as unknown as ElementType}
-                          href={LOGIN_ROUTE}
-                          variant="body2"
-                          sx={{
-                            color: 'secondary.main',
-                            fontWeight: 600,
-                            textDecoration: 'none',
-                            '&:hover': { color: 'primary.main', textDecoration: 'underline' },
-                            '&:focus-visible': {
-                              outline: '2px solid',
-                              outlineColor: 'primary.main',
-                              outlineOffset: 2,
-                              borderRadius: 0.5,
-                            },
-                          }}
-                        >
-                          {t('backToLogin')}
-                        </Typography>
-                      </Stack>
-                    </Stack>
-                  </Box>
+                  <Stack direction="row" justifyContent="space-between" sx={{ pt: 2 }}>
+                    <Typography
+                      component={Link as unknown as ElementType}
+                      href={LOGIN_ROUTE}
+                      variant="body2"
+                      sx={LINK_SX}
+                    >
+                      {t('backToLogin')}
+                    </Typography>
+                  </Stack>
                 </Box>
               </Stack>
             </AuthCardWrapper>

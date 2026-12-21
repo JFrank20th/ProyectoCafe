@@ -38,3 +38,15 @@ public sealed class UserInfo
 /// No se serializa directamente en las respuestas.
 /// </summary>
 public sealed record AuthenticatedSession(int UserId, UserInfo User);
+
+public sealed class InvitationInfoResponse
+{
+    public required string Email { get; set; }
+    public required string Name { get; set; }
+    public required DateTime ExpiraEn { get; set; }
+}
+
+public sealed class AcceptInvitationRequest
+{
+    public string? Password { get; set; }
+}

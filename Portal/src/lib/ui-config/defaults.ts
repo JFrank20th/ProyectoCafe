@@ -2,7 +2,6 @@ import { BRAND_FONTS } from '@/brand/tokens';
 
 export type UiConfigState = {
   fontFamily: string;
-  borderRadius: number;
 };
 
 export const UI_CONFIG_STORAGE_KEY = 'proyectocafe-ui-config';
@@ -12,7 +11,6 @@ export const BRAND_BODY_FONT_FAMILY = `var(--font-brand-body), ${BRAND_FONTS.bod
 
 export const UI_CONFIG_DEFAULTS: UiConfigState = {
   fontFamily: BRAND_BODY_FONT_FAMILY,
-  borderRadius: 8,
 };
 
 /**

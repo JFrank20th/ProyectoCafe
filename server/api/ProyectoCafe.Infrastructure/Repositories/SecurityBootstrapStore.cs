@@ -13,11 +13,14 @@ namespace ProyectoCafe.Infrastructure.Repositories;
 /// Las operaciones de siembra son idempotentes y toleran que otra instancia
 /// inserte el mismo rol, permiso o usuario al mismo tiempo.
 /// </summary>
-public sealed class SecurityBootstrapStore(ProyectoCafeDbContext db) : ISecurityBootstrapStore
+public sealed class SecurityBootstrapStore(
+    ProyectoCafeDbContext db,
+    TimeProvider? timeProvider = null) : ISecurityBootstrapStore
 {
     private const int MaxBootstrapAttempts = 3;
 
     private readonly ProyectoCafeDbContext _db = db;
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
 
     public Task MigrateAsync(CancellationToken ct) => _db.Database.MigrateAsync(ct);
 
@@ -45,6 +48,15 @@ public sealed class SecurityBootstrapStore(ProyectoCafeDbContext db) : ISecurity
             ct);
     }
 
+    public async Task<PredefinedRoleSeedStatus> EnsurePredefinedRoleAsync(
+        SecurityRoleTemplate template,
+        CancellationToken ct)
+    {
+        return await ExecuteWithUniqueRetryAsync(
+            () => EnsurePredefinedRoleOnceAsync(template, ct),
+            ct);
+    }
+
     public async Task EnsureUsersAsync(
         IReadOnlyCollection<SecurityBootstrapUser> users,
         CancellationToken ct)
@@ -66,6 +78,21 @@ public sealed class SecurityBootstrapStore(ProyectoCafeDbContext db) : ISecurity
     {
         await ExecuteWithUniqueRetryAsync(
             () => EnsureRolePermissionsOnceAsync(roleName, permissions, ct),
+            ct);
+    }
+
+    public async Task SyncPermissionCatalogAsync(
+        IReadOnlyCollection<SecurityPermission> permissions,
+        CancellationToken ct)
+    {
+        var normalized = DistinctPermissions(permissions).ToArray();
+        if (normalized.Length == 0)
+        {
+            return;
+        }
+
+        await ExecuteWithUniqueRetryAsync(
+            () => SyncPermissionCatalogOnceAsync(normalized, ct),
             ct);
     }
 
@@ -92,6 +119,100 @@ public sealed class SecurityBootstrapStore(ProyectoCafeDbContext db) : ISecurity
         {
             await _db.SaveChangesAsync(ct);
         }
+    }
+
+    private async Task<PredefinedRoleSeedStatus> EnsurePredefinedRoleOnceAsync(
+        SecurityRoleTemplate template,
+        CancellationToken ct)
+    {
+        var roles = await _db.Roles.ToListAsync(ct);
+        var role = roles.FirstOrDefault(r =>
+            string.Equals(r.Nombre, template.Name, StringComparison.OrdinalIgnoreCase));
+
+        if (role is null)
+        {
+            role = new Rol
+            {
+                Nombre = template.Name,
+                Descripcion = template.Description,
+                Estado = RolEstado.Activo,
+                EsPredefinido = true,
+            };
+
+            foreach (var permission in DistinctPermissions(template.Permissions))
+            {
+                role.Permisos.Add(new RolPermiso
+                {
+                    Modulo = permission.Modulo,
+                    Accion = permission.Accion,
+                });
+            }
+
+            _db.Roles.Add(role);
+            await _db.SaveChangesAsync(ct);
+            return PredefinedRoleSeedStatus.Created;
+        }
+
+        if (template.CompleteMissingPermissions)
+        {
+            var changed = false;
+
+            if (!role.EsPredefinido)
+            {
+                role.EsPredefinido = true;
+                changed = true;
+            }
+
+            if (role.Estado == RolEstado.Activo)
+            {
+                var existing = await _db.RolesPermisos
+                    .Where(rp => rp.RolId == role.RolId)
+                    .Select(rp => new { rp.Modulo, rp.Accion })
+                    .ToListAsync(ct);
+
+                foreach (var permission in DistinctPermissions(template.Permissions))
+                {
+                    var alreadyExists = existing.Any(x =>
+                        string.Equals(x.Modulo, permission.Modulo, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(x.Accion, permission.Accion, StringComparison.OrdinalIgnoreCase));
+
+                    if (alreadyExists) continue;
+
+                    _db.RolesPermisos.Add(new RolPermiso
+                    {
+                        RolId = role.RolId,
+                        Modulo = permission.Modulo,
+                        Accion = permission.Accion,
+                    });
+                    changed = true;
+                }
+            }
+
+            if (changed || _db.ChangeTracker.HasChanges())
+            {
+                await _db.SaveChangesAsync(ct);
+            }
+
+            return changed ? PredefinedRoleSeedStatus.Updated : PredefinedRoleSeedStatus.AlreadyConfigured;
+        }
+
+        if (role.EsPredefinido)
+        {
+            return PredefinedRoleSeedStatus.AlreadyConfigured;
+        }
+
+        return PredefinedRoleSeedStatus.SkippedExistingCustomRole;
+    }
+
+    private static IEnumerable<SecurityPermission> DistinctPermissions(
+        IEnumerable<SecurityPermission> permissions)
+    {
+        return permissions
+            .Where(p => !string.IsNullOrWhiteSpace(p.Modulo) && !string.IsNullOrWhiteSpace(p.Accion))
+            .DistinctBy(
+                p => $"{p.Modulo.Trim()}:{p.Accion.Trim()}",
+                StringComparer.OrdinalIgnoreCase)
+            .Select(p => new SecurityPermission(p.Modulo.Trim(), p.Accion.Trim()));
     }
 
     private async Task EnsureUsersOnceAsync(
@@ -212,6 +333,46 @@ public sealed class SecurityBootstrapStore(ProyectoCafeDbContext db) : ISecurity
         }
     }
 
+    private async Task SyncPermissionCatalogOnceAsync(
+        SecurityPermission[] permissions,
+        CancellationToken ct)
+    {
+        var existing = await _db.PermisosCatalogo
+            .AsNoTracking()
+            .Select(p => new { p.Modulo, p.Accion })
+            .ToListAsync(ct);
+
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var isBaseline = existing.Count == 0;
+        var existingKeys = existing
+            .Select(p => PermissionKey.Build(p.Modulo, p.Accion))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var added = false;
+        foreach (var permission in permissions)
+        {
+            var key = PermissionKey.Build(permission.Modulo, permission.Accion);
+            if (!existingKeys.Add(key))
+            {
+                continue;
+            }
+
+            _db.PermisosCatalogo.Add(new PermisoCatalogo
+            {
+                Modulo = permission.Modulo,
+                Accion = permission.Accion,
+                DetectadoEn = now,
+                RevisadoEn = isBaseline ? now : null,
+            });
+            added = true;
+        }
+
+        if (added)
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+    }
+
     /// <summary>
     /// Ejecuta una siembra idempotente. Si otra instancia insertó el mismo rol,
     /// permiso o usuario entre la lectura y la escritura, SQL Server devuelve un
@@ -221,12 +382,24 @@ public sealed class SecurityBootstrapStore(ProyectoCafeDbContext db) : ISecurity
         Func<Task> operation,
         CancellationToken ct)
     {
+        await ExecuteWithUniqueRetryAsync<object?>(
+            async () =>
+            {
+                await operation();
+                return null;
+            },
+            ct);
+    }
+
+    private async Task<T> ExecuteWithUniqueRetryAsync<T>(
+        Func<Task<T>> operation,
+        CancellationToken ct)
+    {
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                await operation();
-                return;
+                return await operation();
             }
             catch (DbUpdateException ex)
                 when (attempt < MaxBootstrapAttempts && IsUniqueConstraintViolation(ex))

@@ -2,8 +2,12 @@
 
 import type { Theme } from '@mui/material/styles';
 
-export default function Paper(theme: Theme, borderRadius: number) {
+export default function Paper(theme: Theme) {
   const vars = theme.vars ?? { palette: theme.palette };
+  const borderRadius =
+    typeof theme.shape.borderRadius === 'number'
+      ? `${theme.shape.borderRadius}px`
+      : theme.shape.borderRadius;
 
   return {
     MuiPaper: {
@@ -16,7 +20,7 @@ export default function Paper(theme: Theme, borderRadius: number) {
           backgroundColor: vars.palette.background.paper
         },
         rounded: {
-          borderRadius: `${borderRadius}px`
+          borderRadius
         },
         outlined: {
           borderColor: vars.palette.divider

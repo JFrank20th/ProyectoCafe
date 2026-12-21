@@ -31,6 +31,9 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<IUsuarioRepository, UsuarioRepository>();
         services.AddScoped<IRolRepository, RolRepository>();
+        services.AddScoped<IInvitacionUsuarioRepository, InvitacionUsuarioRepository>();
+        services.AddScoped<IAuditoriaAccesoRepository, AuditoriaAccesoRepository>();
+        services.AddScoped<IPermisoCatalogoRepository, PermisoCatalogoRepository>();
         services.AddScoped<ILoteCafeRepository, LoteCafeRepository>();
         services.AddScoped<ICatalogoCafeRepository, CatalogoCafeRepository>();
         services.AddScoped<IPrecioVentaRepository, PrecioVentaRepository>();
