@@ -29,10 +29,10 @@ public sealed class ParticipacionVentaRentabilidadRow
     public required string CodigoLote { get; init; }
     public required DateTime FechaProduccion { get; init; }
     public required decimal SubtotalLote { get; init; }
-    public required decimal CostoLote { get; init; }
+    public required decimal CostoLote { get; set; }
     public required int UnidadesLote { get; init; }
     public required decimal VentaTotal { get; init; }
-    public required decimal CostoVentaTotal { get; init; }
+    public required decimal CostoVentaTotal { get; set; }
     public decimal? ComisionMonto { get; init; }
     public ModalidadComision? ComisionModalidad { get; init; }
     public EstadoComision? ComisionEstado { get; init; }
@@ -54,12 +54,12 @@ public sealed class ParticipacionPresentacionRentabilidadRow
     public required string TipoCafeCodigo { get; init; }
     public required string TipoCafeNombre { get; init; }
     public required decimal Subtotal { get; init; }
-    public required decimal Costo { get; init; }
+    public required decimal Costo { get; set; }
     public required int Unidades { get; init; }
     public required int Lineas { get; init; }
     public required int LineasConCosto { get; init; }
     public required decimal VentaTotal { get; init; }
-    public required decimal CostoVentaTotal { get; init; }
+    public required decimal CostoVentaTotal { get; set; }
     public decimal? ComisionMonto { get; init; }
     public ModalidadComision? ComisionModalidad { get; init; }
     public EstadoComision? ComisionEstado { get; init; }
@@ -83,23 +83,23 @@ public sealed class VentaLineaRentabilidadRow
     public required decimal PrecioUnitario { get; init; }
     public required decimal Subtotal { get; init; }
     public decimal? CostoProduccionTotalAplicado { get; init; }
+    public decimal CostoAjustes { get; set; }
+    public decimal? CostoProduccionTotalActualizado { get; set; }
     public TipoCosteoAplicado? TipoCosteoAplicado { get; init; }
     public required decimal VentaTotal { get; init; }
-    public required decimal CostoVentaTotal { get; init; }
+    public required decimal CostoVentaTotal { get; set; }
     public decimal? ComisionMonto { get; init; }
     public ModalidadComision? ComisionModalidad { get; init; }
     public EstadoComision? ComisionEstado { get; init; }
 }
 
-/// <summary>Monto de un concepto agrupado por lote y SKU/tipo de costeo.</summary>
+/// <summary>Monto de un costo agrupado por lote, clase, concepto y SKU/tipo de costeo.</summary>
 public sealed class CostoConceptoRentabilidadRow
 {
     public required int LoteCafeId { get; init; }
-    public required int ConceptoCostoId { get; init; }
-    public required string ConceptoCodigo { get; init; }
+    public required ClaseCostoLote ClaseCostoLote { get; init; }
     public required string ConceptoNombre { get; init; }
     public required EtapaCosto Etapa { get; init; }
-    public required CategoriaCosto Categoria { get; init; }
     public int? PresentacionCafeId { get; init; }
     public int? TipoCafeId { get; init; }
     public required TipoCosteo TipoCosteo { get; init; }
@@ -114,50 +114,11 @@ public sealed class ProduccionExistenciaLoteRow
     public required int UnidadesDisponibles { get; init; }
 }
 
-public sealed class ConceptoSinTarifaRow
-{
-    public required int ConceptoCostoId { get; init; }
-    public required string Codigo { get; init; }
-    public required string Nombre { get; init; }
-}
-
-public sealed class LoteSinCostosRow
+public sealed class LoteCosteableRow
 {
     public required int LoteCafeId { get; init; }
     public required string CodigoLote { get; init; }
     public required DateTime FechaProduccion { get; init; }
-    public required int DiasTranscurridos { get; init; }
-}
-
-public sealed class VariacionCostoRow
-{
-    public required int LoteCafeId { get; init; }
-    public required string CodigoLote { get; init; }
-    public required DateTime FechaProduccion { get; init; }
-    public required int ConceptoCostoId { get; init; }
-    public required string ConceptoCodigo { get; init; }
-    public required string ConceptoNombre { get; init; }
-    public required decimal Estimado { get; init; }
-    public required decimal Real { get; init; }
-}
-
-public sealed class LoteSinCostoVentaRow
-{
-    public required int LoteCafeId { get; init; }
-    public required string CodigoLote { get; init; }
-    public required DateTime FechaProduccion { get; init; }
-    public required int LineasSinCosto { get; init; }
-}
-
-public sealed class ComisionPendienteRow
-{
-    public required int ComisionVentaId { get; init; }
-    public required int VentaId { get; init; }
-    public required int NumeroVenta { get; init; }
-    public required string VendedorNombre { get; init; }
-    public required decimal Monto { get; init; }
-    public required DateTime FechaCalculo { get; init; }
-    public required int DiasTranscurridos { get; init; }
 }
 
 public interface IRentabilidadRepository
@@ -181,8 +142,8 @@ public interface IRentabilidadRepository
         CancellationToken ct);
 
     /// <summary>
-    /// Costos activos agrupados por lote, concepto, SKU y tipo de costeo. Si no
-    /// se envían lotes se devuelven todos los lotes costeables.
+    /// Costos activos agrupados por lote, clase, concepto, SKU y tipo de costeo.
+    /// Si no se envían lotes se devuelven todos los lotes costeables.
     /// </summary>
     Task<IReadOnlyList<CostoConceptoRentabilidadRow>> ListCostosConceptoAsync(
         IReadOnlyList<int>? loteCafeIds,
@@ -194,28 +155,15 @@ public interface IRentabilidadRepository
         IReadOnlyList<int> loteCafeIds,
         CancellationToken ct);
 
-    Task<IReadOnlyList<ConceptoSinTarifaRow>> ListConceptosSinTarifaAsync(
-        DateTime fecha,
-        CancellationToken ct);
-
-    Task<IReadOnlyList<LoteSinCostosRow>> ListLotesSinCostosNoMateriaPrimaAsync(
+    /// <summary>
+    /// Lotes costeables (no eliminados y posteriores a la fecha de inicio de
+    /// costeo) con producción en el rango indicado. Permite listar lotes sin
+    /// ventas junto a los vendidos.
+    /// </summary>
+    Task<IReadOnlyList<LoteCosteableRow>> ListLotesCosteablesAsync(
         DateTime fechaInicioCosteo,
-        DateTime fechaLimite,
-        DateTime hoy,
-        CancellationToken ct);
-
-    Task<IReadOnlyList<VariacionCostoRow>> ListVariacionesCostoAsync(
-        DateTime fechaInicioCosteo,
-        CancellationToken ct);
-
-    Task<IReadOnlyList<LoteSinCostoVentaRow>> ListLotesConLineasSinCostoAsync(
-        DateTime fechaInicioCosteo,
-        CancellationToken ct);
-
-    Task<IReadOnlyList<ComisionPendienteRow>> ListComisionesPendientesAsync(
-        DateTime fechaInicioCosteo,
-        DateTime fechaLimite,
-        DateTime hoy,
+        DateTime? desde,
+        DateTime? hasta,
         CancellationToken ct);
 
     /// <summary>Precio promedio realizado por SKU de los lotes indicados.</summary>

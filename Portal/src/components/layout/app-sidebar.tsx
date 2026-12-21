@@ -11,7 +11,7 @@ import { useAuth } from '@/lib/auth/AuthProvider';
 import { getRuntimeConfig } from '@/lib/runtime-config';
 import { useTranslations } from '@/hooks/useTranslations';
 import { useUiConfig } from '@/hooks/useUiConfig';
-import { berryDrawerWidth, berryHeaderHeight } from '@/theme/berry/constants';
+import { berryDrawerWidth, berryHeaderCompactHeight, berryHeaderHeight } from '@/theme/berry/constants';
 
 import Box from '@mui/material/Box';
 import Drawer from '@mui/material/Drawer';
@@ -48,6 +48,7 @@ import {
 export type AppSidebarProps = {
   open: boolean;
   onClose: () => void;
+  headerCompact?: boolean;
 };
 
 const MiniDrawerStyled = styled(Drawer, { shouldForwardProp: (prop) => prop !== 'open' })<{ open: boolean }>(
@@ -109,7 +110,7 @@ const navIconByKey: Record<string, ComponentType<{ size?: number; stroke?: numbe
   costos: IconChartPie,
 };
 
-export function AppSidebar({ open, onClose }: AppSidebarProps) {
+export function AppSidebar({ open, onClose, headerCompact = false }: AppSidebarProps) {
   const pathname = usePathname();
   const theme = useTheme();
   const downMD = useMediaQuery(theme.breakpoints.down('md'));
@@ -302,7 +303,13 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
 
   const navList = (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <Box sx={{ height: berryHeaderHeight, flexShrink: 0 }} />
+      <Box
+        sx={{
+          height: headerCompact ? berryHeaderCompactHeight : berryHeaderHeight,
+          flexShrink: 0,
+          transition: 'height .2s ease',
+        }}
+      />
 
       <Box sx={{ flex: 1, overflow: 'auto', px: open ? 2 : 0, pt: 1, pb: 2 }}>
         {visibleSections.map(({ section, items }, sectionIndex) => {

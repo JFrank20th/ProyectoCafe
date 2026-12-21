@@ -25,7 +25,7 @@ export function ClientsSummaryCard({ data }: ClientsSummaryCardProps) {
 
   return (
     <SectionCard
-      title={t('clientesTitle')}
+      title={t('clientesSummaryTitle')}
       subtitle={t('clientsSummarySubtitle')}
       icon={<IconUsers size={20} />}
       iconColor="info.main"

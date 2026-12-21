@@ -7,6 +7,7 @@ import {
   DASHBOARD_ROUTE,
   INVENTARIO_CAFE_ROUTE,
   VENTAS_ROUTE,
+  normalizePathname,
 } from '@/lib/routes';
 
 export type NavItem = {
@@ -79,7 +80,8 @@ export const NAV: NavSection[] = [
         href: COSTOS_ROUTE,
         permissions: [
           'perm:Costos.Rentabilidad:Ver',
-          'perm:Costos.Conceptos:Ver',
+          'perm:Ventas.Vendedores:Ver',
+          'perm:Ventas.Comisiones:Ver',
         ],
       },
     ],
@@ -114,6 +116,54 @@ export function canSeeItem(
   }
 
   return true;
+}
+
+export type BreadcrumbMatch = {
+  sectionLabelKey: string;
+  itemLabelKey: string;
+  trailLabelKeys: string[];
+};
+
+/**
+ * Resuelve la sección y el ítem de navegación que corresponden a una ruta.
+ * Para subrutas (por ejemplo /costos/lotes/12) elige el prefijo más específico.
+ */
+export function findBreadcrumbMatch(pathname: string | null | undefined): BreadcrumbMatch | null {
+  const normalized = normalizePathname(pathname);
+  const candidates: Array<BreadcrumbMatch & { hrefLength: number }> = [];
+
+  for (const section of NAV) {
+    const walk = (items: NavItem[], trail: string[]) => {
+      for (const item of items) {
+        if (item.href && (normalized === item.href || normalized.startsWith(`${item.href}/`))) {
+          candidates.push({
+            sectionLabelKey: section.labelKey,
+            itemLabelKey: item.labelKey,
+            trailLabelKeys: trail,
+            hrefLength: item.href.length,
+          });
+        }
+
+        if (item.items && item.items.length > 0) {
+          walk(item.items, [...trail, item.labelKey]);
+        }
+      }
+    };
+
+    walk(section.items, []);
+  }
+
+  if (candidates.length === 0) return null;
+
+  const best = candidates.reduce((current, candidate) =>
+    candidate.hrefLength > current.hrefLength ? candidate : current,
+  );
+
+  return {
+    sectionLabelKey: best.sectionLabelKey,
+    itemLabelKey: best.itemLabelKey,
+    trailLabelKeys: best.trailLabelKeys,
+  };
 }
 
 export function filterVisibleNavItems(

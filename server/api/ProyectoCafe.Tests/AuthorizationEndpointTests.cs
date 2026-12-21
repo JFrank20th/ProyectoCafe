@@ -102,7 +102,6 @@ public sealed class AuthorizationEndpointTests
                 Permissions.Modulos.ComprasSecado,
                 Permissions.Modulos.ComprasTipos,
                 Permissions.Modulos.ComprasVariedades,
-                Permissions.Modulos.CostosConceptos,
                 Permissions.Modulos.CostosLotes,
                 Permissions.Modulos.CostosRentabilidad,
                 Permissions.Modulos.InventarioExistencias,

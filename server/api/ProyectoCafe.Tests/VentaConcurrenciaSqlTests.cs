@@ -161,6 +161,7 @@ public sealed class VentaConcurrenciaSqlTests : IClassFixture<ProyectoCafeSqlInt
                     new CreatePagoVentaRequest
                     {
                         Monto = 10000m,
+                        FechaPago = DateTime.UtcNow.AddDays(-1),
                         MetodoPago = "Efectivo",
                     },
                     null,

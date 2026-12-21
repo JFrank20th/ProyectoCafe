@@ -68,9 +68,30 @@ public sealed class VentaDetalleDto
     public decimal? CostoUnitarioProduccionAplicado { get; set; }
     public decimal? CostoMateriaPrimaTotalAplicado { get; set; }
     public decimal? CostoProduccionTotalAplicado { get; set; }
+    public decimal? CostoUnitarioProduccionActualizado { get; set; }
+    public decimal CostoProduccionTotalAjustes { get; set; }
+    public decimal? CostoProduccionTotalActualizado { get; set; }
     public TipoCosteoAplicado? TipoCosteoAplicado { get; set; }
     public decimal? UtilidadLinea { get; set; }
     public decimal? MargenLinea { get; set; }
+    public List<AjusteCostoVentaDto> AjustesCosto { get; set; } = new();
+}
+
+/// <summary>
+/// Ajuste trazable aplicado a una línea de venta por un costo posterior.
+/// </summary>
+public sealed class AjusteCostoVentaDto
+{
+    public required int AjusteCostoVentaId { get; set; }
+    public required int CostoLoteId { get; set; }
+    public string? Concepto { get; set; }
+    public required int CantidadPaquetes { get; set; }
+    public required decimal CostoUnitarioAnterior { get; set; }
+    public required decimal CostoUnitarioNuevo { get; set; }
+    public required decimal Monto { get; set; }
+    public required DateTime FechaAjuste { get; set; }
+    public int? UsuarioId { get; set; }
+    public string? Observacion { get; set; }
 }
 
 public sealed class VentaDto
@@ -93,7 +114,19 @@ public sealed class VentaDto
     public required decimal SaldoPendiente { get; set; }
     public string? Observacion { get; set; }
     public required decimal Total { get; set; }
+
+    /// <summary>
+    /// Costo de producción actualizado de la venta: suma de los snapshots
+    /// originales más los ajustes posteriores activos.
+    /// </summary>
     public decimal? CostoProduccionAplicado { get; set; }
+
+    /// <summary>Suma de los snapshots originales de costo de producción.</summary>
+    public decimal? CostoProduccionOriginal { get; set; }
+
+    /// <summary>Suma de los ajustes posteriores de costo de producción.</summary>
+    public decimal CostoProduccionAjustes { get; set; }
+
     public decimal? UtilidadBruta { get; set; }
     public decimal? MargenBruto { get; set; }
     public ComisionVentaDto? Comision { get; set; }

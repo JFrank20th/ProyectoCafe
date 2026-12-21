@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { normalizeRoleNames } from '@/lib/auth/roles';
-import { apiFetch } from '@/lib/api/client';
+import { apiFetch, invalidateApiCache } from '@/lib/api/client';
 import {
   activeRoleNames,
   estadoColor,
@@ -225,7 +225,14 @@ export default function UsuariosPage() {
     <Stack spacing={2}>
       <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2}>
         <Typography variant="h4">{nav('usuarios')}</Typography>
-        <Button variant="outlined" onClick={() => void loadUsers()} disabled={loading}>
+        <Button
+          variant="outlined"
+          onClick={() => {
+            invalidateApiCache();
+            void loadUsers();
+          }}
+          disabled={loading}
+        >
           {tc('refresh')}
         </Button>
       </Stack>

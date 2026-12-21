@@ -345,6 +345,13 @@ public sealed class LoteCafeService(
             existencias.Select(MapExistencia).ToArray());
     }
 
+    public async Task<IReadOnlyList<ExistenciaCafeDto>> GetAllExistenciasAsync(
+        CancellationToken ct)
+    {
+        var existencias = await _lotes.ListAllExistenciasAsync(ct);
+        return existencias.Select(MapExistencia).ToArray();
+    }
+
     public async Task<OperationResult<IReadOnlyList<MovimientoCafeDto>>> GetMovimientosAsync(
         int loteCafeId,
         CancellationToken ct)
@@ -357,6 +364,23 @@ public sealed class LoteCafeService(
         var movimientos = await _lotes.ListMovimientosAsync(loteCafeId, ct);
         return OperationResult<IReadOnlyList<MovimientoCafeDto>>.Success(
             movimientos.Select(MapMovimiento).ToArray());
+    }
+
+    public async Task<IReadOnlyList<MovimientoCafeDto>> GetMovimientosByReferenciaAsync(
+        string referencia,
+        CancellationToken ct)
+    {
+        var normalized = (referencia ?? string.Empty).Trim();
+        if (normalized.Length == 0)
+        {
+            return [];
+        }
+
+        var movimientos = await _lotes.ListMovimientosRowsByReferenciaAsync(
+            normalized,
+            ct);
+
+        return movimientos.Select(MapMovimiento).ToArray();
     }
 
     public async Task<OperationResult<MovimientoCafeDto>> RegisterMovementAsync(

@@ -15,177 +15,17 @@ public static class CostosEndpoints
             .MapGroup("/api/v1/costos")
             .WithTags("Costos");
 
-        MapConceptos(group);
-        MapTarifas(group);
         MapParametros(group);
         MapCostosLotes(group);
         MapRentabilidad(group);
 
+        group.MapGet("/conceptos-sugeridos", () =>
+            Results.Ok(CostoLoteService.ConceptosSugeridos))
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.CostosLotes,
+            Permissions.Actions.Ver));
+
         return endpoints;
-    }
-
-    private static void MapConceptos(IEndpointRouteBuilder group)
-    {
-        var conceptos = group.MapGroup("/conceptos");
-
-        conceptos.MapGet("", async (
-            [FromServices] ConceptoCostoService service,
-            CancellationToken ct) =>
-        {
-            var list = await service.GetConceptosAsync(ct);
-            return Results.Ok(list);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.CostosConceptos,
-            Permissions.Actions.Ver));
-
-        conceptos.MapGet("/{id:int}", async (
-            int id,
-            [FromServices] ConceptoCostoService service,
-            CancellationToken ct) =>
-        {
-            var result = await service.GetConceptoAsync(id, ct);
-            return result.IsSuccess ? Results.Ok(result.Value) : Failure(result);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.CostosConceptos,
-            Permissions.Actions.Ver));
-
-        conceptos.MapPost("", async (
-            [FromBody] UpsertConceptoCostoRequest request,
-            [FromServices] ConceptoCostoService service,
-            HttpContext http,
-            CancellationToken ct) =>
-        {
-            var result = await service.CreateConceptoAsync(request, ct, GetUsuarioId(http));
-            if (!result.IsSuccess)
-            {
-                return Failure(result);
-            }
-
-            return Results.Created(
-                $"/api/v1/costos/conceptos/{result.Value}",
-                new { conceptoCostoId = result.Value });
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.CostosConceptos,
-            Permissions.Actions.Crear));
-
-        conceptos.MapPut("/{id:int}", async (
-            int id,
-            [FromBody] UpsertConceptoCostoRequest request,
-            [FromServices] ConceptoCostoService service,
-            HttpContext http,
-            CancellationToken ct) =>
-        {
-            var result = await service.UpdateConceptoAsync(id, request, ct, GetUsuarioId(http));
-            return result.IsSuccess ? Results.NoContent() : Failure(result);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.CostosConceptos,
-            Permissions.Actions.Editar));
-
-        conceptos.MapDelete("/{id:int}", async (
-            int id,
-            [FromServices] ConceptoCostoService service,
-            HttpContext http,
-            CancellationToken ct) =>
-        {
-            var result = await service.DeleteConceptoAsync(id, ct, GetUsuarioId(http));
-            return result.IsSuccess ? Results.NoContent() : Failure(result);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.CostosConceptos,
-            Permissions.Actions.Eliminar));
-
-        conceptos.MapPost("/plantilla", async (
-            [FromServices] ConceptoCostoService service,
-            HttpContext http,
-            CancellationToken ct) =>
-        {
-            var result = await service.CreatePlantillaAsync(ct, GetUsuarioId(http));
-            return result.IsSuccess ? Results.Ok(result.Value) : Failure(result);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.CostosConceptos,
-            Permissions.Actions.Crear));
-
-        conceptos.MapGet("/{id:int}/tarifas", async (
-            int id,
-            [FromServices] ConceptoCostoService service,
-            CancellationToken ct) =>
-        {
-            var list = await service.GetTarifasAsync(id, ct);
-            return Results.Ok(list);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.CostosConceptos,
-            Permissions.Actions.Ver));
-
-        conceptos.MapPost("/{id:int}/tarifas", async (
-            int id,
-            [FromBody] UpsertTarifaConceptoRequest request,
-            [FromServices] ConceptoCostoService service,
-            HttpContext http,
-            CancellationToken ct) =>
-        {
-            var result = await service.CreateTarifaAsync(id, request, ct, GetUsuarioId(http));
-            if (!result.IsSuccess)
-            {
-                return Failure(result);
-            }
-
-            return Results.Created(
-                $"/api/v1/costos/tarifas/{result.Value}",
-                new { tarifaConceptoId = result.Value });
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.CostosConceptos,
-            Permissions.Actions.Crear));
-    }
-
-    private static void MapTarifas(IEndpointRouteBuilder group)
-    {
-        var tarifas = group.MapGroup("/tarifas");
-
-        tarifas.MapGet("/{id:int}", async (
-            int id,
-            [FromServices] ConceptoCostoService service,
-            CancellationToken ct) =>
-        {
-            var result = await service.GetTarifaAsync(id, ct);
-            return result.IsSuccess ? Results.Ok(result.Value) : Failure(result);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.CostosConceptos,
-            Permissions.Actions.Ver));
-
-        tarifas.MapPut("/{id:int}", async (
-            int id,
-            [FromBody] UpsertTarifaConceptoRequest request,
-            [FromServices] ConceptoCostoService service,
-            HttpContext http,
-            CancellationToken ct) =>
-        {
-            var result = await service.UpdateTarifaAsync(id, request, ct, GetUsuarioId(http));
-            return result.IsSuccess ? Results.NoContent() : Failure(result);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.CostosConceptos,
-            Permissions.Actions.Editar));
-
-        tarifas.MapDelete("/{id:int}", async (
-            int id,
-            [FromServices] ConceptoCostoService service,
-            HttpContext http,
-            CancellationToken ct) =>
-        {
-            var result = await service.DeleteTarifaAsync(id, ct, GetUsuarioId(http));
-            return result.IsSuccess ? Results.NoContent() : Failure(result);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.CostosConceptos,
-            Permissions.Actions.Eliminar));
     }
 
     private static void MapParametros(IEndpointRouteBuilder group)
@@ -193,19 +33,19 @@ public static class CostosEndpoints
         var parametros = group.MapGroup("/parametros");
 
         parametros.MapGet("", async (
-            [FromServices] ConceptoCostoService service,
+            [FromServices] ParametroCosteoService service,
             CancellationToken ct) =>
         {
             var result = await service.GetParametrosAsync(ct);
             return Results.Ok(result);
         })
         .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.CostosConceptos,
+            Permissions.Modulos.CostosLotes,
             Permissions.Actions.Ver));
 
         parametros.MapPut("", async (
             [FromBody] UpsertParametroCosteoRequest request,
-            [FromServices] ConceptoCostoService service,
+            [FromServices] ParametroCosteoService service,
             HttpContext http,
             CancellationToken ct) =>
         {
@@ -213,7 +53,7 @@ public static class CostosEndpoints
             return result.IsSuccess ? Results.NoContent() : Failure(result);
         })
         .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.CostosConceptos,
+            Permissions.Modulos.CostosLotes,
             Permissions.Actions.Editar));
     }
 
@@ -310,32 +150,6 @@ public static class CostosEndpoints
         .RequireAuthorization(Permissions.Policy(
             Permissions.Modulos.CostosLotes,
             Permissions.Actions.Eliminar));
-
-        lotes.MapPost("/ajustes", async (
-            int loteId,
-            [FromBody] RegistrarAjusteCostoLoteRequest request,
-            [FromServices] CostoLoteService service,
-            HttpContext http,
-            CancellationToken ct) =>
-        {
-            var result = await service.RegistrarAjusteAsync(
-                loteId,
-                request,
-                GetUsuarioId(http),
-                ct);
-
-            if (!result.IsSuccess)
-            {
-                return Failure(result);
-            }
-
-            return Results.Created(
-                $"/api/v1/costos/lotes/{loteId}/costos/{result.Value!.CostoLoteId}",
-                result.Value);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.CostosLotes,
-            Permissions.Actions.Crear));
     }
 
     private static void MapRentabilidad(IEndpointRouteBuilder group)
@@ -357,22 +171,15 @@ public static class CostosEndpoints
 
         rentabilidad.MapGet("/resumen", async (
             [FromQuery] string? periodo,
+            [FromQuery] bool? incluirSinVentas,
             [FromServices] RentabilidadService service,
             CancellationToken ct) =>
         {
-            var result = await service.GetResumenAsync(periodo, ct);
+            var result = await service.GetResumenAsync(
+                periodo,
+                ct,
+                incluirSinVentas ?? false);
             return result.IsSuccess ? Results.Ok(result.Value) : Failure(result);
-        })
-        .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.CostosRentabilidad,
-            Permissions.Actions.Ver));
-
-        rentabilidad.MapGet("/alertas", async (
-            [FromServices] RentabilidadService service,
-            CancellationToken ct) =>
-        {
-            var alertas = await service.GetAlertasAsync(ct);
-            return Results.Ok(alertas);
         })
         .RequireAuthorization(Permissions.Policy(
             Permissions.Modulos.CostosRentabilidad,

@@ -3193,3 +3193,711 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima'
+)
+BEGIN
+    ALTER TABLE [Costos].[CostosLote] DROP CONSTRAINT [CK_Costos_CostosLote_Categoria];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima'
+)
+BEGIN
+    ALTER TABLE [Costos].[CostosLote] DROP CONSTRAINT [CK_Costos_CostosLote_Etapa];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima'
+)
+BEGIN
+    DECLARE @var7 nvarchar(max);
+    SELECT @var7 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Costos].[CostosLote]') AND [c].[name] = N'EtapaAplicada');
+    IF @var7 IS NOT NULL EXEC(N'ALTER TABLE [Costos].[CostosLote] DROP CONSTRAINT ' + @var7 + ';');
+    ALTER TABLE [Costos].[CostosLote] ALTER COLUMN [EtapaAplicada] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima'
+)
+BEGIN
+    DECLARE @var8 nvarchar(max);
+    SELECT @var8 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Costos].[CostosLote]') AND [c].[name] = N'ConceptoNombreAplicado');
+    IF @var8 IS NOT NULL EXEC(N'ALTER TABLE [Costos].[CostosLote] DROP CONSTRAINT ' + @var8 + ';');
+    ALTER TABLE [Costos].[CostosLote] ALTER COLUMN [ConceptoNombreAplicado] nvarchar(150) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima'
+)
+BEGIN
+    DECLARE @var9 nvarchar(max);
+    SELECT @var9 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Costos].[CostosLote]') AND [c].[name] = N'ConceptoCostoId');
+    IF @var9 IS NOT NULL EXEC(N'ALTER TABLE [Costos].[CostosLote] DROP CONSTRAINT ' + @var9 + ';');
+    ALTER TABLE [Costos].[CostosLote] ALTER COLUMN [ConceptoCostoId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima'
+)
+BEGIN
+    DECLARE @var10 nvarchar(max);
+    SELECT @var10 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Costos].[CostosLote]') AND [c].[name] = N'ConceptoCodigoAplicado');
+    IF @var10 IS NOT NULL EXEC(N'ALTER TABLE [Costos].[CostosLote] DROP CONSTRAINT ' + @var10 + ';');
+    ALTER TABLE [Costos].[CostosLote] ALTER COLUMN [ConceptoCodigoAplicado] nvarchar(50) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima'
+)
+BEGIN
+    DECLARE @var11 nvarchar(max);
+    SELECT @var11 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Costos].[CostosLote]') AND [c].[name] = N'CategoriaAplicada');
+    IF @var11 IS NOT NULL EXEC(N'ALTER TABLE [Costos].[CostosLote] DROP CONSTRAINT ' + @var11 + ';');
+    ALTER TABLE [Costos].[CostosLote] ALTER COLUMN [CategoriaAplicada] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima'
+)
+BEGIN
+    ALTER TABLE [Costos].[CostosLote] ADD [ClaseCostoLote] int NOT NULL DEFAULT 2;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima'
+)
+BEGIN
+    ALTER TABLE [Costos].[CostosLote] ADD [Concepto] nvarchar(250) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima'
+)
+BEGIN
+    EXEC(N'UPDATE [Costos].[CostosLote]
+    SET [ClaseCostoLote] = CASE
+        WHEN [OrigenCosto] = 1 THEN 1
+        WHEN [OrigenCosto] = 4 THEN 3
+        ELSE 2
+    END;');
+
+    EXEC(N'UPDATE [Costos].[CostosLote]
+    SET [Concepto] = COALESCE([ConceptoNombreAplicado], [ConceptoCodigoAplicado])
+    WHERE [Concepto] IS NULL;');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima'
+)
+BEGIN
+    CREATE TABLE [Costos].[CostosLoteMateriaPrimaDetalle] (
+        [CostoLoteMateriaPrimaDetalleId] int NOT NULL IDENTITY,
+        [CostoLoteId] int NOT NULL,
+        [MovimientoInventarioCompraCafeId] int NOT NULL,
+        [CompraCafeId] int NOT NULL,
+        [PesoConsumidoKg] decimal(18,3) NOT NULL,
+        [CostoKg] decimal(18,4) NOT NULL,
+        [Monto] decimal(18,2) NOT NULL,
+        [NumeroCompra] int NOT NULL,
+        [FechaCompra] date NOT NULL,
+        [PesoInicialKg] decimal(18,3) NOT NULL,
+        [PesoFinalKg] decimal(18,3) NOT NULL,
+        [TotalPagar] decimal(18,2) NOT NULL,
+        [SecadoCompleto] bit NOT NULL,
+        CONSTRAINT [PK_CostosLoteMateriaPrimaDetalle] PRIMARY KEY ([CostoLoteMateriaPrimaDetalleId]),
+        CONSTRAINT [CK_Costos_CostosLoteMateriaPrimaDetalle_CostoKg] CHECK ([CostoKg] >= 0),
+        CONSTRAINT [CK_Costos_CostosLoteMateriaPrimaDetalle_Monto] CHECK ([Monto] >= 0),
+        CONSTRAINT [CK_Costos_CostosLoteMateriaPrimaDetalle_PesoConsumidoKg] CHECK ([PesoConsumidoKg] > 0),
+        CONSTRAINT [FK_CostosLoteMateriaPrimaDetalle_ComprasCafe_CompraCafeId] FOREIGN KEY ([CompraCafeId]) REFERENCES [Compras].[ComprasCafe] ([CompraCafeId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_CostosLoteMateriaPrimaDetalle_CostosLote_CostoLoteId] FOREIGN KEY ([CostoLoteId]) REFERENCES [Costos].[CostosLote] ([CostoLoteId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_CostosLoteMateriaPrimaDetalle_MovimientosInventarioCompraCafe_MovimientoInventarioCompraCafeId] FOREIGN KEY ([MovimientoInventarioCompraCafeId]) REFERENCES [Compras].[MovimientosInventarioCompraCafe] ([MovimientoInventarioCompraCafeId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Costos].[CostosLote] ADD CONSTRAINT [CK_Costos_CostosLote_Categoria] CHECK ([CategoriaAplicada] IS NULL OR [CategoriaAplicada] IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 99))');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Costos].[CostosLote] ADD CONSTRAINT [CK_Costos_CostosLote_ClaseCostoLote] CHECK ([ClaseCostoLote] IN (1, 2, 3))');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Costos].[CostosLote] ADD CONSTRAINT [CK_Costos_CostosLote_Etapa] CHECK ([EtapaAplicada] IS NULL OR [EtapaAplicada] IN (1, 2))');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima'
+)
+BEGIN
+    CREATE INDEX [IX_Costos_CostosLoteMateriaPrimaDetalle_CompraCafeId] ON [Costos].[CostosLoteMateriaPrimaDetalle] ([CompraCafeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima'
+)
+BEGIN
+    CREATE INDEX [IX_Costos_CostosLoteMateriaPrimaDetalle_CostoLoteId] ON [Costos].[CostosLoteMateriaPrimaDetalle] ([CostoLoteId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Costos_CostosLoteMateriaPrimaDetalle_Movimiento] ON [Costos].[CostosLoteMateriaPrimaDetalle] ([MovimientoInventarioCompraCafeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220181220_ConsolidarCostoMateriaPrimaPorLote'
+)
+BEGIN
+    DROP INDEX [IX_Costos_CostosLote_LoteCafeId] ON [Costos].[CostosLote];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220181220_ConsolidarCostoMateriaPrimaPorLote'
+)
+BEGIN
+    UPDATE [Costos].[CostosLote]
+    SET [ClaseCostoLote] = CASE
+        WHEN [OrigenCosto] = 1 THEN 1
+        WHEN [OrigenCosto] = 4 THEN 3
+        ELSE 2
+    END
+    WHERE [ClaseCostoLote] <> CASE
+        WHEN [OrigenCosto] = 1 THEN 1
+        WHEN [OrigenCosto] = 4 THEN 3
+        ELSE 2
+    END;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220181220_ConsolidarCostoMateriaPrimaPorLote'
+)
+BEGIN
+    IF OBJECT_ID(N'tempdb..#ConsolidacionMateriaPrima', N'U') IS NOT NULL
+        DROP TABLE #ConsolidacionMateriaPrima;
+
+    CREATE TABLE #ConsolidacionMateriaPrima
+    (
+        CostoLoteId int NOT NULL PRIMARY KEY,
+        LoteCafeId int NOT NULL,
+        CabeceraId int NOT NULL
+    );
+
+    ;WITH MateriaPrimaActiva AS
+    (
+        SELECT
+            [CostoLoteId],
+            [LoteCafeId],
+            MIN([CostoLoteId]) OVER (PARTITION BY [LoteCafeId]) AS [CabeceraId]
+        FROM [Costos].[CostosLote]
+        WHERE [ClaseCostoLote] = 1
+          AND [EstadoCosto] = 1
+    )
+    INSERT INTO #ConsolidacionMateriaPrima ([CostoLoteId], [LoteCafeId], [CabeceraId])
+    SELECT [CostoLoteId], [LoteCafeId], [CabeceraId]
+    FROM MateriaPrimaActiva;
+
+    -- Detalle por cada movimiento original, usando los datos de la
+    -- fila de CostoLote y de la compra/secado asociados al movimiento.
+    INSERT INTO [Costos].[CostosLoteMateriaPrimaDetalle]
+    (
+        [CostoLoteId],
+        [MovimientoInventarioCompraCafeId],
+        [CompraCafeId],
+        [PesoConsumidoKg],
+        [CostoKg],
+        [Monto],
+        [NumeroCompra],
+        [FechaCompra],
+        [PesoInicialKg],
+        [PesoFinalKg],
+        [TotalPagar],
+        [SecadoCompleto]
+    )
+    SELECT
+        m.[CabeceraId],
+        mov.[MovimientoInventarioCompraCafeId],
+        mov.[CompraCafeId],
+        CAST(COALESCE(c.[BaseCantidad], mov.[PesoKg], 0) AS decimal(18,3)),
+        CAST(
+            COALESCE(
+                c.[TarifaAplicada],
+                CASE
+                    WHEN COALESCE(c.[BaseCantidad], mov.[PesoKg], 0) > 0
+                    THEN c.[Monto] / COALESCE(c.[BaseCantidad], mov.[PesoKg], 0)
+                    ELSE 0
+                END) AS decimal(18,4)),
+        CAST(c.[Monto] AS decimal(18,2)),
+        comp.[NumeroCompra],
+        CAST(comp.[FechaCompra] AS date),
+        CAST(comp.[PesoInicialKg] AS decimal(18,3)),
+        CAST(ISNULL(sec.[PesoFinalKg], 0) AS decimal(18,3)),
+        CAST(comp.[TotalPagar] AS decimal(18,2)),
+        CAST(
+            CASE
+                WHEN sec.[Completo] = 1 AND ISNULL(sec.[PesoFinalKg], 0) > 0
+                THEN 1
+                ELSE 0
+            END AS bit)
+    FROM #ConsolidacionMateriaPrima AS m
+    INNER JOIN [Costos].[CostosLote] AS c
+        ON c.[CostoLoteId] = m.[CostoLoteId]
+    INNER JOIN [Compras].[MovimientosInventarioCompraCafe] AS mov
+        ON mov.[MovimientoInventarioCompraCafeId] = c.[MovimientoInventarioCompraCafeId]
+    INNER JOIN [Compras].[ComprasCafe] AS comp
+        ON comp.[CompraCafeId] = mov.[CompraCafeId]
+    OUTER APPLY
+    (
+        SELECT TOP (1)
+            s.[PesoFinalKg],
+            s.[Completo]
+        FROM [Compras].[SecadosCompraCafe] AS s
+        WHERE s.[CompraCafeId] = comp.[CompraCafeId]
+        ORDER BY s.[SecadoCompraCafeId]
+    ) AS sec
+    WHERE NOT EXISTS
+    (
+        SELECT 1
+        FROM [Costos].[CostosLoteMateriaPrimaDetalle] AS d
+        WHERE d.[MovimientoInventarioCompraCafeId] =
+            mov.[MovimientoInventarioCompraCafeId]
+    );
+
+    -- Cabecera: suma de montos y bases de todas las filas activas.
+    ;WITH Totales AS
+    (
+        SELECT
+            m.[CabeceraId],
+            SUM(c.[Monto]) AS [MontoTotal],
+            SUM(COALESCE(c.[BaseCantidad], mov.[PesoKg], 0)) AS [BaseTotal]
+        FROM #ConsolidacionMateriaPrima AS m
+        INNER JOIN [Costos].[CostosLote] AS c
+            ON c.[CostoLoteId] = m.[CostoLoteId]
+        LEFT JOIN [Compras].[MovimientosInventarioCompraCafe] AS mov
+            ON mov.[MovimientoInventarioCompraCafeId] = c.[MovimientoInventarioCompraCafeId]
+        GROUP BY m.[CabeceraId]
+        HAVING COUNT(*) > 1
+    )
+    UPDATE h
+    SET h.[Monto] = t.[MontoTotal],
+        h.[BaseCantidad] = CAST(t.[BaseTotal] AS decimal(18,3)),
+        h.[TarifaAplicada] = CASE
+            WHEN t.[BaseTotal] > 0
+            THEN CAST(ROUND(t.[MontoTotal] / t.[BaseTotal], 4) AS decimal(18,4))
+            ELSE h.[TarifaAplicada]
+        END,
+        h.[ActualizadoEn] = SYSUTCDATETIME()
+    FROM [Costos].[CostosLote] AS h
+    INNER JOIN Totales AS t
+        ON t.[CabeceraId] = h.[CostoLoteId];
+
+    -- Las filas de movimientos adicionales quedan anuladas y
+    -- conservan su monto/base originales para auditoría.
+    UPDATE c
+    SET c.[EstadoCosto] = 2,
+        c.[Observacion] =
+            N'Consolidado en CostoLoteId ' + CONVERT(nvarchar(20), m.[CabeceraId]),
+        c.[ActualizadoEn] = SYSUTCDATETIME()
+    FROM [Costos].[CostosLote] AS c
+    INNER JOIN #ConsolidacionMateriaPrima AS m
+        ON m.[CostoLoteId] = c.[CostoLoteId]
+    WHERE m.[CostoLoteId] <> m.[CabeceraId];
+
+    -- Los ajustes que apuntaban a filas consolidadas se remapean a
+    -- la cabecera para que no queden referencias a filas anuladas.
+    UPDATE c
+    SET c.[CostoRelacionadoId] = m.[CabeceraId],
+        c.[ActualizadoEn] = SYSUTCDATETIME()
+    FROM [Costos].[CostosLote] AS c
+    INNER JOIN #ConsolidacionMateriaPrima AS m
+        ON m.[CostoLoteId] = c.[CostoRelacionadoId]
+    WHERE m.[CostoLoteId] <> m.[CabeceraId];
+
+    DROP TABLE #ConsolidacionMateriaPrima;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220181220_ConsolidarCostoMateriaPrimaPorLote'
+)
+BEGIN
+    UPDATE c
+    SET c.[EstadoCosto] = 2,
+        c.[Observacion] = LEFT(
+            CASE
+                WHEN c.[Observacion] IS NULL OR LTRIM(RTRIM(c.[Observacion])) = N''
+                THEN N''
+                ELSE c.[Observacion] + N' | '
+            END + N'Anulado por migración: estimado automático sin ventas',
+            250),
+        c.[ActualizadoEn] = SYSUTCDATETIME()
+    FROM [Costos].[CostosLote] AS c
+    WHERE c.[EstadoCosto] = 1
+      AND (c.[TipoCosteo] = 1 OR c.[OrigenCosto] = 2)
+      AND NOT EXISTS
+      (
+          SELECT 1
+          FROM [Ventas].[VentaDetalles] AS vd
+          WHERE vd.[LoteCafeId] = c.[LoteCafeId]
+      );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220181220_ConsolidarCostoMateriaPrimaPorLote'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [UQ_Costos_CostosLote_MateriaPrimaActiva] ON [Costos].[CostosLote] ([LoteCafeId]) WHERE [ClaseCostoLote] = 1 AND [EstadoCosto] = 1');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220181220_ConsolidarCostoMateriaPrimaPorLote'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261220181220_ConsolidarCostoMateriaPrimaPorLote', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220203111_RetirarUmbralVariacionCosteo'
+)
+BEGIN
+    ALTER TABLE [Costos].[ParametrosCosteo] DROP CONSTRAINT [CK_Costos_ParametrosCosteo_UmbralVariacion];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220203111_RetirarUmbralVariacionCosteo'
+)
+BEGIN
+    DECLARE @var12 nvarchar(max);
+    SELECT @var12 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Costos].[ParametrosCosteo]') AND [c].[name] = N'UmbralVariacionPorcentaje');
+    IF @var12 IS NOT NULL EXEC(N'ALTER TABLE [Costos].[ParametrosCosteo] DROP CONSTRAINT ' + @var12 + ';');
+    ALTER TABLE [Costos].[ParametrosCosteo] DROP COLUMN [UmbralVariacionPorcentaje];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220203111_RetirarUmbralVariacionCosteo'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261220203111_RetirarUmbralVariacionCosteo', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220212814_RetirarCatalogoCostoLegacy'
+)
+BEGIN
+    -- La columna histórica ConceptoCostoId se conserva nullable y sin
+    -- navegación, pero sin clave foránea hacia el catálogo retirado.
+    IF EXISTS
+    (
+        SELECT 1
+        FROM [sys].[foreign_keys]
+        WHERE [name] = N'FK_CostosLote_ConceptosCosto_ConceptoCostoId'
+          AND [parent_object_id] = OBJECT_ID(N'[Costos].[CostosLote]')
+    )
+    BEGIN
+        ALTER TABLE [Costos].[CostosLote]
+            DROP CONSTRAINT [FK_CostosLote_ConceptosCosto_ConceptoCostoId];
+    END;
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM [sys].[indexes]
+        WHERE [name] = N'IX_Costos_CostosLote_ConceptoCostoId'
+          AND [object_id] = OBJECT_ID(N'[Costos].[CostosLote]')
+    )
+    BEGIN
+        DROP INDEX [IX_Costos_CostosLote_ConceptoCostoId]
+            ON [Costos].[CostosLote];
+    END;
+
+    -- Guarda: no retirar las tablas si otra tabla externa las referencia.
+    IF EXISTS
+    (
+        SELECT 1
+        FROM [sys].[foreign_keys] AS fk
+        WHERE fk.[referenced_object_id] IN
+              (
+                  OBJECT_ID(N'[Costos].[ConceptosCosto]'),
+                  OBJECT_ID(N'[Costos].[TarifasConcepto]')
+              )
+          AND fk.[parent_object_id] NOT IN
+              (
+                  OBJECT_ID(N'[Costos].[ConceptosCosto]'),
+                  OBJECT_ID(N'[Costos].[TarifasConcepto]')
+              )
+    )
+    BEGIN
+        THROW 51100, N'No se pueden retirar Costos.ConceptosCosto y Costos.TarifasConcepto: existen claves foráneas externas que las referencian.', 1;
+    END;
+
+    IF OBJECT_ID(N'[Costos].[TarifasConcepto]', N'U') IS NOT NULL
+    BEGIN
+        DROP TABLE [Costos].[TarifasConcepto];
+    END;
+
+    IF OBJECT_ID(N'[Costos].[ConceptosCosto]', N'U') IS NOT NULL
+    BEGIN
+        DROP TABLE [Costos].[ConceptosCosto];
+    END;
+
+    -- Asegurar que la columna legada permanezca nullable.
+    IF COL_LENGTH(N'Costos.CostosLote', N'ConceptoCostoId') IS NOT NULL
+       AND EXISTS
+       (
+           SELECT 1
+           FROM [sys].[columns] AS c
+           WHERE c.[object_id] = OBJECT_ID(N'[Costos].[CostosLote]')
+             AND c.[name] = N'ConceptoCostoId'
+             AND c.[is_nullable] = 0
+       )
+    BEGIN
+        DECLARE @defaultConcepto sysname;
+        SELECT @defaultConcepto = d.[name]
+        FROM [sys].[default_constraints] AS d
+        INNER JOIN [sys].[columns] AS c
+            ON c.[column_id] = d.[parent_column_id]
+           AND c.[object_id] = d.[parent_object_id]
+        WHERE d.[parent_object_id] = OBJECT_ID(N'[Costos].[CostosLote]')
+          AND c.[name] = N'ConceptoCostoId';
+
+        IF @defaultConcepto IS NOT NULL
+        BEGIN
+            EXEC(N'ALTER TABLE [Costos].[CostosLote] DROP CONSTRAINT '
+                + @defaultConcepto + N';');
+        END;
+
+        ALTER TABLE [Costos].[CostosLote]
+            ALTER COLUMN [ConceptoCostoId] int NULL;
+    END;
+
+    -- Retirar el umbral de variación si aún existiera en bases parciales.
+    IF COL_LENGTH(N'Costos.ParametrosCosteo', N'UmbralVariacionPorcentaje') IS NOT NULL
+    BEGIN
+        IF EXISTS
+        (
+            SELECT 1
+            FROM [sys].[check_constraints]
+            WHERE [name] = N'CK_Costos_ParametrosCosteo_UmbralVariacion'
+              AND [parent_object_id] = OBJECT_ID(N'[Costos].[ParametrosCosteo]')
+        )
+        BEGIN
+            ALTER TABLE [Costos].[ParametrosCosteo]
+                DROP CONSTRAINT [CK_Costos_ParametrosCosteo_UmbralVariacion];
+        END;
+
+        DECLARE @defaultUmbral sysname;
+        SELECT @defaultUmbral = d.[name]
+        FROM [sys].[default_constraints] AS d
+        INNER JOIN [sys].[columns] AS c
+            ON c.[column_id] = d.[parent_column_id]
+           AND c.[object_id] = d.[parent_object_id]
+        WHERE d.[parent_object_id] = OBJECT_ID(N'[Costos].[ParametrosCosteo]')
+          AND c.[name] = N'UmbralVariacionPorcentaje';
+
+        IF @defaultUmbral IS NOT NULL
+        BEGIN
+            EXEC(N'ALTER TABLE [Costos].[ParametrosCosteo] DROP CONSTRAINT '
+                + @defaultUmbral + N';');
+        END;
+
+        EXEC(N'ALTER TABLE [Costos].[ParametrosCosteo]
+            DROP COLUMN [UmbralVariacionPorcentaje];');
+    END;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220212814_RetirarCatalogoCostoLegacy'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261220212814_RetirarCatalogoCostoLegacy', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221012521_AgregarAjustesCostoVenta'
+)
+BEGIN
+    CREATE TABLE [Costos].[AjustesCostoVenta] (
+        [AjusteCostoVentaId] int NOT NULL IDENTITY,
+        [CostoLoteId] int NOT NULL,
+        [VentaId] int NOT NULL,
+        [VentaDetalleId] int NOT NULL,
+        [CantidadPaquetes] int NOT NULL,
+        [CostoUnitarioAnterior] decimal(18,6) NOT NULL,
+        [CostoUnitarioNuevo] decimal(18,6) NOT NULL,
+        [Monto] decimal(18,2) NOT NULL,
+        [FechaAjuste] datetime2(7) NOT NULL,
+        [UsuarioId] int NULL,
+        [Observacion] nvarchar(250) NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_AjustesCostoVenta] PRIMARY KEY ([AjusteCostoVentaId]),
+        CONSTRAINT [CK_Costos_AjustesCostoVenta_CantidadPaquetes] CHECK ([CantidadPaquetes] > 0),
+        CONSTRAINT [CK_Costos_AjustesCostoVenta_CostosUnitarios] CHECK ([CostoUnitarioAnterior] >= 0 AND [CostoUnitarioNuevo] >= 0),
+        CONSTRAINT [CK_Costos_AjustesCostoVenta_Monto] CHECK ([Monto] <> 0),
+        CONSTRAINT [FK_AjustesCostoVenta_CostosLote_CostoLoteId] FOREIGN KEY ([CostoLoteId]) REFERENCES [Costos].[CostosLote] ([CostoLoteId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_AjustesCostoVenta_Usuarios_UsuarioId] FOREIGN KEY ([UsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_AjustesCostoVenta_VentaDetalles_VentaDetalleId] FOREIGN KEY ([VentaDetalleId]) REFERENCES [Ventas].[VentaDetalles] ([VentaDetalleId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_AjustesCostoVenta_Ventas_VentaId] FOREIGN KEY ([VentaId]) REFERENCES [Ventas].[Ventas] ([VentaId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221012521_AgregarAjustesCostoVenta'
+)
+BEGIN
+    CREATE INDEX [IX_AjustesCostoVenta_UsuarioId] ON [Costos].[AjustesCostoVenta] ([UsuarioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221012521_AgregarAjustesCostoVenta'
+)
+BEGIN
+    CREATE INDEX [IX_Costos_AjustesCostoVenta_VentaDetalleId] ON [Costos].[AjustesCostoVenta] ([VentaDetalleId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221012521_AgregarAjustesCostoVenta'
+)
+BEGIN
+    CREATE INDEX [IX_Costos_AjustesCostoVenta_VentaId] ON [Costos].[AjustesCostoVenta] ([VentaId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221012521_AgregarAjustesCostoVenta'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Costos_AjustesCostoVenta_CostoLoteDetalle] ON [Costos].[AjustesCostoVenta] ([CostoLoteId], [VentaDetalleId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221012521_AgregarAjustesCostoVenta'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261221012521_AgregarAjustesCostoVenta', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221020000_AjustesCostoVentaHistorialEdicionCostos'
+)
+BEGIN
+    DROP INDEX [UQ_Costos_AjustesCostoVenta_CostoLoteDetalle] ON [Costos].[AjustesCostoVenta];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221020000_AjustesCostoVentaHistorialEdicionCostos'
+)
+BEGIN
+    CREATE INDEX [IX_Costos_AjustesCostoVenta_CostoLoteDetalle] ON [Costos].[AjustesCostoVenta] ([CostoLoteId], [VentaDetalleId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261221020000_AjustesCostoVentaHistorialEdicionCostos'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261221020000_AjustesCostoVentaHistorialEdicionCostos', N'10.0.15');
+END;
+
+COMMIT;
+GO
+

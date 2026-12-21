@@ -8,14 +8,21 @@ namespace ProyectoCafe.Application.Services;
 
 /// <summary>
 /// Calcula la hoja de costeo de un lote a partir del ledger de costos y de la
-/// producción neta por SKU. No calcula ventas ni comisiones: los costos de
-/// comercialización se informan aparte y no contaminan el costo del producto.
+/// producción neta por SKU. El costo total de producción (materia prima,
+/// gastos adicionales y ajustes) se distribuye con una regla única por kg neto
+/// producido entre los SKUs con producción; los costos directos legados
+/// conservan su presentación/tipo. No calcula ventas ni comisiones.
 /// </summary>
 public sealed class CostoLoteCalculadora(
     ICostoLoteRepository costos,
     ICatalogoCostoRepository catalogosCosto)
 {
     private const string CodigoMateriaPrima = "MATERIA_PRIMA";
+    private const string NombreMateriaPrima = "Materia prima";
+    private const string AdvertenciaSinProduccion =
+        "No hay producción del lote; el costo no se puede distribuir sin dividir por cero.";
+    private const string AdvertenciaFallbackUnidades =
+        "No hay kilogramos netos producidos; el costo se distribuyó por unidades como excepción.";
 
     private readonly ICostoLoteRepository _costos = costos;
     private readonly ICatalogoCostoRepository _catalogosCosto = catalogosCosto;
@@ -31,10 +38,9 @@ public sealed class CostoLoteCalculadora(
         }
 
         var costosActivos = await _costos.ListActivosByLoteAsync(loteCafeId, ct);
-        // Los estimados automáticos de empaque/etiqueta se crean por
-        // presentación (sin tipo). Si el usuario registra el real del mismo
-        // concepto/presentación con un tipo concreto, el real reemplaza al
-        // estimado: sumar ambos duplicaría el costo.
+        // Los estimados automáticos legados de empaque/etiqueta se creaban por
+        // presentación (sin tipo). Si existe el real del mismo concepto y
+        // presentación, el real reemplaza al estimado para no duplicar el costo.
         var realesDirectos = costosActivos
             .Where(c => c.TipoCosteo == TipoCosteo.Real &&
                         c.PresentacionCafeId.HasValue)
@@ -128,77 +134,13 @@ public sealed class CostoLoteCalculadora(
             sku.Disponibles = row.CantidadPaquetes;
         }
 
-        // Un costo directo puede apuntar a un SKU que no produjo; se conserva
-        // para mostrarlo con costo asignado y costo unitario no calculable.
-        foreach (var costo in costosActivos.Where(c =>
-                     c.PresentacionCafeId.HasValue && c.TipoCafeId.HasValue))
-        {
-            ObtenerSku(
-                costo.PresentacionCafeId!.Value,
-                costo.TipoCafeId!.Value,
-                costo.PresentacionCafe?.Codigo,
-                costo.PresentacionCafe?.Nombre,
-                costo.TipoCafe?.Codigo,
-                costo.TipoCafe?.Nombre);
-        }
-
-        var grupos = costosParaCalculo
-            .GroupBy(c => new { c.ConceptoCostoId, c.PresentacionCafeId, c.TipoCafeId })
-            .Select(g =>
-            {
-                var first = g.First();
-                var tieneEstimado = g.Any(c => c.TipoCosteo == TipoCosteo.Estimado);
-                var tieneReal = g.Any(c => c.TipoCosteo == TipoCosteo.Real);
-                var tieneAjuste = g.Any(c => c.TipoCosteo == TipoCosteo.Ajuste);
-                var estimado = CosteoReglas.RedondearMoneda(g
-                    .Where(c => c.TipoCosteo == TipoCosteo.Estimado)
-                    .Sum(c => c.Monto));
-                var real = CosteoReglas.RedondearMoneda(g
-                    .Where(c => c.TipoCosteo == TipoCosteo.Real)
-                    .Sum(c => c.Monto));
-                var ajuste = CosteoReglas.RedondearMoneda(g
-                    .Where(c => c.TipoCosteo == TipoCosteo.Ajuste)
-                    .Sum(c => c.Monto));
-                var bases = g
-                    .Where(c => c.BaseCantidad.HasValue)
-                    .Select(c => c.BaseCantidad!.Value)
-                    .ToArray();
-
-                return new GrupoCosto
-                {
-                    ConceptoCostoId = first.ConceptoCostoId,
-                    ConceptoCodigo = first.ConceptoCodigoAplicado,
-                    ConceptoNombre = first.ConceptoNombreAplicado,
-                    Etapa = first.EtapaAplicada,
-                    Categoria = first.CategoriaAplicada,
-                    MetodoDistribucion = first.ConceptoCosto?.MetodoDistribucion
-                        ?? MetodoDistribucionCosto.NoDistribuir,
-                    PresentacionCafeId = first.PresentacionCafeId,
-                    PresentacionCodigo = first.PresentacionCafe?.Codigo,
-                    TipoCafeId = first.TipoCafeId,
-                    TipoCafeCodigo = first.TipoCafe?.Codigo,
-                    BaseCantidad = bases.Length > 0 ? bases.Sum() : null,
-                    TarifaAplicada = g
-                        .Select(c => c.TarifaAplicada)
-                        .LastOrDefault(t => t.HasValue),
-                    TieneEstimado = tieneEstimado,
-                    TieneReal = tieneReal,
-                    TieneAjuste = tieneAjuste,
-                    Estimado = estimado,
-                    Real = real,
-                    Ajuste = ajuste,
-                    Vigente = CosteoReglas.RedondearMoneda(
-                        (tieneReal ? real : estimado) + ajuste),
-                };
-            })
-            .OrderBy(g => g.Etapa)
-            .ThenBy(g => g.ConceptoCodigo)
-            .ThenBy(g => g.PresentacionCodigo)
-            .ThenBy(g => g.TipoCafeCodigo)
+        var grupos = AgruparCostos(costosParaCalculo);
+        var gruposProduccion = grupos
+            .Where(g => g.Etapa == EtapaCosto.Produccion)
             .ToArray();
-
-        var conceptos = new List<CostoConceptoCalculadoDto>(grupos.Length);
-        var costoNoDistribuido = 0m;
+        var gruposComercializacion = grupos
+            .Where(g => g.Etapa == EtapaCosto.Comercializacion)
+            .ToArray();
 
         void RegistrarAsignacion(
             SkuAcumulado sku,
@@ -215,16 +157,12 @@ public sealed class CostoLoteCalculadora(
                 sku.CostoCompartido += monto;
             }
 
-            if (string.Equals(
-                    grupo.ConceptoCodigo,
-                    CodigoMateriaPrima,
-                    StringComparison.Ordinal))
+            if (grupo.ClaseCostoLote == ClaseCostoLote.MateriaPrima)
             {
                 sku.CostoMateriaPrima += monto;
             }
 
-            // El vigente prefiere el real; solo si no hay real usa el estimado.
-            if (grupo.TieneReal || (!grupo.TieneEstimado && grupo.TieneAjuste))
+            if (EsGrupoReal(grupo))
             {
                 sku.TieneCostoReal = true;
             }
@@ -234,181 +172,251 @@ public sealed class CostoLoteCalculadora(
             }
         }
 
-        foreach (var grupo in grupos)
+        var costoNoDistribuido = 0m;
+        var gruposCompartidos = new List<GrupoCosto>();
+
+        foreach (var grupo in gruposProduccion)
         {
-            var distribuido = grupo.Etapa != EtapaCosto.Produccion ||
-                              grupo.Vigente == 0m;
-            string? advertencia = null;
-
-            if (grupo.Etapa == EtapaCosto.Produccion && grupo.Vigente != 0m)
+            if (grupo.Vigente == 0m)
             {
-                if (grupo.PresentacionCafeId is { } presentacionCafeId)
+                grupo.Distribuido = true;
+                continue;
+            }
+
+            if (grupo.PresentacionCafeId is { } presentacionCafeId)
+            {
+                if (grupo.TipoCafeId is { } tipoCafeId)
                 {
-                    if (grupo.TipoCafeId is { } tipoCafeId)
+                    var sku = ObtenerSku(
+                        presentacionCafeId,
+                        tipoCafeId,
+                        grupo.PresentacionCodigo,
+                        null,
+                        grupo.TipoCafeCodigo,
+                        null);
+                    RegistrarAsignacion(sku, grupo, grupo.Vigente, directo: true);
+                    grupo.Distribuido = true;
+                    continue;
+                }
+
+                var candidatos = skus.Values
+                    .Where(s => s.PresentacionCafeId == presentacionCafeId)
+                    .ToArray();
+                var resultado = DistribuirPorReglaUnica(
+                    grupo.Vigente,
+                    candidatos,
+                    out var usoFallbackUnidades);
+
+                if (resultado.EsExitoso)
+                {
+                    foreach (var asignacion in resultado.Asignaciones)
                     {
-                        var sku = ObtenerSku(
-                            presentacionCafeId,
-                            tipoCafeId,
-                            grupo.PresentacionCodigo,
-                            null,
-                            grupo.TipoCafeCodigo,
-                            null);
-                        RegistrarAsignacion(sku, grupo, grupo.Vigente, directo: true);
-                        distribuido = true;
-                    }
-                    else
-                    {
-                        var bases = skus.Values
-                            .Where(s => s.PresentacionCafeId == presentacionCafeId)
-                            .OrderBy(s => s.TipoCafeCodigo)
-                            .Select(s => new BaseDistribucionCosto(
-                                new SkuCosteo(s.PresentacionCafeId, s.TipoCafeId),
-                                s.KgProducidos))
-                            .ToArray();
-
-                        var resultado = CosteoReglas.DistribuirCosto(
-                            grupo.Vigente,
-                            bases,
-                            MetodoDistribucionCosto.PorKgNeto);
-
-                        if (resultado.EsExitoso)
+                        if (skus.TryGetValue(
+                                (asignacion.Sku.PresentacionCafeId,
+                                 asignacion.Sku.TipoCafeId),
+                                out var sku))
                         {
-                            foreach (var asignacion in resultado.Asignaciones)
-                            {
-                                RegistrarAsignacion(
-                                    skus[(asignacion.Sku.PresentacionCafeId,
-                                            asignacion.Sku.TipoCafeId)],
-                                    grupo,
-                                    asignacion.Monto,
-                                    directo: true);
-                            }
-
-                            distribuido = true;
-                        }
-                        else
-                        {
-                            advertencia = $"No se pudo repartir el costo directo " +
-                                          $"'{grupo.ConceptoCodigo}' entre los tipos de la " +
-                                          $"presentación: {resultado.MensajeError}";
+                            RegistrarAsignacion(
+                                sku,
+                                grupo,
+                                asignacion.Monto,
+                                directo: true);
                         }
                     }
-                }
-                else if (grupo.MetodoDistribucion is
-                         MetodoDistribucionCosto.NoDistribuir)
-                {
-                    advertencia = $"El costo '{grupo.ConceptoCodigo}' está marcado " +
-                                  "como NoDistribuir; queda a nivel de lote y se excluye " +
-                                  "del costo unitario.";
-                }
-                else if (grupo.MetodoDistribucion is
-                         MetodoDistribucionCosto.PorValorVenta)
-                {
-                    advertencia = $"El costo '{grupo.ConceptoCodigo}' se distribuye por " +
-                                  "valor de venta y se completará en la fase de ventas; " +
-                                  "por ahora queda como no distribuido.";
-                }
-                else if (grupo.MetodoDistribucion is
-                         MetodoDistribucionCosto.DirectoPresentacion)
-                {
-                    advertencia = $"El costo '{grupo.ConceptoCodigo}' requiere una " +
-                                  "presentación para distribuirse; queda como no distribuido.";
+
+                    grupo.Distribuido = true;
+                    if (usoFallbackUnidades)
+                    {
+                        grupo.Advertencia = AdvertenciaFallbackUnidades;
+                        AgregarAdvertencia(advertencias, AdvertenciaFallbackUnidades);
+                    }
                 }
                 else
                 {
-                    var candidatos = skus.Values
-                        .Where(s => s.Producidas > 0 || s.KgProducidos > 0m)
-                        .OrderBy(s => s.PresentacionCodigo)
-                        .ThenBy(s => s.TipoCafeCodigo)
-                        .ToArray();
+                    grupo.Advertencia = $"No se pudo distribuir el costo " +
+                                        $"'{grupo.ConceptoNombre}' entre los SKUs de la " +
+                                        $"presentación: {resultado.MensajeError}";
+                    grupo.Distribuido = false;
+                    costoNoDistribuido += grupo.Vigente;
+                    AgregarAdvertencia(advertencias, grupo.Advertencia);
+                }
 
-                    var bases = candidatos
-                        .Select(s => new BaseDistribucionCosto(
-                            new SkuCosteo(s.PresentacionCafeId, s.TipoCafeId),
-                            grupo.MetodoDistribucion switch
-                            {
-                                MetodoDistribucionCosto.PorUnidades => s.Producidas,
-                                MetodoDistribucionCosto.PartesIguales => 1m,
-                                _ => s.KgProducidos,
-                            }))
-                        .ToArray();
+                continue;
+            }
 
-                    var resultado = CosteoReglas.DistribuirCosto(
-                        grupo.Vigente,
-                        bases,
-                        grupo.MetodoDistribucion);
+            if (grupo.TipoCafeId is { } tipoDirecto)
+            {
+                var candidatos = skus.Values
+                    .Where(s => s.TipoCafeId == tipoDirecto)
+                    .ToArray();
+                var resultado = DistribuirPorReglaUnica(
+                    grupo.Vigente,
+                    candidatos,
+                    out var usoFallbackUnidades);
 
-                    if (resultado.EsExitoso)
+                if (resultado.EsExitoso)
+                {
+                    foreach (var asignacion in resultado.Asignaciones)
                     {
-                        foreach (var asignacion in resultado.Asignaciones)
+                        if (skus.TryGetValue(
+                                (asignacion.Sku.PresentacionCafeId,
+                                 asignacion.Sku.TipoCafeId),
+                                out var sku))
                         {
                             RegistrarAsignacion(
-                                skus[(asignacion.Sku.PresentacionCafeId,
-                                        asignacion.Sku.TipoCafeId)],
+                                sku,
                                 grupo,
                                 asignacion.Monto,
-                                directo: false);
+                                directo: true);
+                        }
+                    }
+
+                    grupo.Distribuido = true;
+                    if (usoFallbackUnidades)
+                    {
+                        grupo.Advertencia = AdvertenciaFallbackUnidades;
+                        AgregarAdvertencia(advertencias, AdvertenciaFallbackUnidades);
+                    }
+                }
+                else
+                {
+                    grupo.Advertencia = $"No se pudo distribuir el costo " +
+                                        $"'{grupo.ConceptoNombre}' entre los SKUs del " +
+                                        $"tipo de café: {resultado.MensajeError}";
+                    grupo.Distribuido = false;
+                    costoNoDistribuido += grupo.Vigente;
+                    AgregarAdvertencia(advertencias, grupo.Advertencia);
+                }
+
+                continue;
+            }
+
+            gruposCompartidos.Add(grupo);
+        }
+
+        if (gruposCompartidos.Count > 0)
+        {
+            var totalCompartido = CosteoReglas.RedondearMoneda(
+                gruposCompartidos.Sum(g => g.Vigente));
+            var materiaPrimaCompartida = CosteoReglas.RedondearMoneda(
+                gruposCompartidos
+                    .Where(g => g.ClaseCostoLote == ClaseCostoLote.MateriaPrima)
+                    .Sum(g => g.Vigente));
+            var candidatos = skus.Values
+                .Where(s => s.Producidas > 0 || s.KgProducidos > 0m)
+                .ToArray();
+            var hayProduccion = candidatos.Length > 0;
+
+            if (!hayProduccion)
+            {
+                foreach (var grupo in gruposCompartidos)
+                {
+                    grupo.Distribuido = false;
+                    grupo.Advertencia = AdvertenciaSinProduccion;
+                }
+
+                costoNoDistribuido += totalCompartido;
+                AgregarAdvertencia(advertencias, AdvertenciaSinProduccion);
+            }
+            else
+            {
+                var resultado = DistribuirPorReglaUnica(
+                    totalCompartido,
+                    candidatos,
+                    out var usoFallbackUnidades);
+
+                if (resultado.EsExitoso)
+                {
+                    var tieneReal = gruposCompartidos.Any(EsGrupoReal);
+                    var tieneEstimado = gruposCompartidos.Any(g =>
+                        !EsGrupoReal(g) && g.TieneEstimado);
+
+                    foreach (var asignacion in resultado.Asignaciones)
+                    {
+                        if (skus.TryGetValue(
+                                (asignacion.Sku.PresentacionCafeId,
+                                 asignacion.Sku.TipoCafeId),
+                                out var sku))
+                        {
+                            sku.CostoCompartido += asignacion.Monto;
+                            if (tieneReal)
+                            {
+                                sku.TieneCostoReal = true;
+                            }
+                            else if (tieneEstimado)
+                            {
+                                sku.TieneCostoEstimado = true;
+                            }
+                        }
+                    }
+
+                    foreach (var grupo in gruposCompartidos)
+                    {
+                        grupo.Distribuido = true;
+                    }
+
+                    if (usoFallbackUnidades)
+                    {
+                        foreach (var grupo in gruposCompartidos)
+                        {
+                            grupo.Advertencia ??= AdvertenciaFallbackUnidades;
                         }
 
-                        distribuido = true;
+                        AgregarAdvertencia(advertencias, AdvertenciaFallbackUnidades);
                     }
-                    else
+
+                    if (materiaPrimaCompartida != 0m)
                     {
-                        advertencia = $"No se pudo distribuir el costo " +
-                                      $"'{grupo.ConceptoCodigo}': {resultado.MensajeError}";
+                        var resultadoMateria = DistribuirPorReglaUnica(
+                            materiaPrimaCompartida,
+                            candidatos,
+                            out _);
+
+                        if (resultadoMateria.EsExitoso)
+                        {
+                            foreach (var asignacion in resultadoMateria.Asignaciones)
+                            {
+                                if (skus.TryGetValue(
+                                        (asignacion.Sku.PresentacionCafeId,
+                                         asignacion.Sku.TipoCafeId),
+                                        out var sku))
+                                {
+                                    sku.CostoMateriaPrima += asignacion.Monto;
+                                }
+                            }
+                        }
                     }
                 }
-
-                if (!distribuido)
+                else
                 {
-                    costoNoDistribuido += grupo.Vigente;
+                    var advertencia = $"No se pudo distribuir el costo de " +
+                                      $"producción del lote: {resultado.MensajeError}";
+                    foreach (var grupo in gruposCompartidos)
+                    {
+                        grupo.Distribuido = false;
+                        grupo.Advertencia = advertencia;
+                    }
+
+                    costoNoDistribuido += totalCompartido;
+                    AgregarAdvertencia(advertencias, advertencia);
                 }
             }
-            else if (grupo.Etapa == EtapaCosto.Comercializacion &&
-                     grupo.Vigente != 0m &&
-                     grupo.MetodoDistribucion is MetodoDistribucionCosto.PorValorVenta)
-            {
-                advertencia = $"El costo de comercialización '{grupo.ConceptoCodigo}' " +
-                              "se distribuirá por valor de venta en la fase de ventas.";
-            }
-
-            if (!string.IsNullOrWhiteSpace(advertencia))
-            {
-                advertencias.Add(advertencia);
-            }
-
-            var diferencia = CosteoReglas.RedondearMoneda(
-                grupo.Vigente - grupo.Estimado);
-
-            conceptos.Add(new CostoConceptoCalculadoDto
-            {
-                ConceptoCostoId = grupo.ConceptoCostoId,
-                ConceptoCodigo = grupo.ConceptoCodigo,
-                ConceptoNombre = grupo.ConceptoNombre,
-                Etapa = grupo.Etapa,
-                Categoria = grupo.Categoria,
-                MetodoDistribucion = grupo.MetodoDistribucion,
-                PresentacionCafeId = grupo.PresentacionCafeId,
-                PresentacionCodigo = grupo.PresentacionCodigo,
-                TipoCafeId = grupo.TipoCafeId,
-                TipoCafeCodigo = grupo.TipoCafeCodigo,
-                BaseCantidad = grupo.BaseCantidad.HasValue
-                    ? CosteoReglas.RedondearKg(grupo.BaseCantidad.Value)
-                    : null,
-                TarifaAplicada = grupo.TarifaAplicada,
-                Estimado = grupo.Estimado,
-                Real = grupo.Real,
-                Ajuste = grupo.Ajuste,
-                Vigente = grupo.Vigente,
-                Diferencia = diferencia,
-                VariacionPorcentaje = grupo.Estimado == 0m
-                    ? null
-                    : CosteoReglas.RedondearPorcentaje(
-                        diferencia / grupo.Estimado * 100m),
-                EsDirecto = grupo.PresentacionCafeId.HasValue,
-                Distribuido = distribuido,
-                Advertencia = advertencia,
-            });
         }
+
+        foreach (var grupo in gruposComercializacion)
+        {
+            grupo.Distribuido = true;
+            if (grupo.Vigente != 0m &&
+                grupo.MetodoDistribucion == MetodoDistribucionCosto.PorValorVenta)
+            {
+                grupo.Advertencia = $"El costo de comercialización " +
+                                    $"'{grupo.ConceptoNombre}' se distribuirá por " +
+                                    "valor de venta en la fase de ventas.";
+                AgregarAdvertencia(advertencias, grupo.Advertencia);
+            }
+        }
+
+        var conceptos = ConstruirConceptos(grupos);
 
         var presentaciones = skus.Values
             .Where(s => s.Producidas != 0 ||
@@ -468,28 +476,25 @@ public sealed class CostoLoteCalculadora(
             })
             .ToArray();
 
-        var gruposProduccion = grupos
-            .Where(g => g.Etapa == EtapaCosto.Produccion)
-            .ToArray();
         var costoTotal = CosteoReglas.RedondearMoneda(
             gruposProduccion.Sum(g => g.Vigente));
-        // La base estimada usa el estimado donde existe y, cuando el concepto no
-        // tiene estimado (por ejemplo la materia prima real), usa el vigente para
-        // comparar real contra real sin inventar un estimado de materia prima.
+        var costoMateriaPrima = CosteoReglas.RedondearMoneda(
+            gruposProduccion
+                .Where(g => g.ClaseCostoLote == ClaseCostoLote.MateriaPrima)
+                .Sum(g => g.Vigente));
+        var costoGastosAdicionales = CosteoReglas.RedondearMoneda(
+            gruposProduccion
+                .Where(g => g.ClaseCostoLote == ClaseCostoLote.GastoAdicional)
+                .Sum(g => g.Vigente));
+        // Compatibilidad de lectura: la base "estimada" usa el estimado cuando
+        // existe y el vigente cuando no hay estimado legado.
         var costoTotalEstimado = CosteoReglas.RedondearMoneda(
             gruposProduccion.Sum(g => g.TieneEstimado ? g.Estimado : g.Vigente));
         var costoTotalReal = costoTotal;
         var diferenciaTotal = CosteoReglas.RedondearMoneda(
             costoTotalReal - costoTotalEstimado);
-        var costoComercializacion = CosteoReglas.RedondearMoneda(grupos
-            .Where(g => g.Etapa == EtapaCosto.Comercializacion)
-            .Sum(g => g.Vigente));
-        var costoMateriaPrima = CosteoReglas.RedondearMoneda(gruposProduccion
-            .Where(g => string.Equals(
-                g.ConceptoCodigo,
-                CodigoMateriaPrima,
-                StringComparison.Ordinal))
-            .Sum(g => g.Vigente));
+        var costoComercializacion = CosteoReglas.RedondearMoneda(
+            gruposComercializacion.Sum(g => g.Vigente));
 
         var kgMateriaPrima = lote.PesoMateriaPrimaKg is > 0m
             ? CosteoReglas.RedondearKg(lote.PesoMateriaPrimaKg.Value)
@@ -543,6 +548,7 @@ public sealed class CostoLoteCalculadora(
             KgMerma = kgMerma,
             CostoMermaAproximado = costoMerma,
             CostoMateriaPrima = costoMateriaPrima,
+            CostoGastosAdicionales = costoGastosAdicionales,
             CostoMateriaPrimaPorKgProducido = costoMateriaPrimaPorKgProducido,
             CostoMateriaPrimaPorKgConsumido = costoMateriaPrimaPorKgConsumido,
             CostoTotal = costoTotal,
@@ -636,6 +642,320 @@ public sealed class CostoLoteCalculadora(
             };
     }
 
+    private static List<GrupoCosto> AgruparCostos(IReadOnlyList<CostoLote> costos)
+    {
+        return costos
+            .Select(costo => new
+            {
+                Costo = costo,
+                Clase = ObtenerClaseCosto(costo),
+                Nombre = ObtenerConceptoNombre(costo),
+                Etapa = costo.EtapaAplicada ?? EtapaCosto.Produccion,
+            })
+            .GroupBy(x => new
+            {
+                x.Clase,
+                x.Nombre,
+                x.Costo.PresentacionCafeId,
+                x.Costo.TipoCafeId,
+                x.Etapa,
+            })
+            .Select(g =>
+            {
+                var filas = g.Select(x => x.Costo).ToArray();
+                var first = filas[0];
+                var tieneEstimado = filas.Any(c => c.TipoCosteo == TipoCosteo.Estimado);
+                var tieneReal = filas.Any(c => c.TipoCosteo == TipoCosteo.Real);
+                var tieneAjuste = filas.Any(c => c.TipoCosteo == TipoCosteo.Ajuste);
+                var estimado = CosteoReglas.RedondearMoneda(filas
+                    .Where(c => c.TipoCosteo == TipoCosteo.Estimado)
+                    .Sum(c => c.Monto));
+                var real = CosteoReglas.RedondearMoneda(filas
+                    .Where(c => c.TipoCosteo == TipoCosteo.Real)
+                    .Sum(c => c.Monto));
+                var ajuste = CosteoReglas.RedondearMoneda(filas
+                    .Where(c => c.TipoCosteo == TipoCosteo.Ajuste)
+                    .Sum(c => c.Monto));
+                var bases = filas
+                    .Where(c => c.BaseCantidad.HasValue)
+                    .Select(c => c.BaseCantidad!.Value)
+                    .ToArray();
+                var conceptIds = filas
+                    .Select(c => c.ConceptoCostoId)
+                    .Distinct()
+                    .ToArray();
+                var codigosConcepto = filas
+                    .Select(c => c.ConceptoCodigoAplicado)
+                    .Where(s => !string.IsNullOrWhiteSpace(s))
+                    .Select(s => s!.Trim())
+                    .ToArray();
+                var codigosPresentacion = filas
+                    .Select(c => c.PresentacionCafe?.Codigo)
+                    .Where(s => !string.IsNullOrWhiteSpace(s))
+                    .ToArray();
+                var codigosTipo = filas
+                    .Select(c => c.TipoCafe?.Codigo)
+                    .Where(s => !string.IsNullOrWhiteSpace(s))
+                    .ToArray();
+                var categoria = filas
+                    .Select(c => c.CategoriaAplicada)
+                    .FirstOrDefault(v => v.HasValue)
+                    ?? (g.Key.Clase == ClaseCostoLote.MateriaPrima
+                        ? CategoriaCosto.MateriaPrima
+                        : CategoriaCosto.Otro);
+                var esDirecto = first.PresentacionCafeId.HasValue ||
+                                first.TipoCafeId.HasValue;
+
+                return new GrupoCosto
+                {
+                    ClaseCostoLote = g.Key.Clase,
+                    ConceptoCostoId = conceptIds.Length == 1
+                        ? conceptIds[0]
+                        : null,
+                    ConceptoCodigo = codigosConcepto.Length > 0
+                        ? codigosConcepto[0]
+                        : g.Key.Nombre,
+                    ConceptoNombre = g.Key.Nombre,
+                    Etapa = g.Key.Etapa,
+                    Categoria = categoria,
+                    MetodoDistribucion = esDirecto
+                        ? MetodoDistribucionCosto.DirectoPresentacion
+                        : MetodoDistribucionCosto.PorKgNeto,
+                    PresentacionCafeId = first.PresentacionCafeId,
+                    PresentacionCodigo = codigosPresentacion.FirstOrDefault(),
+                    TipoCafeId = first.TipoCafeId,
+                    TipoCafeCodigo = codigosTipo.FirstOrDefault(),
+                    BaseCantidad = bases.Length > 0 ? bases.Sum() : null,
+                    TarifaAplicada = filas
+                        .Select(c => c.TarifaAplicada)
+                        .LastOrDefault(t => t.HasValue),
+                    TieneEstimado = tieneEstimado,
+                    TieneReal = tieneReal,
+                    TieneAjuste = tieneAjuste,
+                    Estimado = estimado,
+                    Real = real,
+                    Ajuste = ajuste,
+                    Vigente = CosteoReglas.RedondearMoneda(
+                        (tieneReal ? real : estimado) + ajuste),
+                    EsDirecto = esDirecto,
+                    Distribuido = false,
+                };
+            })
+            .OrderBy(g => g.Etapa)
+            .ThenBy(g => g.ClaseCostoLote)
+            .ThenBy(g => g.ConceptoNombre)
+            .ThenBy(g => g.PresentacionCodigo)
+            .ThenBy(g => g.TipoCafeCodigo)
+            .ToList();
+    }
+
+    private static IReadOnlyList<CostoConceptoCalculadoDto> ConstruirConceptos(
+        IReadOnlyList<GrupoCosto> grupos)
+    {
+        return grupos
+            .GroupBy(g => new { g.ClaseCostoLote, g.ConceptoNombre })
+            .Select(g =>
+            {
+                var filas = g.ToArray();
+                var first = filas[0];
+                var estimado = CosteoReglas.RedondearMoneda(
+                    filas.Sum(x => x.Estimado));
+                var real = CosteoReglas.RedondearMoneda(
+                    filas.Sum(x => x.Real));
+                var ajuste = CosteoReglas.RedondearMoneda(
+                    filas.Sum(x => x.Ajuste));
+                var vigente = CosteoReglas.RedondearMoneda(
+                    filas.Sum(x => x.Vigente));
+                var diferencia = CosteoReglas.RedondearMoneda(
+                    vigente - estimado);
+                var unaPresentacion = filas
+                    .Select(x => x.PresentacionCafeId)
+                    .Distinct()
+                    .Count() == 1;
+                var unTipo = filas
+                    .Select(x => x.TipoCafeId)
+                    .Distinct()
+                    .Count() == 1;
+                var bases = filas
+                    .Where(x => x.BaseCantidad.HasValue)
+                    .Select(x => x.BaseCantidad!.Value)
+                    .ToArray();
+                var conceptIds = filas
+                    .Where(x => x.ConceptoCostoId.HasValue)
+                    .Select(x => x.ConceptoCostoId!.Value)
+                    .Distinct()
+                    .ToArray();
+                var conceptoId = conceptIds.Length == 1 &&
+                                 filas.All(x => x.ConceptoCostoId.HasValue)
+                    ? conceptIds[0]
+                    : (int?)null;
+                var advertenciasGrupo = filas
+                    .Select(x => x.Advertencia)
+                    .Where(a => !string.IsNullOrWhiteSpace(a))
+                    .Distinct()
+                    .ToArray();
+                var etapa = filas.Any(x => x.Etapa == EtapaCosto.Produccion)
+                    ? EtapaCosto.Produccion
+                    : first.Etapa;
+
+                return new CostoConceptoCalculadoDto
+                {
+                    ClaseCostoLote = g.Key.ClaseCostoLote,
+                    ConceptoCostoId = conceptoId,
+                    ConceptoCodigo = first.ConceptoCodigo,
+                    ConceptoNombre = g.Key.ConceptoNombre,
+                    Etapa = etapa,
+                    Categoria = first.Categoria,
+                    MetodoDistribucion = first.MetodoDistribucion,
+                    PresentacionCafeId = unaPresentacion
+                        ? first.PresentacionCafeId
+                        : null,
+                    PresentacionCodigo = unaPresentacion
+                        ? first.PresentacionCodigo
+                        : null,
+                    TipoCafeId = unTipo ? first.TipoCafeId : null,
+                    TipoCafeCodigo = unTipo ? first.TipoCafeCodigo : null,
+                    BaseCantidad = bases.Length > 0
+                        ? CosteoReglas.RedondearKg(bases.Sum())
+                        : null,
+                    TarifaAplicada = filas
+                        .Select(x => x.TarifaAplicada)
+                        .LastOrDefault(t => t.HasValue),
+                    Estimado = estimado,
+                    Real = real,
+                    Ajuste = ajuste,
+                    Vigente = vigente,
+                    Diferencia = diferencia,
+                    VariacionPorcentaje = estimado == 0m
+                        ? null
+                        : CosteoReglas.RedondearPorcentaje(
+                            diferencia / estimado * 100m),
+                    EsDirecto = filas.Any(x => x.EsDirecto),
+                    Distribuido = filas.All(x => x.Distribuido),
+                    Advertencia = advertenciasGrupo.Length == 0
+                        ? null
+                        : string.Join(" ", advertenciasGrupo),
+                };
+            })
+            .OrderBy(c => c.Etapa)
+            .ThenBy(c => c.ClaseCostoLote)
+            .ThenBy(c => c.ConceptoNombre)
+            .ToArray();
+    }
+
+    private static ResultadoDistribucionCosto DistribuirPorReglaUnica(
+        decimal monto,
+        IReadOnlyList<SkuAcumulado> candidatos,
+        out bool usoFallbackUnidades)
+    {
+        usoFallbackUnidades = false;
+        var conKg = candidatos
+            .Where(s => s.KgProducidos > 0m)
+            .ToArray();
+        if (conKg.Length > 0)
+        {
+            var bases = conKg
+                .Select(s => new BaseDistribucionCosto(
+                    new SkuCosteo(s.PresentacionCafeId, s.TipoCafeId),
+                    s.KgProducidos))
+                .ToArray();
+            return CosteoReglas.DistribuirCosto(
+                monto,
+                bases,
+                MetodoDistribucionCosto.PorKgNeto);
+        }
+
+        var conUnidades = candidatos
+            .Where(s => s.Producidas > 0)
+            .ToArray();
+        if (conUnidades.Length > 0)
+        {
+            usoFallbackUnidades = true;
+            var bases = conUnidades
+                .Select(s => new BaseDistribucionCosto(
+                    new SkuCosteo(s.PresentacionCafeId, s.TipoCafeId),
+                    s.Producidas))
+                .ToArray();
+            return CosteoReglas.DistribuirCosto(
+                monto,
+                bases,
+                MetodoDistribucionCosto.PorUnidades);
+        }
+
+        return ResultadoDistribucionCosto.Error(
+            "No hay SKU con producción para distribuir el costo.");
+    }
+
+    private static ClaseCostoLote ObtenerClaseCosto(CostoLote costo)
+    {
+        if (costo.ClaseCostoLote == ClaseCostoLote.Ajuste ||
+            costo.TipoCosteo == TipoCosteo.Ajuste ||
+            costo.OrigenCosto == OrigenCosto.Ajuste)
+        {
+            return ClaseCostoLote.Ajuste;
+        }
+
+        if (costo.ClaseCostoLote == ClaseCostoLote.MateriaPrima ||
+            costo.OrigenCosto == OrigenCosto.MateriaPrimaAutomatica ||
+            string.Equals(
+                costo.ConceptoCodigoAplicado,
+                CodigoMateriaPrima,
+                StringComparison.Ordinal))
+        {
+            return ClaseCostoLote.MateriaPrima;
+        }
+
+        return ClaseCostoLote.GastoAdicional;
+    }
+
+    private static string ObtenerConceptoNombre(CostoLote costo)
+    {
+        if (string.Equals(
+                costo.ConceptoCodigoAplicado,
+                CodigoMateriaPrima,
+                StringComparison.Ordinal) &&
+            string.IsNullOrWhiteSpace(costo.ConceptoNombreAplicado) &&
+            string.IsNullOrWhiteSpace(costo.Concepto))
+        {
+            return NombreMateriaPrima;
+        }
+
+        var nombre = PrimerTexto(
+            costo.ConceptoNombreAplicado,
+            costo.Concepto,
+            costo.ConceptoCodigoAplicado);
+        if (nombre.Length > 0)
+        {
+            return nombre;
+        }
+
+        return ObtenerClaseCosto(costo) switch
+        {
+            ClaseCostoLote.MateriaPrima => NombreMateriaPrima,
+            ClaseCostoLote.Ajuste => "Ajuste",
+            _ => "Gasto adicional",
+        };
+    }
+
+    private static string PrimerTexto(params string?[] valores) =>
+        valores
+            .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?
+            .Trim() ?? string.Empty;
+
+    private static bool EsGrupoReal(GrupoCosto grupo) =>
+        grupo.TieneReal || (!grupo.TieneEstimado && grupo.TieneAjuste);
+
+    private static void AgregarAdvertencia(
+        List<string> advertencias,
+        string? advertencia)
+    {
+        if (!string.IsNullOrWhiteSpace(advertencia) &&
+            !advertencias.Contains(advertencia, StringComparer.Ordinal))
+        {
+            advertencias.Add(advertencia);
+        }
+    }
+
     private static EstadoCosteoLote CalcularEstadoCosteo(
         IReadOnlyList<GrupoCosto> grupos)
     {
@@ -644,11 +964,14 @@ public sealed class CostoLoteCalculadora(
             return EstadoCosteoLote.SinCosteo;
         }
 
+        // Las filas nuevas (sin estimados legados) siempre son costo real.
+        if (!grupos.Any(g => g.TieneEstimado))
+        {
+            return EstadoCosteoLote.Real;
+        }
+
         var noMateria = grupos
-            .Where(g => !string.Equals(
-                g.ConceptoCodigo,
-                CodigoMateriaPrima,
-                StringComparison.Ordinal))
+            .Where(g => g.ClaseCostoLote != ClaseCostoLote.MateriaPrima)
             .ToArray();
 
         if (!noMateria.Any(g => g.TieneReal))
@@ -686,7 +1009,8 @@ public sealed class CostoLoteCalculadora(
 
     private sealed class GrupoCosto
     {
-        public required int ConceptoCostoId { get; init; }
+        public required ClaseCostoLote ClaseCostoLote { get; init; }
+        public int? ConceptoCostoId { get; init; }
         public required string ConceptoCodigo { get; init; }
         public required string ConceptoNombre { get; init; }
         public required EtapaCosto Etapa { get; init; }
@@ -705,5 +1029,8 @@ public sealed class CostoLoteCalculadora(
         public required decimal Real { get; init; }
         public required decimal Ajuste { get; init; }
         public required decimal Vigente { get; init; }
+        public required bool EsDirecto { get; init; }
+        public bool Distribuido { get; set; }
+        public string? Advertencia { get; set; }
     }
 }

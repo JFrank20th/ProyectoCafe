@@ -42,6 +42,7 @@ import {
   formatKg,
   formatPorcentaje,
   modalidadIncentivoKey,
+  motivoBloqueoEliminacionKey,
   movimientoInventarioEsEntrada,
   movimientoInventarioKey,
   ordenarEventosCompra,
@@ -51,6 +52,7 @@ import {
 } from '@/lib/compras/cafe';
 import { resolveInventoryError } from '@/lib/inventario/operations';
 
+import { EliminarCompraDialog } from './eliminar-compra-dialog';
 import { SecadoDialog } from './secado-dialog';
 import { SecadoTab } from './secado-tab';
 
@@ -58,8 +60,10 @@ export type CompraCafeDetalleDialogProps = {
   open: boolean;
   compraId: number | null;
   canRegisterSecado: boolean;
+  canDeleteCompra: boolean;
   onClose: () => void;
   onSecadoRegistered?: () => void;
+  onDeleted?: (compra: CompraCafeDetalle) => void;
 };
 
 type CompraCafeDetalleTab =
@@ -72,8 +76,10 @@ export function CompraCafeDetalleDialog({
   open,
   compraId,
   canRegisterSecado,
+  canDeleteCompra,
   onClose,
   onSecadoRegistered,
+  onDeleted,
 }: CompraCafeDetalleDialogProps) {
   const tc = useTranslations('common');
   const tf = useTranslations('fields');
@@ -85,6 +91,7 @@ export function CompraCafeDetalleDialog({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [secadoOpen, setSecadoOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<CompraCafeDetalleTab>('summary');
 
   async function loadDetalle(showLoading = true): Promise<CompraCafeDetalle | null> {
@@ -120,6 +127,7 @@ export function CompraCafeDetalleDialog({
     setError(null);
     setSuccess(null);
     setSecadoOpen(false);
+    setDeleteOpen(false);
     setActiveTab('summary');
 
     if (!compraId) {
@@ -140,6 +148,11 @@ export function CompraCafeDetalleDialog({
     onSecadoRegistered?.();
     // El POST/PUT devuelve el detalle actualizado, pero se confirma contra el GET.
     void loadDetalle(false);
+  }
+
+  function handleDeleted(compra: CompraCafeDetalle) {
+    setDeleteOpen(false);
+    onDeleted?.(compra);
   }
 
   const eventos = detalle ? ordenarEventosCompra(detalle.eventos) : [];
@@ -381,6 +394,43 @@ export function CompraCafeDetalleDialog({
                       </Stack>
                     </CardContent>
                   </Card>
+
+                  {canDeleteCompra ? (
+                    <Card variant="outlined" sx={{ borderColor: 'error.light' }}>
+                      <CardContent>
+                        <Typography
+                          variant="subtitle1"
+                          sx={{ fontWeight: 600 }}
+                          gutterBottom
+                        >
+                          {tco('deleteCompraSectionTitle')}
+                        </Typography>
+                        <Stack spacing={1.5} alignItems="flex-start">
+                          <Button
+                            color="error"
+                            variant="outlined"
+                            disabled={!detalle.puedeEliminarse}
+                            onClick={() => setDeleteOpen(true)}
+                          >
+                            {tco('deleteCompraAction')}
+                          </Button>
+                          {detalle.puedeEliminarse ? (
+                            <Typography variant="body2" color="text.secondary">
+                              {tco('deleteCompraAvailableHint')}
+                            </Typography>
+                          ) : (
+                            <Alert severity="warning" sx={{ width: '100%' }}>
+                              {tco(
+                                motivoBloqueoEliminacionKey(
+                                  detalle.motivoBloqueoEliminacion,
+                                ),
+                              )}
+                            </Alert>
+                          )}
+                        </Stack>
+                      </CardContent>
+                    </Card>
+                  ) : null}
                 </Stack>
               ) : null}
 
@@ -636,6 +686,13 @@ export function CompraCafeDetalleDialog({
         compra={detalle}
         onClose={() => setSecadoOpen(false)}
         onRegistered={handleSecadoRegistered}
+      />
+
+      <EliminarCompraDialog
+        open={deleteOpen}
+        compra={detalle}
+        onClose={() => setDeleteOpen(false)}
+        onDeleted={handleDeleted}
       />
     </>
   );

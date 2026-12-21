@@ -6,20 +6,20 @@ import test from 'node:test';
 import { canAccessRoute } from '@/lib/auth/route-access';
 import { formatCop, formatKg, formatPercent } from '@/lib/costos/format';
 import {
-  buildAlertasRentabilidad,
   buildKpisResumen,
   buildPeriodoRentabilidad,
   buildParetoFilas,
+  buildPrimerosPasosRutas,
   buildSerieMargen,
   buildSimulacionComparativo,
   coberturaBaja,
   COBERTURA_COSTOS_MINIMA,
-  resolverRutaAlerta,
-  type AlertaCosto,
+  debeMostrarPrimerosPasos,
+  partitionKpisResumen,
   type KpiRentabilidad,
   type SimulacionResponse,
 } from '@/lib/costos/rentabilidad';
-import { COSTOS_LOTE_ROUTE, COSTOS_ROUTE } from '@/lib/routes';
+import { COSTOS_LOTE_ROUTE, COSTOS_ROUTE, VENTAS_ROUTE } from '@/lib/routes';
 import {
   buildPrevisualizacionVentaQuery,
   tieneCostoPrevisualizacion,
@@ -77,8 +77,7 @@ test('la serie de margen se ordena por año y mes y conserva márgenes nulos', (
 test('el Pareto ordena por monto, calcula participación y cierra en 100 %', () => {
   const rows = buildParetoFilas([
     {
-      conceptoCostoId: 2,
-      conceptoCodigo: 'TOSTION',
+      claseCostoLote: 2,
       conceptoNombre: 'Tostión',
       etapa: 1,
       monto: 101976,
@@ -86,8 +85,7 @@ test('el Pareto ordena por monto, calcula participación y cierra en 100 %', () 
       acumuladoPorcentaje: 0,
     },
     {
-      conceptoCostoId: 1,
-      conceptoCodigo: 'MATERIA_PRIMA',
+      claseCostoLote: 1,
       conceptoNombre: 'Materia prima',
       etapa: 1,
       monto: 444000,
@@ -95,8 +93,7 @@ test('el Pareto ordena por monto, calcula participación y cierra en 100 %', () 
       acumuladoPorcentaje: 0,
     },
     {
-      conceptoCostoId: 3,
-      conceptoCodigo: 'TRANSPORTE',
+      claseCostoLote: 2,
       conceptoNombre: 'Transporte',
       etapa: 1,
       monto: 50000,
@@ -106,8 +103,8 @@ test('el Pareto ordena por monto, calcula participación y cierra en 100 %', () 
   ]);
 
   assert.deepEqual(
-    rows.map((row) => row.conceptoCodigo),
-    ['MATERIA_PRIMA', 'TOSTION', 'TRANSPORTE'],
+    rows.map((row) => row.conceptoNombre),
+    ['Materia prima', 'Tostión', 'Transporte'],
   );
   assert.equal(rows[0].porcentaje, 74.5);
   assert.equal(rows[rows.length - 1].acumuladoPorcentaje, 100);
@@ -150,7 +147,50 @@ test('los KPIs mapean los ocho valores y no inventan márgenes ausentes', () => 
   assert.equal(items[7].value, 1);
   assert.equal(items[7].kind, 'integer');
 
+  const agrupados = partitionKpisResumen(items);
+  assert.deepEqual(
+    agrupados.principales.map((item) => item.key),
+    ['ingresos', 'costoVendido', 'utilidadNeta', 'margenNeto'],
+  );
+  assert.deepEqual(
+    agrupados.secundarios.map((item) => item.key),
+    ['comision', 'utilidadBruta', 'margenBruto', 'lotesPendientes'],
+  );
+
   assert.ok(buildKpisResumen(null).every((item) => item.value === null));
+});
+
+test('los primeros pasos respetan permisos y desaparecen con datos o al cerrarse', () => {
+  assert.deepEqual(
+    buildPrimerosPasosRutas({
+      canViewConfiguracion: true,
+      canViewLotes: true,
+      canViewVentas: true,
+    }),
+    [
+      {
+        key: 'configuracion',
+        number: 1,
+        href: `${COSTOS_ROUTE}?seccion=configuracion&config=comisiones`,
+      },
+      { key: 'lotes', number: 2, href: `${COSTOS_ROUTE}?seccion=lotes` },
+      { key: 'ventas', number: 3, href: VENTAS_ROUTE },
+    ],
+  );
+
+  assert.deepEqual(
+    buildPrimerosPasosRutas({ canViewLotes: true, canViewVentas: false }),
+    [{ key: 'lotes', number: 1, href: `${COSTOS_ROUTE}?seccion=lotes` }],
+  );
+  assert.deepEqual(buildPrimerosPasosRutas({}), []);
+
+  assert.equal(debeMostrarPrimerosPasos({ lineasVenta: 0 }), true);
+  assert.equal(debeMostrarPrimerosPasos({ lineasVenta: 2 }), false);
+  assert.equal(
+    debeMostrarPrimerosPasos({ lineasVenta: 0 }, { cerrado: true }),
+    false,
+  );
+  assert.equal(debeMostrarPrimerosPasos(null), false);
 });
 
 test('la simulación compara actual vs simulado por lote y en total', () => {
@@ -231,36 +271,6 @@ test('la cobertura de costos se considera baja solo con ventas y bajo el mínimo
   assert.equal(coberturaBaja(null, 3), true);
 });
 
-test('las alertas se ordenan por severidad sin perder el mensaje de la API', () => {
-  const alertas: AlertaCosto[] = [
-    {
-      tipo: 1,
-      severidad: 2,
-      entidad: 'ConceptoCosto',
-      entidadId: 7,
-      mensaje: 'Sin tarifa',
-      rutaAccion: '/costos/conceptos/7/tarifas',
-    },
-    {
-      tipo: 2,
-      severidad: 4,
-      entidad: 'LoteCafe',
-      entidadId: 3,
-      mensaje: 'Sin costos',
-      rutaAccion: '/costos/lotes/3',
-    },
-  ];
-
-  const ordered = buildAlertasRentabilidad(alertas);
-
-  assert.equal(ordered[0].tipo, 2);
-  assert.equal(ordered[0].mensaje, 'Sin costos');
-  assert.equal(ordered[1].tipo, 1);
-
-  assert.equal(resolverRutaAlerta(ordered[0]), '/costos/lotes/3');
-  assert.equal(resolverRutaAlerta(ordered[1]), '/costos');
-});
-
 test('el período del selector usa el formato del contrato de rentabilidad', () => {
   const now = new Date(2026, 11, 2);
 
@@ -326,7 +336,9 @@ test('las rutas de costos respetan el permiso Costos.Rentabilidad:Ver', () => {
     true,
   );
   assert.equal(canAccessRoute(['perm:Costos.Lotes:Ver'], COSTOS_ROUTE), false);
-  assert.equal(canAccessRoute(['perm:Ventas.Comisiones:Ver'], COSTOS_ROUTE), false);
+  assert.equal(canAccessRoute(['perm:Ventas.Vendedores:Ver'], COSTOS_ROUTE), true);
+  assert.equal(canAccessRoute(['perm:Ventas.Comisiones:Ver'], COSTOS_ROUTE), true);
+  assert.equal(canAccessRoute(['perm:Costos.Conceptos:Ver'], COSTOS_ROUTE), false);
 });
 
 test('las claves del dashboard de rentabilidad existen en es/en/fr/pt', () => {
@@ -335,13 +347,22 @@ test('las claves del dashboard de rentabilidad existen en es/en/fr/pt', () => {
     'resumenTitle',
     'kpiIngresos',
     'kpiMargenNeto',
-    'severityCritica',
-    'alertTypeConceptoSinTarifa',
+    'moreIndicatorsTitle',
+    'analysisAccordionTitle',
+    'firstStepsTitle',
+    'firstStepsDismiss',
+    'firstStepConfigTitle',
+    'firstStepLotesTitle',
+    'firstStepVentasTitle',
+    'firstStepVentasAction',
     'lotesFiltrosTitle',
     'marginNegative',
     'simuladorTitle',
     'simuladorNoWrite',
     'simuladorCoverageWarning',
+    'simuladorScope',
+    'simuladorCommission',
+    'simuladorDetailTitle',
   ];
   const requiredSales = [
     'lineCostLabel',
@@ -373,4 +394,32 @@ test('las claves del dashboard de rentabilidad existen en es/en/fr/pt', () => {
       `sales keys differ in ${locale}.json`,
     );
   }
+});
+
+test('el resumen prioriza KPIs y análisis con simulador simple', () => {
+  const resumenSource = readFileSync(
+    join(process.cwd(), 'src', 'components', 'costos', 'resumen-rentabilidad-panel.tsx'),
+    'utf8',
+  );
+  const simuladorSource = readFileSync(
+    join(process.cwd(), 'src', 'components', 'costos', 'simulador-rentabilidad-panel.tsx'),
+    'utf8',
+  );
+
+  assert.match(resumenSource, /partitionKpisResumen/);
+  assert.match(resumenSource, /moreIndicatorsTitle/);
+  assert.match(resumenSource, /firstStepsTitle/);
+  assert.doesNotMatch(resumenSource, /getConceptos/);
+  assert.doesNotMatch(resumenSource, /config=costos/);
+  assert.doesNotMatch(resumenSource, /AlertasRentabilidad|getAlertasRentabilidad/);
+  assert.match(resumenSource, /analysisAccordionTitle/);
+  assert.match(resumenSource, /defaultExpanded=\{false\}/);
+  assert.match(resumenSource, /TablaLotesRentabilidad/);
+  assert.match(resumenSource, /MargenSeriesChart/);
+
+  assert.match(simuladorSource, /simuladorCommission/);
+  assert.match(simuladorSource, /simuladorDetailTitle/);
+  assert.match(simuladorSource, /simuladorScope/);
+  assert.match(simuladorSource, /<Accordion/);
+  assert.match(simuladorSource, /defaultExpanded=\{false\}/);
 });

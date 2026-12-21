@@ -31,6 +31,8 @@ export type KpiRow = {
 export type KpiCardProps = {
   title: string;
   value: string;
+  /** Unidad breve junto al valor, por ejemplo `paquetes`. */
+  valueSuffix?: string;
   /** Valor completo para accesibilidad y tooltip del valor compacto. */
   valueLabel: string;
   icon: ReactNode;
@@ -66,6 +68,7 @@ function variationIcon(
 export function KpiCard({
   title,
   value,
+  valueSuffix,
   valueLabel,
   icon,
   tone = 'primary',
@@ -92,21 +95,40 @@ export function KpiCard({
       sx={sx}
     >
       <Tooltip title={valueLabel} arrow>
-        <Typography
-          variant="h4"
-          component="p"
-          aria-label={valueLabel}
-          sx={{
-            fontFamily: 'var(--font-brand-display)',
-            fontSize: { xs: '1.75rem', md: '2rem' },
-            fontWeight: 600,
-            lineHeight: 1.15,
-            overflowWrap: 'anywhere',
-            mt: 0.5,
-          }}
+        <Stack
+          direction="row"
+          spacing={0.75}
+          alignItems="baseline"
+          useFlexGap
+          flexWrap="wrap"
+          sx={{ mt: 0.5, minWidth: 0 }}
         >
-          {value}
-        </Typography>
+          <Typography
+            variant="h4"
+            component="p"
+            aria-label={valueLabel}
+            sx={{
+              fontFamily: 'var(--font-brand-display)',
+              fontSize: { xs: '1.75rem', md: '2rem' },
+              fontWeight: 600,
+              lineHeight: 1.15,
+              overflowWrap: 'anywhere',
+            }}
+          >
+            {value}
+          </Typography>
+          {valueSuffix ? (
+            <Typography
+              component="span"
+              variant="body2"
+              color="text.secondary"
+              aria-hidden="true"
+              sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}
+            >
+              {valueSuffix}
+            </Typography>
+          ) : null}
+        </Stack>
       </Tooltip>
 
       {rows.length > 0 ? (

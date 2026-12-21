@@ -36,7 +36,8 @@ public sealed class CompraCafeService(
         var compra = await _compras.FindAsync(compraCafeId, ct);
         return compra is null
             ? OperationResult<CompraCafeDetalleDto>.NotFound()
-            : OperationResult<CompraCafeDetalleDto>.Success(MapDetalle(compra));
+            : OperationResult<CompraCafeDetalleDto>.Success(
+                await MapDetalleAsync(compra, ct));
     }
 
     public async Task<OperationResult<CompraCafeDetalleDto>> CreateCompraAsync(
@@ -180,12 +181,48 @@ public sealed class CompraCafeService(
                 await _compras.AddAsync(compra, token);
                 await _unitOfWork.SaveChangesAsync(token);
 
-                return OperationResult<CompraCafeDetalleDto>.Success(MapDetalle(compra));
+                return OperationResult<CompraCafeDetalleDto>.Success(
+                    await MapDetalleAsync(compra, token));
             }, ct);
         }
         catch (ConcurrencyConflictException)
         {
             return OperationResult<CompraCafeDetalleDto>.Conflict();
+        }
+    }
+
+    public async Task<OperationResult> DeleteCompraAsync(
+        int compraCafeId,
+        CancellationToken ct)
+    {
+        try
+        {
+            return await _unitOfWork.ExecuteInTransactionAsync(async token =>
+            {
+                await _compras.LockCompraAsync(compraCafeId, token);
+
+                var compra = await _compras.FindAsync(compraCafeId, token);
+                if (compra is null)
+                {
+                    return OperationResult.NotFound();
+                }
+
+                var motivo = await ObtenerMotivoBloqueoEliminacionAsync(compra, token);
+                if (motivo is not null)
+                {
+                    return OperationResult.Validation(Error(
+                        "Compra",
+                        MensajeBloqueoEliminacion(motivo.Value)));
+                }
+
+                _compras.Remove(compra);
+                await _unitOfWork.SaveChangesAsync(token);
+                return OperationResult.Success();
+            }, ct);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return OperationResult.Conflict();
         }
     }
 
@@ -298,7 +335,8 @@ public sealed class CompraCafeService(
 
                 await _unitOfWork.SaveChangesAsync(token);
 
-                return OperationResult<CompraCafeDetalleDto>.Success(MapDetalle(compra));
+                return OperationResult<CompraCafeDetalleDto>.Success(
+                    await MapDetalleAsync(compra, token));
             }, ct);
         }
         catch (ConcurrencyConflictException)
@@ -442,7 +480,8 @@ public sealed class CompraCafeService(
 
                 await _unitOfWork.SaveChangesAsync(token);
 
-                return OperationResult<CompraCafeDetalleDto>.Success(MapDetalle(compra));
+                return OperationResult<CompraCafeDetalleDto>.Success(
+                    await MapDetalleAsync(compra, token));
             }, ct);
         }
         catch (ConcurrencyConflictException)
@@ -737,8 +776,82 @@ public sealed class CompraCafeService(
             CreadoEn = compra.CreadoEn,
         };
 
-    private static CompraCafeDetalleDto MapDetalle(CompraCafe compra) =>
-        new()
+    private async Task<MotivoBloqueoEliminacionCompraCafe?>
+        ObtenerMotivoBloqueoEliminacionAsync(
+            CompraCafe compra,
+            CancellationToken ct)
+    {
+        if (compra.Secados.Count > 0 ||
+            compra.Estado == EstadoCompraCafe.SecadoCompletado ||
+            compra.Eventos.Any(x =>
+                x.TipoEvento == TipoEventoCompraCafe.SecadoRegistrado))
+        {
+            return MotivoBloqueoEliminacionCompraCafe.SecadoRegistrado;
+        }
+
+        if (compra.MovimientosInventario.Any(x =>
+                x.LoteCafeId.HasValue ||
+                x.TipoMovimiento is
+                    TipoMovimientoInventarioCompraCafe.ConsumoLote or
+                    TipoMovimientoInventarioCompraCafe.ReversaConsumo))
+        {
+            return MotivoBloqueoEliminacionCompraCafe.ConsumidaPorLotes;
+        }
+
+        var entradasCompra = compra.MovimientosInventario.Count(x =>
+            x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.EntradaCompra);
+
+        if (compra.MovimientosInventario.Any(x =>
+                x.TipoMovimiento !=
+                    TipoMovimientoInventarioCompraCafe.EntradaCompra ||
+                x.SecadoCompraCafeId.HasValue) ||
+            entradasCompra > 1 ||
+            (compra.RequiereSecadoAplicado && entradasCompra > 0))
+        {
+            return MotivoBloqueoEliminacionCompraCafe.MovimientosInventario;
+        }
+
+        if (compra.Inventario is
+            {
+                PesoConsumidoKg: var consumido,
+            } &&
+            consumido > InventarioCompraCafeReglas.ToleranciaKg)
+        {
+            return MotivoBloqueoEliminacionCompraCafe.SaldoConsumido;
+        }
+
+        if (await _compras.TieneCostosLoteAsync(compra.CompraCafeId, ct))
+        {
+            return MotivoBloqueoEliminacionCompraCafe.CostosLote;
+        }
+
+        return null;
+    }
+
+    private static string MensajeBloqueoEliminacion(
+        MotivoBloqueoEliminacionCompraCafe motivo) =>
+        motivo switch
+        {
+            MotivoBloqueoEliminacionCompraCafe.SecadoRegistrado =>
+                "La compra tiene un secado registrado. No se puede eliminar sin afectar el proceso de secado.",
+            MotivoBloqueoEliminacionCompraCafe.ConsumidaPorLotes =>
+                "La compra ha sido consumida por lotes o tiene reversas de consumo. No se puede eliminar sin afectar la trazabilidad.",
+            MotivoBloqueoEliminacionCompraCafe.MovimientosInventario =>
+                "La compra tiene movimientos de inventario posteriores a la entrada inicial. No se puede eliminar sin afectar el inventario.",
+            MotivoBloqueoEliminacionCompraCafe.CostosLote =>
+                "La compra tiene costos de lote asociados. No se puede eliminar sin afectar el costeo.",
+            MotivoBloqueoEliminacionCompraCafe.SaldoConsumido =>
+                "La compra tiene saldo consumido en inventario. No se puede eliminar sin afectar el inventario.",
+            _ => "La compra tiene dependencias asociadas y no se puede eliminar.",
+        };
+
+    private async Task<CompraCafeDetalleDto> MapDetalleAsync(
+        CompraCafe compra,
+        CancellationToken ct)
+    {
+        var motivoBloqueo = await ObtenerMotivoBloqueoEliminacionAsync(compra, ct);
+
+        return new CompraCafeDetalleDto
         {
             CompraCafeId = compra.CompraCafeId,
             NumeroCompra = compra.NumeroCompra,
@@ -766,6 +879,8 @@ public sealed class CompraCafeService(
             RegistradoPorUsuarioId = compra.RegistradoPorUsuarioId,
             CreadoEn = compra.CreadoEn,
             ActualizadoEn = compra.ActualizadoEn,
+            PuedeEliminarse = motivoBloqueo is null,
+            MotivoBloqueoEliminacion = motivoBloqueo,
             Incentivos = compra.Incentivos
                 .OrderBy(x => x.CompraCafeIncentivoId)
                 .Select(x => new CompraCafeIncentivoDto
@@ -819,6 +934,7 @@ public sealed class CompraCafeService(
                 })
                 .ToList(),
         };
+    }
 
     private static string? NormalizeOptional(string? value)
     {

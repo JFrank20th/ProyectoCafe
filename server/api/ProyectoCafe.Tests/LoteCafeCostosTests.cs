@@ -28,12 +28,11 @@ public sealed class LoteCafeCostosTests
         (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioTiposCafe, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
         (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioTiposTueste, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
         (ProyectoCafe.API.Auth.Permissions.Modulos.ComprasCompras, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
-        (ProyectoCafe.API.Auth.Permissions.Modulos.CostosConceptos, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
         (ProyectoCafe.API.Auth.Permissions.Modulos.CostosLotes, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
     ];
 
     [Fact]
-    public async Task AltaDeLote_GeneraMateriaPrimaYEstimadosEnLaMismaTransaccion()
+    public async Task AltaDeLote_GeneraUnSoloCostoConsolidadoDeMateriaPrimaSinEstimados()
     {
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateClientAsync(factory, "lote-costos-alta@test.local");
@@ -52,32 +51,40 @@ public sealed class LoteCafeCostosTests
             100);
 
         var costos = await GetCostosAsync(client, loteId);
-        Assert.Equal(2, costos.Costos.Count);
+        var materia = Assert.Single(costos.Costos);
+        Assert.Equal(ClaseCostoLote.MateriaPrima, materia.ClaseCostoLote);
+        Assert.Equal(OrigenCosto.MateriaPrimaAutomatica, materia.OrigenCosto);
+        Assert.Equal(TipoCosteo.Real, materia.TipoCosteo);
+        Assert.Null(materia.ConceptoCostoId);
+        Assert.Null(materia.MovimientoInventarioCompraCafeId);
+        Assert.Equal("MATERIA_PRIMA", materia.ConceptoCodigoAplicado);
+        Assert.Equal("Materia prima", materia.ConceptoNombreAplicado);
 
         var totalPagar = await GetTotalPagarCompraAsync(factory, compra.CompraCafeId);
-        var materia = Assert.Single(
-            costos.Costos,
-            x => x.OrigenCosto == OrigenCosto.MateriaPrimaAutomatica);
-        Assert.Equal(TipoCosteo.Real, materia.TipoCosteo);
-        Assert.NotNull(materia.MovimientoInventarioCompraCafeId);
+        var costoKg = Math.Round(totalPagar / 100m, 4, MidpointRounding.AwayFromZero);
         Assert.Equal(30m, materia.BaseCantidad);
-        Assert.Equal(totalPagar / 100m, materia.TarifaAplicada);
-        Assert.Equal(Math.Round(30m * (totalPagar / 100m), 2, MidpointRounding.AwayFromZero), materia.Monto);
-
-        var tostion = Assert.Single(
-            costos.Costos,
-            x => x.ConceptoCodigoAplicado == "MAQUILA_TOSTION");
-        Assert.Equal(TipoCosteo.Estimado, tostion.TipoCosteo);
-        Assert.Equal(25m, tostion.BaseCantidad);
-        Assert.Equal(37_500m, tostion.Monto);
-
+        Assert.Equal(costoKg, materia.TarifaAplicada);
+        Assert.Equal(
+            Math.Round(30m * costoKg, 2, MidpointRounding.AwayFromZero),
+            materia.Monto);
         Assert.Equal(costos.TotalReal, materia.Monto);
-        Assert.Equal(37_500m, costos.TotalEstimado);
+        Assert.Equal(0m, costos.TotalEstimado);
         Assert.Equal(0m, costos.TotalAjustes);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var detalle = await db.CostosLoteMateriaPrimaDetalle
+            .AsNoTracking()
+            .SingleAsync(x => x.CostoLoteId == materia.CostoLoteId);
+        Assert.Equal(compra.CompraCafeId, detalle.CompraCafeId);
+        Assert.Equal(30m, detalle.PesoConsumidoKg);
+        Assert.Equal(materia.Monto, detalle.Monto);
+        Assert.False(await db.CostosLote.AnyAsync(x =>
+            x.LoteCafeId == loteId && x.TipoCosteo == TipoCosteo.Estimado));
     }
 
     [Fact]
-    public async Task RegularizacionDeLote_GeneraCostosFaltantesSoloSiAplicaLaFecha()
+    public async Task RegularizacionDeLote_SincronizaMateriaPrimaSinGenerarEstimados()
     {
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateClientAsync(factory, "lote-costos-regulariza@test.local");
@@ -103,19 +110,23 @@ public sealed class LoteCafeCostosTests
         var costos = await GetCostosAsync(client, historico.LoteCafeId);
         var totalPagar = await GetTotalPagarCompraAsync(factory, compra.CompraCafeId);
 
-        var materia = Assert.Single(
-            costos.Costos,
-            x => x.OrigenCosto == OrigenCosto.MateriaPrimaAutomatica);
+        var materia = Assert.Single(costos.Costos);
+        Assert.Equal(ClaseCostoLote.MateriaPrima, materia.ClaseCostoLote);
+        Assert.Equal(OrigenCosto.MateriaPrimaAutomatica, materia.OrigenCosto);
         Assert.Equal(10m, materia.BaseCantidad);
+        var costoKg = Math.Round(totalPagar / 100m, 4, MidpointRounding.AwayFromZero);
         Assert.Equal(
-            Math.Round(10m * (totalPagar / 100m), 2, MidpointRounding.AwayFromZero),
+            Math.Round(10m * costoKg, 2, MidpointRounding.AwayFromZero),
             materia.Monto);
+        Assert.Equal(0m, costos.TotalEstimado);
 
-        var tostion = Assert.Single(
-            costos.Costos,
-            x => x.ConceptoCodigoAplicado == "MAQUILA_TOSTION");
-        Assert.Equal(5m, tostion.BaseCantidad);
-        Assert.Equal(7_500m, tostion.Monto);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        Assert.Equal(1, await db.CostosLoteMateriaPrimaDetalle.CountAsync(x =>
+            x.CostoLoteId == materia.CostoLoteId));
+        Assert.False(await db.CostosLote.AnyAsync(x =>
+            x.LoteCafeId == historico.LoteCafeId &&
+            x.TipoCosteo == TipoCosteo.Estimado));
     }
 
     [Fact]
@@ -166,7 +177,7 @@ public sealed class LoteCafeCostosTests
             20);
 
         var antes = await GetCostosAsync(client, loteId);
-        Assert.Equal(2, antes.Costos.Count);
+        var unico = Assert.Single(antes.Costos);
 
         var delete = await client.DeleteAsync($"/api/v1/inventario/lotes/{loteId}");
         Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
@@ -178,8 +189,13 @@ public sealed class LoteCafeCostosTests
             .Where(x => x.LoteCafeId == loteId)
             .ToListAsync();
 
-        Assert.Equal(2, rows.Count);
-        Assert.All(rows, x => Assert.Equal(EstadoCosto.Anulado, x.EstadoCosto));
+        var row = Assert.Single(rows);
+        Assert.Equal(unico.CostoLoteId, row.CostoLoteId);
+        Assert.Equal(EstadoCosto.Anulado, row.EstadoCosto);
+        Assert.Equal(
+            1,
+            await db.CostosLoteMateriaPrimaDetalle.CountAsync(x =>
+                x.CostoLoteId == row.CostoLoteId));
     }
 
     private static async Task SeedCostosAsync(
@@ -189,54 +205,6 @@ public sealed class LoteCafeCostosTests
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
         var now = DateTime.UtcNow;
-
-        if (!await db.ConceptosCosto.AnyAsync(c => c.Codigo == "MATERIA_PRIMA"))
-        {
-            db.ConceptosCosto.Add(new ConceptoCosto
-            {
-                Codigo = "MATERIA_PRIMA",
-                Nombre = "Materia prima",
-                Etapa = EtapaCosto.Produccion,
-                Categoria = CategoriaCosto.MateriaPrima,
-                BaseCalculo = BaseCalculoConcepto.Manual,
-                MetodoDistribucion = MetodoDistribucionCosto.PorKgNeto,
-                EsSistema = true,
-                Estado = EstadoCatalogoCafe.Activo,
-                CreadoEn = now,
-            });
-        }
-
-        var tostion = await db.ConceptosCosto.SingleOrDefaultAsync(
-            c => c.Codigo == "MAQUILA_TOSTION");
-        if (tostion is null)
-        {
-            tostion = new ConceptoCosto
-            {
-                Codigo = "MAQUILA_TOSTION",
-                Nombre = "Tostión",
-                Etapa = EtapaCosto.Produccion,
-                Categoria = CategoriaCosto.Maquila,
-                BaseCalculo = BaseCalculoConcepto.PorKgProducido,
-                MetodoDistribucion = MetodoDistribucionCosto.PorKgNeto,
-                GeneraEstimadoAutomatico = true,
-                Estado = EstadoCatalogoCafe.Activo,
-                CreadoEn = now,
-            };
-            db.ConceptosCosto.Add(tostion);
-        }
-
-        if (!await db.TarifasConcepto.AnyAsync(t =>
-                t.ConceptoCostoId == tostion.ConceptoCostoId))
-        {
-            db.TarifasConcepto.Add(new TarifaConcepto
-            {
-                ConceptoCostoId = tostion.ConceptoCostoId,
-                Valor = 1_500m,
-                VigenteDesde = new DateTime(2020, 1, 1),
-                Estado = EstadoCatalogoCafe.Activo,
-                CreadoEn = now,
-            });
-        }
 
         var parametros = await db.ParametrosCosteo.SingleOrDefaultAsync(
             p => p.ParametroCosteoId == ParametroCosteo.FilaUnicaId);

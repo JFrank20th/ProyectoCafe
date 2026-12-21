@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { IconSearch } from '@tabler/icons-react';
 
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
-import { apiFetch } from '@/lib/api/client';
+import { apiFetch, invalidateApiCache } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import {
   estadoLoteColor,
@@ -535,6 +535,7 @@ export default function InventarioCafePage() {
   async function onRefresh() {
     setSuccess(null);
     setCreateReport(null);
+    invalidateApiCache();
 
     if (effectiveTab === 'lotes') {
       const ok = await loadLotes();

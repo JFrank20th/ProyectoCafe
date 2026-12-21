@@ -17,6 +17,7 @@ import {
   formatKg,
   formatPorcentaje,
   modalidadIncentivoKey,
+  motivoBloqueoEliminacionKey,
   movimientoInventarioEsEntrada,
   movimientoInventarioKey,
   ordenarEventosCompra,
@@ -148,6 +149,16 @@ test('inventory states and movements expose translation keys and colors', () => 
   assert.equal(movimientoInventarioKey(6), 'movementNegativeAdjustment');
   assert.equal(movimientoInventarioEsEntrada(2), true);
   assert.equal(movimientoInventarioEsEntrada(6), false);
+});
+
+test('purchase deletion blocks expose translation keys', () => {
+  assert.equal(motivoBloqueoEliminacionKey(1), 'deleteBlockedDrying');
+  assert.equal(motivoBloqueoEliminacionKey(2), 'deleteBlockedLots');
+  assert.equal(motivoBloqueoEliminacionKey(3), 'deleteBlockedMovements');
+  assert.equal(motivoBloqueoEliminacionKey(4), 'deleteBlockedCosts');
+  assert.equal(motivoBloqueoEliminacionKey(5), 'deleteBlockedConsumedBalance');
+  assert.equal(motivoBloqueoEliminacionKey(null), 'deleteBlockedGeneric');
+  assert.equal(motivoBloqueoEliminacionKey(undefined), 'deleteBlockedGeneric');
 });
 
 test('pending drying uses the same three-decimal tolerance', () => {

@@ -63,10 +63,11 @@ export const PERMISSION_ROUTES: readonly PermissionRoute[] = [
   },
   {
     path: COSTOS_ROUTE,
-    permission: buildPermission('Costos.Conceptos', 'Ver'),
+    permission: buildPermission('Costos.Rentabilidad', 'Ver'),
     permissions: [
-      buildPermission('Costos.Conceptos', 'Ver'),
       buildPermission('Costos.Rentabilidad', 'Ver'),
+      buildPermission('Ventas.Vendedores', 'Ver'),
+      buildPermission('Ventas.Comisiones', 'Ver'),
     ],
   },
   {

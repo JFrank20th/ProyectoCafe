@@ -34,11 +34,6 @@ internal static class RentabilidadTestData
             await CostoLoteTestData.SeedParametrosAsync(db, FechaInicioCosteo);
         }
 
-        if (!await db.ConceptosCosto.AnyAsync(c => c.Codigo == "MATERIA_PRIMA"))
-        {
-            await CostoLoteTestData.SeedMateriaPrimaAsync(db);
-        }
-
         var compra = await CostoLoteTestData.SeedCompraAsync(db, 1_000_000m, 100m);
         var presentacion = await CostoLoteTestData.SeedPresentacionAsync(
             db,
@@ -67,47 +62,6 @@ internal static class RentabilidadTestData
         {
             await CostoLoteTestData.SeedParametrosAsync(db, FechaInicioCosteo);
         }
-
-        if (!await db.ConceptosCosto.AnyAsync(c => c.Codigo == "MATERIA_PRIMA"))
-        {
-            await CostoLoteTestData.SeedMateriaPrimaAsync(db);
-        }
-
-        var trilla = await CostoLoteTestData.SeedConceptoAsync(
-            db,
-            "MAQUILA_TRILLA",
-            BaseCalculoConcepto.PorKgMateriaPrima,
-            generaEstimado: true,
-            categoria: CategoriaCosto.Maquila);
-        var tostion = await CostoLoteTestData.SeedConceptoAsync(
-            db,
-            "MAQUILA_TOSTION",
-            BaseCalculoConcepto.PorKgProducido,
-            generaEstimado: true,
-            categoria: CategoriaCosto.Maquila);
-        var transporte = await CostoLoteTestData.SeedConceptoAsync(
-            db,
-            "TRANSPORTE",
-            BaseCalculoConcepto.FijoPorLote,
-            generaEstimado: true,
-            categoria: CategoriaCosto.Transporte);
-        var seleccion = await CostoLoteTestData.SeedConceptoAsync(
-            db,
-            "SELECCION",
-            BaseCalculoConcepto.PorKgMateriaPrima,
-            generaEstimado: true,
-            categoria: CategoriaCosto.Seleccion);
-        var empaque = await CostoLoteTestData.SeedConceptoAsync(
-            db,
-            "EMPAQUE",
-            BaseCalculoConcepto.PorUnidadEmpacada,
-            requierePresentacion: true,
-            categoria: CategoriaCosto.Empaque);
-
-        await CostoLoteTestData.SeedTarifaAsync(db, trilla, 200m);
-        await CostoLoteTestData.SeedTarifaAsync(db, tostion, 1_500m);
-        await CostoLoteTestData.SeedTarifaAsync(db, transporte, 50_000m);
-        await CostoLoteTestData.SeedTarifaAsync(db, seleccion, 500m);
 
         var compraA = await CostoLoteTestData.SeedCompraAsync(
             db,
@@ -144,30 +98,23 @@ internal static class RentabilidadTestData
         var costos = CreateCostoLoteService(db);
         await costos.GenerarCostosInicialesAsync(lote.Lote.LoteCafeId, default);
 
-        foreach (var (presentacion, monto) in new[]
+        // Gastos adicionales manuales con concepto libre. Todos son costo del
+        // lote y se distribuyen por kg producido, sin catálogo ni tarifas.
+        foreach (var (concepto, monto) in new[]
                  {
-                     (presentacion250, 92_250m),
-                     (presentacion454, 76_680m),
-                     (presentacion2500, 5_500m),
+                     ("Trilla", 16_000m),
+                     ("Tostión", 101_976m),
+                     ("Transporte", 50_000m),
+                     ("Selección", 40_000m),
+                     ("Bolsas", 142_700m),
+                     ("Etiquetas", 31_730m),
                  })
         {
-            var resultado = await costos.RegistrarCostoAsync(
+            await SeedGastoAdicionalAsync(
+                db,
                 lote.Lote.LoteCafeId,
-                new RegistrarCostoLoteRequest
-                {
-                    ConceptoCostoId = empaque.ConceptoCostoId,
-                    PresentacionCafeId = presentacion.PresentacionCafeId,
-                    TipoCafeId = tipoGrano.TipoCafeId,
-                    TipoCosteo = TipoCosteo.Real,
-                    Monto = monto,
-                    FechaCosto = CostoLoteTestData.FechaProduccion,
-                },
-                null,
-                default);
-
-            Assert.True(
-                resultado.IsSuccess,
-                string.Join("; ", resultado.Errors.SelectMany(e => e.Value)));
+                concepto,
+                monto);
         }
 
         return new RentabilidadEjemploSeed(
@@ -390,17 +337,47 @@ internal static class RentabilidadTestData
             new RentabilidadRepository(db),
             new CostoLoteRepository(db),
             new CatalogoCostoRepository(db),
-            CreateCalculadora(db),
-            new FixedTimeProvider(Now));
+            CreateCalculadora(db));
 
     public static CostoLoteCalculadora CreateCalculadora(ProyectoCafeDbContext db) =>
         new(new CostoLoteRepository(db), new CatalogoCostoRepository(db));
+
+    private static async Task SeedGastoAdicionalAsync(
+        ProyectoCafeDbContext db,
+        int loteCafeId,
+        string concepto,
+        decimal monto)
+    {
+        db.CostosLote.Add(new CostoLote
+        {
+            LoteCafeId = loteCafeId,
+            ClaseCostoLote = ClaseCostoLote.GastoAdicional,
+            OrigenCosto = OrigenCosto.Manual,
+            TipoCosteo = TipoCosteo.Real,
+            ConceptoCostoId = null,
+            PresentacionCafeId = null,
+            TipoCafeId = null,
+            Concepto = concepto,
+            ConceptoCodigoAplicado = string.Empty,
+            ConceptoNombreAplicado = concepto,
+            EtapaAplicada = EtapaCosto.Produccion,
+            CategoriaAplicada = CategoriaCosto.Otro,
+            BaseCantidad = null,
+            TarifaAplicada = null,
+            PorcentajeDesperdicioAplicado = 0m,
+            Monto = monto,
+            FechaCosto = CostoLoteTestData.FechaProduccion,
+            EstadoCosto = EstadoCosto.Activo,
+            CreadoEn = Now.UtcDateTime,
+        });
+        await db.SaveChangesAsync();
+    }
 
     private static CostoLoteService CreateCostoLoteService(ProyectoCafeDbContext db) =>
         new(
             new CostoLoteRepository(db),
             new CatalogoCostoRepository(db),
-            new CatalogoCafeRepository(db),
+            CreateCalculadora(db),
             new UnitOfWork(db),
             new FixedTimeProvider(Now));
 

@@ -25,51 +25,68 @@ BEGIN
 END;
 
 -- =============================================================================
--- 1. Materia prima: costos sin movimiento, duplicados o mal vinculados
+-- 1. Materia prima: un solo costo consolidado por lote y detalle trazable
 -- =============================================================================
 
--- 1.1 Costo de materia prima automático sin movimiento de consumo.
+-- 1.1 Más de un costo activo de materia prima para el mismo lote.
+SELECT
+    c.[LoteCafeId],
+    COUNT(*) AS [Filas],
+    SUM(c.[Monto]) AS [MontoTotal],
+    'Lote con más de un CostoLote activo de materia prima' AS [Hallazgo]
+FROM [Costos].[CostosLote] AS c
+WHERE c.[ClaseCostoLote] = 1 -- MateriaPrima
+  AND c.[EstadoCosto] = 1 -- Activo
+GROUP BY c.[LoteCafeId]
+HAVING COUNT(*) > 1;
+
+-- 1.2 Costo activo de materia prima cuyo monto o kg no cuadra con sus detalles
+--     (o que no tiene detalles).
 SELECT
     c.[CostoLoteId],
     c.[LoteCafeId],
     c.[Monto],
-    c.[FechaCosto],
-    'MATERIA_PRIMA sin MovimientoInventarioCompraCafeId' AS [Hallazgo]
+    ISNULL(d.[MontoDetalle], 0) AS [MontoDetalle],
+    c.[BaseCantidad],
+    ISNULL(d.[PesoDetalle], 0) AS [PesoDetalle],
+    'Monto o base de materia prima no cuadra con el detalle' AS [Hallazgo]
 FROM [Costos].[CostosLote] AS c
-WHERE c.[OrigenCosto] = 1 -- MateriaPrimaAutomatica
-  AND c.[MovimientoInventarioCompraCafeId] IS NULL;
+OUTER APPLY
+(
+    SELECT
+        SUM(x.[Monto]) AS [MontoDetalle],
+        SUM(x.[PesoConsumidoKg]) AS [PesoDetalle]
+    FROM [Costos].[CostosLoteMateriaPrimaDetalle] AS x
+    WHERE x.[CostoLoteId] = c.[CostoLoteId]
+) AS d
+WHERE c.[ClaseCostoLote] = 1 -- MateriaPrima
+  AND c.[EstadoCosto] = 1 -- Activo
+  AND (ISNULL(d.[MontoDetalle], 0) <> c.[Monto]
+       OR ISNULL(d.[PesoDetalle], 0) <> ISNULL(c.[BaseCantidad], 0)
+       OR ISNULL(d.[PesoDetalle], 0) <= 0);
 
--- 1.2 Más de un costo activo para el mismo movimiento de consumo.
+-- 1.3 Detalle de materia prima vinculado a un movimiento inexistente, de otro
+--     lote o que no es un ConsumoLote (tipo 3).
 SELECT
-    c.[MovimientoInventarioCompraCafeId],
-    COUNT(*) AS [Filas],
-    SUM(c.[Monto]) AS [MontoTotal],
-    'Movimiento con más de un CostoLote' AS [Hallazgo]
-FROM [Costos].[CostosLote] AS c
-WHERE c.[MovimientoInventarioCompraCafeId] IS NOT NULL
-GROUP BY c.[MovimientoInventarioCompraCafeId]
-HAVING COUNT(*) > 1;
-
--- 1.3 Costo vinculado a un movimiento inexistente, de otro lote o que no es
---     un ConsumoLote (tipo 3).
-SELECT
+    d.[CostoLoteMateriaPrimaDetalleId],
     c.[CostoLoteId],
     c.[LoteCafeId],
-    c.[MovimientoInventarioCompraCafeId],
+    d.[MovimientoInventarioCompraCafeId],
     m.[LoteCafeId] AS [LoteDelMovimiento],
     m.[TipoMovimiento],
-    'Movimiento inexistente, de otro lote o tipo distinto de ConsumoLote' AS [Hallazgo]
-FROM [Costos].[CostosLote] AS c
+    'Detalle con movimiento inexistente, de otro lote o tipo distinto de ConsumoLote' AS [Hallazgo]
+FROM [Costos].[CostosLoteMateriaPrimaDetalle] AS d
+INNER JOIN [Costos].[CostosLote] AS c
+    ON c.[CostoLoteId] = d.[CostoLoteId]
 LEFT JOIN [Compras].[MovimientosInventarioCompraCafe] AS m
-    ON m.[MovimientoInventarioCompraCafeId] = c.[MovimientoInventarioCompraCafeId]
-WHERE c.[MovimientoInventarioCompraCafeId] IS NOT NULL
-  AND (m.[MovimientoInventarioCompraCafeId] IS NULL
-       OR m.[LoteCafeId] IS NULL
-       OR m.[LoteCafeId] <> c.[LoteCafeId]
-       OR m.[TipoMovimiento] <> 3);
+    ON m.[MovimientoInventarioCompraCafeId] = d.[MovimientoInventarioCompraCafeId]
+WHERE m.[MovimientoInventarioCompraCafeId] IS NULL
+   OR m.[LoteCafeId] IS NULL
+   OR m.[LoteCafeId] <> c.[LoteCafeId]
+   OR m.[TipoMovimiento] <> 3;
 
 -- =============================================================================
--- 2. Estimados duplicados por lote / concepto / SKU
+-- 2. Estimados automáticos remanentes y duplicados por lote / concepto / SKU
 -- =============================================================================
 
 SELECT
@@ -85,6 +102,42 @@ WHERE c.[TipoCosteo] = 1 -- Estimado
   AND c.[EstadoCosto] = 1 -- Activo
 GROUP BY c.[LoteCafeId], c.[ConceptoCostoId], c.[PresentacionCafeId], c.[TipoCafeId]
 HAVING COUNT(*) > 1;
+
+-- 2.1 Estimado automático activo en un lote sin ventas: debió anularse
+--     durante la consolidación.
+SELECT
+    c.[CostoLoteId],
+    c.[LoteCafeId],
+    c.[TipoCosteo],
+    c.[OrigenCosto],
+    c.[Monto],
+    'Estimado automático activo en lote sin ventas tras la migración' AS [Hallazgo]
+FROM [Costos].[CostosLote] AS c
+WHERE c.[EstadoCosto] = 1 -- Activo
+  AND (c.[TipoCosteo] = 1 OR c.[OrigenCosto] = 2)
+  AND NOT EXISTS
+  (
+      SELECT 1
+      FROM [Ventas].[VentaDetalles] AS vd
+      WHERE vd.[LoteCafeId] = c.[LoteCafeId]
+  );
+
+-- 2.2 Lote vendido con estimado automático anulado por la migración: los
+--     lotes vendidos deben conservar sus filas y snapshots intactos.
+SELECT
+    c.[CostoLoteId],
+    c.[LoteCafeId],
+    c.[Observacion],
+    'Estimado de lote vendido anulado por la migración' AS [Hallazgo]
+FROM [Costos].[CostosLote] AS c
+WHERE c.[EstadoCosto] = 2
+  AND c.[Observacion] LIKE N'%Anulado por migración: estimado automático sin ventas%'
+  AND EXISTS
+  (
+      SELECT 1
+      FROM [Ventas].[VentaDetalles] AS vd
+      WHERE vd.[LoteCafeId] = c.[LoteCafeId]
+  );
 
 -- =============================================================================
 -- 3. Comisiones: duplicadas, faltantes o inconsistentes con la venta
@@ -234,24 +287,58 @@ SELECT
     CASE
         WHEN l.[LoteCafeId] IS NULL THEN 'Lote inexistente'
         WHEN l.[Estado] = 4 THEN 'Lote eliminado con costo activo'
-        WHEN cc.[ConceptoCostoId] IS NULL THEN 'Concepto inexistente'
         WHEN c.[PresentacionCafeId] IS NOT NULL AND p.[PresentacionCafeId] IS NULL THEN 'Presentación inexistente'
         WHEN c.[TipoCafeId] IS NOT NULL AND t.[TipoCafeId] IS NULL THEN 'Tipo de café inexistente'
         WHEN c.[CostoRelacionadoId] IS NOT NULL AND cr.[CostoLoteId] IS NULL THEN 'Ajuste con costo relacionado inexistente'
     END AS [Hallazgo]
 FROM [Costos].[CostosLote] AS c
 LEFT JOIN [Inventario].[LotesCafeTerminado] AS l ON l.[LoteCafeId] = c.[LoteCafeId]
-LEFT JOIN [Costos].[ConceptosCosto] AS cc ON cc.[ConceptoCostoId] = c.[ConceptoCostoId]
 LEFT JOIN [Inventario].[PresentacionesCafe] AS p ON p.[PresentacionCafeId] = c.[PresentacionCafeId]
 LEFT JOIN [Inventario].[TiposCafe] AS t ON t.[TipoCafeId] = c.[TipoCafeId]
 LEFT JOIN [Costos].[CostosLote] AS cr ON cr.[CostoLoteId] = c.[CostoRelacionadoId]
 WHERE c.[EstadoCosto] = 1
   AND (l.[LoteCafeId] IS NULL
        OR l.[Estado] = 4
-       OR cc.[ConceptoCostoId] IS NULL
        OR (c.[PresentacionCafeId] IS NOT NULL AND p.[PresentacionCafeId] IS NULL)
        OR (c.[TipoCafeId] IS NOT NULL AND t.[TipoCafeId] IS NULL)
        OR (c.[CostoRelacionadoId] IS NOT NULL AND cr.[CostoLoteId] IS NULL));
+
+-- 6.1.1 Ajuste activo apuntando a una fila anulada (incluidas las filas
+--       consolidadas): debe apuntar a la cabecera activa.
+SELECT
+    c.[CostoLoteId],
+    c.[LoteCafeId],
+    c.[CostoRelacionadoId],
+    cr.[EstadoCosto] AS [EstadoRelacionado],
+    cr.[Observacion] AS [ObservacionRelacionado],
+    'Ajuste activo apunta a un costo anulado' AS [Hallazgo]
+FROM [Costos].[CostosLote] AS c
+INNER JOIN [Costos].[CostosLote] AS cr
+    ON cr.[CostoLoteId] = c.[CostoRelacionadoId]
+WHERE c.[EstadoCosto] = 1
+  AND cr.[EstadoCosto] = 2;
+
+-- 6.1.2 Tablas legadas del catálogo de costos retiradas y columna legada sin FK.
+SELECT
+    N'Tabla legada de costos aún presente' AS [Hallazgo],
+    CASE
+        WHEN OBJECT_ID(N'[Costos].[ConceptosCosto]', N'U') IS NOT NULL THEN N'Costos.ConceptosCosto'
+        WHEN OBJECT_ID(N'[Costos].[TarifasConcepto]', N'U') IS NOT NULL THEN N'Costos.TarifasConcepto'
+    END AS [Detalle]
+WHERE OBJECT_ID(N'[Costos].[ConceptosCosto]', N'U') IS NOT NULL
+   OR OBJECT_ID(N'[Costos].[TarifasConcepto]', N'U') IS NOT NULL;
+
+SELECT
+    fk.[name] AS [Hallazgo],
+    N'FK de CostosLote hacia catálogo legado aún presente' AS [Detalle]
+FROM [sys].[foreign_keys] AS fk
+WHERE fk.[parent_object_id] = OBJECT_ID(N'[Costos].[CostosLote]')
+  AND fk.[name] = N'FK_CostosLote_ConceptosCosto_ConceptoCostoId';
+
+SELECT
+    N'UmbralVariacionPorcentaje aún presente' AS [Hallazgo],
+    N'Costos.ParametrosCosteo' AS [Detalle]
+WHERE COL_LENGTH(N'Costos.ParametrosCosteo', N'UmbralVariacionPorcentaje') IS NOT NULL;
 
 -- 6.2 Costo de materia prima apuntando a un movimiento de un lote eliminado.
 SELECT

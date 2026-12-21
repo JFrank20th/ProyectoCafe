@@ -10,29 +10,31 @@
   columnas calculadas) y restablecer los contadores IDENTITY de las tablas
   vaciadas para que el siguiente registro vuelva a comenzar en 1.
 
-  Se conservan (16 tablas):
+  Se conservan (10 tablas):
   - dbo.__EFMigrationsHistory (historial de migraciones de EF Core).
   - Seguridad.Usuarios, Seguridad.Roles, Seguridad.UsuariosRoles y
     Seguridad.RolesPermisos (acceso y autorizacion).
-  - Catalogos de inventario: Inventario.PresentacionesCafe,
+  - Catalogos base de inventario: Inventario.PresentacionesCafe,
     Inventario.TiposCafe, Inventario.TiposTuesteCafe.
-  - Catalogos de compras: Compras.VariedadesCafe, Compras.TiposCompraCafe.
-  - Configuracion de ventas: Ventas.PreciosVenta, Ventas.ReglasComision y
-    Ventas.Vendedores (catalogo de vendedores).
-  - Configuracion de costos: Costos.ConceptosCosto, Costos.ParametrosCosteo
-    y Costos.TarifasConcepto.
+  - Catalogos base de compras: Compras.VariedadesCafe, Compras.TiposCompraCafe.
 
-  Se vacian y se reinicia su IDENTITY (23 tablas):
-  - Ventas: ComisionesVenta, VentaDetalles, PagosVenta, Ventas, Clientes.
-  - Costos: CostosLote.
+  Se vacian (22 tablas); se reinicia su IDENTITY (21 tablas con IDENTITY;
+  Costos.ParametrosCosteo no tiene IDENTITY):
+  - Ventas: ComisionesVenta, VentaDetalles, PagosVenta, Ventas, Clientes,
+    PreciosVenta, Vendedores, ReglasComision.
+  - Costos: AjustesCostoVenta, CostosLoteMateriaPrimaDetalle, CostosLote,
+    ParametrosCosteo.
+    Las tablas legadas TarifasConcepto y ConceptosCosto ya no existen tras la
+    migracion RetirarCatalogoCostoLegacy.
   - Compras: ComprasCafeIncentivos, EventosCompraCafe,
     MovimientosInventarioCompraCafe, InventarioCompraCafe, SecadosCompraCafe,
     ComprasCafe, Caficultores.
   - Inventario: MovimientosLoteCafe, LotesCafeExistencias,
     LotesCafeTerminado.
-  - Inventario heredado del modulo retirado: LotesDetalle, Precios, Lotes,
-    Categorias, Presentaciones, TiposCliente, TiposProducto. Se vacian, pero
-    no se eliminan, para conservar la estructura existente.
+
+  La vista previa ejecuta el mismo plan completo (eliminaciones, verificacion
+  de conteos y reinicio/verificacion de IDENTITY) dentro de una transaccion y
+  termina con ROLLBACK, por lo que valida el script sin dejar cambios.
 
   El script falla de forma segura y revierte todo si:
   - la base no tiene el esquema esperado o aparece una tabla no contemplada;
@@ -103,7 +105,7 @@ CREATE TABLE #ResetPlan
     )
 );
 
--- Tablas que nunca se vacian: historial, seguridad, catalogos y configuracion.
+-- Tablas que nunca se vacian: historial, seguridad y catalogos base.
 INSERT INTO #ResetPlan (SchemaName, TableName, Action, DeleteOrder)
 VALUES
     (N'dbo',        N'__EFMigrationsHistory', N'PRESERVAR', NULL),
@@ -115,40 +117,33 @@ VALUES
     (N'Inventario', N'TiposCafe',             N'PRESERVAR', NULL),
     (N'Inventario', N'TiposTuesteCafe',       N'PRESERVAR', NULL),
     (N'Compras',    N'VariedadesCafe',        N'PRESERVAR', NULL),
-    (N'Compras',    N'TiposCompraCafe',       N'PRESERVAR', NULL),
-    (N'Ventas',     N'PreciosVenta',          N'PRESERVAR', NULL),
-    (N'Ventas',     N'ReglasComision',        N'PRESERVAR', NULL),
-    (N'Ventas',     N'Vendedores',            N'PRESERVAR', NULL),
-    (N'Costos',     N'ConceptosCosto',        N'PRESERVAR', NULL),
-    (N'Costos',     N'ParametrosCosteo',      N'PRESERVAR', NULL),
-    (N'Costos',     N'TarifasConcepto',       N'PRESERVAR', NULL);
+    (N'Compras',    N'TiposCompraCafe',       N'PRESERVAR', NULL);
 
--- Tablas operativas y de negocio a vaciar, en orden hijo -> padre.
+-- Tablas operativas y de configuracion a vaciar, en orden hijo -> padre.
 INSERT INTO #ResetPlan (SchemaName, TableName, Action, DeleteOrder)
 VALUES
     (N'Ventas',     N'ComisionesVenta',                N'ELIMINAR',  10),
+    (N'Costos',     N'AjustesCostoVenta',              N'ELIMINAR',  15),
     (N'Ventas',     N'VentaDetalles',                  N'ELIMINAR',  20),
     (N'Ventas',     N'PagosVenta',                     N'ELIMINAR',  30),
     (N'Ventas',     N'Ventas',                         N'ELIMINAR',  40),
     (N'Ventas',     N'Clientes',                       N'ELIMINAR',  50),
-    (N'Costos',     N'CostosLote',                      N'ELIMINAR',  60),
-    (N'Compras',    N'ComprasCafeIncentivos',          N'ELIMINAR',  70),
-    (N'Compras',    N'EventosCompraCafe',              N'ELIMINAR',  80),
-    (N'Compras',    N'MovimientosInventarioCompraCafe',N'ELIMINAR',  90),
-    (N'Compras',    N'InventarioCompraCafe',           N'ELIMINAR', 100),
-    (N'Compras',    N'SecadosCompraCafe',              N'ELIMINAR', 110),
-    (N'Compras',    N'ComprasCafe',                    N'ELIMINAR', 120),
-    (N'Compras',    N'Caficultores',                   N'ELIMINAR', 130),
-    (N'Inventario', N'MovimientosLoteCafe',            N'ELIMINAR', 140),
-    (N'Inventario', N'LotesCafeExistencias',           N'ELIMINAR', 150),
-    (N'Inventario', N'LotesCafeTerminado',             N'ELIMINAR', 160),
-    (N'Inventario', N'LotesDetalle',                   N'ELIMINAR', 170),
-    (N'Inventario', N'Precios',                        N'ELIMINAR', 180),
-    (N'Inventario', N'Lotes',                          N'ELIMINAR', 190),
-    (N'Inventario', N'Categorias',                     N'ELIMINAR', 200),
-    (N'Inventario', N'Presentaciones',                 N'ELIMINAR', 210),
-    (N'Inventario', N'TiposCliente',                   N'ELIMINAR', 220),
-    (N'Inventario', N'TiposProducto',                  N'ELIMINAR', 230);
+    (N'Ventas',     N'PreciosVenta',                   N'ELIMINAR',  60),
+    (N'Ventas',     N'Vendedores',                     N'ELIMINAR',  70),
+    (N'Ventas',     N'ReglasComision',                 N'ELIMINAR',  80),
+    (N'Costos',     N'CostosLoteMateriaPrimaDetalle',  N'ELIMINAR',  85),
+    (N'Costos',     N'CostosLote',                     N'ELIMINAR',  90),
+    (N'Costos',     N'ParametrosCosteo',               N'ELIMINAR', 120),
+    (N'Compras',    N'ComprasCafeIncentivos',          N'ELIMINAR', 130),
+    (N'Compras',    N'EventosCompraCafe',              N'ELIMINAR', 140),
+    (N'Compras',    N'MovimientosInventarioCompraCafe',N'ELIMINAR', 150),
+    (N'Compras',    N'InventarioCompraCafe',           N'ELIMINAR', 160),
+    (N'Compras',    N'SecadosCompraCafe',              N'ELIMINAR', 170),
+    (N'Compras',    N'ComprasCafe',                    N'ELIMINAR', 180),
+    (N'Compras',    N'Caficultores',                   N'ELIMINAR', 190),
+    (N'Inventario', N'MovimientosLoteCafe',            N'ELIMINAR', 200),
+    (N'Inventario', N'LotesCafeExistencias',           N'ELIMINAR', 210),
+    (N'Inventario', N'LotesCafeTerminado',             N'ELIMINAR', 220);
 
 -- Validar que todas las tablas esperadas existan.
 IF EXISTS
@@ -255,7 +250,7 @@ EXEC sys.sp_executesql @CountsSql;
 PRINT N'============================================================================';
 PRINT N'MODO: ' + CASE WHEN @ApplyChanges = 1 THEN N'APLICAR CAMBIOS' ELSE N'VISTA PREVIA (ROLLBACK)' END;
 PRINT N'Base de datos: ' + CONVERT(nvarchar(200), DB_NAME());
-PRINT N'Catalogos, configuracion y seguridad: CONSERVAR';
+PRINT N'Seguridad y catalogos base: CONSERVAR';
 PRINT N'============================================================================';
 
 PRINT N'Resumen por accion (conteo actual):';
@@ -425,95 +420,111 @@ BEGIN TRY
         THROW 50109, N'Abortado: DBCC CHECKCONSTRAINTS detecto violaciones.', 1;
     END;
 
-    -- Reiniciar IDENTITY solo en tablas vaciadas y solo al aplicar.
-    IF @ApplyChanges = 1
+    -- Reiniciar y verificar IDENTITY en las tablas vaciadas. Se ejecuta tambien
+    -- en vista previa: el ROLLBACK revierte el reseed, pero valida el plan.
+    -- En SQL Server, DBCC CHECKIDENT(..., RESEED, x) sobre una tabla que nunca
+    -- genero identidades deja el siguiente valor en x. Esas tablas se omiten:
+    -- su siguiente valor ya es el seed. Las que si tuvieron filas se reinician
+    -- con seed - increment para que el siguiente insert reciba el seed.
+    DECLARE @ReseedSql nvarchar(max);
+    SELECT @ReseedSql = STRING_AGG
+    (
+        CAST
+        (
+            N'DBCC CHECKIDENT (N'''
+            + REPLACE(QUOTENAME(p.SchemaName) + N'.' + QUOTENAME(p.TableName), N'''', N'''''')
+            + N''', RESEED, '
+            + CONVERT(nvarchar(40), CONVERT(decimal(38, 0), ic.seed_value)
+                                      - CONVERT(decimal(38, 0), ic.increment_value))
+            + N') WITH NO_INFOMSGS;'
+            AS nvarchar(max)
+        ),
+        CHAR(10)
+    ) WITHIN GROUP (ORDER BY p.DeleteOrder)
+    FROM #ResetPlan AS p
+    INNER JOIN sys.tables AS t
+        ON t.name = p.TableName
+       AND t.is_ms_shipped = 0
+    INNER JOIN sys.schemas AS s
+        ON s.schema_id = t.schema_id
+       AND s.name = p.SchemaName
+    INNER JOIN sys.identity_columns AS ic
+        ON ic.object_id = t.object_id
+    WHERE p.Action = 'ELIMINAR'
+      AND ic.last_value IS NOT NULL;
+
+    IF @ReseedSql IS NOT NULL
     BEGIN
-        DECLARE @ReseedSql nvarchar(max);
-        SELECT @ReseedSql = STRING_AGG
+        PRINT N'Reiniciando contadores IDENTITY...';
+        EXEC sys.sp_executesql @ReseedSql;
+    END;
+
+    -- Verificar el valor esperado: seed - increment en tablas que ya generaron
+    -- identidades (el siguiente insert recibe el seed) y el seed en tablas que
+    -- nunca tuvieron filas (no se tocaron).
+    IF OBJECT_ID(N'tempdb..#IdentityAfter', N'U') IS NOT NULL DROP TABLE #IdentityAfter;
+    CREATE TABLE #IdentityAfter
+    (
+        SchemaName sysname NOT NULL,
+        TableName sysname NOT NULL,
+        CurrentValue decimal(38, 0) NULL,
+        ExpectedValue decimal(38, 0) NOT NULL
+    );
+
+    DECLARE @IdentitySql nvarchar(max);
+    SELECT @IdentitySql = STRING_AGG
+    (
+        CAST
         (
-            CAST
-            (
-                N'DBCC CHECKIDENT (N'''
-                + REPLACE(QUOTENAME(p.SchemaName) + N'.' + QUOTENAME(p.TableName), N'''', N'''''')
-                + N''', RESEED, 0) WITH NO_INFOMSGS;'
-                AS nvarchar(max)
-            ),
-            CHAR(10)
-        ) WITHIN GROUP (ORDER BY p.DeleteOrder)
-        FROM #ResetPlan AS p
-        WHERE p.Action = 'ELIMINAR'
-          AND EXISTS
-          (
-              SELECT 1
-              FROM sys.identity_columns AS ic
-              INNER JOIN sys.tables AS t ON t.object_id = ic.object_id
-              INNER JOIN sys.schemas AS s ON s.schema_id = t.schema_id
-              WHERE s.name = p.SchemaName
-                AND t.name = p.TableName
-          );
+            N'INSERT INTO #IdentityAfter (SchemaName, TableName, CurrentValue, ExpectedValue) '
+            + N'SELECT N''' + REPLACE(p.SchemaName, N'''', N'''''') + N''', N'''
+            + REPLACE(p.TableName, N'''', N'''''') + N''', IDENT_CURRENT(N'''
+            + REPLACE(QUOTENAME(p.SchemaName) + N'.' + QUOTENAME(p.TableName), N'''', N'''''')
+            + N'''), '
+            + CASE
+                  WHEN ic.last_value IS NULL
+                      THEN CONVERT(nvarchar(40), CONVERT(decimal(38, 0), ic.seed_value))
+                  ELSE CONVERT(nvarchar(40), CONVERT(decimal(38, 0), ic.seed_value)
+                                            - CONVERT(decimal(38, 0), ic.increment_value))
+              END
+            + N';'
+            AS nvarchar(max)
+        ),
+        CHAR(10)
+    ) WITHIN GROUP (ORDER BY p.DeleteOrder)
+    FROM #ResetPlan AS p
+    INNER JOIN sys.tables AS t
+        ON t.name = p.TableName
+       AND t.is_ms_shipped = 0
+    INNER JOIN sys.schemas AS s
+        ON s.schema_id = t.schema_id
+       AND s.name = p.SchemaName
+    INNER JOIN sys.identity_columns AS ic
+        ON ic.object_id = t.object_id
+    WHERE p.Action = 'ELIMINAR';
 
-        IF @ReseedSql IS NOT NULL
-        BEGIN
-            PRINT N'Reiniciando contadores IDENTITY...';
-            EXEC sys.sp_executesql @ReseedSql;
-        END;
+    IF @IdentitySql IS NOT NULL
+    BEGIN
+        EXEC sys.sp_executesql @IdentitySql;
+    END;
 
-        -- Verificar que los contadores quedaron en 0 (o NULL si la tabla
-        -- nunca tuvo registros) para que el siguiente registro sea 1.
-        IF OBJECT_ID(N'tempdb..#IdentityAfter', N'U') IS NOT NULL DROP TABLE #IdentityAfter;
-        CREATE TABLE #IdentityAfter
-        (
-            SchemaName sysname NOT NULL,
-            TableName sysname NOT NULL,
-            CurrentValue decimal(38, 0) NULL
-        );
+    IF EXISTS
+    (
+        SELECT 1
+        FROM #IdentityAfter
+        WHERE ISNULL(CurrentValue, -1) <> ExpectedValue
+    )
+    BEGIN
+        PRINT N'Contadores IDENTITY que no quedaron en el valor inicial:';
+        SELECT
+            SchemaName + N'.' + TableName AS Tabla,
+            CurrentValue AS ValorActual,
+            ExpectedValue AS ValorEsperado
+        FROM #IdentityAfter
+        WHERE ISNULL(CurrentValue, -1) <> ExpectedValue
+        ORDER BY SchemaName, TableName;
 
-        DECLARE @IdentitySql nvarchar(max);
-        SELECT @IdentitySql = STRING_AGG
-        (
-            CAST
-            (
-                N'INSERT INTO #IdentityAfter (SchemaName, TableName, CurrentValue) '
-                + N'SELECT N''' + REPLACE(p.SchemaName, N'''', N'''''') + N''', N'''
-                + REPLACE(p.TableName, N'''', N'''''') + N''', IDENT_CURRENT(N'''
-                + REPLACE(QUOTENAME(p.SchemaName) + N'.' + QUOTENAME(p.TableName), N'''', N'''''')
-                + N''');'
-                AS nvarchar(max)
-            ),
-            CHAR(10)
-        ) WITHIN GROUP (ORDER BY p.DeleteOrder)
-        FROM #ResetPlan AS p
-        WHERE p.Action = 'ELIMINAR'
-          AND EXISTS
-          (
-              SELECT 1
-              FROM sys.identity_columns AS ic
-              INNER JOIN sys.tables AS t ON t.object_id = ic.object_id
-              INNER JOIN sys.schemas AS s ON s.schema_id = t.schema_id
-              WHERE s.name = p.SchemaName
-                AND t.name = p.TableName
-          );
-
-        IF @IdentitySql IS NOT NULL
-        BEGIN
-            EXEC sys.sp_executesql @IdentitySql;
-        END;
-
-        IF EXISTS
-        (
-            SELECT 1
-            FROM #IdentityAfter
-            WHERE ISNULL(CurrentValue, 0) <> 0
-        )
-        BEGIN
-            PRINT N'Contadores IDENTITY que no quedaron en el valor inicial:';
-            SELECT SchemaName + N'.' + TableName AS Tabla, CurrentValue AS ValorActual
-            FROM #IdentityAfter
-            WHERE ISNULL(CurrentValue, 0) <> 0
-            ORDER BY SchemaName, TableName;
-
-            THROW 50110, N'Abortado: un contador IDENTITY no quedo en el valor inicial.', 1;
-        END;
+        THROW 50110, N'Abortado: un contador IDENTITY no quedo en el valor inicial.', 1;
     END;
 
     PRINT N'Verificacion posterior (dentro de la transaccion):';
@@ -532,7 +543,7 @@ BEGIN TRY
     IF @ApplyChanges = 1
     BEGIN
         COMMIT TRANSACTION;
-        PRINT N'Reinicio confirmado. Estructura, seguridad, catalogos y configuracion conservados.';
+        PRINT N'Reinicio confirmado. Estructura, seguridad y catalogos base conservados.';
     END
     ELSE
     BEGIN

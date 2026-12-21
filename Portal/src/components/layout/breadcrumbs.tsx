@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, type ElementType } from 'react';
+import { Fragment, useMemo, type ElementType } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -11,35 +11,154 @@ import MuiBreadcrumbs from '@mui/material/Breadcrumbs';
 
 import { IconChevronRight, IconHome2 } from '@tabler/icons-react';
 
-import { NAV } from '@/lib/navigation';
+import { findBreadcrumbMatch, type BreadcrumbMatch } from '@/lib/navigation';
+import { DASHBOARD_ROUTE } from '@/lib/routes';
 import { useTranslations } from '@/hooks/useTranslations';
 
-type BreadcrumbMatch = {
-  sectionLabelKey?: string;
-  itemLabelKey: string;
-};
-
-export function AppBreadcrumbs() {
+function useBreadcrumbMatch(): BreadcrumbMatch | null {
   const pathname = usePathname();
+  return useMemo(() => findBreadcrumbMatch(pathname), [pathname]);
+}
+
+function useBreadcrumbLabels(match: BreadcrumbMatch) {
+  const t = useTranslations('navigation');
+  const pageTitle = t(match.itemLabelKey);
+  const sectionLabel =
+    match.sectionLabelKey && match.sectionLabelKey !== 'main' ? t(match.sectionLabelKey) : null;
+
+  const ancestors = [
+    ...(sectionLabel && sectionLabel !== pageTitle ? [sectionLabel] : []),
+    ...match.trailLabelKeys.map((key) => t(key)),
+  ];
+
+  return { pageTitle, ancestors };
+}
+
+function HomeLink({ iconSize }: { iconSize: number }) {
   const t = useTranslations('navigation');
 
-  const match = useMemo<BreadcrumbMatch | null>(() => {
-    for (const section of NAV) {
-      const item = section.items.find((x) => x.href === pathname);
-      if (item) {
-        return {
-          sectionLabelKey: section.labelKey,
-          itemLabelKey: item.labelKey,
-        };
-      }
-    }
+  return (
+    <Box
+      component={Link}
+      href={DASHBOARD_ROUTE}
+      aria-label={t('dashboard')}
+      sx={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        color: 'text.secondary',
+        textDecoration: 'none',
+        flexShrink: 0,
+        '&:hover': { color: 'primary.main' },
+      }}
+    >
+      <IconHome2 stroke={1.5} size={iconSize} />
+    </Box>
+  );
+}
 
-    return null;
-  }, [pathname]);
+export function HeaderBreadcrumbs({ compact = false }: { compact?: boolean }) {
+  const match = useBreadcrumbMatch();
+
+  if (!match) return null;
+
+  return <HeaderBreadcrumbsContent match={match} compact={compact} />;
+}
+
+function HeaderBreadcrumbsContent({
+  match,
+  compact,
+}: {
+  match: BreadcrumbMatch;
+  compact: boolean;
+}) {
+  const { pageTitle, ancestors } = useBreadcrumbLabels(match);
+
+  if (compact) {
+    return (
+      <Box
+        component="nav"
+        aria-label="breadcrumb"
+        sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}
+      >
+        <HomeLink iconSize={15} />
+        {ancestors.map((label, index) => (
+          <Fragment key={`${label}-${index}`}>
+            <IconChevronRight stroke={1.5} size={13} style={{ flexShrink: 0, opacity: 0.7 }} />
+            <Typography variant="caption" noWrap sx={{ color: 'text.secondary' }}>
+              {label}
+            </Typography>
+          </Fragment>
+        ))}
+        <IconChevronRight stroke={1.5} size={13} style={{ flexShrink: 0, opacity: 0.7 }} />
+        <Typography
+          component="span"
+          variant="subtitle2"
+          noWrap
+          sx={{ fontWeight: 600, color: 'text.primary', minWidth: 0 }}
+        >
+          {pageTitle}
+        </Typography>
+      </Box>
+    );
+  }
+
+  return (
+    <Box
+      component="nav"
+      aria-label="breadcrumb"
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        gap: 0.25,
+        minWidth: 0,
+      }}
+    >
+      {ancestors.length > 0 ? (
+        <MuiBreadcrumbs
+          aria-label="breadcrumb"
+          maxItems={4}
+          separator={<IconChevronRight stroke={1.5} size="13px" />}
+          sx={{
+            '& .MuiBreadcrumbs-separator': { mx: 0.5 },
+            '& .MuiBreadcrumbs-ol': { flexWrap: 'nowrap' },
+          }}
+        >
+          <HomeLink iconSize={13} />
+          {ancestors.map((label, index) => (
+            <Typography key={`${label}-${index}`} component="span" variant="caption" noWrap sx={{ color: 'text.secondary' }}>
+              {label}
+            </Typography>
+          ))}
+        </MuiBreadcrumbs>
+      ) : null}
+
+      <Typography
+        component="span"
+        variant="subtitle1"
+        noWrap
+        sx={{ fontWeight: 700, lineHeight: 1.25, color: 'text.primary' }}
+      >
+        {pageTitle}
+      </Typography>
+    </Box>
+  );
+}
+
+/** Tarjeta de título/breadcrumb para pantallas pequeñas, donde el header no tiene espacio. */
+export function AppBreadcrumbs() {
+  const match = useBreadcrumbMatch();
+  const t = useTranslations('navigation');
 
   if (!match) return null;
 
   const pageTitle = t(match.itemLabelKey);
+  const sectionLabel =
+    match.sectionLabelKey && match.sectionLabelKey !== 'main' ? t(match.sectionLabelKey) : null;
+  const ancestors = [
+    ...(sectionLabel && sectionLabel !== pageTitle ? [sectionLabel] : []),
+    ...match.trailLabelKeys.map((key) => t(key)),
+  ];
 
   return (
     <Card sx={{ mb: 3, bgcolor: 'background.paper' }}>
@@ -57,7 +176,7 @@ export function AppBreadcrumbs() {
           >
             <Typography
               component={Link as unknown as ElementType}
-              href="/dashboard"
+              href={DASHBOARD_ROUTE}
               variant="caption"
               sx={{
                 display: 'flex',
@@ -73,13 +192,11 @@ export function AppBreadcrumbs() {
               {t('dashboard')}
             </Typography>
 
-            {match.sectionLabelKey &&
-            match.sectionLabelKey !== 'main' &&
-            match.sectionLabelKey !== match.itemLabelKey ? (
-              <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}>
-                {t(match.sectionLabelKey)}
+            {ancestors.map((label, index) => (
+              <Typography key={`${label}-${index}`} component="span" variant="caption" sx={{ color: 'text.secondary' }}>
+                {label}
               </Typography>
-            ) : null}
+            ))}
 
             <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}>
               {pageTitle}

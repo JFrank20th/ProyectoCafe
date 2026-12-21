@@ -39,11 +39,9 @@ public sealed class CierreCostosSmokeTests
         (Permissions.Modulos.InventarioTiposCafe, Permissions.Actions.Crear),
         (Permissions.Modulos.InventarioTiposTueste, Permissions.Actions.Ver),
         (Permissions.Modulos.InventarioTiposTueste, Permissions.Actions.Crear),
-        (Permissions.Modulos.CostosConceptos, Permissions.Actions.Ver),
-        (Permissions.Modulos.CostosConceptos, Permissions.Actions.Crear),
-        (Permissions.Modulos.CostosConceptos, Permissions.Actions.Editar),
         (Permissions.Modulos.CostosLotes, Permissions.Actions.Ver),
         (Permissions.Modulos.CostosLotes, Permissions.Actions.Crear),
+        (Permissions.Modulos.CostosLotes, Permissions.Actions.Editar),
         (Permissions.Modulos.CostosRentabilidad, Permissions.Actions.Ver),
         (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
         (Permissions.Modulos.VentasVentas, Permissions.Actions.Crear),
@@ -191,7 +189,7 @@ public sealed class CierreCostosSmokeTests
             },
             HttpStatusCode.Created);
 
-        // 3. Parámetros, plantilla de conceptos y tarifas vigentes.
+        // 3. Parámetros de costeo.
         await PutNoContentAsync(
             client,
             "/api/v1/costos/parametros",
@@ -199,34 +197,8 @@ public sealed class CierreCostosSmokeTests
             {
                 margenObjetivoPorcentaje = 30m,
                 diasAlertaCostoPendiente = 7,
-                umbralVariacionPorcentaje = 10m,
                 fechaInicioCosteo = hoy.AddDays(-30),
             });
-
-        var plantilla = await PostJsonAsync(
-            client,
-            "/api/v1/costos/conceptos/plantilla",
-            new { },
-            HttpStatusCode.OK);
-        Assert.True(plantilla.GetProperty("creados").GetInt32() > 0);
-
-        var conceptos = await client.GetFromJsonAsync<ConceptoCostoDto[]>(
-            "/api/v1/costos/conceptos");
-        Assert.NotNull(conceptos);
-        var conceptosPorCodigo = conceptos!.ToDictionary(c => c.Codigo, c => c);
-        Assert.True(conceptosPorCodigo.ContainsKey("MATERIA_PRIMA"));
-
-        var vigenteDesde = hoy.AddDays(-30);
-        await CreateTarifaAsync(client, conceptosPorCodigo["MAQUILA_TRILLA"].ConceptoCostoId, 200m, vigenteDesde);
-        await CreateTarifaAsync(client, conceptosPorCodigo["MAQUILA_TOSTION"].ConceptoCostoId, 1_300m, vigenteDesde);
-        await CreateTarifaAsync(client, conceptosPorCodigo["TRANSPORTE_TOSTADORA"].ConceptoCostoId, 50_000m, vigenteDesde);
-        await CreateTarifaAsync(client, conceptosPorCodigo["SELECCION"].ConceptoCostoId, 500m, vigenteDesde);
-        await CreateTarifaAsync(client, conceptosPorCodigo["EMPAQUE"].ConceptoCostoId, 600m, vigenteDesde, presentacion250Id);
-        await CreateTarifaAsync(client, conceptosPorCodigo["EMPAQUE"].ConceptoCostoId, 900m, vigenteDesde, presentacion454Id);
-        await CreateTarifaAsync(client, conceptosPorCodigo["EMPAQUE"].ConceptoCostoId, 2_500m, vigenteDesde, presentacion2500Id);
-        await CreateTarifaAsync(client, conceptosPorCodigo["ETIQUETA"].ConceptoCostoId, 150m, vigenteDesde, presentacion250Id);
-        await CreateTarifaAsync(client, conceptosPorCodigo["ETIQUETA"].ConceptoCostoId, 180m, vigenteDesde, presentacion454Id);
-        await CreateTarifaAsync(client, conceptosPorCodigo["ETIQUETA"].ConceptoCostoId, 250m, vigenteDesde, presentacion2500Id);
 
         // 4. Lote de 60 kg A + 20 kg B con tres presentaciones.
         var lote = await PostJsonAsync(
@@ -254,66 +226,82 @@ public sealed class CierreCostosSmokeTests
             HttpStatusCode.Created);
         var loteCafeId = lote.GetProperty("loteCafeId").GetInt32();
 
-        // 5. Materia prima real y estimados automáticos.
+        // 5. Materia prima real consolidada y gastos adicionales simplificados.
         var costosIniciales = await GetCostosLoteAsync(client, loteCafeId);
-        var materiaPrima = costosIniciales.Costos
-            .Where(c => c.ConceptoCodigoAplicado == "MATERIA_PRIMA" && c.EstadoCosto == EstadoCosto.Activo)
-            .ToArray();
-        Assert.Equal(2, materiaPrima.Length);
-        Assert.Equal(444_000m, materiaPrima.Sum(c => c.Monto));
-        Assert.Equal(OrigenCosto.MateriaPrimaAutomatica, materiaPrima[0].OrigenCosto);
-        Assert.Contains(costosIniciales.Costos, c =>
-            c.TipoCosteo == TipoCosteo.Estimado && c.ConceptoCodigoAplicado == "MAQUILA_TOSTION");
+        var materia = Assert.Single(costosIniciales.Costos);
+        Assert.Equal(ClaseCostoLote.MateriaPrima, materia.ClaseCostoLote);
+        Assert.Equal(OrigenCosto.MateriaPrimaAutomatica, materia.OrigenCosto);
+        Assert.Equal("MATERIA_PRIMA", materia.ConceptoCodigoAplicado);
+        Assert.Equal(444_000m, materia.Monto);
+        Assert.Equal(80m, materia.BaseCantidad);
 
-        var estimadoInicial = await GetCosteoAsync(client, loteCafeId);
-        Assert.Equal(444_000m, estimadoInicial.CostoMateriaPrima);
-        Assert.Equal(812_809.20m, estimadoInicial.CostoTotal);
-        Assert.Equal(196, estimadoInicial.UnidadesProducidas);
-        Assert.Equal(80m, estimadoInicial.KgMateriaPrima);
-        Assert.Equal(67.984m, estimadoInicial.KgProducidos);
-        Assert.Equal(84.98m, estimadoInicial.RendimientoPorcentaje);
+        var sugeridos = await client.GetFromJsonAsync<string[]>(
+            "/api/v1/costos/conceptos-sugeridos");
+        Assert.NotNull(sugeridos);
+        Assert.Contains("Maquila", sugeridos!);
 
-        // 6. Costos reales: compartidos y directos por presentación.
-        await RegistrarCostoRealAsync(
-            client, loteCafeId, conceptosPorCodigo["MAQUILA_TRILLA"].ConceptoCostoId, 16_000m);
-        await RegistrarCostoRealAsync(
-            client, loteCafeId, conceptosPorCodigo["MAQUILA_TOSTION"].ConceptoCostoId, 101_976m);
-        await RegistrarCostoRealAsync(
-            client, loteCafeId, conceptosPorCodigo["TRANSPORTE_TOSTADORA"].ConceptoCostoId, 50_000m);
-        await RegistrarCostoRealAsync(
-            client, loteCafeId, conceptosPorCodigo["SELECCION"].ConceptoCostoId, 40_000m);
-        await RegistrarCostoRealAsync(
-            client, loteCafeId, conceptosPorCodigo["EMPAQUE"].ConceptoCostoId, 73_800m, presentacion250Id);
-        await RegistrarCostoRealAsync(
-            client, loteCafeId, conceptosPorCodigo["EMPAQUE"].ConceptoCostoId, 63_900m, presentacion454Id);
-        await RegistrarCostoRealAsync(
-            client, loteCafeId, conceptosPorCodigo["EMPAQUE"].ConceptoCostoId, 5_000m, presentacion2500Id);
-        await RegistrarCostoRealAsync(
-            client, loteCafeId, conceptosPorCodigo["ETIQUETA"].ConceptoCostoId, 18_450m, presentacion250Id);
-        await RegistrarCostoRealAsync(
-            client, loteCafeId, conceptosPorCodigo["ETIQUETA"].ConceptoCostoId, 12_780m, presentacion454Id);
-        await RegistrarCostoRealAsync(
-            client, loteCafeId, conceptosPorCodigo["ETIQUETA"].ConceptoCostoId, 500m, presentacion2500Id);
+        var costeoInicial = await GetCosteoAsync(client, loteCafeId);
+        Assert.Equal(EstadoCosteoLote.Real, costeoInicial.EstadoCosteo);
+        Assert.Equal(444_000m, costeoInicial.CostoMateriaPrima);
+        Assert.Equal(0m, costeoInicial.CostoGastosAdicionales);
+        Assert.Equal(444_000m, costeoInicial.CostoTotal);
+        Assert.Equal(444_000m, costeoInicial.CostoTotalEstimado);
+        Assert.Equal(0m, costeoInicial.DiferenciaTotal);
+        Assert.Equal(196, costeoInicial.UnidadesProducidas);
+        Assert.Equal(80m, costeoInicial.KgMateriaPrima);
+        Assert.Equal(67.984m, costeoInicial.KgProducidos);
+        Assert.Equal(84.98m, costeoInicial.RendimientoPorcentaje);
+
+        // 6. Gastos adicionales reales: solo concepto y monto total del lote.
+        await RegistrarGastoAsync(client, loteCafeId, "Trilla", 16_000m);
+        await RegistrarGastoAsync(client, loteCafeId, "Tostión", 101_976m);
+        await RegistrarGastoAsync(client, loteCafeId, "Transporte", 50_000m);
+        await RegistrarGastoAsync(client, loteCafeId, "Selección", 40_000m);
+        await RegistrarGastoAsync(client, loteCafeId, "Bolsas", 142_700m);
+        await RegistrarGastoAsync(client, loteCafeId, "Etiquetas", 31_730m);
+
+        var costosConGastos = await GetCostosLoteAsync(client, loteCafeId);
+        Assert.Equal(7, costosConGastos.Costos.Count);
+        var tostionGasto = Assert.Single(
+            costosConGastos.Costos,
+            c => c.Concepto == "Tostión");
+        Assert.Equal(ClaseCostoLote.GastoAdicional, tostionGasto.ClaseCostoLote);
+        Assert.Equal(OrigenCosto.Manual, tostionGasto.OrigenCosto);
+        Assert.Equal(TipoCosteo.Real, tostionGasto.TipoCosteo);
+        Assert.Null(tostionGasto.ConceptoCostoId);
+        Assert.Null(tostionGasto.PresentacionCafeId);
+        Assert.Null(tostionGasto.TipoCafeId);
+        Assert.Equal(string.Empty, tostionGasto.ConceptoCodigoAplicado);
+        Assert.Equal(EtapaCosto.Produccion, tostionGasto.EtapaAplicada);
+        Assert.Equal(CategoriaCosto.Otro, tostionGasto.CategoriaAplicada);
+        Assert.Null(tostionGasto.BaseCantidad);
+        Assert.Null(tostionGasto.TarifaAplicada);
+        Assert.Equal(0m, tostionGasto.PorcentajeDesperdicioAplicado);
+        Assert.Equal(101_976m, tostionGasto.Monto);
 
         var costeo = await GetCosteoAsync(client, loteCafeId);
+        Assert.Equal(EstadoCosteoLote.Real, costeo.EstadoCosteo);
+        Assert.Equal(444_000m, costeo.CostoMateriaPrima);
+        Assert.Equal(382_406m, costeo.CostoGastosAdicionales);
         Assert.Equal(826_406m, costeo.CostoTotal);
-        Assert.Equal(812_809.20m, costeo.CostoTotalEstimado);
-        Assert.Equal(13_596.80m, costeo.DiferenciaTotal);
+        Assert.Equal(826_406m, costeo.CostoTotalEstimado);
+        Assert.Equal(0m, costeo.DiferenciaTotal);
         Assert.Equal(3, costeo.Presentaciones.Count);
         var p250 = costeo.Presentaciones.Single(p => p.PresentacionCafeId == presentacion250Id);
         var p454 = costeo.Presentaciones.Single(p => p.PresentacionCafeId == presentacion454Id);
         var p2500 = costeo.Presentaciones.Single(p => p.PresentacionCafeId == presentacion2500Id);
-        Assert.Equal(3_147.53m, Math.Round(p250.CostoUnitario!.Value, 2));
-        Assert.Equal(5_433.92m, Math.Round(p454.CostoUnitario!.Value, 2));
-        Assert.Equal(26_725.35m, Math.Round(p2500.CostoUnitario!.Value, 2));
+        Assert.Equal(3_038.97m, Math.Round(p250.CostoUnitario!.Value, 2));
+        Assert.Equal(5_518.77m, Math.Round(p454.CostoUnitario!.Value, 2));
+        Assert.Equal(30_389.72m, Math.Round(p2500.CostoUnitario!.Value, 2));
         Assert.Equal(826_406m, costeo.Presentaciones.Sum(p => p.CostoTotal));
         var tostion = Assert.Single(
             costeo.Conceptos,
-            c => c.ConceptoCodigo == "MAQUILA_TOSTION" &&
+            c => c.ConceptoCodigo == "Tostión" &&
                  c.Etapa == EtapaCosto.Produccion);
-        Assert.Equal(13_596.80m, tostion.Diferencia);
-        Assert.Equal(15.3846m, tostion.VariacionPorcentaje);
-
+        Assert.Equal(101_976m, tostion.Real);
+        Assert.Equal(0m, tostion.Estimado);
+        Assert.Equal(101_976m, tostion.Diferencia);
+        Assert.Null(tostion.VariacionPorcentaje);
         // 7. Vendedor con regla del 5 %, precios y venta de las tres presentaciones.
         var regla = await PostJsonAsync(
             client,
@@ -410,9 +398,9 @@ public sealed class CierreCostosSmokeTests
             Assert.Equal(loteCafeId, d.LoteCafeId);
             Assert.NotNull(d.CostoProduccionTotalAplicado);
         });
-        Assert.Equal(495_885.04m, ventaDetalle.Detalles.Sum(d => d.CostoProduccionTotalAplicado));
-        Assert.Equal(929_114.96m, ventaDetalle.UtilidadBruta);
-        Assert.Equal(65.2010m, ventaDetalle.MargenBruto);
+        Assert.Equal(494_258.48m, ventaDetalle.Detalles.Sum(d => d.CostoProduccionTotalAplicado));
+        Assert.Equal(930_741.52m, ventaDetalle.UtilidadBruta);
+        Assert.Equal(65.3152m, ventaDetalle.MargenBruto);
 
         // 8. Segunda venta y cancelación: reversa de stock y comisión anulada.
         var ventaCancelable = await PostJsonAsync(
@@ -460,17 +448,17 @@ public sealed class CierreCostosSmokeTests
             .Disponibles;
         Assert.Equal(43, stockDespuesCancelar);
 
-        // 9. Rentabilidad, resumen, dashboard operativo, alertas y simulador.
+        // 9. Rentabilidad, resumen, dashboard operativo y simulador.
         var rentabilidad = await GetFromJsonAsync<RentabilidadLoteDto>(
             client,
             $"/api/v1/costos/lotes/{loteCafeId}/rentabilidad");
         Assert.NotNull(rentabilidad);
         Assert.Equal(1_425_000m, rentabilidad!.Ingresos);
-        Assert.Equal(495_885.04m, rentabilidad.CostoVendido);
+        Assert.Equal(494_258.48m, rentabilidad.CostoVendido);
         Assert.Equal(71_250m, rentabilidad.ComisionAsignada);
-        Assert.Equal(929_114.96m, rentabilidad.UtilidadBruta);
-        Assert.Equal(857_864.96m, rentabilidad.UtilidadNeta);
-        Assert.Equal(60.2010m, rentabilidad.MargenNeto);
+        Assert.Equal(930_741.52m, rentabilidad.UtilidadBruta);
+        Assert.Equal(859_491.52m, rentabilidad.UtilidadNeta);
+        Assert.Equal(60.3152m, rentabilidad.MargenNeto);
         Assert.Equal(826_406m, rentabilidad.CostoProduccionLote);
         Assert.Equal(100m, rentabilidad.CoberturaPorcentaje);
         Assert.Equal(3, rentabilidad.LineasVenta);
@@ -485,17 +473,10 @@ public sealed class CierreCostosSmokeTests
         Assert.Equal(100m, resumen!.CoberturaPorcentaje);
         Assert.Equal(1_425_000m, resumen.Kpis.Ingresos);
         Assert.Equal(71_250m, resumen.Kpis.Comision);
-        Assert.Equal(857_864.96m, resumen.Kpis.UtilidadNeta);
+        Assert.Equal(859_491.52m, resumen.Kpis.UtilidadNeta);
 
         var dashboard = await client.GetAsync("/api/v1/dashboard/ventas?periodo=30d");
         Assert.Equal(HttpStatusCode.OK, dashboard.StatusCode);
-
-        var alertas = await client.GetFromJsonAsync<AlertaCostoDto[]>(
-            "/api/v1/costos/rentabilidad/alertas");
-        Assert.NotNull(alertas);
-        Assert.Contains(alertas!, a =>
-            a.Tipo == TipoAlertaCosto.VariacionEstimadoReal &&
-            a.EntidadId == loteCafeId);
 
         var simulacion = await PostJsonAsync(
             client,
@@ -525,50 +506,22 @@ public sealed class CierreCostosSmokeTests
             .Disponibles);
     }
 
-    private static async Task<int> CreateTarifaAsync(
-        HttpClient client,
-        int conceptoCostoId,
-        decimal valor,
-        DateTime vigenteDesde,
-        int? presentacionCafeId = null)
-    {
-        await PostJsonAsync(
-            client,
-            $"/api/v1/costos/conceptos/{conceptoCostoId}/tarifas",
-            new
-            {
-                presentacionCafeId,
-                valor,
-                porcentajeDesperdicio = 0m,
-                vigenteDesde,
-                estado = (int)EstadoCatalogoCafe.Activo,
-            },
-            HttpStatusCode.Created);
-        return conceptoCostoId;
-    }
-
-    private static async Task RegistrarCostoRealAsync(
+    private static async Task RegistrarGastoAsync(
         HttpClient client,
         int loteCafeId,
-        int conceptoCostoId,
-        decimal monto,
-        int? presentacionCafeId = null)
+        string concepto,
+        decimal monto)
     {
         await PostJsonAsync(
             client,
             $"/api/v1/costos/lotes/{loteCafeId}/costos",
             new
             {
-                conceptoCostoId,
-                presentacionCafeId,
-                tipoCosteo = (int)TipoCosteo.Real,
+                concepto,
                 monto,
-                fechaCosto = DateTime.UtcNow.Date,
-                referenciaDocumento = $"SMOKE-{conceptoCostoId}",
             },
             HttpStatusCode.Created);
     }
-
     private static async Task<CostosLoteDto> GetCostosLoteAsync(
         HttpClient client,
         int loteCafeId)

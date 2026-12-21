@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { useTranslations } from '@/hooks/useTranslations';
 import { useAuth } from '@/lib/auth/AuthProvider';
-import { apiFetch } from '@/lib/api/client';
+import { apiFetch, invalidateApiCache } from '@/lib/api/client';
 import {
   buildRolePayload,
   hasRoleValidationErrors,
@@ -313,7 +313,14 @@ export default function RolesPage() {
       <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2}>
         <Typography variant="h4">{nav('roles')}</Typography>
         <Stack direction="row" spacing={1}>
-          <Button variant="outlined" onClick={() => void loadRoles()} disabled={loading}>
+          <Button
+            variant="outlined"
+            onClick={() => {
+              invalidateApiCache();
+              void loadRoles();
+            }}
+            disabled={loading}
+          >
             {tc('refresh')}
           </Button>
           <Button variant="contained" onClick={openCreateRole} disabled={!canCreateRole}>

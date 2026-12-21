@@ -48,7 +48,10 @@ export function ParetoCostosChart({ rows, loading = false }: ParetoCostosChartPr
           <Typography variant="body2">{t('noParetoData')}</Typography>
         </Stack>
       ) : (
-        <Stack spacing={1.35} sx={{ flex: 1, minWidth: 0 }}>
+        <Stack spacing={1.5} sx={{ flex: 1, minWidth: 0 }}>
+          <Typography variant="caption" color="text.secondary">
+            {t('paretoExplanation')}
+          </Typography>
           {filas.map((row) => {
             const width = max > 0 ? Math.max(1, (row.monto / max) * 100) : 0;
 
@@ -69,25 +72,12 @@ export function ParetoCostosChart({ rows, loading = false }: ParetoCostosChartPr
                   >
                     {row.conceptoNombre}
                   </Typography>
-                  <Stack direction="row" spacing={0.75} alignItems="center">
-                    <Typography variant="caption" color="text.secondary">
-                      {formatPercent(locale, row.porcentaje)}
-                    </Typography>
-                    <Chip
-                      size="small"
-                      variant="outlined"
-                      label={`${t('paretoCumulative')}: ${formatPercent(
-                        locale,
-                        row.acumuladoPorcentaje,
-                      )}`}
-                    />
-                    <Typography
-                      variant="caption"
-                      sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}
-                    >
-                      {formatCop(locale, row.monto, 0)}
-                    </Typography>
-                  </Stack>
+                  <Typography
+                    variant="body2"
+                    sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}
+                  >
+                    {formatCop(locale, row.monto, 0)}
+                  </Typography>
                 </Stack>
                 <Box
                   aria-hidden="true"
@@ -108,6 +98,29 @@ export function ParetoCostosChart({ rows, loading = false }: ParetoCostosChartPr
                     }}
                   />
                 </Box>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  justifyContent="space-between"
+                  alignItems="center"
+                  useFlexGap
+                  flexWrap="wrap"
+                  sx={{ mt: 0.5, minWidth: 0 }}
+                >
+                  <Typography variant="caption" color="text.secondary">
+                    {t('paretoShareOfTotal', {
+                      percent: formatPercent(locale, row.porcentaje),
+                    })}
+                  </Typography>
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    label={`${t('paretoCumulative')}: ${formatPercent(
+                      locale,
+                      row.acumuladoPorcentaje,
+                    )}`}
+                  />
+                </Stack>
               </Box>
             );
           })}

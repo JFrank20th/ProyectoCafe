@@ -76,68 +76,187 @@ function describeErrorBody(bodyText: string | undefined, fallback: string) {
   return fallback;
 }
 
+const GET_CACHE_TTL_MS = 15_000;
+const GET_CACHE_MAX_ENTRIES = 200;
+
+type ApiCacheEntry = {
+  expiresAt: number;
+  value: unknown;
+};
+
+type ApiCache = {
+  entries: Map<string, ApiCacheEntry>;
+  inFlight: Map<string, Promise<unknown>>;
+};
+
+// La caché vive por ventana para aislar pruebas y no compartir datos entre
+// sesiones/pestañas del navegador.
+const apiCacheByWindow = new WeakMap<object, ApiCache>();
+
+function getApiCache(): ApiCache | null {
+  if (typeof window === 'undefined') return null;
+
+  let cache = apiCacheByWindow.get(window);
+  if (!cache) {
+    cache = { entries: new Map(), inFlight: new Map() };
+    apiCacheByWindow.set(window, cache);
+  }
+  return cache;
+}
+
+function cloneCacheValue<T>(value: T): T {
+  if (typeof structuredClone === 'function') {
+    try {
+      return structuredClone(value);
+    } catch {
+      return value;
+    }
+  }
+  return value;
+}
+
+function pruneApiCache(cache: ApiCache) {
+  const now = Date.now();
+  for (const [key, entry] of cache.entries) {
+    if (entry.expiresAt <= now) {
+      cache.entries.delete(key);
+    }
+  }
+
+  while (cache.entries.size >= GET_CACHE_MAX_ENTRIES) {
+    const oldestKey = cache.entries.keys().next().value;
+    if (oldestKey === undefined) break;
+    cache.entries.delete(oldestKey);
+  }
+}
+
+/** Fuerza que la próxima lectura vuelva a la API (p. ej. botón Actualizar). */
+export function invalidateApiCache(): void {
+  const cache = getApiCache();
+  if (!cache) return;
+  cache.entries.clear();
+  cache.inFlight.clear();
+}
+
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const { API_URL } = getRuntimeConfig();
   const url = joinUrl(API_URL, path);
-
-  const headers = new Headers(init?.headers);
-  if (!headers.has('Content-Type') && init?.body) {
-    headers.set('Content-Type', 'application/json');
-  }
-
-  // Cookie-based auth: token is sent automatically by browser.
-  // CSRF protection: for non-idempotent methods, send X-CSRF header.
   const method = (init?.method ?? 'GET').toUpperCase();
-  const isUnsafe = !(method === 'GET' || method === 'HEAD' || method === 'OPTIONS');
-  if (isUnsafe && !headers.has('X-CSRF')) {
-    const csrf = readCookie('pc_csrf');
-    if (csrf) headers.set('X-CSRF', csrf);
-  }
+  const isSafe = method === 'GET' || method === 'HEAD' || method === 'OPTIONS';
+  const isGet = method === 'GET';
+  const forceReload = init?.cache === 'reload';
+  const skipCache = init?.cache === 'no-store' || !isGet;
+  const cache = getApiCache();
+  const cacheKey = url;
 
-  const response = await fetch(url, {
-    ...init,
-    headers,
-    cache: 'no-store',
-    credentials: 'include',
-  });
-
-  if (response.status === 204) {
-    return undefined as unknown as T;
-  }
-
-  const contentType = response.headers.get('content-type') ?? '';
-  const isJson = contentType.includes('application/json');
-
-  if (!response.ok) {
-    const bodyText = await response.text().catch(() => '');
-    const fallbackMessage = response.status === 401
-      ? 'No autorizado.'
-      : response.status === 403
-        ? 'No tienes permisos.'
-        : `Error HTTP ${response.status}.`;
-    const message = response.status === 401 || response.status === 403
-      ? fallbackMessage
-      : describeErrorBody(bodyText, fallbackMessage);
-
-    if (response.status === 401) {
-      if (typeof window !== 'undefined') {
-        const pathname = window.location.pathname;
-        const current = pathname + window.location.search;
-        if (!isPublicRoute(pathname)) {
-          window.location.replace(buildLoginRedirect(current));
-        }
+  if (isGet && !forceReload && cache) {
+    const cached = cache.entries.get(cacheKey);
+    if (cached) {
+      if (cached.expiresAt > Date.now()) {
+        return cloneCacheValue(cached.value as T);
       }
+      cache.entries.delete(cacheKey);
+    }
+  }
+
+  if (isGet && !forceReload && cache && !init?.signal) {
+    const pending = cache.inFlight.get(cacheKey);
+    if (pending) {
+      return (pending as Promise<T>).then((value) => cloneCacheValue(value));
+    }
+  }
+
+  const request = (async (): Promise<T> => {
+    const headers = new Headers(init?.headers);
+    if (!headers.has('Content-Type') && init?.body) {
+      headers.set('Content-Type', 'application/json');
     }
 
-    throw new ApiError(message, response.status, bodyText);
+    // Cookie-based auth: token is sent automatically by browser.
+    // CSRF protection: for non-idempotent methods, send X-CSRF header.
+    const isUnsafe = !isSafe;
+    if (isUnsafe && !headers.has('X-CSRF')) {
+      const csrf = readCookie('pc_csrf');
+      if (csrf) headers.set('X-CSRF', csrf);
+    }
+
+    const response = await fetch(url, {
+      ...init,
+      headers,
+      cache: 'no-store',
+      credentials: 'include',
+    });
+
+    if (response.status === 204) {
+      return undefined as unknown as T;
+    }
+
+    const contentType = response.headers.get('content-type') ?? '';
+    const isJson = contentType.includes('application/json');
+
+    if (!response.ok) {
+      const bodyText = await response.text().catch(() => '');
+      const fallbackMessage = response.status === 401
+        ? 'No autorizado.'
+        : response.status === 403
+          ? 'No tienes permisos.'
+          : `Error HTTP ${response.status}.`;
+      const message = response.status === 401 || response.status === 403
+        ? fallbackMessage
+        : describeErrorBody(bodyText, fallbackMessage);
+
+      if (response.status === 401) {
+        if (typeof window !== 'undefined') {
+          const pathname = window.location.pathname;
+          const current = pathname + window.location.search;
+          if (!isPublicRoute(pathname)) {
+            window.location.replace(buildLoginRedirect(current));
+          }
+        }
+      }
+
+      throw new ApiError(message, response.status, bodyText);
+    }
+
+    if (isJson) {
+      return (await response.json()) as T;
+    }
+
+    // Fallback for unexpected non-json
+    return (await response.text()) as unknown as T;
+  })();
+
+  if (isGet && !skipCache && cache) {
+    const participatesInFlight = !forceReload && !init?.signal;
+    if (participatesInFlight) {
+      cache.inFlight.set(cacheKey, request);
+    }
+
+    try {
+      const result = await request;
+      if (result !== undefined) {
+        pruneApiCache(cache);
+        cache.entries.set(cacheKey, {
+          expiresAt: Date.now() + GET_CACHE_TTL_MS,
+          value: cloneCacheValue(result),
+        });
+      }
+      return result;
+    } finally {
+      if (participatesInFlight) {
+        cache.inFlight.delete(cacheKey);
+      }
+    }
   }
 
-  if (isJson) {
-    return (await response.json()) as T;
+  try {
+    return await request;
+  } finally {
+    if (!isSafe && cache) {
+      cache.entries.clear();
+      cache.inFlight.clear();
+    }
   }
-
-  // Fallback for unexpected non-json
-  return (await response.text()) as unknown as T;
 }
 
 function readCookie(name: string): string | null {

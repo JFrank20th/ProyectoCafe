@@ -20,6 +20,8 @@ export type ModalidadIncentivoCompraCafe = 1 | 2;
 
 export type TipoEventoCompraCafe = 1 | 2;
 
+export type MotivoBloqueoEliminacionCompraCafe = 1 | 2 | 3 | 4 | 5;
+
 export type Caficultor = {
   caficultorId: number;
   tipoIdentificacion: string;
@@ -180,6 +182,8 @@ export type CompraCafeConsumoLote = {
 export type CompraCafeDetalle = CompraCafeResumen & {
   registradoPorUsuarioId?: number | null;
   actualizadoEn?: string | null;
+  puedeEliminarse: boolean;
+  motivoBloqueoEliminacion?: MotivoBloqueoEliminacionCompraCafe | null;
   incentivos: CompraCafeIncentivo[];
   secados: SecadoCompraCafe[];
   inventario: InventarioCompraCafeResumen | null;
@@ -521,6 +525,25 @@ export function modalidadIncentivoKey(
 
 export function tipoEventoCompraKey(tipo: TipoEventoCompraCafe): string {
   return tipo === 2 ? 'eventDryingRegistered' : 'eventRegistered';
+}
+
+export function motivoBloqueoEliminacionKey(
+  motivo: MotivoBloqueoEliminacionCompraCafe | null | undefined,
+): string {
+  switch (motivo) {
+    case 1:
+      return 'deleteBlockedDrying';
+    case 2:
+      return 'deleteBlockedLots';
+    case 3:
+      return 'deleteBlockedMovements';
+    case 4:
+      return 'deleteBlockedCosts';
+    case 5:
+      return 'deleteBlockedConsumedBalance';
+    default:
+      return 'deleteBlockedGeneric';
+  }
 }
 
 /**

@@ -832,6 +832,372 @@ public sealed class ComprasCafeServiceTests
         Assert.Empty(detalle.MovimientosInventario);
     }
 
+    [Fact]
+    public async Task DeleteCompra_SinSecadoConInventarioDisponible_EliminaEnCascada()
+    {
+        await using var db = CreateDbContext();
+        var seed = await SeedCatalogosAsync(db, requiereSecado: false);
+        var service = CreateCompraService(db);
+
+        var creada = await service.CreateCompraAsync(
+            CompraRequest(
+                seed,
+                incentivo: new CreateCompraCafeIncentivoRequest
+                {
+                    Modalidad = ModalidadIncentivoCompraCafe.ValorFijoPorKg,
+                    Valor = 500m,
+                }),
+            usuarioId: null,
+            CancellationToken.None);
+        var compraId = creada.Value!.CompraCafeId;
+
+        Assert.True(creada.Value.PuedeEliminarse);
+        Assert.Null(creada.Value.MotivoBloqueoEliminacion);
+
+        var detalle = Assert.IsType<CompraCafeDetalleDto>(
+            (await service.GetCompraAsync(compraId, CancellationToken.None)).Value);
+        Assert.True(detalle.PuedeEliminarse);
+        Assert.Null(detalle.MotivoBloqueoEliminacion);
+        Assert.Equal(250m, detalle.Inventario!.PesoDisponibleKg);
+        Assert.Equal(
+            TipoMovimientoInventarioCompraCafe.EntradaCompra,
+            Assert.Single(detalle.MovimientosInventario).TipoMovimiento);
+
+        var result = await service.DeleteCompraAsync(compraId, CancellationToken.None);
+
+        Assert.Equal(OperationStatus.Success, result.Status);
+        db.ChangeTracker.Clear();
+        Assert.False(await db.ComprasCafe.AnyAsync());
+        Assert.False(await db.ComprasCafeIncentivos.AnyAsync());
+        Assert.False(await db.EventosCompraCafe.AnyAsync());
+        Assert.False(await db.InventariosCompraCafe.AnyAsync());
+        Assert.False(await db.MovimientosInventarioCompraCafe.AnyAsync());
+        Assert.Equal(
+            OperationStatus.NotFound,
+            (await service.GetCompraAsync(compraId, CancellationToken.None)).Status);
+    }
+
+    [Fact]
+    public async Task DeleteCompra_RequiereSecadoSinSecadoRegistrado_EsEliminable()
+    {
+        await using var db = CreateDbContext();
+        var seed = await SeedCatalogosAsync(db, requiereSecado: true);
+        var service = CreateCompraService(db);
+
+        var creada = await service.CreateCompraAsync(
+            CompraRequest(seed),
+            usuarioId: null,
+            CancellationToken.None);
+        var compraId = creada.Value!.CompraCafeId;
+
+        var detalle = Assert.IsType<CompraCafeDetalleDto>(
+            (await service.GetCompraAsync(compraId, CancellationToken.None)).Value);
+        Assert.True(detalle.PuedeEliminarse);
+        Assert.Empty(detalle.Secados);
+        Assert.Empty(detalle.MovimientosInventario);
+
+        var result = await service.DeleteCompraAsync(compraId, CancellationToken.None);
+
+        Assert.Equal(OperationStatus.Success, result.Status);
+        db.ChangeTracker.Clear();
+        Assert.False(await db.ComprasCafe.AnyAsync());
+        Assert.False(await db.InventariosCompraCafe.AnyAsync());
+        Assert.False(await db.EventosCompraCafe.AnyAsync());
+    }
+
+    [Fact]
+    public async Task DeleteCompra_ConSecadoParcial_SeBloqueaYConservaRegistro()
+    {
+        await using var db = CreateDbContext();
+        var seed = await SeedCatalogosAsync(db, requiereSecado: true);
+        var service = CreateCompraService(db);
+
+        var creada = await service.CreateCompraAsync(
+            CompraRequest(seed),
+            usuarioId: null,
+            CancellationToken.None);
+        var compraId = creada.Value!.CompraCafeId;
+        var secado = await service.RegistrarSecadoAsync(
+            compraId,
+            SecadoRequest(pesoFinalKg: 90m, completo: false),
+            usuarioId: null,
+            CancellationToken.None);
+        Assert.Equal(OperationStatus.Success, secado.Status);
+
+        var detalle = Assert.IsType<CompraCafeDetalleDto>(
+            (await service.GetCompraAsync(compraId, CancellationToken.None)).Value);
+        Assert.False(detalle.PuedeEliminarse);
+        Assert.Equal(
+            MotivoBloqueoEliminacionCompraCafe.SecadoRegistrado,
+            detalle.MotivoBloqueoEliminacion);
+
+        var result = await service.DeleteCompraAsync(compraId, CancellationToken.None);
+
+        Assert.Equal(OperationStatus.ValidationFailed, result.Status);
+        Assert.True(result.Errors.ContainsKey("Compra"));
+        db.ChangeTracker.Clear();
+        Assert.True(await db.ComprasCafe.AnyAsync(x => x.CompraCafeId == compraId));
+        Assert.True(await db.SecadosCompraCafe.AnyAsync(x => x.CompraCafeId == compraId));
+    }
+
+    [Fact]
+    public async Task DeleteCompra_ConConsumoYReversaDeLote_SeBloqueaAunqueElSaldoEsteDisponible()
+    {
+        await using var db = CreateDbContext();
+        var seed = await SeedCatalogosAsync(db, requiereSecado: false);
+        var service = CreateCompraService(db);
+
+        var creada = await service.CreateCompraAsync(
+            CompraRequest(seed),
+            usuarioId: null,
+            CancellationToken.None);
+        var compraId = creada.Value!.CompraCafeId;
+
+        var lote = new LoteCafeTerminado
+        {
+            CodigoLote = "LOTE-REVERTIDO",
+            FechaProduccion = Today,
+            Estado = EstadoLoteCafe.Eliminado,
+            CreadoEn = Now.UtcDateTime,
+        };
+        db.LotesCafeTerminado.Add(lote);
+        await db.SaveChangesAsync();
+
+        db.MovimientosInventarioCompraCafe.AddRange(
+            new MovimientoInventarioCompraCafe
+            {
+                CompraCafeId = compraId,
+                LoteCafeId = lote.LoteCafeId,
+                TipoMovimiento = TipoMovimientoInventarioCompraCafe.ConsumoLote,
+                PesoKg = 10m,
+                FechaMovimiento = Now.UtcDateTime,
+                CreadoEn = Now.UtcDateTime,
+            },
+            new MovimientoInventarioCompraCafe
+            {
+                CompraCafeId = compraId,
+                LoteCafeId = lote.LoteCafeId,
+                TipoMovimiento = TipoMovimientoInventarioCompraCafe.ReversaConsumo,
+                PesoKg = 10m,
+                FechaMovimiento = Now.UtcDateTime,
+                CreadoEn = Now.UtcDateTime,
+            });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        // El saldo quedó disponible tras la reversa, pero el historial del lote
+        // sigue existiendo y no debe desaparecer.
+        var detalle = Assert.IsType<CompraCafeDetalleDto>(
+            (await service.GetCompraAsync(compraId, CancellationToken.None)).Value);
+        Assert.Equal(250m, detalle.Inventario!.PesoDisponibleKg);
+        Assert.Equal(0m, detalle.Inventario.PesoConsumidoKg);
+        Assert.False(detalle.PuedeEliminarse);
+        Assert.Equal(
+            MotivoBloqueoEliminacionCompraCafe.ConsumidaPorLotes,
+            detalle.MotivoBloqueoEliminacion);
+
+        var result = await service.DeleteCompraAsync(compraId, CancellationToken.None);
+
+        Assert.Equal(OperationStatus.ValidationFailed, result.Status);
+        Assert.True(result.Errors.ContainsKey("Compra"));
+        db.ChangeTracker.Clear();
+        Assert.True(await db.ComprasCafe.AnyAsync(x => x.CompraCafeId == compraId));
+        Assert.Equal(
+            2,
+            await db.MovimientosInventarioCompraCafe.CountAsync(x =>
+                x.CompraCafeId == compraId && x.LoteCafeId == lote.LoteCafeId));
+    }
+
+    [Fact]
+    public async Task DeleteCompra_ConAjusteInventario_SeBloquea()
+    {
+        await using var db = CreateDbContext();
+        var seed = await SeedCatalogosAsync(db, requiereSecado: false);
+        var service = CreateCompraService(db);
+
+        var creada = await service.CreateCompraAsync(
+            CompraRequest(seed),
+            usuarioId: null,
+            CancellationToken.None);
+        var compraId = creada.Value!.CompraCafeId;
+
+        db.MovimientosInventarioCompraCafe.Add(new MovimientoInventarioCompraCafe
+        {
+            CompraCafeId = compraId,
+            TipoMovimiento = TipoMovimientoInventarioCompraCafe.AjustePositivo,
+            PesoKg = 5m,
+            FechaMovimiento = Now.UtcDateTime,
+            CreadoEn = Now.UtcDateTime,
+        });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var detalle = Assert.IsType<CompraCafeDetalleDto>(
+            (await service.GetCompraAsync(compraId, CancellationToken.None)).Value);
+        Assert.False(detalle.PuedeEliminarse);
+        Assert.Equal(
+            MotivoBloqueoEliminacionCompraCafe.MovimientosInventario,
+            detalle.MotivoBloqueoEliminacion);
+
+        var result = await service.DeleteCompraAsync(compraId, CancellationToken.None);
+
+        Assert.Equal(OperationStatus.ValidationFailed, result.Status);
+        db.ChangeTracker.Clear();
+        Assert.True(await db.ComprasCafe.AnyAsync(x => x.CompraCafeId == compraId));
+    }
+
+    [Fact]
+    public async Task DeleteCompra_ConDetalleDeCostoLoteMateriaPrima_SeBloquea()
+    {
+        await using var db = CreateDbContext();
+        var seed = await SeedCatalogosAsync(db, requiereSecado: false);
+        var service = CreateCompraService(db);
+
+        var creada = await service.CreateCompraAsync(
+            CompraRequest(seed),
+            usuarioId: null,
+            CancellationToken.None);
+        var compraId = creada.Value!.CompraCafeId;
+
+        var lote = new LoteCafeTerminado
+        {
+            CodigoLote = "LOTE-COSTO-COMPRA",
+            FechaProduccion = Today,
+            CreadoEn = Now.UtcDateTime,
+        };
+        db.LotesCafeTerminado.Add(lote);
+        await db.SaveChangesAsync();
+
+        var movimiento = await db.MovimientosInventarioCompraCafe
+            .SingleAsync(x => x.CompraCafeId == compraId);
+        var costoLote = new CostoLote
+        {
+            LoteCafeId = lote.LoteCafeId,
+            ClaseCostoLote = ClaseCostoLote.MateriaPrima,
+            Concepto = "Materia prima",
+            ConceptoCodigoAplicado = "MATERIA_PRIMA",
+            ConceptoNombreAplicado = "Materia prima",
+            EtapaAplicada = EtapaCosto.Produccion,
+            CategoriaAplicada = CategoriaCosto.MateriaPrima,
+            TipoCosteo = TipoCosteo.Real,
+            OrigenCosto = OrigenCosto.MateriaPrimaAutomatica,
+            BaseCantidad = 10m,
+            TarifaAplicada = 100m,
+            Monto = 1_000m,
+            FechaCosto = Today,
+            EstadoCosto = EstadoCosto.Activo,
+            CreadoEn = Now.UtcDateTime,
+            DetallesMateriaPrima =
+            [
+                new CostoLoteMateriaPrimaDetalle
+                {
+                    MovimientoInventarioCompraCafeId =
+                        movimiento.MovimientoInventarioCompraCafeId,
+                    CompraCafeId = compraId,
+                    PesoConsumidoKg = 10m,
+                    CostoKg = 100m,
+                    Monto = 1_000m,
+                    NumeroCompra = 1,
+                    FechaCompra = Today,
+                    PesoInicialKg = 100m,
+                    PesoFinalKg = 0m,
+                    TotalPagar = 1_000m,
+                    SecadoCompleto = false,
+                },
+            ],
+        };
+        db.CostosLote.Add(costoLote);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var detalle = Assert.IsType<CompraCafeDetalleDto>(
+            (await service.GetCompraAsync(compraId, CancellationToken.None)).Value);
+        Assert.False(detalle.PuedeEliminarse);
+        Assert.Equal(
+            MotivoBloqueoEliminacionCompraCafe.CostosLote,
+            detalle.MotivoBloqueoEliminacion);
+
+        var result = await service.DeleteCompraAsync(compraId, CancellationToken.None);
+
+        Assert.Equal(OperationStatus.ValidationFailed, result.Status);
+        db.ChangeTracker.Clear();
+        Assert.True(await db.ComprasCafe.AnyAsync(x => x.CompraCafeId == compraId));
+        Assert.True(await db.CostosLote.AnyAsync());
+        Assert.True(await db.CostosLoteMateriaPrimaDetalle.AnyAsync());
+    }
+
+    [Fact]
+    public async Task DeleteCompra_ConCostoLoteLegadoAsociado_SeBloquea()
+    {
+        await using var db = CreateDbContext();
+        var seed = await SeedCatalogosAsync(db, requiereSecado: false);
+        var service = CreateCompraService(db);
+
+        var creada = await service.CreateCompraAsync(
+            CompraRequest(seed),
+            usuarioId: null,
+            CancellationToken.None);
+        var compraId = creada.Value!.CompraCafeId;
+
+        var lote = new LoteCafeTerminado
+        {
+            CodigoLote = "LOTE-COSTO-COMPRA-LEGADO",
+            FechaProduccion = Today,
+            CreadoEn = Now.UtcDateTime,
+        };
+        db.LotesCafeTerminado.Add(lote);
+        await db.SaveChangesAsync();
+
+        var movimiento = await db.MovimientosInventarioCompraCafe
+            .SingleAsync(x => x.CompraCafeId == compraId);
+        db.CostosLote.Add(new CostoLote
+        {
+            LoteCafeId = lote.LoteCafeId,
+            ConceptoCostoId = null,
+            EtapaAplicada = EtapaCosto.Produccion,
+            CategoriaAplicada = CategoriaCosto.MateriaPrima,
+            ConceptoCodigoAplicado = "MATERIA_PRIMA",
+            ConceptoNombreAplicado = "Materia prima",
+            TipoCosteo = TipoCosteo.Real,
+            OrigenCosto = OrigenCosto.MateriaPrimaAutomatica,
+            MovimientoInventarioCompraCafeId =
+                movimiento.MovimientoInventarioCompraCafeId,
+            BaseCantidad = 10m,
+            TarifaAplicada = 100m,
+            Monto = 1_000m,
+            FechaCosto = Today,
+            EstadoCosto = EstadoCosto.Activo,
+            CreadoEn = Now.UtcDateTime,
+        });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var detalle = Assert.IsType<CompraCafeDetalleDto>(
+            (await service.GetCompraAsync(compraId, CancellationToken.None)).Value);
+        Assert.False(detalle.PuedeEliminarse);
+        Assert.Equal(
+            MotivoBloqueoEliminacionCompraCafe.CostosLote,
+            detalle.MotivoBloqueoEliminacion);
+
+        var result = await service.DeleteCompraAsync(compraId, CancellationToken.None);
+
+        Assert.Equal(OperationStatus.ValidationFailed, result.Status);
+        db.ChangeTracker.Clear();
+        Assert.True(await db.ComprasCafe.AnyAsync(x => x.CompraCafeId == compraId));
+        Assert.True(await db.CostosLote.AnyAsync());
+    }
+
+    [Fact]
+    public async Task DeleteCompra_Inexistente_RetornaNotFound()
+    {
+        await using var db = CreateDbContext();
+        var service = CreateCompraService(db);
+
+        var result = await service.DeleteCompraAsync(999, CancellationToken.None);
+
+        Assert.Equal(OperationStatus.NotFound, result.Status);
+    }
+
     private static RegistrarSecadoCompraCafeRequest SecadoRequest(
         decimal pesoFinalKg,
         bool completo = false) =>

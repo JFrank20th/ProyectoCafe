@@ -79,7 +79,7 @@ export function estadoPagoTranslationKey(value: number): string {
 
 export type CreatePagoVentaPayload = {
   monto: number;
-  fechaPago: string | null;
+  fechaPago: string;
   metodoPago: string;
   referencia: string | null;
 };
@@ -120,16 +120,38 @@ export function calculateVentaPaymentSummary(
   };
 }
 
+export type PagoVentaValidationResult =
+  | 'invalid'
+  | 'exceeds'
+  | 'dateRequired'
+  | 'dateInvalid'
+  | null;
+
+function todayIsoDate(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
 export function validatePagoVentaInput(
   montoInput: string,
   saldoPendiente: number,
-): 'invalid' | 'exceeds' | null {
+  fechaInput = '',
+): PagoVentaValidationResult {
   const monto = Number(montoInput.trim());
   if (!Number.isFinite(monto) || monto <= 0) {
     return 'invalid';
   }
   if (monto > saldoPendiente) {
     return 'exceeds';
+  }
+  const fecha = fechaInput.trim();
+  if (!fecha || Number.isNaN(new Date(fecha).getTime())) {
+    return 'dateRequired';
+  }
+  if (fecha > todayIsoDate()) {
+    return 'dateInvalid';
   }
   return null;
 }

@@ -117,6 +117,32 @@ public sealed class LoteCafeRepository(ProyectoCafeDbContext db) : ILoteCafeRepo
             })
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<ExistenciaCafeRow>> ListAllExistenciasAsync(
+        CancellationToken ct) =>
+        await _db.LotesCafeExistencias
+            .AsNoTracking()
+            .Where(e => e.LoteCafe != null && e.LoteCafe.Estado != EstadoLoteCafe.Eliminado)
+            .OrderBy(e => e.LoteCafe!.CodigoLote)
+            .ThenBy(e => e.PresentacionCafe!.Nombre)
+            .ThenBy(e => e.TipoCafe!.Nombre)
+            .Select(e => new ExistenciaCafeRow
+            {
+                LoteCafeExistenciaId = e.LoteCafeExistenciaId,
+                LoteCafeId = e.LoteCafeId,
+                PresentacionCafeId = e.PresentacionCafeId,
+                PresentacionCodigo = e.PresentacionCafe!.Codigo,
+                PresentacionNombre = e.PresentacionCafe!.Nombre,
+                PresentacionEstado = e.PresentacionCafe!.Estado,
+                TipoCafeId = e.TipoCafeId,
+                TipoCafeCodigo = e.TipoCafe!.Codigo,
+                TipoCafeNombre = e.TipoCafe!.Nombre,
+                TipoCafeEstado = e.TipoCafe!.Estado,
+                CantidadPaquetes = e.CantidadPaquetes,
+                PesoUnitarioGramos = e.PesoUnitarioGramos,
+                ActualizadoEn = e.ActualizadoEn,
+            })
+            .ToListAsync(ct);
+
     public Task<LoteCafeExistencia?> FindExistenciaAsync(
         int loteCafeId,
         int presentacionCafeId,
@@ -146,6 +172,37 @@ public sealed class LoteCafeRepository(ProyectoCafeDbContext db) : ILoteCafeRepo
         await _db.MovimientosLoteCafe
             .AsNoTracking()
             .Where(m => m.LoteCafeExistencia!.LoteCafeId == loteCafeId)
+            .OrderByDescending(m => m.FechaMovimiento)
+            .ThenByDescending(m => m.MovimientoLoteCafeId)
+            .Select(m => new MovimientoCafeRow
+            {
+                MovimientoLoteCafeId = m.MovimientoLoteCafeId,
+                LoteCafeExistenciaId = m.LoteCafeExistenciaId,
+                LoteCafeId = m.LoteCafeExistencia!.LoteCafeId,
+                TipoMovimiento = m.TipoMovimiento,
+                OrigenMovimiento = m.OrigenMovimiento,
+                CantidadPaquetes = m.CantidadPaquetes,
+                PesoNetoKg = m.PesoNetoKg,
+                FechaMovimiento = m.FechaMovimiento,
+                Referencia = m.Referencia,
+                Observacion = m.Observacion,
+                UsuarioId = m.UsuarioId,
+                CreadoEn = m.CreadoEn,
+                PresentacionCafeId = m.LoteCafeExistencia!.PresentacionCafeId,
+                PresentacionCodigo = m.LoteCafeExistencia!.PresentacionCafe!.Codigo,
+                PresentacionNombre = m.LoteCafeExistencia!.PresentacionCafe!.Nombre,
+                TipoCafeId = m.LoteCafeExistencia!.TipoCafeId,
+                TipoCafeCodigo = m.LoteCafeExistencia!.TipoCafe!.Codigo,
+                TipoCafeNombre = m.LoteCafeExistencia!.TipoCafe!.Nombre,
+            })
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<MovimientoCafeRow>> ListMovimientosRowsByReferenciaAsync(
+        string referencia,
+        CancellationToken ct) =>
+        await _db.MovimientosLoteCafe
+            .AsNoTracking()
+            .Where(m => m.Referencia == referencia)
             .OrderByDescending(m => m.FechaMovimiento)
             .ThenByDescending(m => m.MovimientoLoteCafeId)
             .Select(m => new MovimientoCafeRow

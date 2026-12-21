@@ -6,6 +6,7 @@ import {
   type DashboardAlertsInput,
 } from '@/lib/dashboard/alerts';
 import {
+  buildAvailablePresentationBars,
   buildDryingProgress,
   buildPresentationBars,
   buildPurchaseTypeBars,
@@ -304,19 +305,52 @@ test('las barras de compras por tipo conservan el orden y calculan la proporció
   assert.notEqual(bars[0].key, bars[1].key);
 });
 
-test('las barras de inventario usan los kg y no un stock mínimo', () => {
+test('las tarjetas de inventario usan paquetes, se ordenan por cantidad y no usan stock mínimo', () => {
   const bars = buildPresentationBars([
-    { presentacion: '250 g', paquetes: 10, kg: 2.5 },
-    { presentacion: '500 g', paquetes: 4, kg: 2 },
+    { presentacion: '250 g', paquetes: 3, kg: 9 },
+    { presentacion: '500 g', paquetes: 10, kg: 5 },
+    { presentacion: '1 kg', paquetes: 2, kg: 2 },
   ]);
 
   assert.deepEqual(
     bars.map((row) => row.label),
-    ['250 g', '500 g'],
+    ['500 g', '250 g', '1 kg'],
   );
   assert.deepEqual(
     bars.map((row) => row.relativePercent),
-    [100, 80],
+    [100, 30, 20],
   );
   assert.equal(bars[0].paquetes, 10);
+  assert.ok(Math.abs(bars[0].sharePercent - (10 / 15) * 100) < 0.0001);
+  assert.ok(Math.abs(bars[1].sharePercent - (3 / 15) * 100) < 0.0001);
+
+  const empty = buildPresentationBars([
+    { presentacion: '250 g', paquetes: 0, kg: 0 },
+    { presentacion: '500 g', paquetes: Number.NaN, kg: 0 },
+  ]);
+  assert.deepEqual(
+    empty.map((row) => row.paquetes),
+    [0, 0],
+  );
+  assert.deepEqual(
+    empty.map((row) => row.sharePercent),
+    [0, 0],
+  );
+});
+
+test('solo las presentaciones con paquetes disponibles se muestran como stock vendible', () => {
+  const bars = buildAvailablePresentationBars([
+    { presentacion: '250 g', paquetes: 0, kg: 0 },
+    { presentacion: '454 g', paquetes: 6, kg: 2.724 },
+    { presentacion: '2.500 g', paquetes: 2, kg: 5 },
+  ]);
+
+  assert.deepEqual(
+    bars.map((row) => row.label),
+    ['454 g', '2.500 g'],
+  );
+  assert.deepEqual(
+    bars.map((row) => row.paquetes),
+    [6, 2],
+  );
 });

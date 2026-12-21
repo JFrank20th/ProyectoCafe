@@ -2,6 +2,11 @@
 
 import { useEffect, useState } from 'react';
 
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+
+import Accordion from '@mui/material/Accordion';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
@@ -10,10 +15,11 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 
-import { useTranslations } from '@/hooks/useTranslations';
+import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { pagarComision } from '@/lib/costos/api';
-import { todayIsoDate } from '@/lib/costos/format';
+import { formatCop, todayIsoDate } from '@/lib/costos/format';
 import type { ComisionVenta } from '@/lib/ventas/comisiones';
 
 export type ComisionPagoDialogProps = {
@@ -31,10 +37,12 @@ export function ComisionPagoDialog({
 }: ComisionPagoDialogProps) {
   const tc = useTranslations('common');
   const t = useTranslations('costos');
+  const locale = useLocale();
 
   const [fechaPago, setFechaPago] = useState(todayIsoDate());
   const [referenciaPago, setReferenciaPago] = useState('');
   const [observacion, setObservacion] = useState('');
+  const [moreDetailsOpen, setMoreDetailsOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
@@ -44,6 +52,7 @@ export function ComisionPagoDialog({
     setFechaPago(todayIsoDate());
     setReferenciaPago('');
     setObservacion('');
+    setMoreDetailsOpen(false);
     setSubmitted(false);
     setSaving(false);
     setDialogError(null);
@@ -93,7 +102,15 @@ export function ComisionPagoDialog({
           {dialogError ? <Alert severity="error">{dialogError}</Alert> : null}
           {comision ? (
             <Alert severity="info">
-              #{comision.numeroVenta ?? comision.ventaId} · {comision.vendedorNombreAplicado}
+              <Stack spacing={0.25}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  #{comision.numeroVenta ?? comision.ventaId} ·{' '}
+                  {comision.vendedorNombreAplicado}
+                </Typography>
+                <Typography variant="body2">
+                  {t('commissionAmount')}: {formatCop(locale, comision.monto, 2)}
+                </Typography>
+              </Stack>
             </Alert>
           ) : null}
 
@@ -110,25 +127,42 @@ export function ComisionPagoDialog({
             slotProps={{ inputLabel: { shrink: true } }}
           />
 
-          <TextField
-            label={t('payReference')}
-            value={referenciaPago}
-            onChange={(event) => setReferenciaPago(event.target.value)}
-            disabled={saving}
-            fullWidth
-            slotProps={{ htmlInput: { maxLength: 100 } }}
-          />
-
-          <TextField
-            label={t('payObservation')}
-            value={observacion}
-            onChange={(event) => setObservacion(event.target.value)}
-            disabled={saving}
-            fullWidth
-            multiline
-            minRows={2}
-            slotProps={{ htmlInput: { maxLength: 250 } }}
-          />
+          <Accordion
+            variant="outlined"
+            expanded={moreDetailsOpen}
+            onChange={(_event, expanded) => setMoreDetailsOpen(expanded)}
+            sx={{ '&:before': { display: 'none' } }}
+          >
+            <AccordionSummary
+              expandIcon={<ExpandMoreIcon />}
+              aria-controls="comision-pago-detalles-content"
+              id="comision-pago-detalles-header"
+            >
+              <Typography variant="subtitle2">{t('moreDetails')}</Typography>
+            </AccordionSummary>
+            <AccordionDetails>
+              <Stack spacing={2}>
+                <TextField
+                  label={t('payReference')}
+                  value={referenciaPago}
+                  onChange={(event) => setReferenciaPago(event.target.value)}
+                  disabled={saving}
+                  fullWidth
+                  slotProps={{ htmlInput: { maxLength: 100 } }}
+                />
+                <TextField
+                  label={t('payObservation')}
+                  value={observacion}
+                  onChange={(event) => setObservacion(event.target.value)}
+                  disabled={saving}
+                  fullWidth
+                  multiline
+                  minRows={2}
+                  slotProps={{ htmlInput: { maxLength: 250 } }}
+                />
+              </Stack>
+            </AccordionDetails>
+          </Accordion>
         </Stack>
       </DialogContent>
       <DialogActions>

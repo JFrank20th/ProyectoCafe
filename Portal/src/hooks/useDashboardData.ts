@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { ApiError } from '@/lib/api/client';
+import { ApiError, invalidateApiCache } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import {
   fetchClientesDashboard,
@@ -88,6 +88,7 @@ export function useDashboardData(periodo: DashboardPeriod): UseDashboardDataResu
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   const refresh = useCallback(() => {
+    invalidateApiCache();
     setRefreshToken((current) => current + 1);
   }, []);
 

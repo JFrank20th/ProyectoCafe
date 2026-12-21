@@ -58,7 +58,7 @@ export function InventarioDisponiblePanel({
   const [lotes, setLotes] = useState<LoteCafeResumen[]>([]);
   const [presentaciones, setPresentaciones] = useState<PresentacionCafe[]>([]);
   const [tiposCafe, setTiposCafe] = useState<TipoCafe[]>([]);
-  const [existencias, setExistencias] = useState<ConsolidatedExistencia[]>([]);
+  const [existencias, setExistencias] = useState<ExistenciaCafe[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,7 +66,7 @@ export function InventarioDisponiblePanel({
   const [presentacionFiltro, setPresentacionFiltro] = useState<string>('all');
   const [tipoCafeFiltro, setTipoCafeFiltro] = useState<string>('all');
 
-  async function loadAll() {
+  async function loadAll(force = false) {
     if (!canQuery) {
       setLotes([]);
       setExistencias([]);
@@ -78,31 +78,18 @@ export function InventarioDisponiblePanel({
     setLoading(true);
     setError(null);
 
+    const requestInit: RequestInit | undefined = force ? { cache: 'reload' } : undefined;
+
     try {
-      const lotesList = await apiFetch<LoteCafeResumen[]>('/api/v1/inventario/lotes');
+      // Una sola lectura de existencias para todos los lotes; el filtro por
+      // lote se resuelve en memoria y no vuelve a consultar la API.
+      const [lotesList, existenciasList] = await Promise.all([
+        apiFetch<LoteCafeResumen[]>('/api/v1/inventario/lotes', requestInit),
+        apiFetch<ExistenciaCafe[]>('/api/v1/inventario/existencias', requestInit),
+      ]);
+
       setLotes(lotesList);
-
-      const traceableLotes = lotesList.filter(
-        (lote) => lote.trazabilidadCompleta !== false,
-      );
-      const selectedLotes =
-        loteFiltro === 'all'
-          ? traceableLotes
-          : traceableLotes.filter((lote) => String(lote.loteCafeId) === loteFiltro);
-
-      const responses = await Promise.all(
-        selectedLotes.map(async (lote) => {
-          const list = await apiFetch<ExistenciaCafe[]>(
-            `/api/v1/inventario/lotes/${lote.loteCafeId}/existencias`,
-          );
-          return list.map((existencia) => ({
-            ...existencia,
-            loteCodigo: lote.codigoLote,
-          }));
-        }),
-      );
-
-      setExistencias(responses.flat());
+      setExistencias(existenciasList);
     } catch (requestError) {
       setError(
         requestError instanceof Error ? requestError.message : ts('inventoryLoadError'),
@@ -128,14 +115,19 @@ export function InventarioDisponiblePanel({
   }
 
   useEffect(() => {
-    void loadAll();
+    void loadAll(refreshToken > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canQuery, loteFiltro, refreshToken]);
+  }, [canQuery, refreshToken]);
 
   useEffect(() => {
     void loadCatalogs();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canLoadCatalogs]);
+
+  const loteCodigoById = useMemo(
+    () => new Map(lotes.map((lote) => [lote.loteCafeId, lote.codigoLote])),
+    [lotes],
+  );
 
   const blockedLotes = useMemo(
     () => lotes.filter((lote) => lote.trazabilidadCompleta === false),
@@ -152,20 +144,45 @@ export function InventarioDisponiblePanel({
     [lotes],
   );
 
-  const filteredExistencias = useMemo(() => {
+  const filteredExistencias = useMemo<ConsolidatedExistencia[]>(() => {
     const blockedIds = new Set(blockedLotes.map((lote) => lote.loteCafeId));
-    return existencias.filter((existencia) => {
-      if (existencia.cantidadPaquetes <= 0) return false;
-      if (blockedIds.has(existencia.loteCafeId)) return false;
-      if (presentacionFiltro !== 'all' && String(existencia.presentacionCafeId) !== presentacionFiltro) {
-        return false;
-      }
-      if (tipoCafeFiltro !== 'all' && String(existencia.tipoCafeId) !== tipoCafeFiltro) {
-        return false;
-      }
-      return true;
-    });
-  }, [existencias, presentacionFiltro, tipoCafeFiltro, blockedLotes]);
+    return existencias
+      .filter((existencia) => {
+        if (existencia.cantidadPaquetes <= 0) return false;
+        if (blockedIds.has(existencia.loteCafeId)) return false;
+        if (
+          loteFiltro !== 'all' &&
+          String(existencia.loteCafeId) !== loteFiltro
+        ) {
+          return false;
+        }
+        if (
+          presentacionFiltro !== 'all' &&
+          String(existencia.presentacionCafeId) !== presentacionFiltro
+        ) {
+          return false;
+        }
+        if (
+          tipoCafeFiltro !== 'all' &&
+          String(existencia.tipoCafeId) !== tipoCafeFiltro
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .map((existencia) => ({
+        ...existencia,
+        loteCodigo:
+          loteCodigoById.get(existencia.loteCafeId) ?? String(existencia.loteCafeId),
+      }));
+  }, [
+    existencias,
+    presentacionFiltro,
+    tipoCafeFiltro,
+    blockedLotes,
+    loteFiltro,
+    loteCodigoById,
+  ]);
 
   function clearFilters() {
     setLoteFiltro('all');
@@ -188,7 +205,7 @@ export function InventarioDisponiblePanel({
           <Button
             variant="outlined"
             size="small"
-            onClick={() => void loadAll()}
+            onClick={() => void loadAll(true)}
             disabled={loading}
           >
             {tc('refresh')}

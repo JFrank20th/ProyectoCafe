@@ -309,6 +309,18 @@ public static class ComprasCafeEndpoints
             Permissions.Modulos.ComprasCompras,
             Permissions.Actions.Crear));
 
+        compras.MapDelete("/{id:int}", async (
+            int id,
+            [FromServices] CompraCafeService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.DeleteCompraAsync(id, ct);
+            return result.IsSuccess ? Results.NoContent() : Failure(result);
+        })
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.ComprasCompras,
+            Permissions.Actions.Eliminar));
+
         compras.MapPost("/{id:int}/secado", async (
             int id,
             [FromBody] RegistrarSecadoCompraCafeRequest request,

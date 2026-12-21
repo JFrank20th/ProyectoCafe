@@ -1,0 +1,77 @@
+using ProyectoCafe.Application.Common;
+using ProyectoCafe.Application.DTOs.Ventas;
+using ProyectoCafe.Application.Services;
+
+namespace ProyectoCafe.Tests;
+
+public sealed class PagoVentaServiceTests
+{
+    private static readonly DateTime Now = new(2026, 12, 20, 15, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void ValidarPago_FechaPagoNula_RechazaConErrorDeValidacion()
+    {
+        var result = PagoVentaService.ValidarPago(
+            new CreatePagoVentaRequest
+            {
+                Monto = 10000m,
+                FechaPago = null,
+                MetodoPago = "Efectivo",
+            },
+            Now);
+
+        Assert.Equal(OperationStatus.ValidationFailed, result.Status);
+        Assert.True(result.Errors.ContainsKey(nameof(CreatePagoVentaRequest.FechaPago)));
+    }
+
+    [Fact]
+    public void ValidarPago_FechaPagoPorDefecto_RechazaConErrorDeValidacion()
+    {
+        var result = PagoVentaService.ValidarPago(
+            new CreatePagoVentaRequest
+            {
+                Monto = 10000m,
+                FechaPago = default,
+                MetodoPago = "Efectivo",
+            },
+            Now);
+
+        Assert.Equal(OperationStatus.ValidationFailed, result.Status);
+        Assert.True(result.Errors.ContainsKey(nameof(CreatePagoVentaRequest.FechaPago)));
+    }
+
+    [Fact]
+    public void ValidarPago_FechaPagoPasada_EsValida()
+    {
+        var fechaPago = Now.AddDays(-2);
+        var result = PagoVentaService.ValidarPago(
+            new CreatePagoVentaRequest
+            {
+                Monto = 10000m,
+                FechaPago = fechaPago,
+                MetodoPago = "Efectivo",
+                Referencia = "  Caja 1  ",
+            },
+            Now);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(fechaPago, result.Value!.FechaPago);
+        Assert.Equal("Caja 1", result.Value.Referencia);
+    }
+
+    [Fact]
+    public void ValidarPago_FechaPagoFutura_RechazaConErrorDeValidacion()
+    {
+        var result = PagoVentaService.ValidarPago(
+            new CreatePagoVentaRequest
+            {
+                Monto = 10000m,
+                FechaPago = Now.AddDays(1),
+                MetodoPago = "Efectivo",
+            },
+            Now);
+
+        Assert.Equal(OperationStatus.ValidationFailed, result.Status);
+        Assert.True(result.Errors.ContainsKey(nameof(CreatePagoVentaRequest.FechaPago)));
+    }
+}

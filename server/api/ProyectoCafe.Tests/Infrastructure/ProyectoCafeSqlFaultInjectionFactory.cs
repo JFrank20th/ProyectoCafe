@@ -62,6 +62,9 @@ public sealed class ThrowingLoteCafeRepository : ILoteCafeRepository
     public Task<IReadOnlyList<ExistenciaCafeRow>> ListExistenciasAsync(int loteCafeId, CancellationToken ct) =>
         _inner.ListExistenciasAsync(loteCafeId, ct);
 
+    public Task<IReadOnlyList<ExistenciaCafeRow>> ListAllExistenciasAsync(CancellationToken ct) =>
+        _inner.ListAllExistenciasAsync(ct);
+
     public Task<LoteCafeExistencia?> FindExistenciaAsync(int loteCafeId, int presentacionCafeId, int tipoCafeId, CancellationToken ct) =>
         _inner.FindExistenciaAsync(loteCafeId, presentacionCafeId, tipoCafeId, ct);
 
@@ -82,6 +85,11 @@ public sealed class ThrowingLoteCafeRepository : ILoteCafeRepository
 
     public Task<IReadOnlyList<MovimientoCafeRow>> ListMovimientosAsync(int loteCafeId, CancellationToken ct) =>
         _inner.ListMovimientosAsync(loteCafeId, ct);
+
+    public Task<IReadOnlyList<MovimientoCafeRow>> ListMovimientosRowsByReferenciaAsync(
+        string referencia,
+        CancellationToken ct) =>
+        _inner.ListMovimientosRowsByReferenciaAsync(referencia, ct);
 
     public Task<IReadOnlyList<MovimientoLoteCafe>> ListMovimientosByReferenciaAsync(
         string referencia,

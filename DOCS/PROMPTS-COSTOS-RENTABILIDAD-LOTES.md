@@ -192,12 +192,15 @@ Implementa:
      presentación. Para PorcentajeCostoMateriaPrima usa el costo de materia prima
      del lote; para PorcentajeVenta exige etapa Comercializacion, usa los ingresos
      vendidos del lote al momento y congela la base y el monto (no se recalcula).
-   - ActualizarCostoAsync / AnularCostoAsync: solo antes de la primera venta del
-     lote. Después, rechazar con mensaje claro y exigir ajuste. Las filas de
-     materia prima automática no se editan ni eliminan: se corrigen con un ajuste
-     relacionado.
-   - RegistrarAjusteAsync: fila TipoCosteo=Ajuste, CostoRelacionadoId, monto positivo
-     o negativo y motivo. No modifica la fila original.
+   - ActualizarCostoAsync / AnularCostoAsync: permiten editar o eliminar
+     lógicamente cualquier fila activa (gastos adicionales y ajustes) antes o
+     después de la primera venta. Si el lote ya tiene ventas, recalcular el costo
+     vigente y agregar un nuevo AjusteCostoVenta compensatorio por cada línea de
+     venta activa (historial acumulativo, nunca se sobrescribe el anterior). Las
+     filas de materia prima automática no se editan ni eliminan: se sincronizan
+     desde los consumos del lote. La eliminación nunca borra la fila: cambia
+     EstadoCosto a Anulado. Los ajustes manuales históricos se conservan en el
+     ledger y pueden editarse o eliminarse lógicamente, pero no se crean nuevos.
    - AnularCostosLoteAsync(loteId): al eliminar el lote, marca sus costos como
      Anulados; no los borra.
    - ListarCostosAsync(loteId): filas + totales estimado, real y ajustes.
@@ -213,7 +216,6 @@ Implementa:
 6. Endpoints en CostosEndpoints:
    - GET/POST /api/v1/costos/lotes/{loteId}/costos
    - PUT/DELETE /api/v1/costos/lotes/{loteId}/costos/{id}
-   - POST /api/v1/costos/lotes/{loteId}/ajustes
    Permiso Costos.Lotes (Ver, Crear, Editar, Eliminar).
 7. Migración AddCostosLote con tabla Costos.CostosLote, FKs a lote, concepto,
    presentación, tipo, movimiento de inventario y usuario; checks e índices de la
@@ -565,9 +567,8 @@ Implementa:
      selección, otros, estimado, real, diferencia);
    - tabla-costos-lote (concepto, etapa, base, cantidad, tarifa, estimado, real,
      ajuste, vigente, diferencia, estado, origen, acciones);
-   - dialogo-costo-lote (estimado/real; compartido o directo por presentación/tipo;
-     tarifa vigente o monto manual);
-   - dialogo-ajuste-costo (solo después de la primera venta);
+   - dialogo-costo-lote (concepto y monto total; permite alta y edición antes o
+     después de la primera venta);
    - tabla-distribucion-presentacion (producidas, vendidas, disponibles, kg,
      directo, compartido, costo unitario, precio promedio, ingreso, costo vendido,
      comisión, utilidad, margen);
@@ -575,8 +576,8 @@ Implementa:
      aplicado, costo actual, comisión, utilidad, margen);
    - panel-estimado-real y alertas del lote.
 4. Reglas de UI:
-   - antes de la primera venta se puede editar/anular;
-   - después solo se permite ajustar; muestra el motivo;
+   - antes y después de la primera venta se puede registrar, editar y eliminar
+     lógicamente cualquier gasto adicional, salvo materia prima;
    - si el lote es anterior a FechaInicioCosteo, muestra "histórico sin costeo" y
      no permite márgenes;
    - si falta tarifa, muestra alerta con enlace a /costos (Conceptos).

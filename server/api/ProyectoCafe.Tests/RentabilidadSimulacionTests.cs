@@ -30,15 +30,15 @@ public sealed class RentabilidadSimulacionTests
         var response = resultado.Value!;
 
         Assert.Equal(1_425_000m, response.Actual.Ingresos);
-        Assert.Equal(495_884.55m, response.Actual.CostoVendido);
+        Assert.Equal(494_258.13m, response.Actual.CostoVendido);
         Assert.Equal(71_250m, response.Actual.Comision);
-        Assert.Equal(857_865.45m, response.Actual.UtilidadNeta);
+        Assert.Equal(859_491.87m, response.Actual.UtilidadNeta);
 
         Assert.Equal(1_567_500m, response.Simulado.Ingresos);
-        Assert.Equal(507_357.68m, response.Simulado.CostoVendido);
+        Assert.Equal(505_693.63m, response.Simulado.CostoVendido);
         Assert.Equal(78_375m, response.Simulado.Comision);
-        Assert.Equal(1_060_142.32m, response.Simulado.UtilidadBruta);
-        Assert.Equal(981_767.32m, response.Simulado.UtilidadNeta);
+        Assert.Equal(1_061_806.37m, response.Simulado.UtilidadBruta);
+        Assert.Equal(983_431.37m, response.Simulado.UtilidadNeta);
         Assert.Equal(
             CosteoReglas.RedondearPorcentaje(
                 response.Simulado.UtilidadNeta / response.Simulado.Ingresos * 100m),
@@ -72,7 +72,7 @@ public sealed class RentabilidadSimulacionTests
             default)).Value!;
 
         Assert.Equal(1_567_500m, response.Simulado.Ingresos);
-        Assert.Equal(545_473.01m, response.Simulado.CostoVendido);
+        Assert.Equal(543_683.94m, response.Simulado.CostoVendido);
         Assert.Equal(78_375m, response.Simulado.Comision);
         Assert.Equal(10m, response.AjusteVolumenPorcentaje);
         Assert.False(response.IncluyeInventarioDisponible);
@@ -94,12 +94,12 @@ public sealed class RentabilidadSimulacionTests
 
         Assert.True(response.IncluyeInventarioDisponible);
         Assert.Equal(1_425_000m, response.Actual.Ingresos);
-        Assert.Equal(857_865.45m, response.Actual.UtilidadNeta);
+        Assert.Equal(859_491.87m, response.Actual.UtilidadNeta);
 
         Assert.Equal(2_373_000m, response.Simulado.Ingresos);
-        Assert.Equal(826_405.21m, response.Simulado.CostoVendido);
+        Assert.Equal(826_405.44m, response.Simulado.CostoVendido);
         Assert.Equal(71_250m, response.Simulado.Comision);
-        Assert.Equal(1_475_344.79m, response.Simulado.UtilidadNeta);
+        Assert.Equal(1_475_344.56m, response.Simulado.UtilidadNeta);
     }
 
     [Fact]

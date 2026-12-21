@@ -577,14 +577,25 @@ Se muestran por separado:
 
 ### 5.9 Ajustes, inmutabilidad y duplicados
 
-- Antes de la primera venta del lote, un costo estimado/real se puede editar o anular.
-- Después de la primera venta, no se edita ni elimina: se registra un `Ajuste` con
-  `CostoRelacionadoId`, monto positivo o negativo y motivo. El ajuste afecta el costo
-  del inventario disponible, no el costo ya aplicado a ventas pasadas.
+- Cualquier costo activo del lote, incluidos gastos adicionales y ajustes
+  históricos, se puede editar o eliminar lógicamente antes o después de la primera
+  venta. La eliminación es lógica: conserva la fila del costo en estado `Anulado` y
+  su auditoría.
+- La materia prima automática no se edita ni se elimina: proviene de la compra,
+  conserva su valor original y se sincroniza desde los consumos del lote.
+- Después de la primera venta, editar, eliminar o registrar un gasto actualiza el
+  costo real unitario redistribuyéndose entre todas las unidades producidas del lote
+  y agrega ajustes trazables (`AjusteCostoVenta`) por cada línea de venta activa.
+  Cada edición o eliminación posterior agrega un nuevo ajuste compensatorio: el
+  historial no se sobrescribe. Los snapshots originales de `VentaDetalle` se
+  conservan intactos, las ventas canceladas o anuladas no se modifican y las
+  comisiones pagadas no se recalculan.
+- No se crean ajustes manuales nuevos; los ajustes históricos con
+  `CostoRelacionadoId`, monto positivo o negativo y motivo se conservan y son
+  editables/eliminables lógicamente igual que los gastos adicionales.
 - Los snapshots de venta nunca se recalculan.
 - Restricciones únicas:
-  - materia prima por movimiento de consumo;
-  - un estimado por lote/concepto/SKU;
+  - materia prima activa por lote y detalle único por movimiento de consumo;
   - una comisión por venta;
   - una tarifa activa por concepto/presentación en una fecha.
 - Si un lote se elimina, sus costos se marcan `Anulado`; no se borran.
@@ -844,17 +855,17 @@ Acciones:
 
 - Registrar costo estimado o real.
 - Registrar costo directo por presentación.
-- Ajustar un costo (después de la primera venta).
-- Anular un costo (antes de la primera venta).
+- Editar o eliminar lógicamente cualquier costo activo salvo materia prima, antes o
+  después de la primera venta.
+- Ajustar un costo con motivo; los ajustes trazables de venta no se sobrescriben.
 - Recalcular vista (sin modificar datos).
 - Exportar (CSV) opcional.
 
 ### 7.4 Alta de lote en `/inventario/CafeTostado`
 
-- Al confirmar el lote, el backend genera materia prima real y estimados automáticos.
-- El diálogo muestra una nota: "Se generarán costos estimados con las tarifas vigentes".
-- Si no hay tarifa para un concepto marcado como automático, se crea una alerta, no se
-  bloquea la producción.
+- Al confirmar el lote, el backend genera el costo real de materia prima a partir de los consumos.
+- El diálogo no muestra notas sobre costos estimados ni tarifas.
+- No se requiere tarifa para crear el lote ni se bloquea la producción.
 - Después de crear, se ofrece "Abrir hoja de costos".
 
 ### 7.5 Venta en `/dashboard/ventas`
@@ -952,9 +963,8 @@ sequenceDiagram
 | PUT | `/api/v1/costos/parametros` | `Costos.Conceptos:Editar` | parámetros |
 | GET | `/api/v1/costos/lotes/{loteId}/costos` | `Costos.Lotes:Ver` | ledger del lote |
 | POST | `/api/v1/costos/lotes/{loteId}/costos` | `Costos.Lotes:Crear` | estimado/real |
-| PUT | `/api/v1/costos/lotes/{loteId}/costos/{id}` | `Costos.Lotes:Editar` | editar antes de vender |
-| DELETE | `/api/v1/costos/lotes/{loteId}/costos/{id}` | `Costos.Lotes:Eliminar` | anular antes de vender |
-| POST | `/api/v1/costos/lotes/{loteId}/ajustes` | `Costos.Lotes:Crear` | ajuste |
+| PUT | `/api/v1/costos/lotes/{loteId}/costos/{id}` | `Costos.Lotes:Editar` | editar costo salvo materia prima |
+| DELETE | `/api/v1/costos/lotes/{loteId}/costos/{id}` | `Costos.Lotes:Eliminar` | eliminar lógicamente costo salvo materia prima |
 | GET | `/api/v1/costos/lotes/{loteId}/costeo` | `Costos.Lotes:Ver` | hoja calculada |
 | GET | `/api/v1/costos/lotes/{loteId}/rentabilidad` | `Costos.Rentabilidad:Ver` | rentabilidad |
 | GET | `/api/v1/costos/rentabilidad/resumen` | `Costos.Rentabilidad:Ver` | KPIs y series |

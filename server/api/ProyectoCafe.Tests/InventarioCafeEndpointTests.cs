@@ -167,6 +167,58 @@ public sealed class InventarioCafeEndpointTests
     }
 
     [Fact]
+    public async Task ExistenciasGlobales_y_MovimientosPorReferencia_AgrupanVariosLotes()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateInventoryClientAsync(factory, "inventory-global@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+        var loteA = await CreateLoteAsync(
+            client, factory, "LOTE-GLOBAL-A", catalogs.Presentacion250Id, catalogs.TipoGranoId);
+        var loteB = await CreateLoteAsync(
+            client, factory, "LOTE-GLOBAL-B", catalogs.Presentacion250Id, catalogs.TipoGranoId);
+
+        const string referencia = "VENTA-999";
+        Assert.Equal(
+            HttpStatusCode.Created,
+            (await RegisterMovementAsync(
+                client,
+                loteA,
+                TipoMovimientoLoteCafe.Ingreso,
+                catalogs.Presentacion250Id,
+                catalogs.TipoGranoId,
+                1,
+                referencia: referencia)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Created,
+            (await RegisterMovementAsync(
+                client,
+                loteB,
+                TipoMovimientoLoteCafe.Ingreso,
+                catalogs.Presentacion250Id,
+                catalogs.TipoGranoId,
+                2,
+                referencia: referencia)).StatusCode);
+
+        var existencias = await client.GetFromJsonAsync<ExistenciaCafeDto[]>(
+            "/api/v1/inventario/existencias");
+        Assert.NotNull(existencias);
+        Assert.Equal(2, existencias!.Length);
+        Assert.Contains(existencias, x => x.LoteCafeId == loteA && x.CantidadPaquetes == 2);
+        Assert.Contains(existencias, x => x.LoteCafeId == loteB && x.CantidadPaquetes == 3);
+
+        var movimientos = await client.GetFromJsonAsync<MovimientoCafeDto[]>(
+            $"/api/v1/inventario/movimientos?referencia={Uri.EscapeDataString(referencia)}");
+        Assert.NotNull(movimientos);
+        Assert.Equal(2, movimientos!.Length);
+        Assert.All(movimientos, movimiento => Assert.Equal(referencia, movimiento.Referencia));
+        Assert.Contains(movimientos, movimiento => movimiento.LoteCafeId == loteA);
+        Assert.Contains(movimientos, movimiento => movimiento.LoteCafeId == loteB);
+
+        var missingReference = await client.GetAsync("/api/v1/inventario/movimientos");
+        Assert.Equal(HttpStatusCode.BadRequest, missingReference.StatusCode);
+    }
+
+    [Fact]
     public async Task Salidas_ReducenExistenciasYActualizanEstadoDelLote()
     {
         await using var factory = new ProyectoCafeApiFactory();
@@ -774,7 +826,8 @@ public sealed class InventarioCafeEndpointTests
         int tipoCafeId,
         int cantidadPaquetes,
         string? observacion = null,
-        DateTime? fechaMovimiento = null) =>
+        DateTime? fechaMovimiento = null,
+        string? referencia = null) =>
         client.PostAsJsonAsync(
             $"/api/v1/inventario/lotes/{loteCafeId}/movimientos",
             new
@@ -783,6 +836,7 @@ public sealed class InventarioCafeEndpointTests
                 presentacionCafeId,
                 tipoCafeId,
                 cantidadPaquetes,
+                referencia,
                 observacion,
                 fechaMovimiento,
             });

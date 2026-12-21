@@ -14,10 +14,10 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
-import { IconCalendarEvent } from '@tabler/icons-react';
+import { IconCalendarEvent, IconCircleCheck } from '@tabler/icons-react';
 
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
-import { formatDate, formatInteger, formatKg } from '@/lib/dashboard/format';
+import { formatDate, formatInteger } from '@/lib/dashboard/format';
 import type { LoteVencimientoDashboard } from '@/lib/dashboard/types';
 import {
   estadoLoteColor,
@@ -52,7 +52,7 @@ export function ExpiringLotsTable({ vencidos, porVencer }: ExpiringLotsTableProp
       iconColor="error.main"
       tooltip={t('expiringTooltip')}
       tooltipLabel={t('formulaLabel')}
-      minHeight={280}
+      minHeight={220}
       action={
         <Link href={INVENTARIO_CAFE_ROUTE} style={{ textDecoration: 'none' }}>
           <Button size="small" variant="outlined" aria-label={t('expiringViewAllAria')}>
@@ -63,13 +63,25 @@ export function ExpiringLotsTable({ vencidos, porVencer }: ExpiringLotsTableProp
     >
       {rows.length === 0 ? (
         <Stack
+          direction="row"
+          spacing={1.25}
           alignItems="center"
           justifyContent="center"
-          spacing={1}
-          sx={{ flex: 1, minHeight: 170, textAlign: 'center', color: 'text.secondary' }}
+          sx={{
+            flex: 1,
+            minHeight: 110,
+            px: 2,
+            py: 2,
+            border: 1,
+            borderColor: 'divider',
+            borderRadius: 2,
+            bgcolor: 'background.default',
+            color: 'text.secondary',
+            textAlign: 'left',
+          }}
         >
-          <Box aria-hidden="true" sx={{ display: 'flex' }}>
-            <IconCalendarEvent size={32} />
+          <Box aria-hidden="true" sx={{ display: 'flex', color: 'success.main', flex: '0 0 auto' }}>
+            <IconCircleCheck size={24} />
           </Box>
           <Typography variant="body2">{t('noExpiringLots')}</Typography>
         </Stack>
@@ -81,18 +93,14 @@ export function ExpiringLotsTable({ vencidos, porVencer }: ExpiringLotsTableProp
             aria-label={t('expiringTableAria')}
             sx={{ overflowX: 'auto', minWidth: 0 }}
           >
-            <Table size="small" aria-label={t('expiringTableAria')} sx={{ minWidth: 760 }}>
+            <Table size="small" aria-label={t('expiringTableAria')} sx={{ minWidth: 520 }}>
               <TableHead>
                 <TableRow>
                   <TableCell scope="col">{t('lotCodeColumn')}</TableCell>
-                  <TableCell scope="col">{t('productionDateColumn')}</TableCell>
                   <TableCell scope="col">{t('expirationDateColumn')}</TableCell>
                   <TableCell scope="col">{t('daysRemainingColumn')}</TableCell>
                   <TableCell scope="col" align="right">
                     {t('packages')}
-                  </TableCell>
-                  <TableCell scope="col" align="right">
-                    {t('kgColumn')}
                   </TableCell>
                   <TableCell scope="col">{t('stateColumn')}</TableCell>
                 </TableRow>
@@ -114,24 +122,37 @@ export function ExpiringLotsTable({ vencidos, porVencer }: ExpiringLotsTableProp
 
                   return (
                     <TableRow key={row.loteId} hover>
-                      <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.codigo}</TableCell>
-                      <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                        {formatDate(locale, row.fechaProduccion)}
+                      <TableCell>
+                        <Typography variant="body2" sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
+                          {row.codigo}
+                        </Typography>
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{ display: 'block', whiteSpace: 'nowrap' }}
+                        >
+                          {t('productionDateColumn')}: {formatDate(locale, row.fechaProduccion)}
+                        </Typography>
                       </TableCell>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>
                         {formatDate(locale, row.fechaVencimiento)}
                       </TableCell>
-                      <TableCell sx={{ minWidth: 150 }}>
+                      <TableCell>
                         <Typography
                           variant="body2"
                           color={row.dias < 0 ? 'error.main' : 'text.secondary'}
+                          sx={{ fontWeight: row.dias < 0 ? 600 : 400 }}
                         >
                           {daysText}
                         </Typography>
                       </TableCell>
-                      <TableCell align="right">{formatInteger(locale, row.paquetes)}</TableCell>
-                      <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                        {formatKg(locale, row.kg)}
+                      <TableCell align="right">
+                        <Typography
+                          variant="body2"
+                          sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}
+                        >
+                          {formatInteger(locale, row.paquetes)}
+                        </Typography>
                       </TableCell>
                       <TableCell>
                         <Chip

@@ -3,10 +3,10 @@
 ## Alcance
 
 El portal vigente cubre los módulos **Administración**, **Inventario**, **Ventas**,
-**Compras de café** y el **Dashboard** operativo. La guía describe cómo comunicar
-visualmente los indicadores de usuarios, roles, permisos, lotes, existencias,
-movimientos, ventas, pagos, entregas, compras de materia prima y el resumen del
-Dashboard.
+**Compras de café**, **Costos y rentabilidad** y el **Dashboard** operativo. La guía
+describe cómo comunicar visualmente los indicadores de usuarios, roles, permisos,
+lotes, existencias, movimientos, ventas, pagos, entregas, compras de materia prima,
+el resumen económico de Costos y el resumen del Dashboard.
 
 La interfaz usa la identidad **Grieta** (`Café · Encuentro · Origen`).
 `ProyectoCafe` queda como nombre interno del repositorio y de los identificadores
@@ -18,64 +18,112 @@ El Dashboard es un resumen de lectura de los módulos vigentes. No crea datos ni
 métricas nuevas: presenta cifras calculadas por la API y enlaza al módulo donde
 se actúa.
 
+### Organización en pestañas
+
+- El encabezado compartido contiene el título **Panel de control**, el rango del
+  período, la nota de alcance, el selector **7 días**, **30 días**, **90 días** y
+  **Este mes**, el botón **Actualizar** y la última actualización. Cambiar de
+  pestaña no repite consultas.
+- Las pestañas, en orden, son **Resumen**, **Ventas**, **Compras**, **Inventario**
+  y **Clientes**. **Resumen** es la inicial y el respaldo si la pestaña activa no
+  está permitida. Solo se muestra el contenido de la pestaña activa y cada una
+  lleva una descripción breve debajo del grupo de pestañas.
+- La visibilidad depende de los permisos: Resumen aparece con al menos una
+  sección permitida; Ventas con `Ventas.Ventas:Ver`; Compras con
+  `Compras.Compras:Ver`; Inventario con `Inventario.Lotes:Ver` e
+  `Inventario.Existencias:Ver`; y Clientes con `Ventas.Clientes:Ver`. Movimientos
+  no tiene pestaña propia: vive en Inventario y requiere
+  `Inventario.Movimientos:Ver`.
+- **Resumen** reúne los KPIs generales, el gráfico **Ventas y compras por día** y
+  las alertas. **Ventas** reúne **Facturación y cobros del período**, **Clientes
+  con mayores ventas**, **Productos más vendidos** y **Últimas ventas del
+  período**. **Compras** reúne **Compras y materia prima**, **Compras por tipo de
+  café** y **Últimas compras del período**. **Inventario** reúne **Existencias
+  actuales de café terminado**, **Paquetes disponibles por presentación**, **Lotes
+  vencidos o próximos a vencer** y **Últimos movimientos del período**.
+  **Clientes** reúne **Resumen de clientes**.
+
 ### KPIs
 
 - **Ventas del período** (`primary`): total facturado de ventas registradas.
-  Incluye cantidad de ventas y ticket promedio. Excluye canceladas y anuladas.
-- **Cartera** (`warning`): saldo pendiente de ventas registradas. Es una foto
-  actual, no del período; un aumento no se pinta como éxito. Muestra ventas con
-  saldo y monto con más de 30 días.
-- **Compras del período** (`accent`, variación neutra): total pagado y kg
-  recibidos de compras registradas o con secado completado. La variación es
-  informativa: no significa mejor o peor desempeño.
-- **Inventario** (`secondary`): kg netos y paquetes disponibles de lotes no
-  eliminados. Es una foto actual y no se compara contra el período anterior.
-- **Clientes** (`info`): clientes activos y nuevos del período. No muestra montos
-  de ventas; esos datos viven en la sección de Ventas.
+  Incluye **Ventas registradas** y **Promedio por venta**. Excluye canceladas y
+  anuladas.
+- **Cartera pendiente** (`warning`): saldo pendiente de ventas registradas. Es una
+  foto actual, no del período; un aumento no se pinta como éxito. Muestra
+  **Ventas con saldo pendiente** y **Saldo con más de 30 días**.
+- **Compras del período** (`accent`, variación neutra): **Total comprado en el
+  período**, **Compras registradas** y **kg recibidos** de compras registradas o
+  con secado completado. La variación es informativa: no significa mejor o peor
+  desempeño.
+- **Inventario disponible** (`secondary`): total de paquetes disponibles de lotes
+  no eliminados como valor principal, con el desglose de paquetes por
+  presentación y **Lotes activos**. Es una foto actual y no se compara contra el
+  período anterior.
+- **Clientes activos** (`info`): **Clientes activos** y **Nuevos en el período**.
+  No muestra montos de ventas; esos datos viven en la pestaña Ventas.
 - Sin base comparable se muestra el chip **Sin comparación**; nunca `0 %`, `∞`
   ni una variación inventada.
 
 ### Alertas
 
-Las alertas son hechos objetivos, no umbrales de stock mínimo:
+Las alertas viven en **Resumen** bajo el título **Alertas y avisos operativos**.
+Son hechos objetivos, no umbrales de stock mínimo:
 
 - **Error**: lotes vencidos con stock.
 - **Warning**: lotes por vencer en 30 días, lotes bloqueados con stock, compras
   pendientes de secado y cartera con más de 30 días.
 - **Info**: entregas abiertas y ventas con abono parcial.
-- **Success**: “Sin alertas operativas” cuando hay secciones disponibles y
-  ninguna condición se cumple.
+- **Success**: **No hay situaciones pendientes en las secciones disponibles.**
+  cuando hay secciones disponibles y ninguna condición se cumple.
 
-Cada alerta usa texto, icono y color, y enlaza al módulo correspondiente. Las
-secciones sin permiso no generan alertas.
+Cada alerta usa texto, icono y color, y enlaza al módulo correspondiente con el
+botón **Revisar**. Las secciones sin permiso o con error no generan alertas. La
+pestaña **Resumen** muestra un contador discreto con las alertas pendientes
+(estado distinto de `success`) y una etiqueta accesible **Alertas pendientes:
+{count}**; el aviso `success` no se cuenta.
 
 ### Gráficos
 
-- **Evolución de ventas y compras**: líneas con montos diarios en COP. Ventas usa
+- **Ventas y compras por día**: líneas con montos diarios en COP. Ventas usa
   Oliva y compras Ámbar; la leyenda y el resumen textual distinguen las series sin
-  depender del color. El texto aclara que no es utilidad ni margen.
-- **Estados de pago**: dona con leyenda textual (pendiente, abono parcial,
-  pagada); el estado también se escribe en tablas y alertas.
-- **Barras horizontales** de productos, compras por tipo y existencias por
-  presentación: cada barra acompaña etiqueta y cifra, por lo que el color no es
-  el único portador de significado.
+  depender del color. El subtítulo aclara que no es utilidad ni margen.
+- **Ventas por estado de pago**: dona con leyenda textual (Pendiente, Abono
+  parcial, Pagada); el estado también se escribe en tablas y alertas.
+- **Paquetes disponibles por presentación**: tarjetas en cuadrícula responsive,
+  ordenadas de mayor a menor cantidad de paquetes. Cada tarjeta muestra la
+  presentación, la cantidad de paquetes como cifra principal, su participación en
+  el total y una barra relativa a la presentación con más paquetes. No muestra kg
+  para priorizar la lectura operativa diaria.
+- **Barras horizontales** de **Productos más vendidos**, **Compras por tipo de
+  café** y **Clientes con mayores ventas**: cada barra acompaña etiqueta y cifra,
+  por lo que el color no es el único portador de significado.
+- **Lotes registrados por fecha de producción** se presenta dentro de
+  **Existencias actuales de café terminado** como barras por fecha, sin
+  confundirse con kg producidos.
 - Los gráficos tienen `aria-label` con el resumen de valores y altura fija para
   evitar saltos de layout.
 
 ### Tablas
 
-- **Ventas recientes** y **compras recientes**: número, fecha, cliente o
-  caficultor, montos y estado.
-- **Top clientes**, **lotes vencidos/por vencer** y **movimientos recientes**.
+- **Últimas ventas del período** y **Últimas compras del período**: número, fecha,
+  cliente o caficultor, montos y estado.
+- **Clientes con mayores ventas**, **Caficultores con mayores compras**,
+  **Lotes vencidos o próximos a vencer** y **Últimos movimientos del período**.
 - Usan `size="small"`, encabezados con `scope="col"`, scroll horizontal contenido
-  en móvil y enlaces “Ver…” al módulo. No incluyen filtros propios del Dashboard.
+  en móvil y acciones **Ver historial de ventas**, **Ver módulo de compras**,
+  **Ver módulo de inventario**, **Ver movimientos de inventario** y **Ver clientes
+  en Ventas** según la sección. No incluyen filtros propios del Dashboard.
 
 ### Modo oscuro y accesibilidad
 
 - Los mismos significados y tokens semánticos aplican en claro y oscuro; cambian
   las superficies, no el color de los estados.
-- El foco visible usa Oliva (Oliva claro en oscuro); los chips de período,
-  botones, enlaces y celdas son navegables por teclado.
+- El foco visible usa Oliva (Oliva claro en oscuro); las pestañas, chips de
+  período, botones, enlaces y celdas son navegables por teclado. Las pestañas
+  usan `variant="scrollable"` con botones de desplazamiento en móvil y cada
+  pestaña está asociada a su panel (`role="tabpanel"`, `aria-labelledby`).
+- Cambiar de pestaña solo alterna la vista activa sin repetir consultas; el
+  selector de período y **Actualizar** renuevan los datos.
 - `prefers-reduced-motion` desactiva la animación de los gráficos y las
   transiciones decorativas.
 - Las tablas y los estados vacíos mantienen altura estable; los skeletons de KPIs
@@ -104,6 +152,38 @@ secciones sin permiso no generan alertas.
 - **Entrega**: usar una progresión visual discreta (pendiente, lista, entregada) sin competir con el estado de pago.
 - **Inventario disponible**: reutilizar la semántica de existencias; no mostrar acciones de venta si faltan permisos de inventario.
 - **Acciones destructivas**: **Cancelar venta** y **Anular venta** exigen confirmación y motivo; se presentan como operaciones administrativas separadas del flujo normal.
+
+## Semántica de costos y rentabilidad
+
+- **Navegación y secciones**: `/costos` se organiza en **Resumen**, **Lotes** y
+  **Configuración**; dentro de Configuración solo existe **Vendedores y
+  comisiones**. No hay pantallas ni enlaces de conceptos de costo, tarifas de
+  costo, parámetros de costeo ni estimados. Las pestañas sin permiso no se
+  muestran. El simulador vive dentro de Resumen como sección desplegable y no como
+  pestaña independiente.
+- **Resumen económico**: los cuatro KPIs principales (ingresos, costo vendido,
+  utilidad neta y margen neto) usan los tonos semánticos del Dashboard; los
+  indicadores adicionales se pliegan en **Ver más indicadores** sin inventar
+  cifras. La cobertura baja se comunica con `warning`.
+- **Hoja de costos del lote**: muestra solo materia prima automática (consolidada
+  desde los consumos), gastos adicionales registrados con concepto y valor total,
+  y ajustes con motivo. El encabezado prioriza costo total, costo/kg, utilidad
+  neta y margen neto; el resto de indicadores y el análisis quedan en
+  desplegables. La tabla de costos es compacta, con chips de clase (materia prima,
+  gasto adicional, ajuste), monto vigente y detalle expandible por fila. Cualquier
+  costo activo salvo materia prima permite editar y eliminar lógicamente, antes o
+  después de vender; los cambios posteriores a la venta se reflejan con ajustes
+  trazables sin alterar el snapshot original. El diálogo de gasto pide solo concepto
+  y valor total; el de ajuste pide monto y motivo y pliega fecha, proveedor y
+  referencia en opciones avanzadas.
+- **Distribución automática**: el costo de producción se reparte por kg neto
+  producido entre las presentaciones; la tabla muestra producidas, vendidas,
+  disponibles, kg, costo asignado, costo unitario, ingreso, costo vendido,
+  comisión, utilidad y margen. Los estados de costeo mantienen sus colores
+  semánticos y los históricos se marcan como sin costeo.
+- **Comisiones**: las pestañas Pendientes/Pagadas/Todas y los filtros plegables
+  usan los mismos chips de estado; las acciones de pago y anulación se separan
+  visualmente y exigen fecha o motivo respectivamente.
 
 ## Reglas por componente
 
@@ -175,6 +255,10 @@ secciones sin permiso no generan alertas.
 - `Portal/src/app/dashboard/page.tsx`
 - `Portal/src/app/dashboard/layout.tsx`
 - `Portal/src/app/compras/cafe/page.tsx`
+- `Portal/src/app/costos/page.tsx`
+- `Portal/src/app/costos/lotes/[id]/page.tsx`
+- `Portal/src/components/costos/`
+- `Portal/src/lib/costos/`
 - `Portal/src/components/inventario/`
 - `Portal/src/components/ventas/`
 - `Portal/src/components/dashboard/`

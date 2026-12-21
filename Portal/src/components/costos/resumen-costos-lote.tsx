@@ -13,21 +13,7 @@ import Typography from '@mui/material/Typography';
 
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { formatCop } from '@/lib/costos/format';
-import {
-  RESUMEN_CATEGORIAS,
-  type ResumenCostosLote,
-  type ResumenCostoCategoria,
-} from '@/lib/costos/lote';
-
-const CATEGORY_LABEL_KEYS: Record<ResumenCostoCategoria, string> = {
-  materiaPrima: 'categoriaMateriaPrima',
-  maquila: 'categoriaMaquila',
-  empaque: 'categoriaEmpaque',
-  etiqueta: 'categoriaEtiqueta',
-  transporte: 'categoriaTransporte',
-  seleccion: 'categoriaSeleccion',
-  otros: 'categoriaOtro',
-};
+import type { ResumenCostosLote } from '@/lib/costos/lote';
 
 export type ResumenCostosLoteProps = {
   resumen: ResumenCostosLote;
@@ -37,66 +23,44 @@ export function ResumenCostosLote({ resumen }: ResumenCostosLoteProps) {
   const t = useTranslations('costos');
   const locale = useLocale();
 
-  const porCategoria = new Map(resumen.items.map((item) => [item.categoria, item]));
-
   return (
     <Card variant="outlined">
       <CardHeader title={t('costSummaryTitle')} subheader={t('costSummarySubtitle')} />
       <CardContent sx={{ pt: 0 }}>
         <TableContainer>
-          <Table size="small" sx={{ minWidth: 760 }}>
+          <Table size="small" sx={{ minWidth: 420 }}>
             <TableHead>
               <TableRow>
-                <TableCell>{t('category')}</TableCell>
-                <TableCell align="right">{t('estimated')}</TableCell>
-                <TableCell align="right">{t('realCost')}</TableCell>
-                <TableCell align="right">{t('adjustment')}</TableCell>
-                <TableCell align="right">{t('current')}</TableCell>
-                <TableCell align="right">{t('difference')}</TableCell>
+                <TableCell>{t('costConcept')}</TableCell>
+                <TableCell align="right">{t('expenseValue')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {RESUMEN_CATEGORIAS.map((categoria) => {
-                const item = porCategoria.get(categoria);
-                if (!item) return null;
-                return (
-                  <TableRow key={categoria} hover>
-                    <TableCell>{t(CATEGORY_LABEL_KEYS[categoria])}</TableCell>
-                    <TableCell align="right">{formatCop(locale, item.estimado)}</TableCell>
-                    <TableCell align="right">{formatCop(locale, item.real)}</TableCell>
-                    <TableCell align="right">{formatCop(locale, item.ajuste)}</TableCell>
-                    <TableCell align="right">{formatCop(locale, item.vigente)}</TableCell>
-                    <TableCell align="right">{formatCop(locale, item.diferencia)}</TableCell>
-                  </TableRow>
-                );
-              })}
+              <TableRow hover>
+                <TableCell>{t('rawMaterialAutomatic')}</TableCell>
+                <TableCell align="right">
+                  {formatCop(locale, resumen.materiaPrima)}
+                </TableCell>
+              </TableRow>
+              <TableRow hover>
+                <TableCell>{t('additionalExpenses')}</TableCell>
+                <TableCell align="right">
+                  {formatCop(locale, resumen.gastosAdicionales)}
+                </TableCell>
+              </TableRow>
+              <TableRow hover>
+                <TableCell>{t('adjustments')}</TableCell>
+                <TableCell align="right">
+                  {formatCop(locale, resumen.ajustes)}
+                </TableCell>
+              </TableRow>
               <TableRow>
                 <TableCell>
-                  <Typography variant="subtitle2">{t('total')}</Typography>
+                  <Typography variant="subtitle2">{t('costTotalLot')}</Typography>
                 </TableCell>
                 <TableCell align="right">
                   <Typography variant="subtitle2">
-                    {formatCop(locale, resumen.totalEstimado)}
-                  </Typography>
-                </TableCell>
-                <TableCell align="right">
-                  <Typography variant="subtitle2">
-                    {formatCop(locale, resumen.totalReal)}
-                  </Typography>
-                </TableCell>
-                <TableCell align="right">
-                  <Typography variant="subtitle2">
-                    {formatCop(locale, resumen.totalAjuste)}
-                  </Typography>
-                </TableCell>
-                <TableCell align="right">
-                  <Typography variant="subtitle2">
-                    {formatCop(locale, resumen.totalVigente)}
-                  </Typography>
-                </TableCell>
-                <TableCell align="right">
-                  <Typography variant="subtitle2">
-                    {formatCop(locale, resumen.diferencia)}
+                    {formatCop(locale, resumen.total)}
                   </Typography>
                 </TableCell>
               </TableRow>

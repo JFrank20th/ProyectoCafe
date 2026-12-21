@@ -115,6 +115,35 @@ test('authenticated users with the required permission reach the page', async ()
   assert.equal(response.headers.get('x-middleware-next'), '1');
 });
 
+test('valid sessions are cached per token during navigation bursts', async () => {
+  const calls = mockMe({
+    email: 'admin@local',
+    name: 'Admin',
+    roles: ['Admin'],
+    permissions: [],
+  });
+
+  const first = await middleware(request('/dashboard', 'pc_at=cached-token'));
+  const second = await middleware(request('/dashboard/ventas', 'pc_at=cached-token'));
+
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 307);
+  assert.equal(calls(), 1);
+});
+
+test('invalid sessions are not cached', async () => {
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls += 1;
+    return new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } });
+  }) as typeof fetch;
+
+  await middleware(request('/dashboard', 'pc_at=invalid-token'));
+  await middleware(request('/dashboard', 'pc_at=invalid-token'));
+
+  assert.equal(calls, 2);
+});
+
 test('authenticated users without the required permission go to access denied', async () => {
   mockMe({
     email: 'user@local',

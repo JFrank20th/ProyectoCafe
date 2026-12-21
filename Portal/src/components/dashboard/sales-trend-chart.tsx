@@ -178,6 +178,7 @@ export function SalesTrendChart({
   return (
     <SectionCard
       title={t('trendTitle')}
+      subtitle={t('trendSubtitle')}
       icon={<IconChartLine size={20} />}
       iconColor="primary.main"
       tooltip={t('trendTooltip')}

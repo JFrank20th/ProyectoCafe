@@ -21,6 +21,9 @@ public sealed class VentaRepository(ProyectoCafeDbContext db) : IVentaRepository
                 .ThenInclude(x => x.TipoCafe)
             .Include(x => x.Detalles)
                 .ThenInclude(x => x.LoteCafe)
+            .Include(x => x.Detalles)
+                .ThenInclude(x => x.AjustesCosto)
+                    .ThenInclude(x => x.CostoLote)
             .Include(x => x.Pagos)
             .OrderByDescending(x => x.FechaVenta)
             .ToListAsync(ct);
@@ -40,6 +43,9 @@ public sealed class VentaRepository(ProyectoCafeDbContext db) : IVentaRepository
                 .ThenInclude(x => x.PrecioVenta)
             .Include(x => x.Detalles)
                 .ThenInclude(x => x.LoteCafe)
+            .Include(x => x.Detalles)
+                .ThenInclude(x => x.AjustesCosto)
+                    .ThenInclude(x => x.CostoLote)
             .Include(x => x.Pagos)
             .FirstOrDefaultAsync(x => x.VentaId == ventaId, ct);
     }
@@ -58,6 +64,9 @@ public sealed class VentaRepository(ProyectoCafeDbContext db) : IVentaRepository
                 .ThenInclude(x => x.PrecioVenta)
             .Include(x => x.Detalles)
                 .ThenInclude(x => x.LoteCafe)
+            .Include(x => x.Detalles)
+                .ThenInclude(x => x.AjustesCosto)
+                    .ThenInclude(x => x.CostoLote)
             .Include(x => x.Pagos)
             .FirstOrDefaultAsync(x => x.VentaId == ventaId, ct);
     }
@@ -85,6 +94,9 @@ public sealed class VentaRepository(ProyectoCafeDbContext db) : IVentaRepository
                 .ThenInclude(x => x.TipoCafe)
             .Include(x => x.Detalles)
                 .ThenInclude(x => x.LoteCafe)
+            .Include(x => x.Detalles)
+                .ThenInclude(x => x.AjustesCosto)
+                    .ThenInclude(x => x.CostoLote)
             .Include(x => x.Pagos);
 
         if (filtro.NumeroVenta.HasValue)

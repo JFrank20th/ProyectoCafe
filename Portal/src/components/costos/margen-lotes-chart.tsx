@@ -62,7 +62,10 @@ export function MargenLotesChart({ rows, loading = false }: MargenLotesChartProp
           <Typography variant="body2">{t('noMargenLotes')}</Typography>
         </Stack>
       ) : (
-        <Stack spacing={1.35} sx={{ flex: 1, minWidth: 0 }}>
+        <Stack spacing={1.5} sx={{ flex: 1, minWidth: 0 }}>
+          <Typography variant="caption" color="text.secondary">
+            {t('margenLotesExplanation')}
+          </Typography>
           {filas.map((row) => {
             const margin = row.margenNeto ?? null;
             const width = max > 0 ? Math.max(1, (Math.abs(margin ?? 0) / max) * 100) : 0;
@@ -94,21 +97,16 @@ export function MargenLotesChart({ rows, loading = false }: MargenLotesChartProp
                   >
                     {row.codigoLote}
                   </Typography>
-                  <Stack direction="row" spacing={1} alignItems="baseline">
-                    <Typography variant="caption" color="text.secondary">
-                      {formatCop(locale, row.utilidadNeta, 0)}
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        fontWeight: 700,
-                        whiteSpace: 'nowrap',
-                        color: negative ? 'error.main' : 'success.main',
-                      }}
-                    >
-                      {margin === null ? '-' : formatPercent(locale, margin)}
-                    </Typography>
-                  </Stack>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      fontWeight: 700,
+                      whiteSpace: 'nowrap',
+                      color: negative ? 'error.main' : 'success.main',
+                    }}
+                  >
+                    {margin === null ? '-' : formatPercent(locale, margin)}
+                  </Typography>
                 </Stack>
                 <Box
                   aria-hidden="true"
@@ -129,6 +127,13 @@ export function MargenLotesChart({ rows, loading = false }: MargenLotesChartProp
                     }}
                   />
                 </Box>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ display: 'block', mt: 0.5 }}
+                >
+                  {t('margenLotesProfitLabel')}: {formatCop(locale, row.utilidadNeta, 0)}
+                </Typography>
               </Box>
             );
           })}

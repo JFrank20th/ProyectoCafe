@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ProyectoCafe.Application.Abstractions.Persistence;
 using ProyectoCafe.Domain.Entities;
+using ProyectoCafe.Domain.Rules;
 using ProyectoCafe.Infrastructure.Data;
 
 namespace ProyectoCafe.Infrastructure.Repositories;
@@ -80,7 +81,7 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
             query = query.Where(x => loteIds.Contains(x.LoteCafeId));
         }
 
-        return await query
+        var rows = await query
             .GroupBy(x => new
             {
                 x.VentaId,
@@ -115,6 +116,31 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
             .OrderBy(x => x.FechaVenta)
             .ThenBy(x => x.VentaId)
             .ToListAsync(ct);
+
+        var ajustes = await ListAjustesRentabilidadAsync(
+            loteCafeId: null,
+            filtro.LoteCafeIds,
+            filtro.Desde,
+            filtro.Hasta,
+            filtro.FechaInicioCosteo,
+            ct);
+        var ajustesPorVentaLote = ajustes
+            .GroupBy(a => (a.VentaId, a.LoteCafeId))
+            .ToDictionary(g => g.Key, g => g.Sum(a => a.Monto));
+        var ajustesPorVenta = ajustes
+            .GroupBy(a => a.VentaId)
+            .ToDictionary(g => g.Key, g => g.Sum(a => a.Monto));
+
+        foreach (var row in rows)
+        {
+            row.CostoLote = CosteoReglas.RedondearMoneda(
+                row.CostoLote +
+                ajustesPorVentaLote.GetValueOrDefault((row.VentaId, row.LoteCafeId)));
+            row.CostoVentaTotal = CosteoReglas.RedondearMoneda(
+                row.CostoVentaTotal + ajustesPorVenta.GetValueOrDefault(row.VentaId));
+        }
+
+        return rows;
     }
 
     public async Task<IReadOnlyList<ParticipacionPresentacionRentabilidadRow>>
@@ -190,7 +216,7 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
             query = query.Where(x => loteIds.Contains(x.LoteCafeId));
         }
 
-        return await query
+        var rows = await query
             .GroupBy(x => new
             {
                 x.VentaId,
@@ -233,6 +259,35 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
             .OrderBy(x => x.FechaVenta)
             .ThenBy(x => x.VentaId)
             .ToListAsync(ct);
+
+        var ajustes = await ListAjustesRentabilidadAsync(
+            loteCafeId: null,
+            filtro.LoteCafeIds,
+            filtro.Desde,
+            filtro.Hasta,
+            filtro.FechaInicioCosteo,
+            ct);
+        var ajustesPorSku = ajustes
+            .GroupBy(a => (a.VentaId, a.LoteCafeId, a.PresentacionCafeId, a.TipoCafeId))
+            .ToDictionary(g => g.Key, g => g.Sum(a => a.Monto));
+        var ajustesPorVenta = ajustes
+            .GroupBy(a => a.VentaId)
+            .ToDictionary(g => g.Key, g => g.Sum(a => a.Monto));
+
+        foreach (var row in rows)
+        {
+            row.Costo = CosteoReglas.RedondearMoneda(
+                row.Costo +
+                ajustesPorSku.GetValueOrDefault((
+                    row.VentaId,
+                    row.LoteCafeId,
+                    row.PresentacionCafeId,
+                    row.TipoCafeId)));
+            row.CostoVentaTotal = CosteoReglas.RedondearMoneda(
+                row.CostoVentaTotal + ajustesPorVenta.GetValueOrDefault(row.VentaId));
+        }
+
+        return rows;
     }
 
     public async Task<IReadOnlyList<VentaLineaRentabilidadRow>> ListVentasLineasAsync(
@@ -305,7 +360,7 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
             query = query.Where(x => x.FechaVenta < limite);
         }
 
-        return await query
+        var rows = await query
             .OrderBy(x => x.FechaVenta)
             .ThenBy(x => x.VentaId)
             .ThenBy(x => x.VentaDetalleId)
@@ -334,6 +389,35 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
                 ComisionEstado = x.ComisionEstado,
             })
             .ToListAsync(ct);
+
+        var ajustes = await ListAjustesRentabilidadAsync(
+            loteCafeId,
+            null,
+            desde,
+            hasta,
+            fechaInicioCosteo: null,
+            ct);
+        var ajustesPorDetalle = ajustes
+            .GroupBy(a => a.VentaDetalleId)
+            .ToDictionary(g => g.Key, g => g.Sum(a => a.Monto));
+        var ajustesPorVenta = ajustes
+            .GroupBy(a => a.VentaId)
+            .ToDictionary(g => g.Key, g => g.Sum(a => a.Monto));
+
+        foreach (var row in rows)
+        {
+            row.CostoAjustes = CosteoReglas.RedondearMoneda(
+                ajustesPorDetalle.GetValueOrDefault(row.VentaDetalleId));
+            row.CostoProduccionTotalActualizado =
+                row.CostoProduccionTotalAplicado.HasValue
+                    ? CosteoReglas.RedondearMoneda(
+                        row.CostoProduccionTotalAplicado.Value + row.CostoAjustes)
+                    : null;
+            row.CostoVentaTotal = CosteoReglas.RedondearMoneda(
+                row.CostoVentaTotal + ajustesPorVenta.GetValueOrDefault(row.VentaId));
+        }
+
+        return rows;
     }
 
     public async Task<IReadOnlyList<CostoConceptoRentabilidadRow>> ListCostosConceptoAsync(
@@ -364,11 +448,11 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
             .GroupBy(c => new
             {
                 c.LoteCafeId,
-                c.ConceptoCostoId,
-                c.ConceptoCodigoAplicado,
-                c.ConceptoNombreAplicado,
-                c.EtapaAplicada,
-                c.CategoriaAplicada,
+                c.ClaseCostoLote,
+                ConceptoNombre = c.ConceptoNombreAplicado ??
+                    c.Concepto ??
+                    string.Empty,
+                Etapa = c.EtapaAplicada ?? EtapaCosto.Produccion,
                 c.PresentacionCafeId,
                 c.TipoCafeId,
                 c.TipoCosteo,
@@ -376,11 +460,9 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
             .Select(g => new CostoConceptoRentabilidadRow
             {
                 LoteCafeId = g.Key.LoteCafeId,
-                ConceptoCostoId = g.Key.ConceptoCostoId,
-                ConceptoCodigo = g.Key.ConceptoCodigoAplicado,
-                ConceptoNombre = g.Key.ConceptoNombreAplicado,
-                Etapa = g.Key.EtapaAplicada,
-                Categoria = g.Key.CategoriaAplicada,
+                ClaseCostoLote = g.Key.ClaseCostoLote,
+                ConceptoNombre = g.Key.ConceptoNombre,
+                Etapa = g.Key.Etapa,
                 PresentacionCafeId = g.Key.PresentacionCafeId,
                 TipoCafeId = g.Key.TipoCafeId,
                 TipoCosteo = g.Key.TipoCosteo,
@@ -448,185 +530,39 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
             .ToArray();
     }
 
-    public async Task<IReadOnlyList<ConceptoSinTarifaRow>> ListConceptosSinTarifaAsync(
-        DateTime fecha,
-        CancellationToken ct)
-    {
-        var dia = fecha.Date;
-
-        return await _db.ConceptosCosto
-            .AsNoTracking()
-            .Where(c => c.Estado == EstadoCatalogoCafe.Activo &&
-                        c.GeneraEstimadoAutomatico &&
-                        !c.Tarifas.Any(t =>
-                            t.Estado == EstadoCatalogoCafe.Activo &&
-                            t.VigenteDesde.Date <= dia &&
-                            (t.VigenteHasta == null || t.VigenteHasta.Value.Date >= dia)))
-            .OrderBy(c => c.Orden)
-            .ThenBy(c => c.Codigo)
-            .Select(c => new ConceptoSinTarifaRow
-            {
-                ConceptoCostoId = c.ConceptoCostoId,
-                Codigo = c.Codigo,
-                Nombre = c.Nombre,
-            })
-            .ToListAsync(ct);
-    }
-
-    public async Task<IReadOnlyList<LoteSinCostosRow>> ListLotesSinCostosNoMateriaPrimaAsync(
+    public async Task<IReadOnlyList<LoteCosteableRow>> ListLotesCosteablesAsync(
         DateTime fechaInicioCosteo,
-        DateTime fechaLimite,
-        DateTime hoy,
+        DateTime? desde,
+        DateTime? hasta,
         CancellationToken ct)
     {
-        var candidatos = await _db.LotesCafeTerminado
+        var query = _db.LotesCafeTerminado
             .AsNoTracking()
             .Where(l => l.Estado != EstadoLoteCafe.Eliminado &&
-                        l.FechaProduccion >= fechaInicioCosteo &&
-                        l.FechaProduccion <= fechaLimite &&
-                        _db.CostosLote.Any(c =>
-                            c.LoteCafeId == l.LoteCafeId &&
-                            c.EstadoCosto == EstadoCosto.Activo &&
-                            c.CategoriaAplicada == CategoriaCosto.MateriaPrima) &&
-                        !_db.CostosLote.Any(c =>
-                            c.LoteCafeId == l.LoteCafeId &&
-                            c.EstadoCosto == EstadoCosto.Activo &&
-                            c.TipoCosteo != TipoCosteo.Ajuste &&
-                            c.CategoriaAplicada != CategoriaCosto.MateriaPrima))
-            .OrderBy(l => l.FechaProduccion)
-            .Select(l => new
-            {
-                l.LoteCafeId,
-                l.CodigoLote,
-                l.FechaProduccion,
-            })
-            .ToListAsync(ct);
+                        l.FechaProduccion >= fechaInicioCosteo);
 
-        return candidatos
-            .Select(l => new LoteSinCostosRow
+        if (desde.HasValue)
+        {
+            var inicio = desde.Value.Date;
+            query = query.Where(l => l.FechaProduccion >= inicio);
+        }
+
+        if (hasta.HasValue)
+        {
+            var limite = hasta.Value.Date.AddDays(1);
+            query = query.Where(l => l.FechaProduccion < limite);
+        }
+
+        return await query
+            .OrderBy(l => l.FechaProduccion)
+            .ThenBy(l => l.CodigoLote)
+            .Select(l => new LoteCosteableRow
             {
                 LoteCafeId = l.LoteCafeId,
                 CodigoLote = l.CodigoLote,
                 FechaProduccion = l.FechaProduccion,
-                DiasTranscurridos = Math.Max(
-                    0,
-                    (hoy.Date - l.FechaProduccion.Date).Days),
             })
-            .ToArray();
-    }
-
-    public async Task<IReadOnlyList<VariacionCostoRow>> ListVariacionesCostoAsync(
-        DateTime fechaInicioCosteo,
-        CancellationToken ct)
-    {
-        return await (
-                from c in _db.CostosLote.AsNoTracking()
-                join l in _db.LotesCafeTerminado.AsNoTracking()
-                    on c.LoteCafeId equals l.LoteCafeId
-                where c.EstadoCosto == EstadoCosto.Activo &&
-                      c.TipoCosteo != TipoCosteo.Ajuste &&
-                      l.Estado != EstadoLoteCafe.Eliminado &&
-                      l.FechaProduccion >= fechaInicioCosteo
-                group c by new
-                {
-                    c.LoteCafeId,
-                    l.CodigoLote,
-                    l.FechaProduccion,
-                    c.ConceptoCostoId,
-                    c.ConceptoCodigoAplicado,
-                    c.ConceptoNombreAplicado,
-                }
-                into g
-                select new VariacionCostoRow
-                {
-                    LoteCafeId = g.Key.LoteCafeId,
-                    CodigoLote = g.Key.CodigoLote,
-                    FechaProduccion = g.Key.FechaProduccion,
-                    ConceptoCostoId = g.Key.ConceptoCostoId,
-                    ConceptoCodigo = g.Key.ConceptoCodigoAplicado,
-                    ConceptoNombre = g.Key.ConceptoNombreAplicado,
-                    Estimado = g.Sum(x => x.TipoCosteo == TipoCosteo.Estimado
-                        ? x.Monto
-                        : 0m),
-                    Real = g.Sum(x => x.TipoCosteo == TipoCosteo.Real
-                        ? x.Monto
-                        : 0m),
-                })
-            .Where(x => x.Estimado != 0m && x.Real != 0m)
             .ToListAsync(ct);
-    }
-
-    public async Task<IReadOnlyList<LoteSinCostoVentaRow>> ListLotesConLineasSinCostoAsync(
-        DateTime fechaInicioCosteo,
-        CancellationToken ct)
-    {
-        return await (
-                from d in _db.VentaDetalles.AsNoTracking()
-                join v in _db.Ventas.AsNoTracking() on d.VentaId equals v.VentaId
-                join l in _db.LotesCafeTerminado.AsNoTracking()
-                    on d.LoteCafeId equals (int?)l.LoteCafeId
-                where d.LoteCafeId != null &&
-                      v.Estado == EstadoVenta.Registrada &&
-                      l.Estado != EstadoLoteCafe.Eliminado &&
-                      l.FechaProduccion >= fechaInicioCosteo &&
-                      d.CostoProduccionTotalAplicado == null
-                group d by new
-                {
-                    l.LoteCafeId,
-                    l.CodigoLote,
-                    l.FechaProduccion,
-                }
-                into g
-                select new LoteSinCostoVentaRow
-                {
-                    LoteCafeId = g.Key.LoteCafeId,
-                    CodigoLote = g.Key.CodigoLote,
-                    FechaProduccion = g.Key.FechaProduccion,
-                    LineasSinCosto = g.Count(),
-                })
-            .OrderByDescending(x => x.LineasSinCosto)
-            .ToListAsync(ct);
-    }
-
-    public async Task<IReadOnlyList<ComisionPendienteRow>> ListComisionesPendientesAsync(
-        DateTime fechaInicioCosteo,
-        DateTime fechaLimite,
-        DateTime hoy,
-        CancellationToken ct)
-    {
-        var pendientes = await (
-                from c in _db.ComisionesVenta.AsNoTracking()
-                join v in _db.Ventas.AsNoTracking() on c.VentaId equals v.VentaId
-                where c.EstadoComision == EstadoComision.Pendiente &&
-                      c.FechaCalculo >= fechaInicioCosteo &&
-                      c.FechaCalculo < fechaLimite &&
-                      v.Estado == EstadoVenta.Registrada
-                orderby c.FechaCalculo
-                select new
-                {
-                    c.ComisionVentaId,
-                    c.VentaId,
-                    v.NumeroVenta,
-                    c.VendedorNombreAplicado,
-                    c.Monto,
-                    c.FechaCalculo,
-                })
-            .ToListAsync(ct);
-
-        return pendientes
-            .Select(c => new ComisionPendienteRow
-            {
-                ComisionVentaId = c.ComisionVentaId,
-                VentaId = c.VentaId,
-                NumeroVenta = c.NumeroVenta,
-                VendedorNombre = c.VendedorNombreAplicado,
-                Monto = c.Monto,
-                FechaCalculo = c.FechaCalculo,
-                DiasTranscurridos = Math.Max(
-                    0,
-                    (hoy.Date - c.FechaCalculo.Date).Days),
-            })
-            .ToArray();
     }
 
     public async Task<IReadOnlyList<PrecioPromedioSkuRow>> ListPreciosPromedioSkuAsync(
@@ -660,6 +596,77 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
                     Unidades = g.Sum(x => x.CantidadPaquetes),
                 })
             .ToListAsync(ct);
+    }
+
+    private async Task<IReadOnlyList<AjusteRentabilidadRow>> ListAjustesRentabilidadAsync(
+        int? loteCafeId,
+        IReadOnlyList<int>? loteCafeIds,
+        DateTime? desde,
+        DateTime? hasta,
+        DateTime? fechaInicioCosteo,
+        CancellationToken ct)
+    {
+        var query =
+            from a in _db.AjustesCostoVenta.AsNoTracking()
+            join d in _db.VentaDetalles.AsNoTracking()
+                on a.VentaDetalleId equals d.VentaDetalleId
+            join v in _db.Ventas.AsNoTracking() on d.VentaId equals v.VentaId
+            join l in _db.LotesCafeTerminado.AsNoTracking()
+                on d.LoteCafeId equals (int?)l.LoteCafeId
+            where d.LoteCafeId != null &&
+                  v.Estado == EstadoVenta.Registrada &&
+                  l.Estado != EstadoLoteCafe.Eliminado
+            select new AjusteRentabilidadRow
+            {
+                VentaId = a.VentaId,
+                VentaDetalleId = a.VentaDetalleId,
+                LoteCafeId = d.LoteCafeId!.Value,
+                PresentacionCafeId = d.PresentacionCafeId,
+                TipoCafeId = d.TipoCafeId,
+                Monto = a.Monto,
+                FechaVenta = v.FechaVenta,
+                FechaProduccion = l.FechaProduccion,
+            };
+
+        if (loteCafeId.HasValue)
+        {
+            query = query.Where(x => x.LoteCafeId == loteCafeId.Value);
+        }
+
+        if (loteCafeIds is { Count: > 0 })
+        {
+            query = query.Where(x => loteCafeIds.Contains(x.LoteCafeId));
+        }
+
+        if (desde.HasValue)
+        {
+            query = query.Where(x => x.FechaVenta >= desde.Value);
+        }
+
+        if (hasta.HasValue)
+        {
+            var limite = hasta.Value.Date.AddDays(1);
+            query = query.Where(x => x.FechaVenta < limite);
+        }
+
+        if (fechaInicioCosteo.HasValue)
+        {
+            query = query.Where(x => x.FechaProduccion >= fechaInicioCosteo.Value);
+        }
+
+        return await query.ToListAsync(ct);
+    }
+
+    private sealed class AjusteRentabilidadRow
+    {
+        public required int VentaId { get; init; }
+        public required int VentaDetalleId { get; init; }
+        public required int LoteCafeId { get; init; }
+        public required int PresentacionCafeId { get; init; }
+        public required int TipoCafeId { get; init; }
+        public required decimal Monto { get; init; }
+        public required DateTime FechaVenta { get; init; }
+        public required DateTime FechaProduccion { get; init; }
     }
 
 }

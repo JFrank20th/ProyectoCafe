@@ -29,6 +29,7 @@ export function SessionGuard({ children }: { children: React.ReactNode }) {
 
   const warningTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastActivityResetRef = useRef(0);
 
   const clearTimers = useCallback(() => {
     if (warningTimerRef.current) {
@@ -43,6 +44,7 @@ export function SessionGuard({ children }: { children: React.ReactNode }) {
 
   const resetTimers = useCallback(() => {
     clearTimers();
+    lastActivityResetRef.current = Date.now();
 
     setShowWarning(false);
     setTimeLeft(COUNTDOWN_START);
@@ -87,6 +89,9 @@ export function SessionGuard({ children }: { children: React.ReactNode }) {
 
     const handleActivity = () => {
       if (showWarning) return;
+      // mousemove/scroll disparan cientos de eventos por segundo; reiniciar
+      // temporizadores y estado en cada uno es innecesario para 15 minutos.
+      if (Date.now() - lastActivityResetRef.current < 1000) return;
       resetTimers();
     };
 

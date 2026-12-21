@@ -1,8 +1,21 @@
+using Microsoft.EntityFrameworkCore;
 using ProyectoCafe.Domain.Entities;
 using ProyectoCafe.Domain.Rules;
 using ProyectoCafe.Infrastructure.Data;
 
 namespace ProyectoCafe.Tests.Infrastructure;
+
+/// <summary>
+/// Metadatos históricos de un concepto de costo legado para construir filas
+/// simplificadas de CostoLote en las pruebas, sin persistir el catálogo retirado.
+/// </summary>
+internal sealed record ConceptoLegadoSeed(
+    string Codigo,
+    string Nombre,
+    EtapaCosto Etapa,
+    CategoriaCosto Categoria,
+    BaseCalculoConcepto BaseCalculo,
+    MetodoDistribucionCosto MetodoDistribucion);
 
 internal sealed record ConsumoCompraSeed(CompraCafe Compra, decimal PesoKg);
 
@@ -31,7 +44,7 @@ internal static class CostoLoteTestData
 
     public static DateTime FechaProduccion { get; } = new(2026, 11, 15);
 
-    public static async Task<ConceptoCosto> SeedConceptoAsync(
+    public static Task<ConceptoLegadoSeed> SeedConceptoAsync(
         ProyectoCafeDbContext db,
         string codigo,
         BaseCalculoConcepto baseCalculo,
@@ -42,63 +55,48 @@ internal static class CostoLoteTestData
         bool esSistema = false,
         MetodoDistribucionCosto? metodoDistribucion = null)
     {
-        var concepto = new ConceptoCosto
-        {
-            Codigo = codigo,
-            Nombre = codigo,
-            Etapa = etapa,
-            Categoria = categoria,
-            BaseCalculo = baseCalculo,
-            MetodoDistribucion = metodoDistribucion ??
+        _ = db;
+        _ = generaEstimado;
+        _ = esSistema;
+        var concepto = new ConceptoLegadoSeed(
+            codigo,
+            codigo,
+            etapa,
+            categoria,
+            baseCalculo,
+            metodoDistribucion ??
                 (requierePresentacion
                     ? MetodoDistribucionCosto.DirectoPresentacion
-                    : MetodoDistribucionCosto.PorKgNeto),
-            RequierePresentacion = requierePresentacion,
-            GeneraEstimadoAutomatico = generaEstimado,
-            EsSistema = esSistema,
-            Estado = EstadoCatalogoCafe.Activo,
-            CreadoEn = DateTime.UtcNow,
-        };
-
-        db.ConceptosCosto.Add(concepto);
-        await db.SaveChangesAsync();
-        return concepto;
+                    : MetodoDistribucionCosto.PorKgNeto));
+        return Task.FromResult(concepto);
     }
 
-    public static async Task<ConceptoCosto> SeedMateriaPrimaAsync(
+    public static Task<ConceptoLegadoSeed> SeedMateriaPrimaAsync(
         ProyectoCafeDbContext db) =>
-        await SeedConceptoAsync(
+        SeedConceptoAsync(
             db,
             CostoLoteServiceCodigoMateriaPrima,
             BaseCalculoConcepto.Manual,
             esSistema: true,
             categoria: CategoriaCosto.MateriaPrima);
 
-    public static async Task<TarifaConcepto> SeedTarifaAsync(
+    public static Task SeedTarifaAsync(
         ProyectoCafeDbContext db,
-        ConceptoCosto concepto,
+        ConceptoLegadoSeed concepto,
         decimal valor,
         DateTime? vigenteDesde = null,
         DateTime? vigenteHasta = null,
         int? presentacionCafeId = null,
         decimal porcentajeDesperdicio = 0m)
     {
-        var tarifa = new TarifaConcepto
-        {
-            ConceptoCostoId = concepto.ConceptoCostoId,
-            ConceptoCosto = concepto,
-            PresentacionCafeId = presentacionCafeId,
-            Valor = valor,
-            PorcentajeDesperdicio = porcentajeDesperdicio,
-            VigenteDesde = vigenteDesde ?? new DateTime(2026, 1, 1),
-            VigenteHasta = vigenteHasta,
-            Estado = EstadoCatalogoCafe.Activo,
-            CreadoEn = DateTime.UtcNow,
-        };
-
-        db.TarifasConcepto.Add(tarifa);
-        await db.SaveChangesAsync();
-        return tarifa;
+        _ = db;
+        _ = concepto;
+        _ = valor;
+        _ = vigenteDesde;
+        _ = vigenteHasta;
+        _ = presentacionCafeId;
+        _ = porcentajeDesperdicio;
+        return Task.CompletedTask;
     }
 
     public static async Task<PresentacionCafe> SeedPresentacionAsync(
@@ -401,6 +399,63 @@ internal static class CostoLoteTestData
 
         await db.SaveChangesAsync();
         return venta;
+    }
+
+    /// <summary>
+    /// Siembra una fila de ajuste manual histórico para probar que el ledger,
+    /// la edición/eliminación lógica y la trazabilidad de ventas la conservan
+    /// después de retirar el alta de ajustes manuales.
+    /// </summary>
+    public static async Task<CostoLote> SeedAjusteHistoricoAsync(
+        ProyectoCafeDbContext db,
+        int loteCafeId,
+        int costoRelacionadoId,
+        decimal monto,
+        string motivo,
+        DateTime? fechaCosto = null,
+        int? usuarioId = null)
+    {
+        var relacionado = await db.CostosLote
+            .AsNoTracking()
+            .SingleAsync(c => c.CostoLoteId == costoRelacionadoId);
+        var concepto = (relacionado.Concepto
+            ?? relacionado.ConceptoNombreAplicado
+            ?? string.Empty).Trim();
+        if (concepto.Length > 150)
+        {
+            concepto = concepto[..150];
+        }
+
+        var now = DateTime.UtcNow;
+        var ajuste = new CostoLote
+        {
+            LoteCafeId = loteCafeId,
+            ClaseCostoLote = ClaseCostoLote.Ajuste,
+            Concepto = concepto.Length == 0 ? null : concepto,
+            ConceptoCostoId = null,
+            PresentacionCafeId = null,
+            TipoCafeId = null,
+            EtapaAplicada = EtapaCosto.Produccion,
+            CategoriaAplicada = CategoriaCosto.Otro,
+            ConceptoCodigoAplicado = string.Empty,
+            ConceptoNombreAplicado = concepto.Length == 0 ? null : concepto,
+            TipoCosteo = TipoCosteo.Ajuste,
+            OrigenCosto = OrigenCosto.Ajuste,
+            CostoRelacionadoId = costoRelacionadoId,
+            BaseCantidad = null,
+            TarifaAplicada = null,
+            PorcentajeDesperdicioAplicado = 0m,
+            Monto = CosteoReglas.RedondearMoneda(monto),
+            FechaCosto = (fechaCosto ?? relacionado.FechaCosto).Date,
+            EstadoCosto = EstadoCosto.Activo,
+            Observacion = motivo,
+            UsuarioId = usuarioId,
+            CreadoEn = now,
+        };
+
+        db.CostosLote.Add(ajuste);
+        await db.SaveChangesAsync();
+        return ajuste;
     }
 
     public static async Task<ParametroCosteo> SeedParametrosAsync(

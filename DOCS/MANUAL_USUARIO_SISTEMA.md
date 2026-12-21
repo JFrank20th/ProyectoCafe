@@ -67,7 +67,7 @@ ProyectoCafe está organizado en los siguientes componentes:
 | Inventario | Lotes de café tostado, existencias, movimientos y catálogos |
 | Ventas | Ventas, historial, precios, clientes, pagos y entregas |
 | Compras | Caficultores, tipos de compra con su liquidación, compras, incentivo opcional y secado |
-| Costos y rentabilidad | Conceptos y tarifas, ledger por lote, estimado vs real, vendedores, comisiones, márgenes y simulador |
+| Costos y rentabilidad | Resumen con simulador, lotes, vendedores y comisiones, hoja de costos con materia prima automática, gastos adicionales y distribución por kg producido |
 | Dashboard | Resumen operativo de Ventas, Compras, Inventario y Clientes con datos reales |
 
 ### 2.1 Administración
@@ -87,7 +87,7 @@ Gestiona el café terminado disponible para la venta y su relación con la mater
 4. **Catálogos**: gramajes, presentaciones (tipos de café) y tipos de tueste. Las variedades y los tipos de compra/proceso se administran en **Compras de café** y alimentan el consumo del lote.
 5. **Trazabilidad**: al crear un lote se seleccionan una o varias compras y los kilogramos a consumir. El sistema descuenta el saldo de materia prima en la misma operación, calcula la mezcla y el rendimiento y bloquea los lotes históricos hasta regularizarlos.
 6. **Regularización y eliminación**: un lote histórico sin consumos se puede regularizar con saldo actual. Un lote sin ventas ni movimientos posteriores a la producción inicial se puede eliminar revirtiendo su consumo.
-7. **Hoja de costos**: desde el lote se puede abrir `/costos/lotes/{id}` para revisar materia prima, estimados, reales, distribución y rentabilidad.
+7. **Hoja de costos**: desde el lote se puede abrir `/costos/lotes/{id}` para revisar materia prima automática, gastos adicionales, distribución y rentabilidad.
 
 ### 2.3 Ventas
 
@@ -118,31 +118,50 @@ Las compras de café crean inventario de materia prima por compra. Ese saldo se 
 
 Es la pantalla de entrada del sistema. Resume el estado operativo sin reemplazar
 a los módulos: sirve para detectar qué revisar y desde allí abrir Ventas, Compras
-o Inventario.
+o Inventario. Se organiza en cinco pestañas en este orden:
 
-1. **Ventas**: facturado, número de ventas, ticket promedio, cartera y avance de
-   cobro del período.
-2. **Compras**: total comprado, kg recibidos, precio promedio por kg y avance del
-   secado.
-3. **Inventario**: existencias actuales, lotes por estado, vencimientos,
-   movimientos y lotes registrados por fecha de producción.
-4. **Clientes**: clientes activos y nuevos del período.
-5. **Alertas operativas**: vencimientos, bloqueos, secado pendiente, cartera con
-   más de 30 días, entregas abiertas y abonos parciales.
+1. **Resumen**: indicadores generales del período (**Ventas del período**,
+   **Cartera pendiente**, **Compras del período**, **Inventario disponible** y
+   **Clientes activos**), gráfico **Ventas y compras por día** y **Alertas y
+   avisos operativos**. El contador de la pestaña cuenta solo alertas pendientes
+   y no incluye el aviso informativo de estado `success`.
+2. **Ventas**: **Facturación y cobros del período**, **Clientes con mayores
+   ventas**, **Productos más vendidos** y **Últimas ventas del período**.
+3. **Compras**: **Compras y materia prima** (incluye saldo actual de materia
+   prima, avance de secado y **Caficultores con mayores compras**), **Compras por
+   tipo de café** y **Últimas compras del período**.
+4. **Inventario**: **Existencias actuales de café terminado** (incluye **Lotes
+   registrados por fecha de producción**), **Paquetes disponibles por
+   presentación**, **Lotes vencidos o próximos a vencer** y **Últimos movimientos
+   del período** cuando el usuario tiene permiso de movimientos.
+5. **Clientes**: **Resumen de clientes** con clientes activos y nuevos del
+   período; no incluye montos de ventas.
 
-El Dashboard solo muestra las secciones para las que el usuario tiene permiso.
-Si no tiene ninguno de los permisos de Ventas, Compras o Inventario, se muestra
-un mensaje y no se consultan datos.
+El encabezado es compartido por todas las pestañas: título **Panel de control**,
+rango del período, nota de alcance, selector **7 días**, **30 días**, **90 días**
+y **Este mes**, botón **Actualizar** y última actualización. Cambiar de pestaña
+solo cambia la vista, sin repetir consultas.
+
+La pestaña **Resumen** es la inicial y el respaldo si la pestaña activa deja de
+estar permitida. Las pestañas de módulo se muestran solo con su permiso:
+**Ventas** requiere `Ventas.Ventas:Ver`; **Compras** requiere
+`Compras.Compras:Ver`; **Inventario** requiere `Inventario.Lotes:Ver` e
+`Inventario.Existencias:Ver`; **Clientes** requiere `Ventas.Clientes:Ver`; y los
+movimientos dentro de Inventario requieren además `Inventario.Movimientos:Ver`.
+Las alertas se calculan únicamente con las secciones disponibles y permitidas. Si
+el usuario no tiene ninguno de los permisos de Ventas, Compras o Inventario, se
+muestra un mensaje y no se consultan datos.
 
 ### 2.6 Costos y rentabilidad
 
 Convierte la trazabilidad física en información económica por lote:
 
-1. **Conceptos y tarifas**: catálogo configurable de costos de producción y comercialización, con tarifa vigente, presentación cuando aplica y porcentaje de desperdicio.
-2. **Hoja de costos del lote**: materia prima real, estimados automáticos, costos reales, ajustes, distribución por presentación, costo unitario y comparación estimado vs real.
-3. **Vendedores y comisiones**: reglas de comisión con vigencia y una comisión congelada por venta, con pago y anulación auditados.
-4. **Rentabilidad**: ingresos, costo vendido, comisión, utilidad bruta y neta, márgenes, inventario disponible, Pareto de conceptos y cobertura de costos.
-5. **Alertas y simulador**: avisos de costos pendientes o márgenes bajos y escenarios de precio, costo y volumen que no modifican datos.
+1. **Resumen**: KPIs económicos, primeros pasos, análisis y simulador integrado en una sección desplegable.
+2. **Lotes**: filtros por fecha, estado de costeo, variedad y margen; acceso a la hoja de costos.
+3. **Configuración**: solo vendedores, reglas de comisión y comisiones de venta. No existe configuración de conceptos, tarifas ni parámetros de costeo.
+4. **Hoja de costos del lote**: materia prima automática consolidada desde los consumos, gastos adicionales con concepto y valor total, ajustes, distribución automática por kg producido y costo unitario.
+5. **Vendedores y comisiones**: reglas de comisión con vigencia y una comisión congelada por venta, con pago y anulación auditados.
+6. **Rentabilidad y simulador**: ingresos, costo vendido, comisión, utilidad bruta y neta, márgenes, inventario disponible, Pareto de costos, cobertura de costos y escenarios de precio, costo y volumen que no modifican datos.
 
 ### 2.7 Acceso compartido
 
@@ -168,8 +187,8 @@ Antes de trabajar en el sistema, tenga presentes estas reglas:
 14. Un lote nuevo debe consumir materia prima de una o varias compras y no se crea si la suma solicitada supera el saldo disponible.
 15. Un lote histórico sin consumos queda bloqueado: no admite movimientos ni ventas nuevas hasta que se regularice con saldo actual.
 16. Solo se puede eliminar un lote sin ventas ni movimientos distintos a su producción inicial; la eliminación devuelve el saldo consumido a las compras.
-17. Un lote anterior a la fecha de inicio del costeo es **histórico**: no recibe costos automáticos, no calcula márgenes y se muestra como sin costeo.
-18. Antes de la primera venta de un lote se pueden editar o anular sus costos; después solo se permiten ajustes con motivo. Los snapshots de las ventas no se recalculan.
+17. Un lote anterior a la fecha de inicio del costeo es **histórico**: no recibe materia prima automática, no calcula márgenes y se muestra como sin costeo.
+18. Cualquier costo del lote puede editarse o eliminarse lógicamente, excepto la materia prima automática, que proviene de la compra, conserva su valor original y se sincroniza desde los consumos del lote. Si el lote ya tiene ventas, los cambios actualizan el costo vigente de las líneas activas mediante ajustes trazables sin modificar los snapshots originales; las ventas canceladas o anuladas no se tocan y las comisiones pagadas no se recalculan.
 19. Una venta tiene como máximo un vendedor y una comisión. Al cancelar o anular la venta, la comisión queda anulada y conserva su monto y motivo.
 20. La comisión por porcentaje de utilidad exige costo trazable en todas las líneas; si falta, el sistema rechaza la venta.
 
@@ -340,47 +359,120 @@ La navegación se realiza desde el menú lateral. El sistema agrupa las opciones
 
 **Propósito.** Ofrecer una lectura rápida del negocio con datos de los módulos
 existentes. No es un módulo de captura: todas las acciones se hacen en Ventas,
-Compras o Inventario.
+Compras o Inventario. La pantalla se organiza en cinco pestañas en este orden:
+**Resumen**, **Ventas**, **Compras**, **Inventario** y **Clientes**.
 
-**Período.** El selector superior ofrece **7 d**, **30 d**, **90 d** y **Mes**.
-El período afecta a ventas, compras, movimientos, clientes nuevos y lotes
-registrados por producción. La cartera y las existencias son fotos actuales y no
-cambian con el selector. El rango exacto aparece bajo el título y el comparativo
-usa la ventana inmediatamente anterior de igual duración.
+**Encabezado compartido.** El título **Panel de control**, el subtítulo con el
+rango del período, la nota de alcance, el selector de período, el botón
+**Actualizar** y la última actualización están arriba de las pestañas y son
+comunes a todas. Bajo las pestañas se muestra una descripción de la vista activa.
+Cambiar de pestaña solo cambia el contenido visible y no repite consultas; el
+período y **Actualizar** renuevan los datos.
 
-**KPIs.**
+**Período.** El selector superior ofrece **7 días**, **30 días**, **90 días** y
+**Este mes**; por defecto se usa **30 días**. El período afecta a ventas,
+compras, movimientos, clientes nuevos y lotes registrados por producción. La
+cartera pendiente y las existencias son saldos actuales y no cambian con el
+selector; la nota de alcance lo indica: «Cartera e inventario son saldos actuales;
+el resto corresponde al período seleccionado.». El rango exacto aparece bajo el
+título y el comparativo usa la ventana inmediatamente anterior de igual duración.
 
-1. **Ventas**: total facturado de ventas registradas, número de ventas y ticket
-   promedio. No incluye ventas canceladas ni anuladas.
-2. **Cartera**: saldo pendiente de ventas registradas, ventas con saldo y monto
-   con más de 30 días. Es una foto actual.
-3. **Compras**: total pagado y kg recibidos de compras registradas o con secado
-   completado. La variación es informativa. Incluye kg de **materia prima
-   disponible** (foto actual), kg **consumidos por lotes en el período** y kg
-   **pendientes reales de secado**.
-4. **Inventario**: kg netos y paquetes disponibles de lotes no eliminados.
-5. **Clientes**: clientes activos y nuevos del período.
+**Pestañas y permisos.** **Resumen** es la pestaña inicial y el respaldo si la
+pestaña activa deja de estar permitida. Las pestañas de módulo se ocultan según
+los permisos y la API sigue siendo la autoridad final:
 
-Cuando no existe período anterior con base, el chip indica **Sin comparación**.
-No se muestran porcentajes inventados ni valores infinitos.
+- **Resumen**: visible siempre que el usuario tenga al menos una sección
+  permitida.
+- **Ventas**: requiere `Ventas.Ventas:Ver`.
+- **Compras**: requiere `Compras.Compras:Ver`.
+- **Inventario**: requiere `Inventario.Lotes:Ver` e `Inventario.Existencias:Ver`.
+  No existe una pestaña independiente de Movimientos: **Últimos movimientos del
+  período** vive dentro de Inventario y requiere además `Inventario.Movimientos:Ver`.
+- **Clientes**: requiere `Ventas.Clientes:Ver`.
 
-**Alertas.** Se ordenan por severidad y enlazan al módulo correspondiente:
-lotes vencidos con stock, lotes por vencer en 30 días, lotes bloqueados con
-stock, compras pendientes de secado, cartera con más de 30 días, entregas
-abiertas y ventas con abono parcial. Si no hay condiciones, se muestra “Sin
-alertas operativas”.
+Si la cuenta no tiene ninguno de esos permisos, se muestra **Tu cuenta no tiene
+módulos asignados** y no se consultan datos. Si una sección responde sin permisos,
+se muestra el estado **Sin permisos** en su pestaña.
 
-**Gráficos y tablas.** La evolución de ventas y compras es una comparación de
-montos de módulos distintos, no una utilidad ni un margen. Las tablas muestran
-ventas y compras recientes, top clientes, lotes vencidos o por vencer y
-movimientos recientes. Los enlaces “Ver…” abren el módulo para actuar.
+**Contenido por pestaña.**
+
+1. **Resumen.** Tarjetas **Ventas del período** (total facturado, **Ventas
+   registradas** y **Promedio por venta**), **Cartera pendiente** (**Ventas con
+   saldo pendiente** y **Saldo con más de 30 días**; foto actual), **Compras del
+   período** (**Compras registradas** y **kg recibidos**; variación informativa),
+   **Inventario disponible** (total de paquetes disponibles, desglose de paquetes
+   por presentación y **Lotes activos**; foto actual) y **Clientes activos**
+   (**Nuevos en el período**). Incluye el gráfico
+   **Ventas y compras por día** y el bloque **Alertas y avisos operativos**.
+2. **Ventas.** **Facturación y cobros del período** (**Total facturado**,
+   **Promedio por venta**, **Pagos recibidos en el período**, **Avance de cobro de
+   las ventas del período**/**Cobrado de las ventas del período** y **Ventas por
+   estado de pago**), **Clientes con mayores ventas**, **Productos más vendidos**
+   y **Últimas ventas del período**, con el enlace **Ver historial de ventas**.
+3. **Compras.** **Compras y materia prima** (**Total comprado en el período**,
+   **Precio promedio por kg**, **Caficultores con compras en el período**,
+   **Materia prima (saldo actual)** con **kg disponibles**, **kg consumidos en el
+   período**, **kg que ingresaron a secado**, **Compras pendientes de secado** y
+   **kg pendientes de secado**, **Avance de secado** y **Caficultores con mayores
+   compras**), **Compras por tipo de café** y **Últimas compras del período**, con
+   el enlace **Ver módulo de compras**.
+4. **Inventario.** **Existencias actuales de café terminado** (**Paquetes
+   disponibles** como cifra principal, **Presentaciones con stock**, **Lotes
+   activos**, **Lotes agotados**, **Lotes bloqueados** con **Con existencias** y
+   **Lotes registrados por fecha de producción**), **Paquetes disponibles por
+   presentación** (una tarjeta por presentación con la cantidad de paquetes,
+   participación en el total y barra comparativa), **Lotes vencidos o próximos
+   a vencer** y, si hay permiso de movimientos, **Últimos movimientos del
+   período**. Los enlaces abren **Ver módulo de inventario** o **Ver movimientos
+   de inventario**.
+5. **Clientes.** **Resumen de clientes** con **Clientes activos** y **Nuevos en
+   el período**, sin montos de ventas. La nota indica que los montos y clientes
+   con mayores ventas se consultan en Ventas > Clientes, con el enlace **Ver
+   clientes en Ventas**.
+
+**Alertas.** Viven en la pestaña **Resumen** y se construyen solo con las
+secciones de Ventas, Compras e Inventario disponibles y permitidas; las secciones
+sin permiso o con error no generan alertas. Se ordenan por severidad y enlazan al
+módulo correspondiente con el botón **Revisar**: lotes vencidos con stock
+(error), lotes por vencer en 30 días, lotes bloqueados con stock, compras
+pendientes de secado y cartera con más de 30 días (warning), entregas abiertas y
+ventas con abono parcial (info). Si no hay condiciones pendientes, se muestra el
+aviso de estado `success` **No hay situaciones pendientes en las secciones
+disponibles.**. El contador de la pestaña **Resumen** cuenta solo alertas
+pendientes (no cuenta el estado `success`) y se oculta cuando no hay pendientes.
+
+**Indicadores y comparación.** El **Total facturado** excluye ventas canceladas y
+anuladas. La **Cartera pendiente** muestra saldo de ventas registradas, ventas con
+saldo y saldo con más de 30 días; es una foto actual. En **Compras del período**,
+el total comprado incluye compras registradas o con secado completado del período
+y la variación es informativa. La materia prima es un inventario separado del café
+terminado. Cuando no existe período anterior con base, el chip indica **Sin
+comparación**. No se muestran porcentajes inventados ni valores infinitos.
+
+**Gráficos y tablas.** **Ventas y compras por día** compara montos diarios de
+módulos distintos en COP; no es una utilidad ni un margen. **Ventas por estado de
+pago** usa una dona con leyenda Pendiente, Abono parcial y Pagada. Las barras
+horizontales muestran **Productos más vendidos**, **Compras por tipo de café** y
+**Clientes con mayores ventas**; **Paquetes disponibles por presentación** usa
+tarjetas con la cantidad de paquetes como cifra principal. Las tablas
+muestran **Últimas ventas del período**, **Últimas compras del período**,
+**Caficultores con mayores compras**, **Lotes vencidos o próximos a vencer** y
+**Últimos movimientos del período**. Los botones de acción (**Ver historial de
+ventas**, **Ver módulo de compras**, **Ver módulo de inventario**, **Ver
+movimientos de inventario**, **Ver clientes en Ventas** y **Revisar** en las
+alertas) abren el módulo correspondiente para actuar.
+
+**Estados.** Cada pestaña conserva estados de carga con esqueletos, error con
+**Reintentar**, **Sin permisos**, estados vacíos y **No hay indicadores
+disponibles para tus permisos.** cuando corresponde. Si una sección falla, las
+demás siguen visibles y la sección afectada ofrece **Reintentar**.
 
 **Límites.** El Dashboard no muestra:
 
 - kg producidos globales ni eficiencia de producción agregada; el rendimiento
   se consulta en el detalle de cada lote y no existe un módulo de Producción;
-- utilidad, margen, rentabilidad ni valor del inventario, porque no hay costos
-  por lote;
+- utilidad, margen, rentabilidad ni valor del inventario; esos indicadores se
+  consultan en **Costos y rentabilidad**;
 - la materia prima sumada al inventario de café terminado: son inventarios
   separados y el Dashboard los muestra por separado;
 - “stock bajo”, porque no hay stock mínimo configurado;
@@ -390,14 +482,11 @@ movimientos recientes. Los enlaces “Ver…” abren el módulo para actuar.
 
 | Sección | Enlace |
 | --- | --- |
-| Ventas, cartera, top clientes y productos | `/dashboard/ventas` |
+| Ventas, cartera, clientes con mayores ventas y productos | `/dashboard/ventas` |
 | Clientes | `/dashboard/ventas` |
-| Compras y secado | `/compras/cafe` |
-| Inventario y vencimientos | `/inventario/CafeTostado` |
+| Compras, materia prima y secado | `/compras/cafe` |
+| Inventario, existencias y vencimientos | `/inventario/CafeTostado` |
 | Movimientos | `/inventario/CafeTostado` |
-
-Si una sección falla, las demás siguen visibles y la sección afectada ofrece
-**Reintentar**. Si el usuario no tiene permisos, la sección se omite.
 
 ### 6.6 Ejemplo práctico
 
@@ -1040,90 +1129,69 @@ La regularización de un lote también requiere **Editar** en `Inventario.Lotes`
 
 ### 11.1 Descripción general del propósito
 
-El módulo **Costos** responde cuánto costó producir cada lote, cuánto de ese costo es materia prima, cuánto se ganó al vender y qué concepto está afectando el margen. No reemplaza Compras, Inventario ni Ventas: toma sus datos, agrega el ledger económico y conserva un snapshot en cada venta para que un cambio posterior de tarifa no altere la historia.
+El módulo **Costos** responde cuánto costó producir cada lote, cuánto de ese costo es materia prima, cuánto se ganó al vender y qué gasto adicional está afectando el margen. No reemplaza Compras, Inventario ni Ventas: toma sus datos, agrega el ledger económico y conserva un snapshot en cada venta para que un cambio posterior de costos no altere la historia.
 
 El alcance es COP sin IVA ni retenciones. Los costos de producción y los gastos de comercialización se presentan separados. La comisión del vendedor se descuenta después de la utilidad bruta para obtener la utilidad neta.
 
 ### 11.2 Pantallas y navegación
 
-El menú **Costos** abre `/costos` y está visible con `Costos.Rentabilidad:Ver` o `Costos.Conceptos:Ver`. Sus pestañas son:
+El menú **Costos** abre `/costos` y está visible con `Costos.Rentabilidad:Ver`, `Ventas.Vendedores:Ver` o `Ventas.Comisiones:Ver`. La pantalla se organiza en tres secciones principales:
 
-1. **Resumen**: KPIs del período, evolución de margen, Pareto de conceptos, margen por lote, alertas y tabla de lotes.
-2. **Lotes**: filtros por fecha, estado de costeo, variedad y margen; permite abrir la hoja de costos.
-3. **Conceptos y tarifas**: catálogo de conceptos, historial de tarifas por vigencia y parámetros de costeo. Incluye la plantilla de conceptos sugeridos.
-4. **Comisiones**: sub-pestañas de vendedores, reglas de comisión y comisiones de venta.
-5. **Simulador**: ajustes de precio, costo y volumen con comparativo actual vs simulado. No escribe datos.
+1. **Resumen**: KPIs del período, tarjeta de primeros pasos, evolución de márgenes, lotes y análisis; incluye el **simulador** integrado en una sección desplegable. Requiere `Costos.Rentabilidad:Ver`.
+2. **Lotes**: filtros por fecha, estado de costeo, variedad y margen; permite abrir la hoja de costos. Requiere `Costos.Rentabilidad:Ver`.
+3. **Configuración**: contiene únicamente **Vendedores y comisiones**: catálogo de vendedores, reglas de comisión y comisiones de venta. Se muestra con `Ventas.Vendedores:Ver` o `Ventas.Comisiones:Ver`. No existe gestión de conceptos de costo, tarifas de costo, parámetros de costeo ni estimados.
 
-La **hoja de costos** se abre en `/costos/lotes/{id}` desde la pestaña Lotes, desde el Resumen o desde el lote en **Inventario > Café Tostado**. El formulario de venta en `/dashboard/ventas` permite elegir vendedor y muestra la comisión y el margen estimado de cada línea.
+Las pestañas y subsecciones sin permiso no se muestran. La sección y subsección activas se sincronizan en la URL (`seccion=resumen`, `seccion=lotes` o `seccion=configuracion` con `config=comisiones`); si se solicita una no disponible, se abre la primera permitida. La API vuelve a validar el permiso en cada operación.
 
-Si el usuario no tiene el permiso de la pestaña o de la acción, la pestaña o el botón no se muestran. La API vuelve a validar el permiso en cada operación.
+La **hoja de costos** se abre en `/costos/lotes/{id}` desde la pestaña Lotes, desde el Resumen o desde el lote en **Inventario > Café Tostado**. El formulario de venta en `/dashboard/ventas` permite elegir vendedor y muestra la comisión y el margen de cada línea.
 
-### 11.3 Conceptos, tarifas y parámetros
+### 11.3 Configuración: vendedores y comisiones
 
-Un **concepto de costo** define cómo se calcula un gasto:
+La única configuración del módulo **Costos** es **Vendedores y comisiones**:
 
-| Campo | Uso |
-| --- | --- |
-| Código y nombre | Identificación única y texto visible |
-| Etapa | Producción o Comercialización |
-| Categoría | Materia prima, maquila, empaque, etiqueta, transporte, selección, mano de obra, servicio, administrativo, financiero u otro |
-| Base de cálculo | Fijo por lote, por kg de materia prima, por kg producido, por unidad empacada, porcentaje del costo de materia prima, porcentaje de venta o manual |
-| Método de distribución | Por kg neto, por unidades, por valor de venta, partes iguales, directo por presentación o no distribuir |
-| Requiere presentación | Obliga a indicar la presentación en la tarifa y en el costo |
-| Genera estimado automático | Crea un estimado al nacer el lote si hay tarifa vigente |
-| Estado | Activo, inactivo o eliminado |
+- **Vendedores**: catálogo compacto con nombre, resumen legible de su regla (por ejemplo, porcentaje de la venta o valor fijo por unidad), estado y acciones. El diálogo de vendedor pide nombre y regla de comisión; el documento y los demás datos están en **Opciones avanzadas**.
+- **Reglas de comisión**: se consultan y editan en la sección desplegable **Reglas de comisión** de **Vendedores**. Si el usuario tiene permiso de edición de comisiones, el selector de regla permite crear una regla nueva en línea (nombre, modalidad y valor; vigencia y observación en las opciones avanzadas).
+- **Comisiones**: pestañas **Pendientes**, **Pagadas** y **Todas**, con filtros por vendedor y rango de fechas, pago y anulación auditados.
 
-El concepto **MATERIA_PRIMA** es de sistema: no se edita ni se elimina y su costo se genera automáticamente desde los consumos del lote.
+### 11.4 Hoja de costos: materia prima automática, gastos adicionales y ajustes
 
-Cada **tarifa** tiene valor, presentación opcional, porcentaje de desperdicio, vigencia desde/hasta y estado. No se permiten tarifas activas solapadas para el mismo concepto y presentación. Al crear una tarifa posterior, la anterior se cierra el día anterior. Cambiar una tarifa no altera los costos ya registrados porque cada fila conserva la tarifa aplicada.
+Al confirmar un lote en **Inventario > Café Tostado**, el sistema consolida automáticamente su **materia prima**:
 
-La **plantilla de conceptos sugeridos** crea de forma idempotente los conceptos de la operación (trilla, tostión, empaque, etiqueta, transporte, selección, energía, mantenimiento, administración, pasarela, publicidad, devoluciones, etc.) sin duplicar códigos existentes ni crear tarifas.
+1. Toma cada consumo de compras del lote y calcula su costo con `TotalPagar` de la compra y el peso final del secado cuando está completo; si el secado no está completo o el peso final es cero, usa el peso inicial.
+2. El monto es kilogramos consumidos por costo/kg y queda trazado por cada consumo en el detalle del costo.
+3. El lote tiene un único costo activo de materia prima, que se actualiza de forma idempotente si cambian los consumos. La materia prima automática no se edita ni se elimina: se sincroniza desde los consumos del lote.
 
-Los **parámetros de costeo** son una fila única:
+El resto de los costos de producción se captura como **gastos adicionales** con solo dos datos:
 
-- **Margen objetivo (%)**: umbral para la alerta de margen bajo.
-- **Días de alerta de costo pendiente**: días para avisar que un lote no tiene costos distintos de materia prima.
-- **Umbral de variación (%)**: diferencia tolerada entre estimado y real.
-- **Fecha de inicio del costeo**: los lotes y ventas anteriores se consideran históricos y no se recalculan.
+1. **Concepto**: texto libre o sugerido por el sistema (por ejemplo Maquila, Transporte o Bolsas).
+2. **Valor total**: monto total del gasto para todo el lote, en COP con máximo dos decimales.
 
-### 11.4 Costos del lote: materia prima, estimado y real
+El diálogo de registro o edición pide **Concepto** y **Monto**. El gasto se registra en la fecha actual y se distribuye automáticamente entre las presentaciones. Cualquier gasto adicional activo puede editarse o eliminarse lógicamente en cualquier momento, salvo que el lote sea histórico. Si el lote ya tiene ventas, el cambio se refleja en las líneas de venta activas mediante ajustes trazables; también se puede registrar un **gasto posterior** con concepto propio. No se crean ajustes manuales nuevos.
 
-Al confirmar un lote en **Inventario > Café Tostado**, el sistema genera en la misma transacción:
+Los **ajustes** históricos registrados antes de retirar la acción **Corregir con ajuste** se conservan en el ledger con su motivo y auditoría, pueden editarse o eliminarse lógicamente y se consultan en una sección desplegable. Toda edición, eliminación o gasto posterior a la venta genera automáticamente los ajustes trazables de venta correspondientes.
 
-1. **Materia prima real** por cada consumo. El costo por kg usa `TotalPagar` de la compra y el peso final del secado cuando está completo; si el secado no está completo o el peso final es cero, usa el peso inicial. El monto es kilogramos consumidos por costo/kg y queda enlazado al movimiento de consumo, sin duplicados.
-2. **Estimados automáticos** para los conceptos activos marcados para generar estimado, usando la tarifa vigente a la fecha de producción. Si falta una tarifa, el lote no se bloquea: se omite el estimado y se genera una alerta.
-
-En la hoja de costos se pueden registrar **costos reales** con factura o soporte, **costos directos por presentación o tipo de café** y **ajustes**. Para cada concepto y SKU, el costo **vigente** se toma así:
-
-- si existe al menos una fila real activa, se usa el real;
-- si no existe real, se usa el estimado;
-- los ajustes activos se suman o restan según su monto.
-
-Los estados de costeo son **Sin costeo**, **Estimado**, **Real** y **Conciliado**. La comparación muestra estimado, real, ajuste, vigente, diferencia y variación porcentual.
+La tabla compacta de costos muestra materia prima automática, gastos adicionales y ajustes con su clase, monto vigente y detalle expandible por fila. El resumen de costos lista materia prima, gastos adicionales, ajustes y total.
 
 Reglas de edición:
 
-- Antes de la primera venta del lote se puede editar o anular un costo estimado o real.
-- Después de la primera venta no se edita ni se anula: se registra un **ajuste** con motivo.
-- La materia prima automática no se edita; se corrige con un ajuste relacionado.
+- Cualquier costo activo del lote (gasto adicional o ajuste histórico) puede editarse o eliminarse lógicamente antes o después de la primera venta. La eliminación marca el costo como **Anulado** y conserva su fila, historial y auditoría.
+- La materia prima automática no se edita ni se elimina; se sincroniza desde los consumos del lote.
+- Después de la primera venta, editar, eliminar o registrar un gasto recalcula el costo real unitario vigente redistribuyéndose entre todas las unidades producidas del lote y agrega **ajustes trazables por cada línea de venta activa** para actualizar su costo de ventas. Los ajustes de venta son acumulativos: no se sobrescriben ni se borran, los snapshots originales de cada venta se conservan intactos, las ventas canceladas o anuladas no se modifican y las comisiones pagadas no se recalculan.
+- Los lotes históricos no se recalculan ni admiten cambios de costos.
 - Si el lote se elimina, sus costos se marcan como anulados y no se borran.
 
-### 11.5 Distribución por presentación y costo unitario
+### 11.5 Distribución automática por kg producido
 
-Cada costo puede ser **directo** (tiene presentación y opcionalmente tipo de café) o **compartido** (sin presentación). Los compartidos se distribuyen entre los SKU producidos según el método del concepto:
+El costo total de producción del lote (materia prima, gastos adicionales y ajustes) se distribuye automáticamente entre los SKU con producción en proporción a sus **kg netos producidos**:
 
-| Método | Base de reparto |
-| --- | --- |
-| Por kg neto | Kg netos producidos del SKU / kg netos del lote |
-| Por unidades | Unidades producidas del SKU / unidades del lote |
-| Por valor de venta | Valor vendido del SKU / valor vendido del lote; aplica a comercialización |
-| Partes iguales | Una parte por SKU |
-| Directo por presentación | No se distribuye; exige presentación |
-| No distribuir | Queda a nivel de lote y se excluye del costo unitario |
+```text
+participación del SKU = kg netos producidos del SKU / kg netos producidos del lote
+costo asignado = costo total de producción del lote × participación
+```
 
-Si un costo directo no tiene tipo de café, se reparte entre los tipos de esa presentación por kg neto. La producción neta usa los ingresos iniciales más ajustes positivos menos ajustes negativos, sin ventas: vender no cambia el costo unitario. El residual de redondeo se asigna al SKU de mayor monto para que la suma de las asignaciones coincida con el costo total del lote.
+La producción neta usa los ingresos iniciales más ajustes positivos menos ajustes negativos, sin ventas: vender no cambia el costo unitario. Si un lote no tiene kg netos producidos, el sistema usa un fallback por unidades y lo informa como advertencia. El residual de redondeo se asigna al SKU de mayor monto para que la suma de las asignaciones coincida con el costo total del lote.
 
-La hoja muestra por presentación: producidas, vendidas, disponibles, kg, costo directo, compartido asignado, costo unitario, costo del inventario disponible, precio promedio, ingreso, costo vendido, comisión asignada, utilidad y margen. También muestra costo total, costo por kg, rendimiento, merma y costo aproximado de la merma.
+La hoja muestra en el encabezado el costo total, costo por kg, utilidad neta y margen neto; el resto de indicadores (variedad, kg de materia prima, kg producidos, rendimiento, merma, costo unitario promedio e ingresos) está en **Ver más indicadores**. Por presentación muestra producidas, vendidas, disponibles, kg, costo asignado, costo unitario, costo del inventario disponible, precio promedio, ingreso, costo vendido, comisión asignada, utilidad y margen. También muestra costo total, costo por kg, rendimiento, merma y costo aproximado de la merma.
 
 ### 11.6 Venta, vendedor, comisión y margen
 
@@ -1132,42 +1200,45 @@ En **Ventas > Ventas** cada línea elige lote, presentación, tipo de café, pre
 - `LoteCafeId`;
 - costo unitario y total de materia prima aplicados;
 - costo unitario y total de producción aplicados;
-- tipo de costeo aplicado (estimado, real, sin costo o mixto).
+- utilidad y margen de la línea.
 
 La venta admite un **vendedor activo con regla vigente**. La comisión se calcula una sola vez y se congela con los snapshots de vendedor, regla, modalidad, valor, base y monto. Modalidades:
 
-1. **Porcentaje de venta**: base = total de la venta.
-2. **Valor fijo por venta**: monto fijo.
-3. **Valor fijo por unidad**: valor por paquete vendido.
-4. **Porcentaje de utilidad**: base = total de la venta menos costo de producción aplicado. Exige costo en todas las líneas; si falta, la venta se rechaza con un mensaje claro.
+1. **Porcentaje del total de la venta**: base = total de la venta.
+2. **Monto fijo por venta**: monto fijo.
+3. **Monto fijo por unidad vendida**: valor por paquete vendido.
+4. **Porcentaje de la utilidad bruta**: base = total de la venta menos costo de producción aplicado. Exige costo en todas las líneas; si falta, la venta se rechaza con un mensaje claro.
 
-Estados de la comisión: **Pendiente**, **Pagada** y **Anulada**. Una comisión pagada no se borra: se conserva con fecha, referencia y usuario. Al **cancelar** o **anular** la venta, el stock se restituye y la comisión pasa a **Anulada** conservando monto y motivo. Las ventas históricas sin lote o sin costo siguen funcionando con valores nulos y se excluyen de los márgenes.
+El panel de **Comisiones** se organiza en pestañas **Pendientes** (predeterminada), **Pagadas** y **Todas**, con filtros desplegables por vendedor y rango de fechas. La tabla muestra venta, vendedor, modalidad, valor aplicado, base, monto, estado, fechas de cálculo y pago. Estados de la comisión: **Pendiente**, **Pagada** y **Anulada**. Al marcar **Pagada**, el diálogo pide la fecha de pago y deja referencia y observación en **Más detalles**; una comisión pagada no se borra: se conserva con fecha, referencia y usuario. Al **cancelar** o **anular** la venta, el stock se restituye y la comisión pasa a **Anulada** conservando monto y motivo; el diálogo de anulación exige el motivo. Las ventas históricas sin lote o sin costo siguen funcionando con valores nulos y se excluyen de los márgenes.
 
-### 11.7 Reportes, alertas y simulador
+### 11.7 Reportes y simulador
 
-La pestaña **Resumen** y la hoja del lote presentan:
+La sección **Resumen** y la hoja del lote presentan:
 
-- ingresos, costo de producción vendido, comisión, gastos de comercialización, utilidad bruta, utilidad neta y márgenes bruto/neto;
-- costo de producción de todo el lote, costo del inventario disponible y utilidad proyectada;
-- Pareto de conceptos y variación estimado vs real;
-- tamaño de la muestra: líneas de venta, líneas con costo y **cobertura de costos**;
-- ventas del lote con costo aplicado, costo actual, comisión asignada, utilidad y margen.
+- cuatro KPIs principales: ingresos, costo de producción vendido, utilidad neta y margen neto;
+- **Ver más indicadores** con comisión, utilidad bruta, margen bruto y lotes con costeo pendiente;
+- una tarjeta de **Primeros pasos** con accesos a Configuración, Lotes y Ventas cuando el período no tiene ventas; se puede cerrar;
+- avisos de cobertura de costos y advertencias del período;
+- evolución de márgenes y tabla de lotes con código, fecha, kg producidos, costo/kg, unidades vendidas, disponibles, ingreso, utilidad neta, margen y estado de costeo;
+- **Ver análisis** con el Pareto de costos y el margen por lote.
 
-Las **alertas** cubren: concepto automático sin tarifa vigente, lote costeable sin costos distintos de materia prima después de N días, variación estimado/real mayor al umbral, margen neto bajo el objetivo, línea de venta sin costo en lote costeable y comisión pendiente de pago después de N días. Cada alerta indica severidad, entidad y ruta de acción.
+Los avisos de cobertura y las advertencias del período informan si alguna línea de venta no tiene costo trazable; el detalle por lote se consulta en la hoja de costos, que muestra **Alertas del lote** cuando faltan costos o hay advertencias del cálculo.
 
-El **simulador** recibe ajustes de precio, costo y volumen, y opcionalmente un lote o todos. Devuelve actual vs simulado por lote y total, con ingresos, costo, comisión, utilidad y margen. No persiste nada ni modifica costos. Si se incluye inventario disponible, el escenario proyecta su venta con el precio promedio observado; la comparación debe leerse como proyección, no como utilidad realizada.
+El **simulador** no es una pestaña independiente: está integrado en **Resumen** dentro de la sección desplegable **Simular escenario** y solo se carga al expandirla. Permite ajustar precio, costo y volumen en porcentaje y elegir el alcance (un lote o todos); muestra ingresos, costo vendido, comisión, utilidad neta y margen neto actuales vs simulados, y un comparativo por lote desplegable. No persiste nada ni modifica ventas, costos, comisiones o inventario. Si la cobertura de costos es baja, muestra una advertencia sobre la proyección.
 
 ### 11.8 Flujo paso a paso
 
-1. Configure conceptos, tarifas y parámetros antes de crear lotes. Use la plantilla y revise que los conceptos automáticos tengan tarifa vigente.
-2. Registre la compra y complete el secado. El costo de materia prima del lote usará el peso final cuando el secado esté completo.
-3. Cree el lote consumiendo una o varias compras e indique las presentaciones y paquetes producidos. Verifique que se generaron materia prima y estimados.
-4. Abra la hoja de costos y registre los reales de maquila, transporte, selección, empaque, etiqueta y demás conceptos. Compare estimado vs real y revise la distribución por presentación.
-5. Configure vendedor y regla de comisión. Verifique en la venta la comisión y el margen de cada línea.
-6. Registre la venta, consulte la comisión, la utilidad bruta/neta y el margen en el detalle y en la hoja del lote.
-7. Cancele una venta de prueba y confirme que el stock se restituye y que la comisión queda **Anulada** con su motivo.
-8. Abra Resumen, revise alertas y ejecute una simulación. Al terminar, compruebe que los costos y el inventario no cambiaron.
-9. Para lotes o ventas anteriores a la fecha de inicio, confirme que se muestran como históricos, sin costeo y excluidos de márgenes.
+1. Registre la compra de café y complete el secado. El costo de materia prima usará el peso final cuando el secado esté completo.
+2. Cree el lote consumiendo una o varias compras e indique las presentaciones y paquetes producidos. Verifique que la materia prima automática quedó calculada desde los consumos.
+3. Abra la hoja de costos en **Costos** o desde **Inventario > Café Tostado**.
+4. Registre los gastos adicionales con **Registrar gasto**, indicando solo el concepto (por ejemplo Maquila, Transporte o Bolsas) y el valor total del lote.
+5. Revise la distribución automática por kg producido, el costo total, el costo por kg y el costo unitario por presentación.
+6. Si el lote ya tiene ventas, puede editar o eliminar un gasto o ajuste existente (salvo materia prima), o registrar un gasto posterior o un ajuste con monto y motivo. Los cambios generan ajustes por línea de venta activa; los snapshots originales se conservan y las ventas canceladas o anuladas no se modifican.
+7. En **Costos > Configuración > Vendedores y comisiones**, cree el vendedor y su regla (o regla nueva en línea). Verifique en la venta la comisión y el margen de cada línea.
+8. Registre la venta, consulte la comisión en la pestaña **Pendientes**, la utilidad bruta/neta y el margen en el detalle y en la hoja del lote.
+9. Cancele una venta de prueba y confirme que el stock se restituye y que la comisión queda **Anulada** con su motivo.
+10. Abra **Costos > Resumen**, revise KPIs, primeros pasos y análisis, y expanda **Simular escenario** para ejecutar una simulación. Al terminar, compruebe que los costos y el inventario no cambiaron.
+11. Para lotes o ventas anteriores a la fecha de inicio, confirme que se muestran como históricos, sin costeo y excluidos de márgenes.
 
 ### 11.9 Ejemplo práctico
 
@@ -1177,7 +1248,7 @@ Un lote consume **60 kg de la compra A** (costo seco 5.000/kg) y **20 kg de la c
 Materia prima = 60 × 5.000 + 20 × 7.200 = 444.000
 ```
 
-Produce 123 paquetes de 250 g, 71 de 454 g y 2 de 2.500 g (196 paquetes, 67,984 kg). Con trilla 16.000, tostión 101.976, transporte 50.000, selección 40.000, empaque 142.700 y etiqueta 31.730, el costo total es **826.406**. Los costos unitarios de referencia son 3.147,53 / 5.433,92 / 26.725,35.
+Produce 123 paquetes de 250 g, 71 de 454 g y 2 de 2.500 g (196 paquetes, 67,984 kg). Registra gastos adicionales con concepto y valor total: Maquila 117.976, Empaque/Bolsas 142.700, Etiquetas 31.730, Transporte 50.000 y Selección 40.000, por **382.406**. El costo total es **826.406** y se distribuye automáticamente entre los tres SKU en proporción a sus kg producidos (30,75 / 32,234 / 5,00 kg); los costos unitarios de referencia son 3.038,97 / 5.518,77 / 30.389,73.
 
 Si se venden 80, 40 y 1 paquete a 9.000, 16.000 y 65.000, los ingresos son **1.425.000**, la comisión del 5 % es **71.250** y la utilidad neta ronda **857.865** con margen neto de **60,20 %**. El cálculo interno usa costo unitario a 6 decimales y moneda a 2; por eso pueden aparecer diferencias de centavos frente a cálculos hechos con el unitario ya redondeado.
 
@@ -1185,18 +1256,19 @@ Si se venden 80, 40 y 1 paquete a 9.000, 16.000 y 65.000, los ingresos son **1.4
 
 | Módulo | Acciones | Uso |
 | --- | --- | --- |
-| `Costos.Conceptos` | Ver, Crear, Editar, Eliminar | Conceptos, tarifas y parámetros |
-| `Costos.Lotes` | Ver, Crear, Editar, Eliminar | Hoja de costos, costos reales, ajustes y anulaciones |
-| `Costos.Rentabilidad` | Ver | Resumen, alertas y simulador |
-| `Ventas.Vendedores` | Ver, Crear, Editar, Eliminar | Catálogo de vendedores |
-| `Ventas.Comisiones` | Ver, Editar, Anular | Reglas, pago y anulación de comisiones |
+| `Costos.Lotes` | Ver, Crear, Editar, Eliminar | Hoja de costos, gastos adicionales, ajustes y anulaciones |
+| `Costos.Rentabilidad` | Ver | Resumen, Lotes y simulador |
+| `Ventas.Vendedores` | Ver, Crear, Editar, Eliminar | Configuración > Vendedores y comisiones: catálogo de vendedores |
+| `Ventas.Comisiones` | Ver, Editar, Anular | Reglas de comisión, pago y anulación de comisiones |
+
+La sección **Resumen** y **Lotes** requieren `Costos.Rentabilidad:Ver`. La sección **Configuración** aparece con `Ventas.Vendedores:Ver` o `Ventas.Comisiones:Ver`. Las acciones de registro sobre la hoja requieren `Costos.Lotes:Crear`; la edición o eliminación de cualquier costo salvo materia prima requiere `Costos.Lotes:Editar` o `Costos.Lotes:Eliminar` según la acción, sin bloqueo por ventas; los cambios posteriores a la venta generan ajustes trazables. Crear una regla desde el diálogo de vendedor requiere `Ventas.Comisiones:Editar` (o el permiso de administración de reglas correspondiente).
 
 ### 11.11 Buenas prácticas específicas
 
-1. Configure las tarifas antes de crear lotes y revise su vigencia.
-2. Registre los reales con factura o soporte; no use montos manuales sin respaldo.
-3. Revise la cobertura de costos antes de conclusiones de margen. Una cobertura menor al 100 % se muestra como advertencia.
-4. No intente corregir un costo después de vender: registre un ajuste con motivo.
+1. Verifique que los consumos del lote y el secado estén completos: de ellos depende el costo automático de materia prima.
+2. Registre los gastos adicionales con un concepto claro y su valor total respaldado por factura o soporte.
+3. Revise la distribución por kg producido y la cobertura de costos antes de conclusiones de margen. Una cobertura menor al 100 % se muestra como advertencia.
+4. Si corrige un costo después de vender, hágalo desde la hoja mediante edición, eliminación lógica o un ajuste con motivo; el sistema conserva los snapshots y genera los ajustes de venta trazables.
 5. Cancele o anule la venta cuando corresponda; no borre ni edite la comisión por fuera del flujo.
 6. Mantenga la fecha de inicio del costeo documentada: los datos anteriores son históricos y no se recalculan.
 7. Ejecute `DOCS/CONCILIACION-COSTOS.sql` después de la migración y del smoke para detectar duplicados, huérfanos o backfill.
@@ -1272,9 +1344,9 @@ Después de un cambio de seguridad, conviene validar:
 15. Ingrese el precio de la carga al registrar cada compra; queda guardado en esa compra y no se toma de un catálogo.
 16. Registre las etapas de secado de las compras que lo requieren y recuerde que ese paso no altera el pago ni la liquidación.
 17. Revise el inventario de materia prima y registre ajustes solo con un motivo verificable.
-18. Configure y valide las tarifas de costo antes de crear lotes; una tarifa faltante no bloquea la producción, pero deja el estimado incompleto.
-19. Registre los costos reales con factura o soporte y revise la cobertura antes de tomar decisiones de margen.
-20. Después de la primera venta no edite costos: registre un ajuste con motivo. Cancele o anule la venta para revertir stock y comisión.
+18. Verifique los consumos y el secado antes de crear el lote: la materia prima automática depende de ellos.
+19. Registre los gastos adicionales con concepto y valor total respaldados, y revise la cobertura antes de tomar decisiones de margen.
+20. Puede editar o eliminar lógicamente cualquier costo existente salvo la materia prima; el lote histórico conserva su bloqueo. Si el lote ya tiene ventas, el cambio genera ajustes trazables por cada línea de venta activa y conserva los snapshots originales; las ventas anuladas o canceladas no se modifican y las comisiones pagadas no se recalculan. Cancele o anule la venta para revertir stock y comisión.
 
 <div style="page-break-after: always;"></div>
 
@@ -1294,9 +1366,9 @@ Para no inducir a error, tenga en cuenta estos límites del alcance actual:
 10. Las ventas, los movimientos y las compras dependen de que sus catálogos estén configurados.
 11. El bloqueo de lotes históricos no tiene un interruptor de configuración en esta release. Para desbloquear un lote hay que regularizarlo con saldo actual.
 12. No se puede vender ni mover un lote sin trazabilidad; la API y el Portal lo impiden aunque se intente por fuera de la pantalla.
-13. Los lotes y ventas anteriores a `FechaInicioCosteo` no se recalculan ni reciben costos automáticos. No existe backfill histórico en esta release.
+13. Los lotes y ventas anteriores a `FechaInicioCosteo` no se recalculan ni reciben materia prima automática. No existe backfill histórico en esta release.
 14. El módulo de costos trabaja en COP sin IVA, retenciones ni moneda extranjera. No genera asientos contables ni cierres de período.
-15. La distribución por presentación se calcula con la producción neta (ingresos y ajustes), no con el stock actual. Vender no cambia el costo unitario.
+15. La distribución por presentación se calcula automáticamente por kg neto producido con la producción neta (ingresos y ajustes), no con el stock actual. Vender no cambia el costo unitario.
 16. Si un lote o SKU no tiene producción o costo vigente, el costo unitario queda nulo y se muestra una advertencia; no se divide por cero ni se inventan cifras.
 17. El simulador proyecta escenarios y no escribe datos. La utilidad proyectada del inventario no es utilidad realizada.
 
@@ -1340,13 +1412,12 @@ Para no inducir a error, tenga en cuenta estos límites del alcance actual:
 | Incentivo | Valor opcional y único por compra; se captura manualmente como fijo por kg o porcentaje sobre el valor base |
 | Secado | Proceso por etapas para compras que lo requieren; cada etapa registra peso de entrada, peso final y reducción, y libera su peso final como saldo |
 | Trazabilidad | Relación entre un lote tostado y las compras, consumos, mezcla y rendimiento que lo originaron; también el historial de eventos de una compra |
-| Costo del lote | Suma de materia prima, maquila, empaque, etiqueta, transporte, selección y demás conceptos de producción del lote |
-| Ledger de costos | Registro inmutable de filas de costo por lote, concepto y SKU, con snapshots de tarifa y estado |
-| Costo estimado | Costo calculado con la tarifa vigente antes de recibir la factura o el pago real |
-| Costo real | Costo registrado con el valor efectivamente pagado o facturado, con proveedor y referencia |
-| Costo vigente | Real si existe; en su defecto, estimado; más los ajustes activos |
-| Tarifa | Valor configurable con vigencia para calcular un concepto; no se sobrescribe el historial |
-| Ajuste de costo | Corrección posterior a la primera venta que no modifica la fila original |
+| Costo del lote | Suma de materia prima automática, gastos adicionales (maquila, transporte, bolsas y otros) y ajustes |
+| Materia prima automática | Único costo consolidado por lote calculado desde sus consumos de compras; no se edita ni se elimina |
+| Gasto adicional | Gasto de producción registrado con un concepto y un valor total para todo el lote |
+| Ledger de costos | Registro de filas de costo por lote con clase (materia prima, gasto adicional o ajuste), monto, origen y estado |
+| Distribución por kg producido | Reparto automático del costo total de producción entre los SKU según sus kg netos producidos |
+| Ajuste de costo | Corrección positiva o negativa histórica o automática por cambio posterior a la venta que no modifica la fila original |
 | Comisión | Monto calculado y congelado por la venta según la regla del vendedor |
 | Utilidad bruta | Ingresos menos costo de producción vendido |
 | Utilidad neta | Utilidad bruta menos comisión y gastos de comercialización |
@@ -1371,9 +1442,9 @@ Si el usuario sigue este manual en el orden propuesto, podrá:
 8. Consultar y ajustar el inventario de materia prima de cada compra.
 9. Crear lotes consumiendo una o varias compras, verificar mezcla y rendimiento y rechazar consumos sin saldo.
 10. Regularizar lotes históricos, venderlos después y eliminar lotes elegibles con reversa del consumo.
-11. Configurar conceptos, tarifas y parámetros de costeo, y registrar costos reales y ajustes en la hoja del lote.
+11. Revisar la materia prima automática del lote, registrar, editar o eliminar gastos adicionales con concepto y valor total y verificar la distribución automática por kg producido.
 12. Vender con vendedor y comisión, consultar utilidad y margen, cancelar una venta y verificar la reversa y la anulación de la comisión.
-13. Revisar el Resumen, las alertas y el simulador, y confirmar que los históricos quedan excluidos con cobertura informada.
+13. Revisar el Resumen y el simulador, y confirmar que los históricos quedan excluidos con cobertura informada.
 14. Verificar que cada usuario vea las pantallas autorizadas.
 
 La recomendación final es revisar la asignación de roles y permisos después de cada cambio de seguridad, y validar el inventario después de registrar ventas, cancelaciones o anulaciones. Para las compras de café, verifique el precio de la carga ingresado, la liquidación y la trazabilidad de cada operación.

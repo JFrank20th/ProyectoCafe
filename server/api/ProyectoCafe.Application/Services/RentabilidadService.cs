@@ -8,7 +8,7 @@ using ProyectoCafe.Domain.Rules;
 namespace ProyectoCafe.Application.Services;
 
 /// <summary>
-/// Reportes de rentabilidad, KPIs, alertas y simulación. El servicio solo lee:
+/// Reportes de rentabilidad, KPIs y simulación. El servicio solo lee:
 /// no modifica ventas, costos ni comisiones. La simulación es un cálculo en
 /// memoria sobre las proyecciones agregadas del repositorio.
 /// </summary>
@@ -16,16 +16,12 @@ public sealed class RentabilidadService(
     IRentabilidadRepository rentabilidad,
     ICostoLoteRepository costosLote,
     ICatalogoCostoRepository catalogosCosto,
-    CostoLoteCalculadora calculadora,
-    TimeProvider timeProvider)
+    CostoLoteCalculadora calculadora)
 {
-    private const string CodigoMateriaPrima = "MATERIA_PRIMA";
-
     private readonly IRentabilidadRepository _rentabilidad = rentabilidad;
     private readonly ICostoLoteRepository _costosLote = costosLote;
     private readonly ICatalogoCostoRepository _catalogosCosto = catalogosCosto;
     private readonly CostoLoteCalculadora _calculadora = calculadora;
-    private readonly TimeProvider _timeProvider = timeProvider;
 
     public async Task<OperationResult<RentabilidadLoteDto>> GetLoteAsync(
         int loteCafeId,
@@ -48,7 +44,6 @@ public sealed class RentabilidadService(
 
         var parametros = await _catalogosCosto.GetParametrosAsync(ct);
         var fechaInicio = parametros?.FechaInicioCosteo.Date ?? DateTime.MinValue;
-        var umbral = parametros?.UmbralVariacionPorcentaje ?? 10m;
         var esHistorico = lote.FechaProduccion.Date < fechaInicio;
 
         var lineas = await _rentabilidad.ListVentasLineasAsync(
@@ -77,8 +72,10 @@ public sealed class RentabilidadService(
         foreach (var linea in lineas)
         {
             var utilidadVenta = linea.VentaTotal - linea.CostoVentaTotal;
-            var utilidadLinea = linea.CostoProduccionTotalAplicado.HasValue
-                ? linea.Subtotal - linea.CostoProduccionTotalAplicado.Value
+            var costoLineaActualizado = linea.CostoProduccionTotalActualizado;
+            var utilidadLinea = costoLineaActualizado.HasValue
+                ? CosteoReglas.RedondearMoneda(
+                    linea.Subtotal - costoLineaActualizado.Value)
                 : 0m;
             var comision = CalcularComisionAsignada(
                 linea.ComisionMonto,
@@ -99,9 +96,9 @@ public sealed class RentabilidadService(
                     sku.CostoUnitario.Value * linea.CantidadPaquetes);
             }
 
-            var utilidad = linea.CostoProduccionTotalAplicado.HasValue
+            var utilidad = costoLineaActualizado.HasValue
                 ? CosteoReglas.RedondearMoneda(
-                    linea.Subtotal - linea.CostoProduccionTotalAplicado.Value)
+                    linea.Subtotal - costoLineaActualizado.Value)
                 : (decimal?)null;
             var margen = utilidad.HasValue && linea.Subtotal > 0m
                 ? CosteoReglas.RedondearPorcentaje(utilidad.Value / linea.Subtotal * 100m)
@@ -124,6 +121,8 @@ public sealed class RentabilidadService(
                 PrecioUnitario = linea.PrecioUnitario,
                 Subtotal = linea.Subtotal,
                 CostoAplicado = linea.CostoProduccionTotalAplicado,
+                CostoAjustes = linea.CostoAjustes,
+                CostoAplicadoActualizado = costoLineaActualizado,
                 CostoActual = costoActual,
                 ComisionAsignada = comision,
                 Utilidad = utilidad,
@@ -148,11 +147,11 @@ public sealed class RentabilidadService(
             }
 
             acumulado.Ingresos += linea.Subtotal;
-            acumulado.CostoVendido += linea.CostoProduccionTotalAplicado ?? 0m;
+            acumulado.CostoVendido += costoLineaActualizado ?? 0m;
             acumulado.Comision += comision;
             acumulado.Vendidas += linea.CantidadPaquetes;
             acumulado.Lineas++;
-            if (linea.CostoProduccionTotalAplicado.HasValue)
+            if (costoLineaActualizado.HasValue)
             {
                 acumulado.LineasConCosto++;
             }
@@ -214,7 +213,7 @@ public sealed class RentabilidadService(
 
         var ingresosTotal = CosteoReglas.RedondearMoneda(ventas.Sum(v => v.Subtotal));
         var costoVendidoTotal = CosteoReglas.RedondearMoneda(
-            ventas.Sum(v => v.CostoAplicado ?? 0m));
+            ventas.Sum(v => v.CostoAplicadoActualizado ?? 0m));
         var comisionTotal = CosteoReglas.RedondearMoneda(
             ventas.Sum(v => v.ComisionAsignada));
         var utilidadBruta = CosteoReglas.RedondearMoneda(
@@ -292,14 +291,14 @@ public sealed class RentabilidadService(
             Presentaciones = presentaciones,
             Ventas = ventas,
             Pareto = ConstruirPareto(costos, EtapaCosto.Produccion),
-            VariacionEstimadoReal = ConstruirVariaciones(costos, umbral),
             Advertencias = advertencias,
         });
     }
 
     public async Task<OperationResult<RentabilidadResumenDto>> GetResumenAsync(
         string? periodo,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool incluirSinVentas = false)
     {
         var periodoResultado = ParsePeriodo(periodo, null, null);
         if (!periodoResultado.IsSuccess)
@@ -312,149 +311,10 @@ public sealed class RentabilidadService(
             periodoResultado.Value!,
             null,
             null,
+            incluirSinVentas,
             ct);
 
         return OperationResult<RentabilidadResumenDto>.Success(resumen);
-    }
-
-    public async Task<IReadOnlyList<AlertaCostoDto>> GetAlertasAsync(CancellationToken ct)
-    {
-        var parametros = await _catalogosCosto.GetParametrosAsync(ct);
-        var fechaInicio = parametros?.FechaInicioCosteo.Date ?? DateTime.MinValue;
-        var dias = parametros?.DiasAlertaCostoPendiente ?? 7;
-        var umbral = parametros?.UmbralVariacionPorcentaje ?? 10m;
-        var margenObjetivo = parametros?.MargenObjetivoPorcentaje ?? 30m;
-        var hoy = _timeProvider.GetUtcNow().UtcDateTime.Date;
-        var fechaLimite = hoy.AddDays(-dias);
-
-        var alertas = new List<AlertaCostoDto>();
-
-        foreach (var concepto in await _rentabilidad.ListConceptosSinTarifaAsync(hoy, ct))
-        {
-            alertas.Add(new AlertaCostoDto
-            {
-                Tipo = TipoAlertaCosto.ConceptoSinTarifa,
-                Severidad = SeveridadAlertaCosto.Media,
-                Entidad = "ConceptoCosto",
-                EntidadId = concepto.ConceptoCostoId,
-                Mensaje = $"El concepto '{concepto.Nombre}' genera estimado automático " +
-                          "pero no tiene una tarifa vigente.",
-                RutaAccion = $"/costos/conceptos/{concepto.ConceptoCostoId}/tarifas",
-            });
-        }
-
-        foreach (var lote in await _rentabilidad.ListLotesSinCostosNoMateriaPrimaAsync(
-                     fechaInicio,
-                     fechaLimite,
-                     hoy,
-                     ct))
-        {
-            alertas.Add(new AlertaCostoDto
-            {
-                Tipo = TipoAlertaCosto.LoteSinCostos,
-                Severidad = SeveridadAlertaCosto.Alta,
-                Entidad = "LoteCafe",
-                EntidadId = lote.LoteCafeId,
-                Mensaje = $"El lote '{lote.CodigoLote}' lleva {lote.DiasTranscurridos} " +
-                          "día(s) sin costos distintos de materia prima.",
-                RutaAccion = $"/costos/lotes/{lote.LoteCafeId}",
-            });
-        }
-
-        foreach (var variacion in await _rentabilidad.ListVariacionesCostoAsync(
-                     fechaInicio,
-                     ct))
-        {
-            var diferencia = CosteoReglas.RedondearMoneda(
-                variacion.Real - variacion.Estimado);
-            var porcentaje = CosteoReglas.RedondearPorcentaje(
-                diferencia / variacion.Estimado * 100m);
-            if (Math.Abs(porcentaje) <= umbral)
-            {
-                continue;
-            }
-
-            alertas.Add(new AlertaCostoDto
-            {
-                Tipo = TipoAlertaCosto.VariacionEstimadoReal,
-                Severidad = Math.Abs(porcentaje) >= umbral * 2m
-                    ? SeveridadAlertaCosto.Alta
-                    : SeveridadAlertaCosto.Media,
-                Entidad = "LoteCafe",
-                EntidadId = variacion.LoteCafeId,
-                Mensaje = $"El concepto '{variacion.ConceptoNombre}' del lote " +
-                          $"'{variacion.CodigoLote}' varió {porcentaje.ToString("0.####", CultureInfo.InvariantCulture)} % " +
-                          $"frente al estimado.",
-                RutaAccion = $"/costos/lotes/{variacion.LoteCafeId}",
-            });
-        }
-
-        foreach (var linea in await _rentabilidad.ListLotesConLineasSinCostoAsync(
-                     fechaInicio,
-                     ct))
-        {
-            alertas.Add(new AlertaCostoDto
-            {
-                Tipo = TipoAlertaCosto.VentaSinCosto,
-                Severidad = SeveridadAlertaCosto.Alta,
-                Entidad = "LoteCafe",
-                EntidadId = linea.LoteCafeId,
-                Mensaje = $"El lote costeable '{linea.CodigoLote}' tiene " +
-                          $"{linea.LineasSinCosto} línea(s) de venta sin costo trazable.",
-                RutaAccion = $"/costos/lotes/{linea.LoteCafeId}",
-            });
-        }
-
-        foreach (var comision in await _rentabilidad.ListComisionesPendientesAsync(
-                     fechaInicio,
-                     fechaLimite,
-                     hoy,
-                     ct))
-        {
-            alertas.Add(new AlertaCostoDto
-            {
-                Tipo = TipoAlertaCosto.ComisionPendiente,
-                Severidad = SeveridadAlertaCosto.Media,
-                Entidad = "ComisionVenta",
-                EntidadId = comision.ComisionVentaId,
-                Mensaje = $"La comisión de la venta {comision.NumeroVenta} " +
-                          $"({comision.VendedorNombre}) lleva {comision.DiasTranscurridos} " +
-                          "día(s) pendiente de pago.",
-                RutaAccion = "/costos/comisiones",
-            });
-        }
-
-        var margenes = await CalcularMargenesPorLoteAsync(fechaInicio, null, null, ct);
-        foreach (var lote in margenes)
-        {
-            if (lote.Ingresos <= 0m || !lote.MargenNeto.HasValue)
-            {
-                continue;
-            }
-
-            if (lote.MargenNeto.Value >= margenObjetivo)
-            {
-                continue;
-            }
-
-            alertas.Add(new AlertaCostoDto
-            {
-                Tipo = TipoAlertaCosto.MargenBajoObjetivo,
-                Severidad = SeveridadAlertaCosto.Alta,
-                Entidad = "LoteCafe",
-                EntidadId = lote.LoteCafeId,
-                Mensaje = $"El lote '{lote.CodigoLote}' tiene un margen neto de " +
-                          $"{lote.MargenNeto.Value.ToString("0.####", CultureInfo.InvariantCulture)} %, " +
-                          $"por debajo del objetivo de {margenObjetivo.ToString("0.####", CultureInfo.InvariantCulture)} %.",
-                RutaAccion = $"/costos/lotes/{lote.LoteCafeId}",
-            });
-        }
-
-        return alertas
-            .OrderByDescending(a => a.Severidad)
-            .ThenBy(a => a.Tipo)
-            .ThenBy(a => a.EntidadId)
-            .ToArray();
     }
 
     public async Task<OperationResult<SimulacionResponse>> SimularAsync(
@@ -602,7 +462,7 @@ public sealed class RentabilidadService(
             var costoMateriaPrima = CalcularCostoVigente(
                 costosLote,
                 EtapaCosto.Produccion,
-                CodigoMateriaPrima);
+                ClaseCostoLote.MateriaPrima);
             var gastos = CalcularCostoVigente(costosLote, EtapaCosto.Comercializacion);
             var utilidadBruta = CosteoReglas.RedondearMoneda(
                 lote.Ingresos - lote.CostoVendido);
@@ -735,11 +595,11 @@ public sealed class RentabilidadService(
         PeriodoRentabilidadDto rango,
         IReadOnlyList<int>? loteFiltro,
         int? topLimite,
+        bool incluirSinVentas,
         CancellationToken ct)
     {
         var parametros = await _catalogosCosto.GetParametrosAsync(ct);
         var fechaInicio = parametros?.FechaInicioCosteo.Date ?? DateTime.MinValue;
-        var umbral = parametros?.UmbralVariacionPorcentaje ?? 10m;
         var filtro = new RentabilidadFiltro
         {
             Desde = rango.Desde,
@@ -754,8 +614,28 @@ public sealed class RentabilidadService(
         var presentacionesVenta = await _rentabilidad.ListParticipacionesPresentacionAsync(
             filtro,
             ct);
+        IReadOnlyList<LoteCosteableRow>? lotesSinVentas = null;
+        if (incluirSinVentas)
+        {
+            var costeables = await _rentabilidad.ListLotesCosteablesAsync(
+                fechaInicio,
+                rango.Desde,
+                rango.Hasta,
+                ct);
+            var lotesConVentas = participaciones
+                .Select(p => p.LoteCafeId)
+                .ToHashSet();
+            lotesSinVentas = costeables
+                .Where(l =>
+                    !lotesConVentas.Contains(l.LoteCafeId) &&
+                    (loteFiltro is null || loteFiltro.Contains(l.LoteCafeId)))
+                .ToArray();
+        }
+
         var loteIds = participaciones
             .Select(p => p.LoteCafeId)
+            .Concat(lotesSinVentas?.Select(l => l.LoteCafeId) ??
+                    Array.Empty<int>())
             .Distinct()
             .ToArray();
         var costos = await _rentabilidad.ListCostosConceptoAsync(
@@ -815,16 +695,51 @@ public sealed class RentabilidadService(
                     CostoProduccion = CalcularCostoVigente(
                         costosLote,
                         EtapaCosto.Produccion),
-                    TieneCostosNoMateriaPrima = costosLote.Any(c =>
-                        c.Etapa == EtapaCosto.Produccion &&
-                        !string.Equals(
-                            c.ConceptoCodigo,
-                            CodigoMateriaPrima,
-                            StringComparison.Ordinal)),
+                    TieneGastosAdicionales = costosLote.Any(c =>
+                        c.ClaseCostoLote == ClaseCostoLote.GastoAdicional),
                     EstadoCosteo = CalcularEstadoCosteo(costosLote),
                 };
             })
+            .ToList();
+
+        if (lotesSinVentas is { Count: > 0 })
+        {
+            foreach (var lote in lotesSinVentas)
+            {
+                var costosLote = costosPorLote.GetValueOrDefault(
+                    lote.LoteCafeId,
+                    Array.Empty<CostoConceptoRentabilidadRow>());
+                var gastos = CalcularCostoVigente(
+                    costosLote,
+                    EtapaCosto.Comercializacion);
+                var bruta = 0m;
+                var neta = CosteoReglas.RedondearMoneda(bruta - gastos);
+
+                lotes.Add(new LoteResumenCalculado
+                {
+                    LoteCafeId = lote.LoteCafeId,
+                    CodigoLote = lote.CodigoLote,
+                    FechaProduccion = lote.FechaProduccion,
+                    Ingresos = 0m,
+                    CostoVendido = 0m,
+                    Comision = 0m,
+                    GastosComercializacion = gastos,
+                    UtilidadBruta = bruta,
+                    UtilidadNeta = neta,
+                    UnidadesVendidas = 0,
+                    CostoProduccion = CalcularCostoVigente(
+                        costosLote,
+                        EtapaCosto.Produccion),
+                    TieneGastosAdicionales = costosLote.Any(c =>
+                        c.ClaseCostoLote == ClaseCostoLote.GastoAdicional),
+                    EstadoCosteo = CalcularEstadoCosteo(costosLote),
+                });
+            }
+        }
+
+        lotes = lotes
             .OrderByDescending(l => l.UtilidadNeta)
+            .ThenBy(l => l.CodigoLote)
             .ToList();
 
         var ingresosTotal = CosteoReglas.RedondearMoneda(
@@ -987,12 +902,6 @@ public sealed class RentabilidadService(
                 $"{lineas - lineasConCosto} línea(s) no tienen costo trazable.");
         }
 
-        if (parametros is null)
-        {
-            advertencias.Add(
-                "No hay parámetros de costeo configurados; se usaron valores por defecto.");
-        }
-
         return new RentabilidadResumenDto
         {
             Periodo = rango,
@@ -1014,7 +923,7 @@ public sealed class RentabilidadService(
                     : null,
                 LotesAnalizados = lotes.Count,
                 LotesConCosteoPendiente = lotes.Count(l =>
-                    !l.TieneCostosNoMateriaPrima),
+                    !l.TieneGastosAdicionales),
             },
             LineasVenta = lineas,
             LineasConCosto = lineasConCosto,
@@ -1025,80 +934,6 @@ public sealed class RentabilidadService(
             TopPresentaciones = topPresentaciones,
             Advertencias = advertencias,
         };
-    }
-
-    private async Task<IReadOnlyList<LoteResumenCalculado>> CalcularMargenesPorLoteAsync(
-        DateTime fechaInicioCosteo,
-        DateTime? desde,
-        DateTime? hasta,
-        CancellationToken ct)
-    {
-        var filtro = new RentabilidadFiltro
-        {
-            Desde = desde,
-            Hasta = hasta,
-            FechaInicioCosteo = fechaInicioCosteo,
-        };
-        var participaciones = await _rentabilidad.ListParticipacionesVentaAsync(
-            filtro,
-            ct);
-        var loteIds = participaciones.Select(p => p.LoteCafeId).Distinct().ToArray();
-        var costos = await _rentabilidad.ListCostosConceptoAsync(
-            loteIds,
-            fechaInicioCosteo,
-            ct);
-        var costosPorLote = costos
-            .GroupBy(c => c.LoteCafeId)
-            .ToDictionary(
-                g => g.Key,
-                g => (IReadOnlyList<CostoConceptoRentabilidadRow>)g.ToArray());
-
-        return participaciones
-            .GroupBy(p => new
-            {
-                p.LoteCafeId,
-                p.CodigoLote,
-                p.FechaProduccion,
-            })
-            .Select(g =>
-            {
-                var ingresos = CosteoReglas.RedondearMoneda(g.Sum(x => x.SubtotalLote));
-                var costo = CosteoReglas.RedondearMoneda(g.Sum(x => x.CostoLote));
-                var comision = CosteoReglas.RedondearMoneda(g.Sum(x =>
-                    CalcularComisionAsignada(
-                        x.ComisionMonto,
-                        x.ComisionModalidad,
-                        x.ComisionEstado,
-                        x.SubtotalLote,
-                        x.SubtotalLote - x.CostoLote,
-                        x.VentaTotal,
-                        x.VentaTotal - x.CostoVentaTotal)));
-                var costosLote = costosPorLote.GetValueOrDefault(
-                    g.Key.LoteCafeId,
-                    Array.Empty<CostoConceptoRentabilidadRow>());
-                var gastos = CalcularCostoVigente(
-                    costosLote,
-                    EtapaCosto.Comercializacion);
-                var neta = CosteoReglas.RedondearMoneda(ingresos - costo - comision - gastos);
-
-                return new LoteResumenCalculado
-                {
-                    LoteCafeId = g.Key.LoteCafeId,
-                    CodigoLote = g.Key.CodigoLote,
-                    FechaProduccion = g.Key.FechaProduccion,
-                    Ingresos = ingresos,
-                    CostoVendido = costo,
-                    Comision = comision,
-                    GastosComercializacion = gastos,
-                    UtilidadBruta = CosteoReglas.RedondearMoneda(ingresos - costo),
-                    UtilidadNeta = neta,
-                    UnidadesVendidas = g.Sum(x => x.UnidadesLote),
-                    MargenNeto = ingresos > 0m
-                        ? CosteoReglas.RedondearPorcentaje(neta / ingresos * 100m)
-                        : null,
-                };
-            })
-            .ToArray();
     }
 
     private static decimal CalcularComisionSimulada(
@@ -1175,14 +1010,12 @@ public sealed class RentabilidadService(
             .Where(r => r.Etapa == etapa)
             .GroupBy(r => new
             {
-                r.ConceptoCostoId,
-                r.ConceptoCodigo,
+                r.ClaseCostoLote,
                 r.ConceptoNombre,
             })
             .Select(g => new
             {
-                g.Key.ConceptoCostoId,
-                g.Key.ConceptoCodigo,
+                g.Key.ClaseCostoLote,
                 g.Key.ConceptoNombre,
                 Monto = CosteoReglas.RedondearMoneda(
                     g.GroupBy(r => new { r.PresentacionCafeId, r.TipoCafeId })
@@ -1203,8 +1036,7 @@ public sealed class RentabilidadService(
             acumulado = CosteoReglas.RedondearPorcentaje(acumulado + porcentaje);
             resultado.Add(new ParetoConceptoDto
             {
-                ConceptoCostoId = concepto.ConceptoCostoId,
-                ConceptoCodigo = concepto.ConceptoCodigo,
+                ClaseCostoLote = concepto.ClaseCostoLote,
                 ConceptoNombre = concepto.ConceptoNombre,
                 Etapa = etapa,
                 Monto = concepto.Monto,
@@ -1214,48 +1046,6 @@ public sealed class RentabilidadService(
         }
 
         return resultado;
-    }
-
-    private static IReadOnlyList<VariacionConceptoDto> ConstruirVariaciones(
-        IReadOnlyList<CostoConceptoRentabilidadRow> rows,
-        decimal umbral)
-    {
-        return rows
-            .GroupBy(r => new
-            {
-                r.ConceptoCostoId,
-                r.ConceptoCodigo,
-                r.ConceptoNombre,
-            })
-            .Select(g =>
-            {
-                var estimado = CosteoReglas.RedondearMoneda(g
-                    .Where(r => r.TipoCosteo == TipoCosteo.Estimado)
-                    .Sum(r => r.Monto));
-                var real = CosteoReglas.RedondearMoneda(g
-                    .Where(r => r.TipoCosteo == TipoCosteo.Real)
-                    .Sum(r => r.Monto));
-                var diferencia = CosteoReglas.RedondearMoneda(real - estimado);
-                var variacion = estimado != 0m
-                    ? CosteoReglas.RedondearPorcentaje(diferencia / estimado * 100m)
-                    : (decimal?)null;
-
-                return new VariacionConceptoDto
-                {
-                    ConceptoCostoId = g.Key.ConceptoCostoId,
-                    ConceptoCodigo = g.Key.ConceptoCodigo,
-                    ConceptoNombre = g.Key.ConceptoNombre,
-                    Estimado = estimado,
-                    Real = real,
-                    Diferencia = diferencia,
-                    VariacionPorcentaje = variacion,
-                    SuperaUmbral = variacion.HasValue &&
-                                   Math.Abs(variacion.Value) > umbral,
-                };
-            })
-            .Where(v => v.Estimado != 0m || v.Real != 0m)
-            .OrderByDescending(v => Math.Abs(v.Diferencia))
-            .ToArray();
     }
 
     private static decimal CalcularMontoVigenteSku(
@@ -1280,18 +1070,16 @@ public sealed class RentabilidadService(
     private static decimal CalcularCostoVigente(
         IReadOnlyList<CostoConceptoRentabilidadRow> rows,
         EtapaCosto etapa,
-        string? conceptoCodigo = null)
+        ClaseCostoLote? claseCosto = null)
     {
         return CosteoReglas.RedondearMoneda(rows
             .Where(r => r.Etapa == etapa &&
-                        (conceptoCodigo is null ||
-                         string.Equals(
-                             r.ConceptoCodigo,
-                             conceptoCodigo,
-                             StringComparison.Ordinal)))
+                        (claseCosto is null ||
+                         r.ClaseCostoLote == claseCosto.Value))
             .GroupBy(r => new
             {
-                r.ConceptoCostoId,
+                r.ClaseCostoLote,
+                r.ConceptoNombre,
                 r.PresentacionCafeId,
                 r.TipoCafeId,
             })
@@ -1307,13 +1095,11 @@ public sealed class RentabilidadService(
         }
 
         var grupos = rows
-            .Where(r => !string.Equals(
-                r.ConceptoCodigo,
-                CodigoMateriaPrima,
-                StringComparison.Ordinal))
+            .Where(r => r.ClaseCostoLote != ClaseCostoLote.MateriaPrima)
             .GroupBy(r => new
             {
-                r.ConceptoCostoId,
+                r.ClaseCostoLote,
+                r.ConceptoNombre,
                 r.PresentacionCafeId,
                 r.TipoCafeId,
             })
@@ -1537,7 +1323,7 @@ public sealed class RentabilidadService(
         public required decimal UtilidadNeta { get; init; }
         public required int UnidadesVendidas { get; init; }
         public decimal CostoProduccion { get; init; }
-        public bool TieneCostosNoMateriaPrima { get; init; }
+        public bool TieneGastosAdicionales { get; init; }
         public EstadoCosteoLote EstadoCosteo { get; init; } = EstadoCosteoLote.SinCosteo;
         public decimal? MargenNeto { get; init; }
     }

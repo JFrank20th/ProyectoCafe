@@ -85,4 +85,48 @@ public sealed class CompraCafeRepository(ProyectoCafeDbContext db) : ICompraCafe
         db.Set<CompraCafe>().Add(compraCafe);
         return Task.CompletedTask;
     }
+
+    public async Task LockCompraAsync(int compraCafeId, CancellationToken ct)
+    {
+        if (string.Equals(
+                db.Database.ProviderName,
+                "Microsoft.EntityFrameworkCore.InMemory",
+                StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        // XLOCK + HOLDLOCK mantiene un bloqueo exclusivo sobre la clave de la
+        // compra hasta el fin de la transacción. Así se impide que otra
+        // transacción inserte un consumo/secado o valide una FK contra esta
+        // compra entre la verificación de dependencias y el DELETE en cascada.
+        await db.Set<CompraCafe>()
+            .FromSql($"""
+                SELECT *
+                FROM [Compras].[ComprasCafe] WITH (XLOCK, HOLDLOCK)
+                WHERE [CompraCafeId] = {compraCafeId}
+                """)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<bool> TieneCostosLoteAsync(int compraCafeId, CancellationToken ct)
+    {
+        var tieneCostoLegado = await db.Set<CostoLote>().AnyAsync(
+            costo =>
+                costo.MovimientoInventarioCompraCafeId != null &&
+                costo.MovimientoInventarioCompraCafe != null &&
+                costo.MovimientoInventarioCompraCafe.CompraCafeId == compraCafeId,
+            ct);
+
+        return tieneCostoLegado ||
+               await db.Set<CostoLoteMateriaPrimaDetalle>().AnyAsync(
+                   detalle => detalle.CompraCafeId == compraCafeId,
+                   ct);
+    }
+
+    public void Remove(CompraCafe compraCafe)
+    {
+        db.Set<CompraCafe>().Remove(compraCafe);
+    }
 }

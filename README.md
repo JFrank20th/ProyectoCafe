@@ -12,8 +12,9 @@ ProyectoCafe migra la funcionalidad de berry-free-react-admin-template a una arq
 > **Compras de café** (materia prima, secado único editable e inventario por compra),
 > **Costos y rentabilidad por lote** y **Dashboard** operativo. El Dashboard resume
 > Ventas, Compras, Inventario y Clientes con datos reales de esos módulos. El módulo
-> de Costos agrega el ledger económico por lote, tarifas, estimado vs real, comisión
-> del vendedor, márgenes y simulador. No incluye Producción ni Contabilidad.
+> de Costos agrega el ledger económico por lote con materia prima automática,
+> gastos adicionales, distribución por kg producido, comisión del vendedor, márgenes
+> y simulador. No incluye Producción ni Contabilidad.
 
 ## Módulos y pantallas vigentes
 
@@ -23,7 +24,7 @@ ProyectoCafe migra la funcionalidad de berry-free-react-admin-template a una arq
 | Inventario | `/inventario/CafeTostado` | Implementado |
 | Ventas | `/dashboard/ventas` | Implementado |
 | Compras | `/compras/cafe` | Implementado |
-| Costos y rentabilidad | `/costos`, `/costos/lotes/[id]` | Implementado: conceptos, tarifas, parámetros, comisiones, hoja de costos y simulador |
+| Costos y rentabilidad | `/costos`, `/costos/lotes/[id]` | Implementado: Resumen con simulador integrado, Lotes y Configuración de vendedores y comisiones, hoja de costos con materia prima automática, gastos adicionales y distribución por kg producido |
 | Dashboard | `/dashboard` | Implementado: resumen operativo de Ventas, Compras, Inventario y Clientes |
 
 El **Dashboard** es la entrada autenticada del Portal. Muestra KPIs, alertas,
@@ -103,38 +104,58 @@ secado.
 
 El módulo **Costos** (`/costos` y `/costos/lotes/{id}`) es la capa económica sobre
 la trazabilidad física. No reemplaza Compras, Inventario ni Ventas: se alimenta de
-ellos y conserva snapshots para que un cambio de tarifa no altere la historia.
+ellos y conserva snapshots para que un cambio posterior de costos no altere la
+historia.
 
-- **Ledger por lote (`Costos.CostosLote`).** Cada consumo de materia prima genera
-  una fila real enlazada a su movimiento (`UQ_Costos_CostosLote_MovimientoMateriaPrima`).
-  El costo/kg usa `TotalPagar` de la compra y el peso final del secado cuando está
-  completo; si no, el peso inicial. Los conceptos y tarifas con vigencia generan
-  estimados automáticos y los gastos reales se registran contra factura o soporte.
-  La restricción única de estimados evita duplicar el mismo concepto/SKU.
-- **Distribución por presentación.** Los costos compartidos se reparten por kg
-  neto, unidades, partes iguales o valor de venta; empaque y etiqueta son directos
-  por presentación. El residual de redondeo se asigna al SKU de mayor monto, por lo
-  que la suma de asignaciones coincide con el costo total del lote.
+- **Navegación en tres secciones.** `/costos` agrupa **Resumen**, **Lotes** y
+  **Configuración**; esta última contiene solo **Vendedores y comisiones** según
+  permisos. La sección y la subsección activas viven en la URL (`seccion` y
+  `config=comisiones`). El simulador está integrado en Resumen como sección
+  desplegable y solo se carga al expandirla.
+- **Materia prima automática.** Al crear o actualizar un lote, el backend consolida
+  un único costo activo de materia prima a partir de los consumos de compras. El
+  costo/kg usa `TotalPagar` de la compra y el peso final del secado cuando está
+  completo; si no, el peso inicial. Cada consumo queda trazado en el detalle del
+  costo. La materia prima automática no se edita ni se elimina: se corrige con un
+  ajuste relacionado.
+- **Gastos adicionales con concepto y valor total.** En la hoja de costos se
+  registran gastos adicionales capturando solo el concepto (sugerido o texto libre)
+  y el valor total del lote, por ejemplo Maquila, Transporte o Bolsas. Cualquier
+  costo activo salvo la materia prima (gastos adicionales y ajustes) se puede editar
+  o eliminar lógicamente antes o después de la primera venta. Tras la primera venta,
+  los cambios generan ajustes de costo trazables por línea activa sin modificar los
+  snapshots originales. Los ajustes no modifican la fila original y quedan trazados.
+- **Distribución automática por kg producido.** El costo total de producción
+  (materia prima, gastos adicionales y ajustes) se distribuye entre los SKU con
+  producción en proporción a sus kg netos producidos. Si un lote no tiene kg netos,
+  se usa un fallback por unidades. La producción neta usa ingresos iniciales y
+  ajustes, no el stock actual; vender no cambia el costo unitario. El residual de
+  redondeo se asigna al SKU de mayor monto para que la suma coincida con el total.
+- **Hoja compacta.** La hoja prioriza costo total, costo/kg, utilidad neta y margen
+  neto, y deja el resto de indicadores en desplegables. La tabla de costos muestra
+  materia prima automática, gastos adicionales y ajustes con su monto vigente y
+  detalle expandible; el resumen lista los mismos bloques. Los ajustes piden monto
+  y motivo, con fecha, proveedor y referencia en opciones avanzadas.
 - **Venta con costo y comisión congelados.** Cada línea de `Ventas.VentaDetalles`
-  guarda `LoteCafeId`, costo unitario y total aplicados, tipo de costeo y utilidad.
-  La venta admite un vendedor y crea como máximo una comisión (`VentaId` único), con
-  reglas por porcentaje de venta, valor fijo por venta, valor fijo por unidad o
-  porcentaje de utilidad. Cancelar o anular la venta revierte el stock y anula la
-  comisión conservando monto y motivo.
+  guarda `LoteCafeId`, costo unitario y total aplicados y utilidad. La venta admite
+  un vendedor y crea como máximo una comisión (`VentaId` único), con reglas por
+  porcentaje de venta, valor fijo por venta, valor fijo por unidad o porcentaje de
+  utilidad. Cancelar o anular la venta revierte el stock y anula la comisión
+  conservando monto y motivo. Las comisiones se agrupan en Pendientes/Pagadas/Todas
+  y las reglas nuevas se crean en línea desde el diálogo de vendedor.
 - **Rentabilidad y alertas.** El resumen muestra ingresos, costo vendido, comisión,
-  utilidad bruta/neta, márgenes, inventario disponible, Pareto de conceptos y
-  variación estimado/real. El simulador mueve precio, costo y volumen sin escribir
-  datos. Las alertas cubren conceptos sin tarifa, lotes sin costos, ventas sin
-  costo, variación fuera de umbral, margen bajo objetivo y comisiones pendientes.
+  utilidad bruta/neta, márgenes, inventario disponible y Pareto de costos. El
+  simulador mueve precio, costo y volumen sin escribir datos. Las alertas cubren
+  lotes sin gastos adicionales, ventas sin costo, margen bajo objetivo y comisiones
+  pendientes.
 - **Histórico protegido.** Los lotes y ventas anteriores a `FechaInicioCosteo` no se
-  recalculan ni reciben costos automáticos. Los reportes los excluyen de márgenes y
-  muestran la cobertura de líneas con costo.
+  recalculan ni reciben materia prima automática. Los reportes los excluyen de
+  márgenes y muestran la cobertura de líneas con costo.
 
-Permisos: `Costos.Conceptos` (Ver/Crear/Editar/Eliminar), `Costos.Lotes`
-(Ver/Crear/Editar/Eliminar), `Costos.Rentabilidad:Ver`, `Ventas.Vendedores`
-(Ver/Crear/Editar/Eliminar) y `Ventas.Comisiones` (Ver/Editar/Anular). El catálogo
-de permisos suma 23 módulos y las pruebas de autorización cubren los nuevos
-endpoints.
+Permisos: `Costos.Lotes` (Ver/Crear/Editar/Eliminar), `Costos.Rentabilidad:Ver`,
+`Ventas.Vendedores` (Ver/Crear/Editar/Eliminar) y `Ventas.Comisiones`
+(Ver/Editar/Anular). El catálogo de permisos suma 22 módulos y las pruebas de
+autorización cubren los endpoints vigentes.
 
 ## Arquitectura del backend
 
@@ -232,8 +253,10 @@ los Prompts 1–8 y su validación de cierre. Los documentos son:
   resultados de build, pruebas, migración idempotente, conciliación, smoke y
   rollback de costos.
 - [`DOCS/CONCILIACION-COSTOS.sql`](DOCS/CONCILIACION-COSTOS.sql): consultas de
-  anomalías de ledger, estimados, comisiones, ventas sin costo, asignaciones y
-  backfill histórico.
+  anomalías de ledger, materia prima consolidada, comisiones, ventas sin costo,
+  asignaciones y backfill histórico.
+- [`DOCS/MIGRACION-COSTOS-CONSOLIDACION.md`](DOCS/MIGRACION-COSTOS-CONSOLIDACION.md):
+  migraciones de consolidación de materia prima y retiro del catálogo legado.
 - [`DOCS/COSTOS-RENTABILIDAD-PROPUESTA.md`](DOCS/COSTOS-RENTABILIDAD-PROPUESTA.md)
   y [`DOCS/PROMPTS-COSTOS-RENTABILIDAD-LOTES.md`](DOCS/PROMPTS-COSTOS-RENTABILIDAD-LOTES.md):
   diseño, reglas y plan de implementación por fases.

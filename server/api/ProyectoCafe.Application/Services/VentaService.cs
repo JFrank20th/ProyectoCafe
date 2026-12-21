@@ -15,6 +15,7 @@ public sealed class VentaService(
     ILoteCafeRepository lotes,
     IVendedorRepository vendedores,
     IReglaComisionRepository reglas,
+    ICostoLoteRepository costosLote,
     CostoLoteCalculadora calculadora,
     ComisionVentaService comisiones,
     IUnitOfWork unitOfWork,
@@ -27,6 +28,7 @@ public sealed class VentaService(
     private readonly ILoteCafeRepository _lotes = lotes;
     private readonly IVendedorRepository _vendedores = vendedores;
     private readonly IReglaComisionRepository _reglas = reglas;
+    private readonly ICostoLoteRepository _costosLote = costosLote;
     private readonly CostoLoteCalculadora _calculadora = calculadora;
     private readonly ComisionVentaService _comisiones = comisiones;
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
@@ -376,6 +378,11 @@ public sealed class VentaService(
             {
                 var numeroVenta = await _ventas.GetNextNumeroAsync(token);
 
+                foreach (var loteId in loteIds.Distinct().OrderBy(id => id))
+                {
+                    await _costosLote.LockLoteAsync(loteId, token);
+                }
+
                 var lotesAfectados = new HashSet<int>();
                 var costosPorSku = new Dictionary<(int LoteCafeId, int PresentacionCafeId, int TipoCafeId), CostoAplicadoSkuDto?>();
                 decimal costoProduccionAplicado = 0m;
@@ -712,6 +719,15 @@ public sealed class VentaService(
                         "No se puede cancelar o anular una venta entregada."));
                 }
 
+                foreach (var loteId in venta.Detalles
+                             .Where(d => d.LoteCafeId.HasValue)
+                             .Select(d => d.LoteCafeId!.Value)
+                             .Distinct()
+                             .OrderBy(id => id))
+                {
+                    await _costosLote.LockLoteAsync(loteId, token);
+                }
+
                 if (venta.ComisionVenta is { } comision &&
                     comision.EstadoComision != EstadoComision.Anulada)
                 {
@@ -836,9 +852,24 @@ public sealed class VentaService(
     {
         var detalles = venta.Detalles.Select(detail =>
         {
-            decimal? utilidadLinea = detail.CostoProduccionTotalAplicado.HasValue
+            var ajustes = detail.AjustesCosto
+                .OrderBy(ajuste => ajuste.FechaAjuste)
+                .ThenBy(ajuste => ajuste.AjusteCostoVentaId)
+                .ToArray();
+            var costoAjustes = CosteoReglas.RedondearMoneda(
+                ajustes.Sum(ajuste => ajuste.Monto));
+            var costoActualizado = detail.CostoProduccionTotalAplicado.HasValue
                 ? CosteoReglas.RedondearMoneda(
-                    detail.Subtotal - detail.CostoProduccionTotalAplicado.Value)
+                    detail.CostoProduccionTotalAplicado.Value + costoAjustes)
+                : (decimal?)null;
+            var costoUnitarioActualizado = costoActualizado.HasValue
+                ? ajustes.Length > 0
+                    ? ajustes[^1].CostoUnitarioNuevo
+                    : detail.CostoUnitarioProduccionAplicado
+                : null;
+            decimal? utilidadLinea = costoActualizado.HasValue
+                ? CosteoReglas.RedondearMoneda(
+                    detail.Subtotal - costoActualizado.Value)
                 : null;
             decimal? margenLinea = utilidadLinea.HasValue && detail.Subtotal > 0m
                 ? CosteoReglas.RedondearPorcentaje(
@@ -868,16 +899,40 @@ public sealed class VentaService(
                     detail.CostoMateriaPrimaTotalAplicado,
                 CostoProduccionTotalAplicado =
                     detail.CostoProduccionTotalAplicado,
+                CostoUnitarioProduccionActualizado = costoUnitarioActualizado,
+                CostoProduccionTotalAjustes = costoAjustes,
+                CostoProduccionTotalActualizado = costoActualizado,
                 TipoCosteoAplicado = detail.TipoCosteoAplicado,
                 UtilidadLinea = utilidadLinea,
                 MargenLinea = margenLinea,
+                AjustesCosto = ajustes.Select(ajuste => new AjusteCostoVentaDto
+                {
+                    AjusteCostoVentaId = ajuste.AjusteCostoVentaId,
+                    CostoLoteId = ajuste.CostoLoteId,
+                    Concepto = ajuste.CostoLote?.Concepto
+                        ?? ajuste.CostoLote?.ConceptoNombreAplicado,
+                    CantidadPaquetes = ajuste.CantidadPaquetes,
+                    CostoUnitarioAnterior = ajuste.CostoUnitarioAnterior,
+                    CostoUnitarioNuevo = ajuste.CostoUnitarioNuevo,
+                    Monto = ajuste.Monto,
+                    FechaAjuste = ajuste.FechaAjuste,
+                    UsuarioId = ajuste.UsuarioId,
+                    Observacion = ajuste.Observacion,
+                }).ToList(),
             };
         }).ToList();
 
-        decimal? costoProduccionAplicado = detalles.Count > 0 &&
+        decimal? costoProduccionOriginal = detalles.Count > 0 &&
             detalles.All(d => d.CostoProduccionTotalAplicado.HasValue)
                 ? CosteoReglas.RedondearMoneda(
                     detalles.Sum(d => d.CostoProduccionTotalAplicado!.Value))
+                : null;
+        var costoProduccionAjustes = CosteoReglas.RedondearMoneda(
+            detalles.Sum(d => d.CostoProduccionTotalAjustes));
+        decimal? costoProduccionAplicado = detalles.Count > 0 &&
+            detalles.All(d => d.CostoProduccionTotalActualizado.HasValue)
+                ? CosteoReglas.RedondearMoneda(
+                    detalles.Sum(d => d.CostoProduccionTotalActualizado!.Value))
                 : null;
         decimal? utilidadBruta = costoProduccionAplicado.HasValue
             ? CosteoReglas.RedondearMoneda(venta.Total - costoProduccionAplicado.Value)
@@ -908,6 +963,8 @@ public sealed class VentaService(
             Observacion = venta.Observacion,
             Total = venta.Total,
             CostoProduccionAplicado = costoProduccionAplicado,
+            CostoProduccionOriginal = costoProduccionOriginal,
+            CostoProduccionAjustes = costoProduccionAjustes,
             UtilidadBruta = utilidadBruta,
             MargenBruto = margenBruto,
             Comision = venta.ComisionVenta is null

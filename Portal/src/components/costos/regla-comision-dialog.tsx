@@ -22,7 +22,6 @@ import { modalidadComisionKey } from '@/lib/costos/operations';
 import type { EstadoCatalogoCafe } from '@/lib/costos/types';
 import {
   MODALIDAD_COMISION_OPTIONS,
-  esModalidadPorcentual,
   reglaComisionToFormValues,
   validateReglaComisionInput,
   type ModalidadComision,
@@ -63,7 +62,6 @@ export function ReglaComisionDialog({
 
   const errors = submitted ? validateReglaComisionInput(values) : {};
   const modalidadNumero = Number(values.modalidad) as ModalidadComision;
-  const percentage = esModalidadPorcentual(modalidadNumero);
 
   useEffect(() => {
     if (!open) return;
@@ -138,13 +136,14 @@ export function ReglaComisionDialog({
     }
   }
 
-  const valueHelp = percentage
-    ? t('ruleValuePercentHelp')
-    : modalidadNumero === 2
-      ? t('ruleValueFixedHelp')
-      : modalidadNumero === 3
-        ? t('ruleValueUnitHelp')
-        : t('ruleValueProfitHelp');
+  const valueHelp =
+    modalidadNumero === 1
+      ? t('ruleValuePercentHelp')
+      : modalidadNumero === 2
+        ? t('ruleValueFixedHelp')
+        : modalidadNumero === 3
+          ? t('ruleValueUnitHelp')
+          : t('ruleValueProfitHelp');
 
   return (
     <Dialog open={open} onClose={closeDialog} fullWidth maxWidth="sm">

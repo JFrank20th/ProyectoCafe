@@ -25,11 +25,11 @@ public sealed class RentabilidadResumenTests
 
         Assert.Equal("2026-11", dto.Periodo.Etiqueta);
         Assert.Equal(1_425_000m, dto.Kpis.Ingresos);
-        Assert.Equal(495_884.55m, dto.Kpis.CostoVendido);
+        Assert.Equal(494_258.13m, dto.Kpis.CostoVendido);
         Assert.Equal(71_250m, dto.Kpis.Comision);
-        Assert.Equal(929_115.45m, dto.Kpis.UtilidadBruta);
-        Assert.Equal(857_865.45m, dto.Kpis.UtilidadNeta);
-        Assert.Equal(60.2011m, dto.Kpis.MargenNeto);
+        Assert.Equal(930_741.87m, dto.Kpis.UtilidadBruta);
+        Assert.Equal(859_491.87m, dto.Kpis.UtilidadNeta);
+        Assert.Equal(60.3152m, dto.Kpis.MargenNeto);
         Assert.Equal(1, dto.Kpis.LotesAnalizados);
         Assert.Equal(0, dto.Kpis.LotesConCosteoPendiente);
         Assert.Equal(3, dto.LineasVenta);
@@ -40,7 +40,7 @@ public sealed class RentabilidadResumenTests
         Assert.Equal(2026, serie.Anio);
         Assert.Equal(11, serie.Mes);
         Assert.Equal(1_425_000m, serie.Ingresos);
-        Assert.Equal(60.2011m, serie.MargenNeto);
+        Assert.Equal(60.3152m, serie.MargenNeto);
 
         var lote = Assert.Single(dto.TopLotes);
         Assert.Equal(seed.Lote.LoteCafeId, lote.LoteCafeId);
@@ -48,12 +48,12 @@ public sealed class RentabilidadResumenTests
         Assert.Equal(121, lote.UnidadesVendidas);
         Assert.Equal(75, lote.UnidadesDisponibles);
         Assert.Equal(EstadoCosteoLote.Real, lote.EstadoCosteo);
-        Assert.Equal(857_865.45m, lote.UtilidadNeta);
+        Assert.Equal(859_491.87m, lote.UtilidadNeta);
 
         Assert.Equal(3, dto.TopPresentaciones.Count);
         Assert.Equal(720_000m, dto.TopPresentaciones.Single(p =>
             p.PresentacionCafeId == seed.Presentacion250.PresentacionCafeId).Ingresos);
-        Assert.Equal(6, dto.Pareto.Count);
+        Assert.Equal(7, dto.Pareto.Count);
         Assert.Equal(826_406m, dto.Pareto.Sum(p => p.Monto));
         Assert.Empty(dto.Advertencias);
     }
@@ -98,6 +98,74 @@ public sealed class RentabilidadResumenTests
         Assert.Equal(0m, septiembre.Kpis.Ingresos);
         Assert.Equal(0m, septiembre.CoberturaPorcentaje);
         Assert.Empty(septiembre.TopLotes);
+    }
+
+    [Fact]
+    public async Task Resumen_IncluirSinVentasAgregaLotesCosteablesSinVentas()
+    {
+        await using var db = CreateDbContext();
+        var seed = await RentabilidadTestData.SeedEjemploAsync(db);
+        await RentabilidadTestData.SeedVentasEjemploAsync(db, seed);
+        var sinVentas = await RentabilidadTestData.SeedLoteConMateriaPrimaAsync(
+            db,
+            "LOTE-SIN-VENTAS",
+            cantidadPaquetes: 20);
+
+        var porDefecto = (await RentabilidadTestData.CreateService(db).GetResumenAsync(
+            null,
+            default)).Value!;
+        Assert.Single(porDefecto.TopLotes);
+        Assert.DoesNotContain(
+            porDefecto.TopLotes,
+            l => l.LoteCafeId == sinVentas.Lote.LoteCafeId);
+
+        var conSinVentas = (await RentabilidadTestData.CreateService(db).GetResumenAsync(
+            null,
+            default,
+            incluirSinVentas: true)).Value!;
+        Assert.Equal(2, conSinVentas.TopLotes.Count);
+        var lote = Assert.Single(
+            conSinVentas.TopLotes,
+            l => l.LoteCafeId == sinVentas.Lote.LoteCafeId);
+        Assert.Equal("LOTE-SIN-VENTAS", lote.CodigoLote);
+        Assert.Equal(0m, lote.Ingresos);
+        Assert.Equal(0m, lote.CostoVendido);
+        Assert.Equal(0m, lote.Comision);
+        Assert.Equal(0m, lote.UtilidadNeta);
+        Assert.Null(lote.MargenNeto);
+        Assert.Equal(0, lote.UnidadesVendidas);
+        Assert.Equal(20, lote.UnidadesProducidas);
+        Assert.Equal(20, lote.UnidadesDisponibles);
+        Assert.Equal(5m, lote.KgProducidos);
+        Assert.True(lote.CostoPorKg > 0m);
+        Assert.NotEqual(EstadoCosteoLote.SinCosteo, lote.EstadoCosteo);
+    }
+
+    [Fact]
+    public async Task Resumen_SinParametrosConfigurados_NoEmiteAvisoDeValoresPorDefecto()
+    {
+        await using var db = CreateDbContext();
+        var seed = await RentabilidadTestData.SeedEjemploAsync(db);
+        await RentabilidadTestData.SeedVentasEjemploAsync(db, seed);
+        var parametros = await db.ParametrosCosteo.ToListAsync();
+        db.ParametrosCosteo.RemoveRange(parametros);
+        await db.SaveChangesAsync();
+
+        var resultado = await RentabilidadTestData.CreateService(db).GetResumenAsync(
+            "2026-11",
+            default);
+
+        Assert.True(resultado.IsSuccess);
+        var dto = resultado.Value!;
+        Assert.DoesNotContain(
+            dto.Advertencias,
+            a => a.Contains("parámetros de costeo", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(
+            dto.Advertencias,
+            a => a.Contains("valores por defecto", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(1_425_000m, dto.Kpis.Ingresos);
+        Assert.Equal(859_491.87m, dto.Kpis.UtilidadNeta);
+        Assert.Equal(1, dto.Kpis.LotesAnalizados);
     }
 
     [Fact]

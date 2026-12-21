@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { VentaFormDialog } from '@/components/ventas/venta-form-dialog';
 
 import { useTranslations } from '@/hooks/useTranslations';
+import { invalidateApiCache } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { InventarioDisponiblePanel } from '@/components/ventas/inventario-disponible-panel';
 import { PreciosVentaPanel } from '@/components/ventas/precios-venta-panel';
@@ -59,6 +60,7 @@ export default function VentasPage() {
   const [refreshToken, setRefreshToken] = useState(0);
 
   function refreshData() {
+    invalidateApiCache();
     setRefreshToken((current) => current + 1);
   }
 

@@ -2,6 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+
+import Accordion from '@mui/material/Accordion';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -27,6 +32,7 @@ import {
 
 import { SectionCard } from '@/components/dashboard/section-card';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
+import { invalidateApiCache } from '@/lib/api/client';
 import { getResumenRentabilidad, simularRentabilidad } from '@/lib/costos/api';
 import { formatCop, formatPercent } from '@/lib/costos/format';
 import {
@@ -251,7 +257,10 @@ export function SimuladorRentabilidadPanel({
             <Button
               color="inherit"
               size="small"
-              onClick={() => setRefreshToken((value) => value + 1)}
+              onClick={() => {
+                invalidateApiCache();
+                setRefreshToken((value) => value + 1);
+              }}
             >
               {t('retry')}
             </Button>
@@ -302,6 +311,9 @@ export function SimuladorRentabilidadPanel({
               valueLabelDisplay="auto"
               aria-label={t('simuladorPrice')}
             />
+            <Typography variant="caption" color="text.secondary">
+              {t('simuladorPriceHelp')}
+            </Typography>
           </Stack>
 
           <Stack spacing={1}>
@@ -328,6 +340,9 @@ export function SimuladorRentabilidadPanel({
               aria-label={t('simuladorCost')}
               color="warning"
             />
+            <Typography variant="caption" color="text.secondary">
+              {t('simuladorCostHelp')}
+            </Typography>
           </Stack>
 
           <Stack spacing={1}>
@@ -354,17 +369,21 @@ export function SimuladorRentabilidadPanel({
               aria-label={t('simuladorVolume')}
               color="success"
             />
+            <Typography variant="caption" color="text.secondary">
+              {t('simuladorVolumeHelp')}
+            </Typography>
           </Stack>
         </Box>
 
         <TextField
           select
           size="small"
-          label={t('simuladorLote')}
+          label={t('simuladorScope')}
           value={loteId}
           onChange={(event) => setLoteId(event.target.value)}
-          sx={{ mt: 2, maxWidth: 360 }}
+          sx={{ mt: 2, maxWidth: 420 }}
           disabled={resumenLoading}
+          helperText={t('simuladorScopeHelp')}
           fullWidth
         >
           <MenuItem value="">{t('allLotes')}</MenuItem>
@@ -385,56 +404,12 @@ export function SimuladorRentabilidadPanel({
         <Alert severity="info">{t('simuladorEmpty')}</Alert>
       ) : (
         <>
-          <Box
-            sx={{
-              display: 'grid',
-              gap: 2,
-              gridTemplateColumns: {
-                xs: 'minmax(0, 1fr)',
-                sm: 'repeat(2, minmax(0, 1fr))',
-                lg: 'repeat(4, minmax(0, 1fr))',
-              },
-            }}
-          >
-            <SimulacionStat
-              label={t('simuladorNetProfit')}
-              actual={formatCop(locale, comparativo.total.actual.utilidadNeta, 0)}
-              simulado={formatCop(locale, comparativo.total.simulado.utilidadNeta, 0)}
-              delta={deltaText(locale, comparativo.total.delta.utilidadNeta, 'currency')}
-            />
-            <SimulacionStat
-              label={t('simuladorNetMargin')}
-              actual={
-                comparativo.total.actual.margenNeto === null
-                  ? '-'
-                  : formatPercent(locale, comparativo.total.actual.margenNeto, 2)
-              }
-              simulado={
-                comparativo.total.simulado.margenNeto === null
-                  ? '-'
-                  : formatPercent(locale, comparativo.total.simulado.margenNeto, 2)
-              }
-              delta={deltaText(locale, comparativo.total.delta.margenNeto, 'percent')}
-            />
-            <SimulacionStat
-              label={t('simuladorRevenue')}
-              actual={formatCop(locale, comparativo.total.actual.ingresos, 0)}
-              simulado={formatCop(locale, comparativo.total.simulado.ingresos, 0)}
-              delta={deltaText(locale, comparativo.total.delta.ingresos, 'currency')}
-            />
-            <SimulacionStat
-              label={t('simuladorSoldCost')}
-              actual={formatCop(locale, comparativo.total.actual.costoVendido, 0)}
-              simulado={formatCop(locale, comparativo.total.simulado.costoVendido, 0)}
-              delta={deltaText(locale, comparativo.total.delta.costoVendido, 'currency')}
-            />
-          </Box>
-
           <SectionCard
-            title={t('simuladorComparativoTitle')}
-            subtitle={t('simuladorComparativoSubtitle')}
-            minHeight={240}
-            contentSx={{ pt: 1 }}
+            title={t('simuladorResultsTitle')}
+            subtitle={t('simuladorResultsSubtitle')}
+            icon={<IconChartLine size={20} />}
+            iconColor="success.main"
+            minHeight={0}
             action={
               simLoading ? (
                 <Typography variant="caption" color="text.secondary">
@@ -443,44 +418,130 @@ export function SimuladorRentabilidadPanel({
               ) : undefined
             }
           >
-            <TableContainer>
-              <Table size="small" sx={{ minWidth: 1280 }} aria-busy={simLoading}>
-                <TableHead>
-                  <TableRow>
-                    <TableCell rowSpan={2}>{tf('lotCode')}</TableCell>
-                    <TableCell colSpan={2} align="center">
-                      {t('simuladorRevenue')}
-                    </TableCell>
-                    <TableCell colSpan={2} align="center">
-                      {t('simuladorSoldCost')}
-                    </TableCell>
-                    <TableCell colSpan={2} align="center">
-                      {t('kpiComision')}
-                    </TableCell>
-                    <TableCell colSpan={2} align="center">
-                      {t('kpiUtilidadNeta')}
-                    </TableCell>
-                    <TableCell colSpan={2} align="center">
-                      {t('kpiMargenNeto')}
-                    </TableCell>
-                    <TableCell rowSpan={2} align="right">
-                      {t('simuladorDeltaProfit')}
-                    </TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell align="right">{t('simuladorActual')}</TableCell>
-                    <TableCell align="right">{t('simuladorSimulado')}</TableCell>
-                    <TableCell align="right">{t('simuladorActual')}</TableCell>
-                    <TableCell align="right">{t('simuladorSimulado')}</TableCell>
-                    <TableCell align="right">{t('simuladorActual')}</TableCell>
-                    <TableCell align="right">{t('simuladorSimulado')}</TableCell>
-                    <TableCell align="right">{t('simuladorActual')}</TableCell>
-                    <TableCell align="right">{t('simuladorSimulado')}</TableCell>
-                    <TableCell align="right">{t('simuladorActual')}</TableCell>
-                    <TableCell align="right">{t('simuladorSimulado')}</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
+            <Box
+              sx={{
+                display: 'grid',
+                gap: 2,
+                gridTemplateColumns: {
+                  xs: 'minmax(0, 1fr)',
+                  sm: 'repeat(2, minmax(0, 1fr))',
+                  lg: 'repeat(5, minmax(0, 1fr))',
+                },
+              }}
+            >
+              <SimulacionStat
+                label={t('simuladorRevenue')}
+                actual={formatCop(locale, comparativo.total.actual.ingresos, 0)}
+                simulado={formatCop(locale, comparativo.total.simulado.ingresos, 0)}
+                delta={deltaText(locale, comparativo.total.delta.ingresos, 'currency')}
+              />
+              <SimulacionStat
+                label={t('simuladorSoldCost')}
+                actual={formatCop(locale, comparativo.total.actual.costoVendido, 0)}
+                simulado={formatCop(locale, comparativo.total.simulado.costoVendido, 0)}
+                delta={deltaText(locale, comparativo.total.delta.costoVendido, 'currency')}
+              />
+              <SimulacionStat
+                label={t('simuladorCommission')}
+                actual={formatCop(locale, comparativo.total.actual.comision, 0)}
+                simulado={formatCop(locale, comparativo.total.simulado.comision, 0)}
+                delta={deltaText(locale, comparativo.total.delta.comision, 'currency')}
+              />
+              <SimulacionStat
+                label={t('simuladorNetProfit')}
+                actual={formatCop(locale, comparativo.total.actual.utilidadNeta, 0)}
+                simulado={formatCop(locale, comparativo.total.simulado.utilidadNeta, 0)}
+                delta={deltaText(locale, comparativo.total.delta.utilidadNeta, 'currency')}
+              />
+              <SimulacionStat
+                label={t('simuladorNetMargin')}
+                actual={
+                  comparativo.total.actual.margenNeto === null
+                    ? '-'
+                    : formatPercent(locale, comparativo.total.actual.margenNeto, 2)
+                }
+                simulado={
+                  comparativo.total.simulado.margenNeto === null
+                    ? '-'
+                    : formatPercent(locale, comparativo.total.simulado.margenNeto, 2)
+                }
+                delta={deltaText(locale, comparativo.total.delta.margenNeto, 'percent')}
+              />
+            </Box>
+          </SectionCard>
+
+          <Accordion
+            defaultExpanded={false}
+            disableGutters
+            variant="outlined"
+            sx={{ '&:before': { display: 'none' } }}
+          >
+            <AccordionSummary
+              expandIcon={<ExpandMoreIcon />}
+              aria-controls="simulador-comparativo-lotes-content"
+              id="simulador-comparativo-lotes-header"
+            >
+              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                {t('simuladorDetailTitle')}
+              </Typography>
+            </AccordionSummary>
+            <AccordionDetails>
+              <SectionCard
+                title={t('simuladorComparativoTitle')}
+                subtitle={t('simuladorComparativoSubtitle')}
+                minHeight={240}
+                contentSx={{ pt: 1 }}
+                action={
+                  simLoading ? (
+                    <Typography variant="caption" color="text.secondary">
+                      {t('simuladorCalculating')}
+                    </Typography>
+                  ) : undefined
+                }
+              >
+                <TableContainer>
+                  <Table
+                    size="small"
+                    sx={{ minWidth: 1280 }}
+                    aria-busy={simLoading}
+                    aria-label={t('simuladorComparativoTitle')}
+                  >
+                    <TableHead>
+                      <TableRow>
+                        <TableCell rowSpan={2}>{tf('lotCode')}</TableCell>
+                        <TableCell colSpan={2} align="center">
+                          {t('simuladorRevenue')}
+                        </TableCell>
+                        <TableCell colSpan={2} align="center">
+                          {t('simuladorSoldCost')}
+                        </TableCell>
+                        <TableCell colSpan={2} align="center">
+                          {t('simuladorCommission')}
+                        </TableCell>
+                        <TableCell colSpan={2} align="center">
+                          {t('simuladorNetProfit')}
+                        </TableCell>
+                        <TableCell colSpan={2} align="center">
+                          {t('simuladorNetMargin')}
+                        </TableCell>
+                        <TableCell rowSpan={2} align="right">
+                          {t('simuladorDeltaProfit')}
+                        </TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell align="right">{t('simuladorActual')}</TableCell>
+                        <TableCell align="right">{t('simuladorSimulado')}</TableCell>
+                        <TableCell align="right">{t('simuladorActual')}</TableCell>
+                        <TableCell align="right">{t('simuladorSimulado')}</TableCell>
+                        <TableCell align="right">{t('simuladorActual')}</TableCell>
+                        <TableCell align="right">{t('simuladorSimulado')}</TableCell>
+                        <TableCell align="right">{t('simuladorActual')}</TableCell>
+                        <TableCell align="right">{t('simuladorSimulado')}</TableCell>
+                        <TableCell align="right">{t('simuladorActual')}</TableCell>
+                        <TableCell align="right">{t('simuladorSimulado')}</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
                   {comparativo.filas.map((fila) => (
                     <TableRow key={fila.key} hover>
                       <TableCell>
@@ -559,10 +620,12 @@ export function SimuladorRentabilidadPanel({
                       )}
                     </TableCell>
                   </TableRow>
-                </TableBody>
-              </Table>
-            </TableContainer>
-          </SectionCard>
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </SectionCard>
+            </AccordionDetails>
+          </Accordion>
 
           {canOpenCostSheet ? (
             <Typography variant="caption" color="text.secondary">
@@ -628,8 +691,11 @@ function SimulacionStat({
           </Typography>
         </Box>
       </Box>
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-        {delta}
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>
+        {t('simuladorVariation')}:{' '}
+        <Box component="span" sx={{ fontWeight: 700, color: 'text.primary' }}>
+          {delta}
+        </Box>
       </Typography>
     </Box>
   );

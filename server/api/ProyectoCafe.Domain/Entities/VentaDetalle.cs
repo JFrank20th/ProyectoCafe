@@ -54,4 +54,11 @@ public sealed class VentaDetalle
     public TipoCosteoAplicado? TipoCosteoAplicado { get; set; }
 
     public DateTime CreadoEn { get; set; }
+
+    /// <summary>
+    /// Ajustes posteriores al registro de la venta. No modifican los snapshots
+    /// originales de esta línea.
+    /// </summary>
+    public ICollection<AjusteCostoVenta> AjustesCosto { get; set; } =
+        new List<AjusteCostoVenta>();
 }

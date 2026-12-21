@@ -5,7 +5,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import Accordion from '@mui/material/Accordion';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -23,9 +27,7 @@ import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
 import { AlertasLote } from '@/components/costos/alertas-lote';
-import { AjusteCostoDialog } from '@/components/costos/dialogo-ajuste-costo';
 import { CostoLoteDialog } from '@/components/costos/dialogo-costo-lote';
-import { PanelEstimadoReal } from '@/components/costos/panel-estimado-real';
 import { ResumenCostosLote } from '@/components/costos/resumen-costos-lote';
 import { TablaCostosLote } from '@/components/costos/tabla-costos-lote';
 import { TablaDistribucionPresentacion } from '@/components/costos/tabla-distribucion-presentacion';
@@ -35,12 +37,10 @@ import { apiFetch } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import {
   anularCostoLote,
-  getConceptos,
+  getConceptosSugeridos,
   getCosteoLote,
   getLoteCostos,
-  getParametros,
   getRentabilidadLote,
-  getTarifas,
 } from '@/lib/costos/api';
 import {
   formatCop,
@@ -49,33 +49,25 @@ import {
   formatPercent,
 } from '@/lib/costos/format';
 import {
-  agruparEstimadoReal,
   calcularResumenCostos,
-  conceptosSinTarifa,
   construirDistribucionPresentaciones,
   construirFilasCostos,
   estadoCosteoColor,
   estadoCosteoKey,
+  nombreConceptoRegistro,
   type CostoLoteRegistro,
   type CosteoLote,
   type CostosLoteLedger,
   type RentabilidadLote,
 } from '@/lib/costos/lote';
-import type {
-  ConceptoCosto,
-  ParametroCosteo,
-  TarifaConcepto,
-} from '@/lib/costos/types';
 import {
   estadoLoteColor,
   estadoLoteKey,
   type LoteCafeDetalle,
-  type PresentacionCafe,
-  type TipoCafe,
 } from '@/lib/inventario/cafe';
 import { COSTOS_ROUTE } from '@/lib/routes';
 
-type LoadErrorKey = 'lote' | 'costos' | 'rentabilidad' | 'conceptos' | 'parametros';
+type LoadErrorKey = 'lote' | 'costos' | 'rentabilidad';
 
 export default function CostosLotePage() {
   const params = useParams<{ id: string }>();
@@ -93,20 +85,13 @@ export default function CostosLotePage() {
   const canCreate = has('Costos.Lotes', 'Crear');
   const canEdit = has('Costos.Lotes', 'Editar');
   const canAnnull = has('Costos.Lotes', 'Eliminar');
-  const canViewConceptos = has('Costos.Conceptos', 'Ver');
   const canViewInventory = has('Inventario.Lotes', 'Ver');
-  const canViewPresentaciones = has('Inventario.Presentaciones', 'Ver');
-  const canViewTiposCafe = has('Inventario.TiposCafe', 'Ver');
 
   const [lote, setLote] = useState<LoteCafeDetalle | null>(null);
   const [ledger, setLedger] = useState<CostosLoteLedger | null>(null);
   const [costeo, setCosteo] = useState<CosteoLote | null>(null);
   const [rentabilidad, setRentabilidad] = useState<RentabilidadLote | null>(null);
-  const [conceptos, setConceptos] = useState<ConceptoCosto[]>([]);
-  const [tarifas, setTarifas] = useState<TarifaConcepto[]>([]);
-  const [parametros, setParametros] = useState<ParametroCosteo | null>(null);
-  const [presentaciones, setPresentaciones] = useState<PresentacionCafe[]>([]);
-  const [tiposCafe, setTiposCafe] = useState<TipoCafe[]>([]);
+  const [sugerencias, setSugerencias] = useState<string[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [errors, setErrors] = useState<Partial<Record<LoadErrorKey, string>>>({});
@@ -115,9 +100,6 @@ export default function CostosLotePage() {
 
   const [costoDialogOpen, setCostoDialogOpen] = useState(false);
   const [editingCosto, setEditingCosto] = useState<CostoLoteRegistro | null>(null);
-  const [initialTipoCosteo, setInitialTipoCosteo] = useState<1 | 2>(1);
-  const [ajusteOpen, setAjusteOpen] = useState(false);
-  const [ajusteCosto, setAjusteCosto] = useState<CostoLoteRegistro | null>(null);
 
   const load = useCallback(async () => {
     if (!Number.isInteger(loteId) || loteId <= 0) {
@@ -150,9 +132,16 @@ export default function CostosLotePage() {
       } catch (error) {
         nextErrors.costos = error instanceof Error ? error.message : t('errorLoadingCostos');
       }
+
+      try {
+        setSugerencias(await getConceptosSugeridos());
+      } catch {
+        setSugerencias([]);
+      }
     } else {
       setLedger(null);
       setCosteo(null);
+      setSugerencias([]);
     }
 
     if (canViewRentabilidad) {
@@ -166,66 +155,12 @@ export default function CostosLotePage() {
       setRentabilidad(null);
     }
 
-    if (canViewConceptos) {
-      try {
-        const [conceptList, parametrosLote] = await Promise.all([
-          getConceptos(),
-          getParametros().catch(() => null),
-        ]);
-        setConceptos(conceptList);
-        setParametros(parametrosLote);
-
-        const active = conceptList.filter((item) => item.estado === 1);
-        const tarifaGroups = await Promise.all(
-          active.map(async (concepto) => {
-            try {
-              return await getTarifas(concepto.conceptoCostoId);
-            } catch {
-              return [] as TarifaConcepto[];
-            }
-          }),
-        );
-        setTarifas(tarifaGroups.flat());
-      } catch (error) {
-        nextErrors.conceptos = error instanceof Error ? error.message : t('errorLoadingTarifas');
-      }
-    } else {
-      setConceptos([]);
-      setTarifas([]);
-      setParametros(null);
-    }
-
-    if (canViewPresentaciones) {
-      try {
-        setPresentaciones(
-          await apiFetch<PresentacionCafe[]>('/api/v1/inventario/presentaciones'),
-        );
-      } catch {
-        setPresentaciones([]);
-      }
-    } else {
-      setPresentaciones([]);
-    }
-
-    if (canViewTiposCafe) {
-      try {
-        setTiposCafe(await apiFetch<TipoCafe[]>('/api/v1/inventario/tipos-cafe'));
-      } catch {
-        setTiposCafe([]);
-      }
-    } else {
-      setTiposCafe([]);
-    }
-
     setErrors(nextErrors);
     setLoading(false);
   }, [
-    canViewConceptos,
     canViewInventory,
     canViewLotes,
-    canViewPresentaciones,
     canViewRentabilidad,
-    canViewTiposCafe,
     loteId,
     t,
   ]);
@@ -249,25 +184,17 @@ export default function CostosLotePage() {
     '';
   const estadoLote = lote?.estado ?? costeo?.estadoLote ?? rentabilidad?.estadoLote ?? 1;
 
-  const resumen = useMemo(() => calcularResumenCostos(costeo), [costeo]);
-  const filasCostos = useMemo(
-    () => construirFilasCostos(costeo, ledger, conceptos),
-    [conceptos, costeo, ledger],
-  );
+  const resumen = useMemo(() => calcularResumenCostos(costeo, ledger), [costeo, ledger]);
+  const filasCostos = useMemo(() => construirFilasCostos(costeo, ledger), [costeo, ledger]);
   const distribucion = useMemo(
     () => construirDistribucionPresentaciones(costeo, rentabilidad),
     [costeo, rentabilidad],
   );
-  const estimadoReal = useMemo(
-    () => agruparEstimadoReal(costeo, parametros?.umbralVariacionPorcentaje ?? 10),
-    [costeo, parametros?.umbralVariacionPorcentaje],
-  );
-  const faltanTarifas = useMemo(
-    () => conceptosSinTarifa(conceptos, tarifas, fechaProduccion.slice(0, 10)),
-    [conceptos, fechaProduccion, tarifas],
-  );
   const ajustes = useMemo(
-    () => (ledger?.costos ?? []).filter((costo) => costo.tipoCosteo === 3),
+    () =>
+      (ledger?.costos ?? []).filter(
+        (costo) => costo.tipoCosteo === 3 || costo.claseCostoLote === 3,
+      ),
     [ledger],
   );
 
@@ -281,8 +208,7 @@ export default function CostosLotePage() {
   const costoPorKg = costeo?.costoPorKg ?? rentabilidad?.costoPorKg ?? null;
   const costoUnitarioPromedio = costeo?.costoUnitarioPromedio ?? null;
 
-  const canRegister =
-    canCreate && canViewConceptos && !esLoteHistorico && !loteTieneVentas;
+  const canRegister = canCreate && !esLoteHistorico;
   const mostrarMargen = canViewRentabilidad && !esLoteHistorico;
 
   const variedadTexto = useMemo(() => {
@@ -302,27 +228,21 @@ export default function CostosLotePage() {
 
   function openCreate() {
     setEditingCosto(null);
-    setInitialTipoCosteo(1);
     setCostoDialogOpen(true);
   }
 
   function openEdit(costo: CostoLoteRegistro) {
     setEditingCosto(costo);
-    setInitialTipoCosteo(costo.tipoCosteo === 2 ? 2 : 1);
     setCostoDialogOpen(true);
-  }
-
-  function openAdjust(costo: CostoLoteRegistro) {
-    setAjusteCosto(costo);
-    setAjusteOpen(true);
   }
 
   async function onAnnull(costo: CostoLoteRegistro) {
     if (!canAnnull) return;
+    const concepto = nombreConceptoRegistro(costo);
     if (
       !window.confirm(
         t('annulCostMessage', {
-          concept: costo.conceptoNombreAplicado,
+          concept: concepto,
           amount: formatCop(locale, costo.monto),
         }),
       )
@@ -332,7 +252,7 @@ export default function CostosLotePage() {
 
     try {
       await anularCostoLote(loteId, costo.costoLoteId);
-      setSuccess(t('costAnnulled', { concept: costo.conceptoNombreAplicado }));
+      setSuccess(t('costAnnulled', { concept: concepto }));
       setRefreshToken((value) => value + 1);
     } catch (error) {
       setErrors((current) => ({
@@ -389,7 +309,7 @@ export default function CostosLotePage() {
           </Button>
           {canRegister ? (
             <Button variant="contained" size="small" onClick={openCreate}>
-              {t('registerCost')}
+              {t(loteTieneVentas ? 'registerPostSaleExpense' : 'registerCost')}
             </Button>
           ) : null}
         </Stack>
@@ -408,6 +328,12 @@ export default function CostosLotePage() {
           </Alert>
         ) : null,
       )}
+
+      {loteTieneVentas ? (
+        <Alert severity="info" sx={{ py: 0.5, '& .MuiAlert-message': { py: 0 } }}>
+          {t('salesAdjustmentsNotice')}
+        </Alert>
+      ) : null}
 
       <Card variant="outlined">
         <CardHeader
@@ -431,7 +357,7 @@ export default function CostosLotePage() {
               <Chip
                 size="small"
                 color={estadoCosteoColor(estadoCosteo)}
-                label={t(estadoCosteoKey(estadoCosteo))}
+                label={`${t('costingState')}: ${t(estadoCosteoKey(estadoCosteo))}`}
               />
               {esLoteHistorico ? (
                 <Chip size="small" color="warning" label={t('historicalChip')} />
@@ -451,86 +377,111 @@ export default function CostosLotePage() {
                 },
               }}
             >
-              <HeaderStat label={t('variety')} value={variedadTexto} />
-              <HeaderStat
-                label={t('lotState')}
-                value={ti(estadoLoteKey(estadoLote))}
-              />
-              <HeaderStat
-                label={t('kgMateriaPrima')}
-                value={kgMateriaPrima == null ? '-' : formatKg(locale, kgMateriaPrima)}
-              />
-              <HeaderStat
-                label={t('kgProducidos')}
-                value={kgProducidos == null ? '-' : formatKg(locale, kgProducidos)}
-              />
-              <HeaderStat
-                label={t('performance')}
-                value={rendimiento == null ? '-' : formatPercent(locale, rendimiento)}
-              />
-              <HeaderStat
-                label={t('waste')}
-                value={merma == null ? '-' : formatKg(locale, merma)}
-              />
-              <HeaderStat
-                label={t('costingState')}
-                value={t(estadoCosteoKey(estadoCosteo))}
-              />
               <HeaderStat
                 label={t('totalCost')}
-                value={costoTotal == null ? '-' : formatCop(locale, costoTotal)}
+                value={
+                  esLoteHistorico || costoTotal == null
+                    ? '—'
+                    : formatCop(locale, costoTotal)
+                }
               />
               <HeaderStat
                 label={t('costPerKg')}
-                value={costoPorKg == null ? '-' : formatCop(locale, costoPorKg)}
-              />
-              <HeaderStat
-                label={t('averageUnitCost')}
                 value={
-                  costoUnitarioPromedio == null
-                    ? '-'
-                    : formatCop(locale, costoUnitarioPromedio)
+                  esLoteHistorico || costoPorKg == null
+                    ? '—'
+                    : formatCop(locale, costoPorKg)
                 }
               />
-              {rentabilidad ? (
-                <>
+              <HeaderStat
+                label={t('netProfit')}
+                value={
+                  esLoteHistorico || rentabilidad?.utilidadNeta == null
+                    ? '—'
+                    : formatCop(locale, rentabilidad.utilidadNeta)
+                }
+              />
+              <HeaderStat
+                label={t('netMargin')}
+                value={
+                  esLoteHistorico || rentabilidad?.margenNeto == null
+                    ? '—'
+                    : formatPercent(locale, rentabilidad.margenNeto)
+                }
+              />
+            </Box>
+
+            <Accordion
+              defaultExpanded={false}
+              disableGutters
+              variant="outlined"
+              sx={{ '&:before': { display: 'none' } }}
+            >
+              <AccordionSummary
+                expandIcon={<ExpandMoreIcon />}
+                aria-controls="mas-indicadores-content"
+                id="mas-indicadores-header"
+              >
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  {t('moreIndicatorsTitle')}
+                </Typography>
+              </AccordionSummary>
+              <AccordionDetails>
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gap: 2,
+                    gridTemplateColumns: {
+                      xs: 'repeat(2, minmax(0, 1fr))',
+                      md: 'repeat(4, minmax(0, 1fr))',
+                    },
+                  }}
+                >
+                  <HeaderStat label={t('variety')} value={variedadTexto} />
                   <HeaderStat
-                    label={t('revenue')}
-                    value={formatCop(locale, rentabilidad.ingresos)}
+                    label={t('kgMateriaPrima')}
+                    value={kgMateriaPrima == null ? '-' : formatKg(locale, kgMateriaPrima)}
                   />
                   <HeaderStat
-                    label={t('netProfit')}
-                    value={formatCop(locale, rentabilidad.utilidadNeta)}
+                    label={t('kgProducidos')}
+                    value={kgProducidos == null ? '-' : formatKg(locale, kgProducidos)}
                   />
                   <HeaderStat
-                    label={t('netMargin')}
+                    label={t('performance')}
+                    value={rendimiento == null ? '-' : formatPercent(locale, rendimiento)}
+                  />
+                  <HeaderStat
+                    label={t('waste')}
+                    value={merma == null ? '-' : formatKg(locale, merma)}
+                  />
+                  <HeaderStat
+                    label={t('averageUnitCost')}
                     value={
-                      esLoteHistorico
-                        ? '—'
-                        : formatPercent(locale, rentabilidad.margenNeto)
+                      costoUnitarioPromedio == null
+                        ? '-'
+                        : formatCop(locale, costoUnitarioPromedio)
                     }
                   />
-                </>
-              ) : null}
-            </Box>
+                  {rentabilidad ? (
+                    <HeaderStat
+                      label={t('revenue')}
+                      value={formatCop(locale, rentabilidad.ingresos)}
+                    />
+                  ) : null}
+                </Box>
+              </AccordionDetails>
+            </Accordion>
           </Stack>
         </CardContent>
       </Card>
 
       <AlertasLote
-        esLoteHistorico={esLoteHistorico}
-        estadoCosteo={estadoCosteo}
         advertencias={[
           ...(costeo?.advertencias ?? []),
           ...(rentabilidad?.advertencias ?? []),
         ]}
-        conceptosSinTarifa={faltanTarifas}
-        loteTieneVentas={loteTieneVentas}
         lineasVenta={rentabilidad?.lineasVenta ?? 0}
         lineasConCosto={rentabilidad?.lineasConCosto ?? 0}
-        margenNeto={rentabilidad?.margenNeto ?? null}
-        margenObjetivo={parametros?.margenObjetivoPorcentaje ?? null}
-        locale={locale}
       />
 
       {!canViewLotes ? (
@@ -547,7 +498,7 @@ export default function CostosLotePage() {
           action={
             canRegister ? (
               <Button color="inherit" size="small" onClick={openCreate}>
-                {t('registerCost')}
+                {t(loteTieneVentas ? 'registerPostSaleExpense' : 'registerCost')}
               </Button>
             ) : undefined
           }
@@ -558,49 +509,62 @@ export default function CostosLotePage() {
 
       {canViewLotes ? (
         <>
-          <ResumenCostosLote resumen={resumen} />
-
           <TablaCostosLote
             filas={filasCostos}
             esLoteHistorico={esLoteHistorico}
             loteTieneVentas={loteTieneVentas}
             canEdit={canEdit && !esLoteHistorico}
             canAnnull={canAnnull && !esLoteHistorico}
-            canAdjust={canCreate && !esLoteHistorico}
+            costoTotal={costoTotal}
             onEdit={openEdit}
             onAnnull={(costo) => void onAnnull(costo)}
-            onAdjust={openAdjust}
           />
-
-          <PanelEstimadoReal
-            resumen={estimadoReal}
-            umbralPorcentaje={parametros?.umbralVariacionPorcentaje ?? 10}
-          />
+          <ResumenCostosLote resumen={resumen} />
         </>
       ) : null}
 
-      {canViewRentabilidad ? (
+      {canViewLotes || canViewRentabilidad ? (
         <>
           {costeo ? (
             <TablaDistribucionPresentacion
               filas={distribucion}
               mostrarMargen={mostrarMargen}
             />
-          ) : (
+          ) : canViewRentabilidad ? (
             <Alert severity="info">{t('noPermissionLotes')}</Alert>
-          )}
+          ) : null}
 
-          <TablaVentasLote ventas={rentabilidad?.ventas ?? []} mostrarMargen={mostrarMargen} />
+          {canViewRentabilidad ? (
+            <TablaVentasLote
+              ventas={rentabilidad?.ventas ?? []}
+              mostrarMargen={mostrarMargen}
+            />
+          ) : null}
         </>
       ) : null}
 
       {canViewLotes ? (
-        <Card variant="outlined">
-          <CardHeader
-            title={t('adjustmentsTitle')}
-            subheader={t('adjustmentsSubtitle')}
-          />
-          <CardContent sx={{ pt: 0 }}>
+        <Accordion
+          defaultExpanded={false}
+          disableGutters
+          variant="outlined"
+          sx={{ '&:before': { display: 'none' } }}
+        >
+          <AccordionSummary
+            expandIcon={<ExpandMoreIcon />}
+            aria-controls="ajustes-registrados-content"
+            id="ajustes-registrados-header"
+          >
+            <Stack spacing={0.25}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                {t('adjustmentsTitle')}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {t('adjustmentsSubtitle')}
+              </Typography>
+            </Stack>
+          </AccordionSummary>
+          <AccordionDetails>
             {ajustes.length === 0 ? (
               <Alert severity="info">{t('noAdjustments')}</Alert>
             ) : (
@@ -620,7 +584,7 @@ export default function CostosLotePage() {
                     {ajustes.map((ajuste) => (
                       <TableRow key={ajuste.costoLoteId} hover>
                         <TableCell>{formatCostDate(locale, ajuste.fechaCosto)}</TableCell>
-                        <TableCell>{ajuste.conceptoNombreAplicado}</TableCell>
+                        <TableCell>{nombreConceptoRegistro(ajuste)}</TableCell>
                         <TableCell align="right">
                           {formatCop(locale, ajuste.monto)}
                         </TableCell>
@@ -645,8 +609,8 @@ export default function CostosLotePage() {
                 </Table>
               </TableContainer>
             )}
-          </CardContent>
-        </Card>
+          </AccordionDetails>
+        </Accordion>
       ) : null}
 
       {!loading && canViewLotes ? (
@@ -660,35 +624,17 @@ export default function CostosLotePage() {
       <CostoLoteDialog
         open={costoDialogOpen}
         loteId={loteId}
-        fechaProduccion={fechaProduccion}
-        loteTieneVentas={loteTieneVentas}
-        conceptos={conceptos}
-        tarifas={tarifas}
-        presentaciones={presentaciones}
-        tiposCafe={tiposCafe}
+        sugerencias={sugerencias}
         editing={editingCosto}
-        initialTipoCosteo={initialTipoCosteo}
+        postSale={loteTieneVentas}
         onClose={() => setCostoDialogOpen(false)}
         onSaved={() => {
           setSuccess(
             editingCosto
-              ? t('costUpdated', { concept: editingCosto.conceptoNombreAplicado })
+              ? t('costUpdated', { concept: nombreConceptoRegistro(editingCosto) })
               : t('costSaved'),
           );
           setEditingCosto(null);
-          setRefreshToken((value) => value + 1);
-        }}
-      />
-
-      <AjusteCostoDialog
-        open={ajusteOpen}
-        loteId={loteId}
-        costo={ajusteCosto}
-        fechaProduccion={fechaProduccion}
-        onClose={() => setAjusteOpen(false)}
-        onSaved={() => {
-          setSuccess(t('adjustmentSaved'));
-          setAjusteCosto(null);
           setRefreshToken((value) => value + 1);
         }}
       />

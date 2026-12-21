@@ -96,16 +96,42 @@ const MODALIDAD_KEYS: Record<ModalidadComision, string> = {
   4: 'modalityPercentageProfit',
 };
 
+const MODALIDAD_RESUMEN_KEYS: Record<ModalidadComision, string> = {
+  1: 'ruleSummaryPercentageSale',
+  2: 'ruleSummaryFixedSale',
+  3: 'ruleSummaryFixedUnit',
+  4: 'ruleSummaryPercentageProfit',
+};
+
 const ESTADO_COMISION_KEYS: Record<EstadoComision, string> = {
   1: 'commissionPending',
   2: 'commissionPaid',
   3: 'commissionAnnulled',
 };
 
+export type ComisionesTab = 'pending' | 'paid' | 'all';
+
+export const DEFAULT_COMISIONES_TAB: ComisionesTab = 'pending';
+export const COMISIONES_TABS: readonly ComisionesTab[] = ['pending', 'paid', 'all'];
+
 export const MODALIDAD_COMISION_OPTIONS: readonly ModalidadComision[] = [1, 2, 3, 4];
 
 export function modalidadComisionKey(modalidad: number): string {
   return MODALIDAD_KEYS[modalidad as ModalidadComision] ?? 'modalityPercentageSale';
+}
+
+export function reglaComisionResumenKey(modalidad: number): string {
+  return (
+    MODALIDAD_RESUMEN_KEYS[modalidad as ModalidadComision] ?? 'ruleSummaryPercentageSale'
+  );
+}
+
+export function estadoComisionDeTab(
+  tab: ComisionesTab,
+): EstadoComision | undefined {
+  if (tab === 'pending') return 1;
+  if (tab === 'paid') return 2;
+  return undefined;
 }
 
 export function estadoComisionKey(estado: number): string {

@@ -111,6 +111,12 @@ public interface ILoteCafeRepository
 
     Task<IReadOnlyList<ExistenciaCafeRow>> ListExistenciasAsync(int loteCafeId, CancellationToken ct);
 
+    /// <summary>
+    /// Existencias vigentes de todos los lotes no eliminados. Evita que el
+    /// Portal solicite las existencias lote por lote (N+1).
+    /// </summary>
+    Task<IReadOnlyList<ExistenciaCafeRow>> ListAllExistenciasAsync(CancellationToken ct);
+
     Task<LoteCafeExistencia?> FindExistenciaAsync(
         int loteCafeId,
         int presentacionCafeId,
@@ -122,6 +128,14 @@ public interface ILoteCafeRepository
     Task AddMovimientoAsync(MovimientoLoteCafe movimiento, CancellationToken ct);
 
     Task<IReadOnlyList<MovimientoCafeRow>> ListMovimientosAsync(int loteCafeId, CancellationToken ct);
+
+    /// <summary>
+    /// Movimientos de todos los lotes que comparten una referencia (por
+    /// ejemplo VENTA-123). Evita consultar los movimientos lote por lote.
+    /// </summary>
+    Task<IReadOnlyList<MovimientoCafeRow>> ListMovimientosRowsByReferenciaAsync(
+        string referencia,
+        CancellationToken ct);
 
     Task<IReadOnlyList<MovimientoLoteCafe>> ListMovimientosByReferenciaAsync(
         string referencia,

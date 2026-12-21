@@ -76,6 +76,13 @@ export function DashboardHeader({
           >
             {subtitle}
           </Typography>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ display: 'block', mt: 0.5, overflowWrap: 'anywhere' }}
+          >
+            {t('scopeNote')}
+          </Typography>
         </Box>
 
         <Stack

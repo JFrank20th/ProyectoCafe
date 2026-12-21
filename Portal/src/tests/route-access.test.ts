@@ -127,19 +127,28 @@ test('coffee purchases route allows any purchases catalog read permission', () =
   );
 });
 
-test('costs route allows concepts or profitability read permission', () => {
+test('costs route allows profitability, sellers or commissions read permission', () => {
   const access = getRouteAccess(COSTOS_ROUTE);
 
   assert.equal(access.access, 'protected');
+  assert.equal(
+    access.access === 'protected' ? access.permission : null,
+    'perm:Costos.Rentabilidad:Ver',
+  );
   assert.deepEqual(
     access.access === 'protected' ? access.permissions : null,
-    ['perm:Costos.Conceptos:Ver', 'perm:Costos.Rentabilidad:Ver'],
+    [
+      'perm:Costos.Rentabilidad:Ver',
+      'perm:Ventas.Vendedores:Ver',
+      'perm:Ventas.Comisiones:Ver',
+    ],
   );
 
-  assert.equal(canAccessRoute(['perm:Costos.Conceptos:Ver'], COSTOS_ROUTE), true);
   assert.equal(canAccessRoute(['PERM:COSTOS.RENTABILIDAD:VER'], COSTOS_ROUTE), true);
+  assert.equal(canAccessRoute(['perm:Ventas.Vendedores:Ver'], COSTOS_ROUTE), true);
+  assert.equal(canAccessRoute(['perm:Ventas.Comisiones:Ver'], COSTOS_ROUTE), true);
   assert.equal(canAccessRoute(['perm:Costos.Lotes:Ver'], COSTOS_ROUTE), false);
-  assert.equal(canAccessRoute(['perm:Ventas.Comisiones:Ver'], COSTOS_ROUTE), false);
+  assert.equal(canAccessRoute(['perm:Costos.Conceptos:Ver'], COSTOS_ROUTE), false);
 });
 
 test('cost lot detail allows lot or profitability read permission', () => {
@@ -155,7 +164,7 @@ test('cost lot detail allows lot or profitability read permission', () => {
   assert.deepEqual(getRouteAccess(COSTOS_LOTE_ROUTE), access);
   assert.equal(canAccessRoute(['perm:Costos.Lotes:Ver'], detailPath), true);
   assert.equal(canAccessRoute(['perm:Costos.Rentabilidad:Ver'], detailPath), true);
-  assert.equal(canAccessRoute(['perm:Costos.Conceptos:Ver'], detailPath), false);
+  assert.equal(canAccessRoute(['perm:Ventas.Comisiones:Ver'], detailPath), false);
 });
 
 test('hasRoutePermission is case-insensitive and denies missing permissions', () => {

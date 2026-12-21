@@ -5,6 +5,9 @@ import { useState } from 'react';
 
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
 
 import {
   IconCash,
@@ -19,6 +22,7 @@ import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { useDashboardData } from '@/hooks/useDashboardData';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { buildDashboardAlerts } from '@/lib/dashboard/alerts';
+import { buildAvailablePresentationBars } from '@/lib/dashboard/chart-data';
 import {
   formatCop,
   formatCopCompact,
@@ -32,6 +36,13 @@ import {
   VENTAS_ROUTE,
 } from '@/lib/routes';
 import { DEFAULT_DASHBOARD_PERIOD } from '@/lib/dashboard/period';
+import {
+  DASHBOARD_TAB_DESCRIPTION_KEYS,
+  DASHBOARD_TAB_LABEL_KEYS,
+  getAvailableDashboardTabs,
+  resolveDashboardTab,
+  type DashboardTab,
+} from '@/lib/dashboard/tabs';
 import type { DashboardPeriod } from '@/lib/dashboard/types';
 
 import { ClientsSummaryCard } from './clients-summary-card';
@@ -60,6 +71,7 @@ export function DashboardView() {
   const { isLoading: authLoading } = useAuth();
 
   const [period, setPeriod] = useState<DashboardPeriod>(DEFAULT_DASHBOARD_PERIOD);
+  const [activeTab, setActiveTab] = useState<DashboardTab>('resumen');
 
   const {
     ventas,
@@ -296,19 +308,27 @@ export function DashboardView() {
           />,
         );
       } else {
+        const presentationRows = buildAvailablePresentationBars(
+          data.existenciasPorPresentacion,
+        ).map((row) => ({
+          label: row.label || t('noData'),
+          value: `${formatInteger(locale, row.paquetes)} ${t('packagesShort')}`,
+        }));
+
         cards.push(
           <KpiCard
             key="inventario"
             title={t('inventarioTitle')}
             icon={<IconPackage size={20} />}
             tone="secondary"
-            value={formatKg(locale, data.totalPesoNetoKg)}
-            valueLabel={`${t('inventarioTitle')}: ${formatKg(locale, data.totalPesoNetoKg)}`}
+            value={formatInteger(locale, data.totalPaquetes)}
+            valueSuffix={t('packagesUnit')}
+            valueLabel={`${t('inventarioTitle')}: ${formatInteger(
+              locale,
+              data.totalPaquetes,
+            )} ${t('packagesUnit')}`}
             rows={[
-              {
-                label: t('packages'),
-                value: formatInteger(locale, data.totalPaquetes),
-              },
+              ...presentationRows,
               {
                 label: t('activeLots'),
                 value: formatInteger(locale, data.lotesActivos),
@@ -381,14 +401,17 @@ export function DashboardView() {
 
   const showNoModules = !authLoading && !hasSections;
 
+  const availableTabs = getAvailableDashboardTabs(sections);
+  const displayTabs: readonly DashboardTab[] =
+    authLoading && availableTabs.length === 0 ? ['resumen'] : availableTabs;
+  const effectiveTab = resolveDashboardTab(activeTab, displayTabs);
+
   const showTrend = !authLoading && (sections.ventas || sections.compras);
   const trendLoading =
     (sections.ventas && ventas.loading) || (sections.compras && compras.loading);
   const ventasFailed = sections.ventas && !ventas.loading && ventas.error !== null;
   const comprasFailed = sections.compras && !compras.loading && compras.error !== null;
 
-  const showSalesVisuals =
-    !authLoading && sections.ventas && !ventas.loading && !ventas.error && Boolean(ventas.data);
   const salesLoading = !authLoading && sections.ventas && ventas.loading;
   const salesFailed = !authLoading && sections.ventas && !ventas.loading && Boolean(ventas.error);
 
@@ -429,6 +452,8 @@ export function DashboardView() {
         })
       : [];
 
+  const pendingAlertsCount = alerts.filter((alert) => alert.severity !== 'success').length;
+
   return (
     <Stack spacing={2.5} sx={{ width: '100%', minWidth: 0 }}>
       <DashboardHeader
@@ -452,120 +477,311 @@ export function DashboardView() {
         />
       ) : (
         <>
-          <Box
-            sx={{
-              display: 'grid',
-              gap: 2,
-              gridTemplateColumns: {
-                xs: 'minmax(0, 1fr)',
-                sm: 'repeat(2, minmax(0, 1fr))',
-                lg: 'repeat(4, minmax(0, 1fr))',
-              },
-              '& > *': { minWidth: 0 },
-            }}
-          >
-            {cards}
-            {!authLoading && cards.length === 0 ? (
-              <Box sx={{ gridColumn: '1 / -1' }}>
-                <EmptyState
-                  title={t('noIndicators')}
-                  description={t('noIndicatorsDescription')}
-                  icon={<IconLock size={40} />}
-                  compact={false}
+          <Box sx={{ borderBottom: 1, borderColor: 'divider', minWidth: 0 }}>
+            <Tabs
+              value={effectiveTab}
+              onChange={(_event, value: DashboardTab) => setActiveTab(value)}
+              variant="scrollable"
+              allowScrollButtonsMobile
+              aria-label={t('tabsAria')}
+              sx={{ minWidth: 0 }}
+            >
+              {displayTabs.map((tab) => (
+                <Tab
+                  key={tab}
+                  id={`dashboard-tab-${tab}`}
+                  aria-controls={`dashboard-panel-${tab}`}
+                  value={tab}
+                  label={
+                    tab === 'resumen' && pendingAlertsCount > 0 ? (
+                      <Stack direction="row" spacing={0.75} alignItems="center">
+                        <span>{t(DASHBOARD_TAB_LABEL_KEYS[tab])}</span>
+                        <Box
+                          component="span"
+                          role="status"
+                          aria-label={t('alertsTabBadgeAria', { count: pendingAlertsCount })}
+                          sx={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            minWidth: 18,
+                            height: 18,
+                            px: 0.5,
+                            borderRadius: 9,
+                            bgcolor: 'warning.main',
+                            color: 'warning.contrastText',
+                            fontSize: 11,
+                            fontWeight: 700,
+                            lineHeight: 1,
+                          }}
+                        >
+                          {pendingAlertsCount}
+                        </Box>
+                      </Stack>
+                    ) : (
+                      t(DASHBOARD_TAB_LABEL_KEYS[tab])
+                    )
+                  }
+                  sx={{
+                    '&.Mui-focusVisible': {
+                      outline: '2px solid',
+                      outlineColor: 'primary.main',
+                      outlineOffset: 2,
+                    },
+                  }}
                 />
-              </Box>
-            ) : null}
+              ))}
+            </Tabs>
           </Box>
 
-          {showTrend || salesLoading || salesFailed ? (
-            <Box
-              sx={{
-                display: 'grid',
-                gap: 2,
-                gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' },
-                '& > *': { minWidth: 0 },
-              }}
-            >
-              {showTrend ? (
-                <Box sx={{ gridColumn: '1 / -1' }}>
-                  <SalesTrendChart
-                    periodo={periodo}
-                    ventas={sections.ventas ? (ventas.data?.serie ?? null) : null}
-                    compras={sections.compras ? (compras.data?.serie ?? null) : null}
-                    loading={Boolean(trendLoading)}
-                    ventasFailed={Boolean(ventasFailed)}
-                    comprasFailed={Boolean(comprasFailed)}
-                    onRetry={refresh}
-                  />
-                </Box>
-              ) : null}
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
+          >
+            {t(DASHBOARD_TAB_DESCRIPTION_KEYS[effectiveTab])}
+          </Typography>
 
-              {salesLoading ? (
-                <Box sx={{ gridColumn: '1 / -1' }}>
-                  <DashboardSectionSkeleton height={320} rows={4} />
+          <Box
+            role="tabpanel"
+            id={`dashboard-panel-${effectiveTab}`}
+            aria-labelledby={`dashboard-tab-${effectiveTab}`}
+            sx={{ minWidth: 0 }}
+          >
+            {effectiveTab === 'resumen' ? (
+              <Stack spacing={2.5} sx={{ minWidth: 0 }}>
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gap: 2,
+                    gridTemplateColumns: {
+                      xs: 'minmax(0, 1fr)',
+                      sm: 'repeat(2, minmax(0, 1fr))',
+                      lg: 'repeat(4, minmax(0, 1fr))',
+                    },
+                    '& > *': { minWidth: 0 },
+                  }}
+                >
+                  {cards}
+                  {!authLoading && cards.length === 0 ? (
+                    <Box sx={{ gridColumn: '1 / -1' }}>
+                      <EmptyState
+                        title={t('noIndicators')}
+                        description={t('noIndicatorsDescription')}
+                        icon={<IconLock size={40} />}
+                        compact={false}
+                      />
+                    </Box>
+                  ) : null}
                 </Box>
-              ) : null}
 
-              {salesFailed ? (
-                <Box sx={{ gridColumn: '1 / -1' }}>
+                {showTrend || salesLoading || salesFailed ? (
+                  <Box
+                    sx={{
+                      display: 'grid',
+                      gap: 2,
+                      gridTemplateColumns: {
+                        xs: 'minmax(0, 1fr)',
+                        lg: 'repeat(2, minmax(0, 1fr))',
+                      },
+                      '& > *': { minWidth: 0 },
+                    }}
+                  >
+                    {showTrend ? (
+                      <Box sx={{ gridColumn: '1 / -1' }}>
+                        <SalesTrendChart
+                          periodo={periodo}
+                          ventas={sections.ventas ? (ventas.data?.serie ?? null) : null}
+                          compras={sections.compras ? (compras.data?.serie ?? null) : null}
+                          loading={Boolean(trendLoading)}
+                          ventasFailed={Boolean(ventasFailed)}
+                          comprasFailed={Boolean(comprasFailed)}
+                          onRetry={refresh}
+                        />
+                      </Box>
+                    ) : null}
+
+                    {salesLoading ? (
+                      <Box sx={{ gridColumn: '1 / -1' }}>
+                        <DashboardSectionSkeleton height={320} rows={4} />
+                      </Box>
+                    ) : null}
+
+                    {salesFailed ? (
+                      <Box sx={{ gridColumn: '1 / -1' }}>
+                        <SectionError
+                          title={t('salesSummaryTitle')}
+                          message={t('errorLoading')}
+                          retryLabel={t('retry')}
+                          onRetry={refresh}
+                        />
+                      </Box>
+                    ) : null}
+                  </Box>
+                ) : null}
+
+                {alerts.length > 0 ? <DashboardAlerts alerts={alerts} /> : null}
+              </Stack>
+            ) : null}
+
+            {effectiveTab === 'ventas' ? (
+              <Stack spacing={2} sx={{ minWidth: 0 }}>
+                {ventas.loading ? <DashboardSectionSkeleton height={320} rows={4} /> : null}
+
+                {!ventas.loading && ventas.error ? (
                   <SectionError
                     title={t('salesSummaryTitle')}
                     message={t('errorLoading')}
                     retryLabel={t('retry')}
                     onRetry={refresh}
                   />
-                </Box>
-              ) : null}
+                ) : null}
 
-              {showSalesVisuals && ventas.data ? (
-                <>
-                  <Box sx={{ gridColumn: '1 / -1' }}>
-                    <SalesSummaryCard data={ventas.data} />
+                {!ventas.loading && !ventas.error && ventas.forbidden ? (
+                  <EmptyState
+                    title={t('forbidden')}
+                    description={t('forbiddenDescription')}
+                    icon={<IconLock size={36} />}
+                  />
+                ) : null}
+
+                {!ventas.loading && !ventas.error && !ventas.forbidden && ventas.data ? (
+                  <Box
+                    sx={{
+                      display: 'grid',
+                      gap: 2,
+                      gridTemplateColumns: {
+                        xs: 'minmax(0, 1fr)',
+                        lg: 'repeat(2, minmax(0, 1fr))',
+                      },
+                      '& > *': { minWidth: 0 },
+                    }}
+                  >
+                    <Box sx={{ gridColumn: '1 / -1' }}>
+                      <SalesSummaryCard data={ventas.data} />
+                    </Box>
+                    <TopClientsTable rows={ventas.data.topClientes} />
+                    <TopProductsChart rows={ventas.data.topProductos} />
+                    <Box sx={{ gridColumn: '1 / -1' }}>
+                      <RecentSalesTable rows={ventas.data.ventasRecientes} />
+                    </Box>
                   </Box>
-                  <TopClientsTable rows={ventas.data.topClientes} />
-                  <TopProductsChart rows={ventas.data.topProductos} />
-                  <Box sx={{ gridColumn: '1 / -1' }}>
-                    <RecentSalesTable rows={ventas.data.ventasRecientes} />
-                  </Box>
-                </>
-              ) : null}
-            </Box>
-          ) : null}
+                ) : null}
+              </Stack>
+            ) : null}
 
-          {alerts.length > 0 ? <DashboardAlerts alerts={alerts} /> : null}
+            {effectiveTab === 'compras' ? (
+              <Stack spacing={2} sx={{ minWidth: 0 }}>
+                {purchasesLoading ? <DashboardSectionSkeleton height={320} rows={4} /> : null}
 
-          {purchasesLoading ? <DashboardSectionSkeleton height={320} rows={4} /> : null}
+                {!compras.loading && compras.error ? (
+                  <SectionError
+                    title={t('purchasesSummaryTitle')}
+                    message={t('errorLoading')}
+                    retryLabel={t('retry')}
+                    onRetry={refresh}
+                  />
+                ) : null}
 
-          {purchasesData ? (
-            <Stack spacing={2} sx={{ minWidth: 0 }}>
-              <PurchasesSummaryCard data={purchasesData} />
-              <PurchasesByTypeChart rows={purchasesData.comprasPorTipo} />
-              <RecentPurchasesTable rows={purchasesData.comprasRecientes} />
-            </Stack>
-          ) : null}
+                {!compras.loading && !compras.error && compras.forbidden ? (
+                  <EmptyState
+                    title={t('forbidden')}
+                    description={t('forbiddenDescription')}
+                    icon={<IconLock size={36} />}
+                  />
+                ) : null}
 
-          {inventoryLoading ? <DashboardSectionSkeleton height={320} rows={4} /> : null}
+                {purchasesData ? (
+                  <>
+                    <PurchasesSummaryCard data={purchasesData} />
+                    <PurchasesByTypeChart rows={purchasesData.comprasPorTipo} />
+                    <RecentPurchasesTable rows={purchasesData.comprasRecientes} />
+                  </>
+                ) : null}
+              </Stack>
+            ) : null}
 
-          {inventoryData ? (
-            <Stack spacing={2} sx={{ minWidth: 0 }}>
-              <InventorySummaryCard data={inventoryData} />
-              <InventoryByPresentationChart rows={inventoryData.existenciasPorPresentacion} />
-              <ExpiringLotsTable
-                vencidos={inventoryData.lotesVencidos}
-                porVencer={inventoryData.lotesPorVencer}
-              />
-            </Stack>
-          ) : null}
+            {effectiveTab === 'inventario' ? (
+              <Stack spacing={2} sx={{ minWidth: 0 }}>
+                {inventoryLoading ? <DashboardSectionSkeleton height={320} rows={4} /> : null}
 
-          {movementsLoading && !inventoryLoading ? (
-            <DashboardSectionSkeleton height={260} rows={3} />
-          ) : null}
+                {!inventario.loading && inventario.error ? (
+                  <SectionError
+                    title={t('inventorySummaryTitle')}
+                    message={t('errorLoading')}
+                    retryLabel={t('retry')}
+                    onRetry={refresh}
+                  />
+                ) : null}
 
-          {movementsData ? (
-            <RecentMovementsTable rows={movementsData.movimientosRecientes} />
-          ) : null}
+                {!inventario.loading && !inventario.error && inventario.forbidden ? (
+                  <EmptyState
+                    title={t('forbidden')}
+                    description={t('forbiddenDescription')}
+                    icon={<IconLock size={36} />}
+                  />
+                ) : null}
 
-          {clientsData ? <ClientsSummaryCard data={clientsData} /> : null}
+                {inventoryData ? (
+                  <>
+                    <InventoryByPresentationChart
+                      rows={inventoryData.existenciasPorPresentacion}
+                    />
+                    <Box
+                      sx={{
+                        display: 'grid',
+                        gap: 2,
+                        gridTemplateColumns: {
+                          xs: 'minmax(0, 1fr)',
+                          lg: 'minmax(0, 5fr) minmax(0, 7fr)',
+                        },
+                        '& > *': { minWidth: 0 },
+                      }}
+                    >
+                      <InventorySummaryCard data={inventoryData} />
+                      <ExpiringLotsTable
+                        vencidos={inventoryData.lotesVencidos}
+                        porVencer={inventoryData.lotesPorVencer}
+                      />
+                    </Box>
+                  </>
+                ) : null}
+
+                {movementsLoading && !inventoryLoading ? (
+                  <DashboardSectionSkeleton height={260} rows={3} />
+                ) : null}
+
+                {movementsData ? (
+                  <RecentMovementsTable rows={movementsData.movimientosRecientes} />
+                ) : null}
+              </Stack>
+            ) : null}
+
+            {effectiveTab === 'clientes' ? (
+              <Stack spacing={2} sx={{ minWidth: 0 }}>
+                {clientes.loading ? <DashboardSectionSkeleton height={260} rows={3} /> : null}
+
+                {!clientes.loading && clientes.error ? (
+                  <SectionError
+                    title={t('clientesTitle')}
+                    message={t('errorLoading')}
+                    retryLabel={t('retry')}
+                    onRetry={refresh}
+                  />
+                ) : null}
+
+                {!clientes.loading && !clientes.error && clientes.forbidden ? (
+                  <EmptyState
+                    title={t('forbidden')}
+                    description={t('forbiddenDescription')}
+                    icon={<IconLock size={36} />}
+                  />
+                ) : null}
+
+                {clientsData ? <ClientsSummaryCard data={clientsData} /> : null}
+              </Stack>
+            ) : null}
+          </Box>
         </>
       )}
     </Stack>

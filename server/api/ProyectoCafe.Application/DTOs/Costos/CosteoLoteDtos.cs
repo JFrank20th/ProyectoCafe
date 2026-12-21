@@ -23,6 +23,10 @@ public sealed class CosteoLoteDto
     public required decimal CostoMermaAproximado { get; init; }
 
     public required decimal CostoMateriaPrima { get; init; }
+
+    /// <summary>Gastos adicionales activos del lote (clase GastoAdicional).</summary>
+    public required decimal CostoGastosAdicionales { get; init; }
+
     public required decimal CostoMateriaPrimaPorKgProducido { get; init; }
     public required decimal CostoMateriaPrimaPorKgConsumido { get; init; }
 
@@ -59,7 +63,9 @@ public sealed class CosteoLoteDto
 /// </summary>
 public sealed class CostoConceptoCalculadoDto
 {
-    public required int ConceptoCostoId { get; init; }
+    public ClaseCostoLote ClaseCostoLote { get; init; } =
+        ClaseCostoLote.GastoAdicional;
+    public int? ConceptoCostoId { get; init; }
     public required string ConceptoCodigo { get; init; }
     public required string ConceptoNombre { get; init; }
     public required EtapaCosto Etapa { get; init; }

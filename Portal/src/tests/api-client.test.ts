@@ -175,3 +175,36 @@ test('apiFetch returns plain text when the response is not JSON', async () => {
 
   assert.equal(result, 'ok');
 });
+
+test('apiFetch deduplicates and caches GET requests, then invalidates on mutations', async () => {
+  installBrowser();
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return new Response(JSON.stringify({ calls }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+
+  const [first, second] = await Promise.all([
+    apiFetch<{ calls: number }>('/api/v1/inventario/lotes'),
+    apiFetch<{ calls: number }>('/api/v1/inventario/lotes'),
+  ]);
+  const third = await apiFetch<{ calls: number }>('/api/v1/inventario/lotes');
+
+  assert.equal(calls, 1);
+  assert.deepEqual(first, { calls: 1 });
+  assert.deepEqual(second, { calls: 1 });
+  assert.deepEqual(third, { calls: 1 });
+
+  const reloaded = await apiFetch<{ calls: number }>('/api/v1/inventario/lotes', {
+    cache: 'reload',
+  });
+  assert.equal(calls, 2);
+  assert.deepEqual(reloaded, { calls: 2 });
+
+  await apiFetch('/api/v1/inventario/lotes', { method: 'POST', body: '{}' });
+  await apiFetch<{ calls: number }>('/api/v1/inventario/lotes');
+  assert.equal(calls, 4);
+});

@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 
 import Box from '@mui/material/Box';
 import Avatar from '@mui/material/Avatar';
@@ -11,12 +11,10 @@ import ClickAwayListener from '@mui/material/ClickAwayListener';
 import Divider from '@mui/material/Divider';
 import Grow from '@mui/material/Grow';
 import IconButton from '@mui/material/IconButton';
-import InputAdornment from '@mui/material/InputAdornment';
 import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
-import OutlinedInput from '@mui/material/OutlinedInput';
 import Paper from '@mui/material/Paper';
 import Popper from '@mui/material/Popper';
 import Stack from '@mui/material/Stack';
@@ -26,7 +24,6 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { useColorScheme, useTheme, type SxProps, type Theme } from '@mui/material/styles';
 
 import {
-  IconAdjustmentsHorizontal,
   IconBell,
   IconLogout,
   IconMenu2,
@@ -34,11 +31,10 @@ import {
   IconSettings,
   IconSun,
   IconUser,
-  IconX,
-  IconSearch,
 } from '@tabler/icons-react';
 
 import { BrandLogo } from '@/components/brand/brand-logo';
+import { HeaderBreadcrumbs } from '@/components/layout/breadcrumbs';
 import { LanguageSelector } from '@/components/layout/language-selector';
 import { useUiConfig } from '@/hooks/useUiConfig';
 import { useTranslations } from '@/hooks/useTranslations';
@@ -52,9 +48,10 @@ export type HeaderProps = {
   };
   onLogout?: () => void;
   onToggleDrawer: () => void;
+  compact?: boolean;
 };
 
-export function Header({ user, onLogout, onToggleDrawer }: HeaderProps) {
+export function Header({ user, onLogout, onToggleDrawer, compact = false }: HeaderProps) {
   const t = useTranslations('common');
   const theme = useTheme();
   const downMD = useMediaQuery(theme.breakpoints.down('md'));
@@ -69,23 +66,20 @@ export function Header({ user, onLogout, onToggleDrawer }: HeaderProps) {
   const resolvedMode = mode === 'system' ? systemMode : mode;
   const logoTone = resolvedMode === 'dark' ? 'blanco' : 'color';
 
-  const initials = useMemo(() => {
-    const source = (user?.name || APP_NAME || 'Grieta').trim();
-    return source
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((x) => x[0]?.toUpperCase() ?? '')
-      .join('')
-      .slice(0, 2);
-  }, [user?.name, APP_NAME]);
-
   function toggleTheme() {
     const next = resolvedMode === 'dark' ? 'light' : 'dark';
     setMode(next);
   }
 
   return (
-    <Box sx={{ display: 'flex', width: '100%', alignItems: 'center', gap: { xs: 0.25, sm: 1, md: 2 } }}>
+    <Box
+      sx={{
+        display: 'flex',
+        width: '100%',
+        alignItems: 'center',
+        gap: { xs: 0.25, sm: 1, md: compact ? 1.5 : 2 },
+      }}
+    >
       {/* logo & toggler */}
       <Box sx={{ width: downMD ? 'auto' : 228, display: 'flex', alignItems: 'center', minWidth: 0 }}>
         <IconButton
@@ -109,7 +103,7 @@ export function Header({ user, onLogout, onToggleDrawer }: HeaderProps) {
             <BrandLogo
               variant="isotipo"
               tone={logoTone}
-              size={24}
+              size={compact ? 22 : 24}
               decorative={!downSM}
               priority
             />
@@ -129,15 +123,28 @@ export function Header({ user, onLogout, onToggleDrawer }: HeaderProps) {
           </Box>
         ) : (
           <Box sx={{ ml: 1.5, minWidth: 0 }}>
-            <BrandLogo variant="horizontal" tone={logoTone} size={160} priority />
+            <BrandLogo
+              variant="horizontal"
+              tone={logoTone}
+              size={compact ? 136 : 160}
+              priority
+            />
           </Box>
         )}
       </Box>
 
-      <SearchSection />
-
-      <Box sx={{ flexGrow: 1 }} />
-      <Box sx={{ flexGrow: 1 }} />
+      <Box
+        sx={{
+          display: { xs: 'none', md: 'flex' },
+          flex: '1 1 auto',
+          minWidth: 0,
+          ml: 1,
+          mr: 2,
+        }}
+      >
+        <HeaderBreadcrumbs compact={compact} />
+      </Box>
+      <Box sx={{ flexGrow: { xs: 1, md: 0 } }} />
 
       <NotificationSection />
 
@@ -152,10 +159,10 @@ export function Header({ user, onLogout, onToggleDrawer }: HeaderProps) {
       {user ? (
         <ProfileSection
           borderRadius={borderRadius}
-          initials={initials}
           name={user.name}
           email={user.email}
           onLogout={onLogout}
+          compact={compact}
         />
       ) : null}
     </Box>
@@ -206,106 +213,6 @@ function HeaderAvatar({
     <Avatar variant="rounded" aria-hidden="true" sx={sharedSx}>
       {children}
     </Avatar>
-  );
-}
-
-function SearchSection() {
-  const theme = useTheme();
-  const t = useTranslations('common');
-  const [value, setValue] = useState('');
-
-  const anchorRef = useRef<HTMLDivElement | null>(null);
-  const [open, setOpen] = useState(false);
-
-  const handleToggle = () => setOpen((prev) => !prev);
-  const handleClose = (event: MouseEvent | TouchEvent) => {
-    if (anchorRef.current && anchorRef.current.contains(event.target as Node)) return;
-    setOpen(false);
-  };
-
-  return (
-    <>
-      <Box sx={{ display: { xs: 'block', md: 'none' } }}>
-        <Box ref={anchorRef} sx={{ ml: { xs: 0.25, sm: 1 } }}>
-          <HeaderAvatar ariaLabel={t('search')} onClick={handleToggle}>
-            <IconSearch stroke={1.5} size={19} />
-          </HeaderAvatar>
-        </Box>
-
-        <Popper
-          placement="bottom"
-          open={open}
-          anchorEl={anchorRef.current}
-          transition
-          sx={{ zIndex: 1100, width: '99%', px: { xs: 1.25, sm: 1.5 } }}
-          modifiers={[{ name: 'offset', options: { offset: [0, 12] } }]}
-        >
-          {({ TransitionProps }) => (
-            <ClickAwayListener onClickAway={handleClose}>
-              <Grow {...TransitionProps}>
-                <Card sx={{ bgcolor: 'background.paper', border: 0, boxShadow: 'none' }}>
-                  <Box sx={{ p: 2 }}>
-                    <OutlinedInput
-                      id="input-search-header-mobile"
-                      value={value}
-                      onChange={(e) => setValue(e.target.value)}
-                      placeholder={t('search')}
-                      startAdornment={
-                        <InputAdornment position="start">
-                          <IconSearch stroke={1.5} size={16} />
-                        </InputAdornment>
-                      }
-                      endAdornment={
-                        <InputAdornment position="end">
-                          <HeaderAvatar sx={{ pointerEvents: 'none' }}>
-                            <IconAdjustmentsHorizontal stroke={1.5} size={20} />
-                          </HeaderAvatar>
-                          <Box sx={{ ml: 2 }}>
-                            <HeaderAvatar
-                              ariaLabel={t('close')}
-                              onClick={() => setOpen(false)}
-                              sx={softAccentSx(theme, 'accent')}
-                            >
-                              <IconX stroke={1.5} size={20} />
-                            </HeaderAvatar>
-                          </Box>
-                        </InputAdornment>
-                      }
-                      sx={{ width: '100%', ml: 0.5, px: 2, bgcolor: 'background.paper' }}
-                      slotProps={{ input: { 'aria-label': t('search'), sx: { bgcolor: 'transparent', pl: 0.5 } } }}
-                    />
-                  </Box>
-                </Card>
-              </Grow>
-            </ClickAwayListener>
-          )}
-        </Popper>
-      </Box>
-
-      <Box sx={{ display: { xs: 'none', md: 'block' } }}>
-        <OutlinedInput
-          id="input-search-header"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder={t('search')}
-          startAdornment={
-            <InputAdornment position="start">
-              <IconSearch stroke={1.5} size={16} />
-            </InputAdornment>
-          }
-          endAdornment={
-            <InputAdornment position="end">
-              <HeaderAvatar sx={{ pointerEvents: 'none' }} ariaLabel={t('search')}>
-                <IconAdjustmentsHorizontal stroke={1.5} size={20} />
-              </HeaderAvatar>
-            </InputAdornment>
-          }
-          aria-describedby="search-helper-text"
-          slotProps={{ input: { 'aria-label': t('search'), sx: { bgcolor: 'transparent', pl: 0.5 } } }}
-          sx={{ width: { md: 250, lg: 434 }, ml: 2, px: 2 }}
-        />
-      </Box>
-    </>
   );
 }
 
@@ -402,17 +309,17 @@ function NotificationSection() {
 }
 
 function ProfileSection({
-  initials,
   name,
   email,
   borderRadius,
   onLogout,
+  compact = false,
 }: {
-  initials: string;
   name: string;
   email: string;
   borderRadius: number;
   onLogout?: () => void;
+  compact?: boolean;
 }) {
   const theme = useTheme();
   const t = useTranslations('common');
@@ -432,22 +339,46 @@ function ProfileSection({
         <Chip
           slotProps={{ label: { sx: { lineHeight: 0 } } }}
           sx={{
-            ml: { xs: 0.25, sm: 1, md: 2 },
-            height: '48px',
+            ml: { xs: 0.25, sm: 1, md: compact ? 1 : 2 },
+            height: compact ? '38px' : '48px',
             alignItems: 'center',
-            borderRadius: '27px',
+            borderRadius: compact ? '22px' : '27px',
+            transition: 'height .2s ease, border-radius .2s ease',
           }}
           icon={
             <Avatar
               variant="rounded"
               aria-hidden="true"
-              sx={{ typography: 'mediumAvatar', margin: '8px 0 8px 8px !important' }}
+              sx={{
+                typography: 'body2',
+                fontWeight: 600,
+                width: 'auto',
+                minWidth: 36,
+                height: compact ? 28 : 32,
+                px: 1.25,
+                borderRadius: '10px',
+                margin: compact ? '4px 0 4px 6px !important' : '8px 0 8px 6px !important',
+                transition: 'height .2s ease, margin .2s ease',
+              }}
             >
-              {initials || <IconUser stroke={1.5} size={18} />}
+              <Typography
+                component="span"
+                variant="body2"
+                sx={{
+                  fontWeight: 600,
+                  lineHeight: 1.2,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  maxWidth: { xs: 120, sm: 180, md: 220 },
+                }}
+              >
+                {name.trim() || <IconUser stroke={1.5} size={18} />}
+              </Typography>
             </Avatar>
           }
           label={<IconSettings stroke={1.5} size={24} />}
-          aria-label={t('userMenu')}
+          aria-label={`${t('userMenu')}: ${name}`}
           aria-controls={open ? 'profile-menu' : undefined}
           aria-haspopup="true"
           onClick={handleToggle}

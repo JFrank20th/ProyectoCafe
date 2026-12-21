@@ -11,15 +11,22 @@
   `azure/sql-action` antes de actualizar `pc-api`; no requiere Docker ni `sqlcmd`
   local.
 - `../DOCS/CONCILIACION-COSTOS.sql` — consultas de solo lectura para validar el
-  ledger de costos, estimados, comisiones, ventas sin costo, asignaciones y
-  backfill histórico después de migrar.
-- `sqlserver-reset-datos-operativos.sql` — reinicia los datos operativos sin
-  tocar la estructura: vacía tablas transaccionales, reinicia sus `IDENTITY` y
-  conserva seguridad, catálogos, configuración de ventas/costos y el historial
-  de migraciones. Se ejecuta con `sqlcmd -b -v ApplyChanges=0` para vista previa
-  (ROLLBACK) o `-v ApplyChanges=1` para aplicar. Aborta si el esquema tiene
-  tablas no contempladas; actualízalo cuando una migración agregue o retire
-  tablas.
+  ledger de costos, consolidación de materia prima, estimados, comisiones,
+  ventas sin costo, asignaciones, ausencia de tablas legadas y backfill
+  histórico después de migrar.
+- `../DOCS/MIGRACION-COSTOS-CONSOLIDACION.md` — alcance de las migraciones de
+  consolidación/retiro del catálogo de costos, validaciones y procedimiento de
+  rollback.
+- `sqlserver-reset-datos-operativos.sql` — reinicia los datos operativos y la
+  configuración de ventas/costos sin tocar la estructura: vacía 21 tablas
+  transaccionales y de configuración (ya sin las tablas legadas
+  `Costos.ConceptosCosto` ni `Costos.TarifasConcepto`), reinicia sus
+  `IDENTITY` y conserva seguridad (usuarios, roles y permisos), catálogos base
+  y el historial de migraciones. Se ejecuta con
+  `sqlcmd -b -v ApplyChanges=0` para vista previa completa (ejecuta el plan
+  dentro de una transacción y hace ROLLBACK) o `-v ApplyChanges=1` para aplicar.
+  Aborta si el esquema tiene tablas no contempladas; actualízalo cuando una
+  migración agregue o retire tablas.
 
 ```powershell
 $env:Database__ConnectionString = "<cadena de conexión>"

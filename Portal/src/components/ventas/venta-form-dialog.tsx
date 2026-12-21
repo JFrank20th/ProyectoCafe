@@ -113,7 +113,7 @@ function createPagoLocal(pago: CreatePagoVentaPayload): PagoLocal {
   return {
     ...pago,
     id,
-    fechaMostrada: pago.fechaPago ?? new Date().toISOString(),
+    fechaMostrada: pago.fechaPago,
   };
 }
 
@@ -320,16 +320,12 @@ export function VentaFormDialog({
       if (canQueryInventory) {
         tasks.push(
           (async () => {
-            const lotesList = await apiFetch<LoteCafeResumen[]>('/api/v1/inventario/lotes');
+            const [lotesList, existenciasList] = await Promise.all([
+              apiFetch<LoteCafeResumen[]>('/api/v1/inventario/lotes'),
+              apiFetch<ExistenciaCafe[]>('/api/v1/inventario/existencias'),
+            ]);
             setLotes(lotesList);
-            const responses = await Promise.all(
-              lotesList.map((lote) =>
-                apiFetch<ExistenciaCafe[]>(
-                  `/api/v1/inventario/lotes/${lote.loteCafeId}/existencias`,
-                ),
-              ),
-            );
-            setExistencias(responses.flat());
+            setExistencias(existenciasList);
           })(),
         );
       }
@@ -648,7 +644,11 @@ export function VentaFormDialog({
     }));
 
     if (paymentDraft.monto.trim()) {
-      const paymentValidation = validatePagoVentaInput(paymentDraft.monto, saldoPendiente);
+      const paymentValidation = validatePagoVentaInput(
+        paymentDraft.monto,
+        saldoPendiente,
+        paymentDraft.fecha,
+      );
       if (paymentValidation === 'invalid') {
         setDialogError(ts('paymentAmountInvalid'));
         return;
@@ -657,10 +657,18 @@ export function VentaFormDialog({
         setDialogError(ts('paymentExceedsBalance'));
         return;
       }
+      if (paymentValidation === 'dateRequired') {
+        setDialogError(ts('paymentDateRequired'));
+        return;
+      }
+      if (paymentValidation === 'dateInvalid') {
+        setDialogError(ts('paymentDateFuture'));
+        return;
+      }
 
       pagosPayload.push({
         monto: Number(paymentDraft.monto.trim()),
-        fechaPago: paymentDraft.fecha ? new Date(paymentDraft.fecha).toISOString() : null,
+        fechaPago: new Date(paymentDraft.fecha).toISOString(),
         metodoPago: paymentDraft.metodo,
         referencia: paymentDraft.referencia.trim() || null,
       });

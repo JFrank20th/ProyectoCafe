@@ -49,10 +49,32 @@ test('costos y las claves nuevas de ventas existen en los cuatro idiomas', () =>
     assert.ok(messages.costos, locale);
     assert.ok(messages.sales, locale);
 
-    for (const key of ['tabResumen', 'tabConceptos', 'tabComisiones', 'noPermission']) {
+    for (const key of [
+      'tabResumen',
+      'tabLotes',
+      'tabConfiguracion',
+      'noPermission',
+      'rawMaterialAutomatic',
+      'additionalExpenses',
+    ]) {
       assert.ok(
         (messages.costos as Record<string, string>)[key],
         `${locale}.costos.${key}`,
+      );
+    }
+
+    for (const removedKey of [
+      'conceptosTitle',
+      'tarifasTitle',
+      'parametrosTitle',
+      'subTabCostos',
+      'plantillaButton',
+      'calcularEstimado',
+    ]) {
+      assert.equal(
+        (messages.costos as Record<string, string>)[removedKey],
+        undefined,
+        `${locale}.costos.${removedKey} debe estar retirada`,
       );
     }
 
@@ -66,6 +88,23 @@ test('costos y las claves nuevas de ventas existen en los cuatro idiomas', () =>
       assert.ok(
         (messages.sales as Record<string, string>)[key],
         `${locale}.sales.${key}`,
+      );
+    }
+
+    for (const key of [
+      'deleteCompraSectionTitle',
+      'deleteCompraAction',
+      'deleteCompraTitle',
+      'deleteCompraWarning',
+      'deleteBlockedDrying',
+      'deleteBlockedLots',
+      'deleteBlockedMovements',
+      'deleteBlockedCosts',
+      'deleteBlockedConsumedBalance',
+    ]) {
+      assert.ok(
+        (messages.compras as Record<string, string>)[key],
+        `${locale}.compras.${key}`,
       );
     }
   }

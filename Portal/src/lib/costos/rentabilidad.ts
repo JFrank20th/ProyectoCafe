@@ -8,8 +8,8 @@
  * recalculan métricas de negocio ni inventan valores cuando falta información.
  */
 
-import type { EstadoCosteoLote } from './lote';
-import { costosLotePath, COSTOS_ROUTE } from '@/lib/routes';
+import type { ClaseCostoLote, EstadoCosteoLote } from './lote';
+import { COSTOS_ROUTE, VENTAS_ROUTE } from '@/lib/routes';
 
 export type RentabilidadPeriodo = {
   etiqueta: string;
@@ -42,8 +42,7 @@ export type SerieRentabilidad = {
 };
 
 export type ParetoConcepto = {
-  conceptoCostoId: number;
-  conceptoCodigo: string;
+  claseCostoLote: ClaseCostoLote;
   conceptoNombre: string;
   etapa: number;
   monto: number;
@@ -94,18 +93,6 @@ export type RentabilidadResumen = {
   topLotes: RentabilidadLoteResumen[];
   topPresentaciones: RentabilidadPresentacionResumen[];
   advertencias: string[];
-};
-
-export type TipoAlertaCosto = 1 | 2 | 3 | 4 | 5 | 6;
-export type SeveridadAlertaCosto = 1 | 2 | 3 | 4;
-
-export type AlertaCosto = {
-  tipo: TipoAlertaCosto;
-  severidad: SeveridadAlertaCosto;
-  entidad: string;
-  entidadId?: number | null;
-  mensaje: string;
-  rutaAccion: string;
 };
 
 export type SimulacionEscenario = {
@@ -166,29 +153,6 @@ export const PERIODO_RENTABILIDAD_LABEL_KEYS: Record<PeriodoRentabilidadOpcion, 
 /** Cobertura mínima aceptada antes de advertir que los márgenes son parciales. */
 export const COBERTURA_COSTOS_MINIMA = 95;
 
-const SEVERIDAD_ALERTA_LABEL_KEYS: Record<SeveridadAlertaCosto, string> = {
-  4: 'severityCritica',
-  3: 'severityAlta',
-  2: 'severityMedia',
-  1: 'severityBaja',
-};
-
-const TIPO_ALERTA_LABEL_KEYS: Record<TipoAlertaCosto, string> = {
-  1: 'alertTypeConceptoSinTarifa',
-  2: 'alertTypeLoteSinCostos',
-  3: 'alertTypeVariacionEstimadoReal',
-  4: 'alertTypeMargenBajoObjetivo',
-  5: 'alertTypeVentaSinCosto',
-  6: 'alertTypeComisionPendiente',
-};
-
-const SEVERIDAD_ALERTA_ORDER: Record<SeveridadAlertaCosto, number> = {
-  4: 0,
-  3: 1,
-  2: 2,
-  1: 3,
-};
-
 function safeNumber(value: number | null | undefined): number {
   return value !== null && value !== undefined && Number.isFinite(value) ? value : 0;
 }
@@ -223,49 +187,54 @@ export function buildPeriodoRentabilidad(
   }
 }
 
-export function severidadAlertaLabelKey(severidad: SeveridadAlertaCosto): string {
-  return SEVERIDAD_ALERTA_LABEL_KEYS[severidad] ?? 'severityBaja';
-}
+export type PrimerosPasosClave = 'configuracion' | 'lotes' | 'ventas';
 
-export function tipoAlertaLabelKey(tipo: TipoAlertaCosto): string {
-  return TIPO_ALERTA_LABEL_KEYS[tipo] ?? 'alertTypeLoteSinCostos';
-}
+export type PrimerosPasosRuta = {
+  key: PrimerosPasosClave;
+  number: number;
+  href: string;
+};
 
-/** Ordena las alertas de mayor a menor severidad y conserva el orden de la API. */
-export function buildAlertasRentabilidad(
-  alertas: readonly AlertaCosto[] | null | undefined,
-): AlertaCosto[] {
-  return (alertas ?? [])
-    .filter(
-      (alerta) =>
-        Number.isInteger(alerta.tipo) &&
-        Number.isInteger(alerta.severidad) &&
-        typeof alerta.mensaje === 'string',
-    )
-    .map((alerta, index) => ({ alerta, index }))
-    .sort((a, b) => {
-      const severityDiff =
-        (SEVERIDAD_ALERTA_ORDER[a.alerta.severidad] ?? 4) -
-        (SEVERIDAD_ALERTA_ORDER[b.alerta.severidad] ?? 4);
-      return severityDiff !== 0 ? severityDiff : a.index - b.index;
-    })
-    .map(({ alerta }) => alerta);
+export type PrimerosPasosPermisos = {
+  canViewConfiguracion?: boolean;
+  canViewLotes?: boolean;
+  canViewVentas?: boolean;
+};
+
+/**
+ * Arma los pasos de inicio visibles según permisos y numera solo los visibles.
+ */
+export function buildPrimerosPasosRutas(
+  permisos: PrimerosPasosPermisos,
+): PrimerosPasosRuta[] {
+  const rutas: Omit<PrimerosPasosRuta, 'number'>[] = [];
+
+  if (permisos.canViewConfiguracion) {
+    rutas.push({
+      key: 'configuracion',
+      href: `${COSTOS_ROUTE}?seccion=configuracion&config=comisiones`,
+    });
+  }
+  if (permisos.canViewLotes) {
+    rutas.push({ key: 'lotes', href: `${COSTOS_ROUTE}?seccion=lotes` });
+  }
+  if (permisos.canViewVentas) {
+    rutas.push({ key: 'ventas', href: VENTAS_ROUTE });
+  }
+
+  return rutas.map((ruta, index) => ({ ...ruta, number: index + 1 }));
 }
 
 /**
- * Resuelve la ruta de acción de una alerta dentro del Portal. La API devuelve
- * rutas de la hoja del lote y de configuración; las que no existen como página
- * propia se dirigen al módulo de costos para no romper la navegación.
+ * La tarjeta de primeros pasos se muestra cuando el período no tiene ventas.
+ * Desaparece al cerrarla o cuando ya existen datos.
  */
-export function resolverRutaAlerta(alerta: AlertaCosto): string {
-  if (alerta.entidad === 'LoteCafe' && alerta.entidadId != null) {
-    return costosLotePath(alerta.entidadId);
-  }
-
-  const ruta = (alerta.rutaAccion ?? '').trim();
-  if (ruta.startsWith(`${COSTOS_ROUTE}/lotes/`)) return ruta;
-
-  return COSTOS_ROUTE;
+export function debeMostrarPrimerosPasos(
+  resumen: Pick<RentabilidadResumen, 'lineasVenta'> | null | undefined,
+  opciones: { cerrado?: boolean } = {},
+): boolean {
+  if (!resumen || opciones.cerrado) return false;
+  return (resumen.lineasVenta ?? 0) <= 0;
 }
 
 export type SerieMargenPunto = {
@@ -308,8 +277,7 @@ export function buildSerieMargen(
 
 export type ParetoFila = {
   key: string;
-  conceptoCostoId: number;
-  conceptoCodigo: string;
+  claseCostoLote: ClaseCostoLote;
   conceptoNombre: string;
   monto: number;
   porcentaje: number;
@@ -332,9 +300,8 @@ export function buildParetoFilas(
         typeof row.conceptoNombre === 'string',
     )
     .map((row) => ({
-      key: `${row.conceptoCostoId}`,
-      conceptoCostoId: row.conceptoCostoId,
-      conceptoCodigo: row.conceptoCodigo,
+      key: `${row.claseCostoLote}:${row.conceptoNombre}`,
+      claseCostoLote: row.claseCostoLote,
       conceptoNombre: row.conceptoNombre,
       monto: safeNumber(row.monto),
     }))
@@ -388,6 +355,39 @@ export const KPI_RESUMEN_ITEMS: readonly {
   { key: 'margenNeto', kind: 'percent' },
   { key: 'lotesPendientes', kind: 'integer' },
 ];
+
+export const KPI_RESUMEN_PRINCIPALES_KEYS: readonly KpiResumenKey[] = [
+  'ingresos',
+  'costoVendido',
+  'utilidadNeta',
+  'margenNeto',
+];
+
+export const KPI_RESUMEN_SECUNDARIOS_KEYS: readonly KpiResumenKey[] = [
+  'comision',
+  'utilidadBruta',
+  'margenBruto',
+  'lotesPendientes',
+];
+
+export type KpisResumenAgrupados = {
+  principales: KpiResumenItem[];
+  secundarios: KpiResumenItem[];
+};
+
+/** Divide los KPIs en los cuatro principales y los indicadores adicionales. */
+export function partitionKpisResumen(
+  items: readonly KpiResumenItem[],
+): KpisResumenAgrupados {
+  return {
+    principales: items.filter((item) =>
+      KPI_RESUMEN_PRINCIPALES_KEYS.includes(item.key),
+    ),
+    secundarios: items.filter((item) =>
+      KPI_RESUMEN_SECUNDARIOS_KEYS.includes(item.key),
+    ),
+  };
+}
 
 /** Prepara los ocho KPIs del período. Los márgenes nulos se conservan nulos. */
 export function buildKpisResumen(

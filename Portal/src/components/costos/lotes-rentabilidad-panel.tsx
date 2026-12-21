@@ -16,8 +16,12 @@ import Typography from '@mui/material/Typography';
 import { SectionCard } from '@/components/dashboard/section-card';
 import { TablaLotesRentabilidad } from '@/components/costos/tabla-lotes-rentabilidad';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
-import { apiFetch } from '@/lib/api/client';
+import { apiFetch, invalidateApiCache } from '@/lib/api/client';
 import { getResumenRentabilidad } from '@/lib/costos/api';
+import {
+  estadoCosteoKey,
+  estadosCosteoDisponibles,
+} from '@/lib/costos/lote';
 import { formatInteger } from '@/lib/dashboard/format';
 import type { LoteCafeResumen } from '@/lib/inventario/cafe';
 import type {
@@ -77,32 +81,31 @@ export function LotesRentabilidadPanel({
       setLoading(true);
       setError(null);
 
-      try {
-        const data = await getResumenRentabilidad(undefined, controller.signal);
-        if (!active) return;
-        setResumen(data);
-      } catch (requestError) {
-        if (active && !controller.signal.aborted) {
-          setResumen(null);
-          setError(
-            requestError instanceof Error ? requestError.message : t('errorLoadingResumen'),
-          );
-        }
+      const [resumenResult, lotesResult] = await Promise.allSettled([
+        getResumenRentabilidad(undefined, controller.signal, {
+          incluirSinVentas: true,
+        }),
+        canLoadInventoryLotes
+          ? apiFetch<LoteCafeResumen[]>('/api/v1/inventario/lotes', {
+              signal: controller.signal,
+            })
+          : Promise.resolve([] as LoteCafeResumen[]),
+      ]);
+
+      if (!active) return;
+
+      if (resumenResult.status === 'fulfilled') {
+        setResumen(resumenResult.value);
+      } else if (!controller.signal.aborted) {
+        setResumen(null);
+        setError(
+          resumenResult.reason instanceof Error
+            ? resumenResult.reason.message
+            : t('errorLoadingResumen'),
+        );
       }
 
-      if (canLoadInventoryLotes) {
-        try {
-          const lotes = await apiFetch<LoteCafeResumen[]>(
-            '/api/v1/inventario/lotes',
-            { signal: controller.signal },
-          );
-          if (active) setInventario(lotes);
-        } catch {
-          if (active) setInventario([]);
-        }
-      } else if (active) {
-        setInventario([]);
-      }
+      setInventario(lotesResult.status === 'fulfilled' ? lotesResult.value : []);
 
       if (active) setLoading(false);
     }
@@ -128,6 +131,11 @@ export function LotesRentabilidadPanel({
       variedad: variedadesPorLote.get(lote.loteCafeId) ?? null,
     }));
   }, [resumen?.topLotes, variedadesPorLote]);
+
+  const estadosDisponibles = useMemo(
+    () => estadosCosteoDisponibles(rows.map((row) => row.estadoCosteo)),
+    [rows],
+  );
 
   const variedadOptions = useMemo(() => {
     const set = new Set<string>();
@@ -178,7 +186,10 @@ export function LotesRentabilidadPanel({
     });
   }, [estadoCosteo, fechaDesde, fechaHasta, margenFiltro, query, rows, variedadFiltro]);
 
-  const refresh = useCallback(() => setRefreshToken((value) => value + 1), []);
+  const refresh = useCallback(() => {
+    invalidateApiCache();
+    setRefreshToken((value) => value + 1);
+  }, []);
 
   function clearFilters() {
     setQuery('');
@@ -243,10 +254,11 @@ export function LotesRentabilidadPanel({
             fullWidth
           >
             <MenuItem value="">{t('allCostingStates')}</MenuItem>
-            <MenuItem value="1">{t('costingStateSinCosteo')}</MenuItem>
-            <MenuItem value="2">{t('costingStateEstimado')}</MenuItem>
-            <MenuItem value="3">{t('costingStateReal')}</MenuItem>
-            <MenuItem value="4">{t('costingStateConciliado')}</MenuItem>
+            {estadosDisponibles.map((estado) => (
+              <MenuItem key={estado} value={String(estado)}>
+                {t(estadoCosteoKey(estado))}
+              </MenuItem>
+            ))}
           </TextField>
           <TextField
             select

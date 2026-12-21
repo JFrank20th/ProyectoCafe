@@ -1,13 +1,13 @@
 import type { EstadoLoteCafe } from '@/lib/inventario/cafe';
 
 import type {
-  BaseCalculoConcepto,
   CategoriaCosto,
-  ConceptoCosto,
+  ClaseCostoLote,
   EtapaCosto,
   MetodoDistribucionCosto,
-  TarifaConcepto,
 } from './types';
+
+export type { ClaseCostoLote };
 
 export type ChipColor = 'default' | 'info' | 'success' | 'warning' | 'error';
 
@@ -20,9 +20,11 @@ export type TipoCosteoAplicado = 1 | 2 | 3 | 4;
 export type CostoLoteRegistro = {
   costoLoteId: number;
   loteCafeId: number;
-  conceptoCostoId: number;
-  conceptoCodigoAplicado: string;
-  conceptoNombreAplicado: string;
+  claseCostoLote?: ClaseCostoLote;
+  concepto?: string | null;
+  conceptoCostoId?: number | null;
+  conceptoCodigoAplicado?: string | null;
+  conceptoNombreAplicado?: string | null;
   presentacionCafeId?: number | null;
   presentacionCodigo?: string | null;
   presentacionNombre?: string | null;
@@ -61,7 +63,8 @@ export type CostosLoteLedger = {
 };
 
 export type CostoConceptoCalculado = {
-  conceptoCostoId: number;
+  claseCostoLote?: ClaseCostoLote;
+  conceptoCostoId?: number | null;
   conceptoCodigo: string;
   conceptoNombre: string;
   etapa: EtapaCosto;
@@ -120,6 +123,7 @@ export type CosteoLote = {
   kgMerma: number;
   costoMermaAproximado: number;
   costoMateriaPrima: number;
+  costoGastosAdicionales?: number;
   costoMateriaPrimaPorKgProducido: number;
   costoMateriaPrimaPorKgConsumido: number;
   costoTotal: number;
@@ -175,23 +179,14 @@ export type VentaLote = {
   precioUnitario: number;
   subtotal: number;
   costoAplicado?: number | null;
+  costoAjustes?: number;
+  costoAplicadoActualizado?: number | null;
   costoActual?: number | null;
   comisionAsignada: number;
   utilidad?: number | null;
   margen?: number | null;
   tipoCosteoAplicado?: TipoCosteoAplicado | null;
   tieneCosto: boolean;
-};
-
-export type VariacionConcepto = {
-  conceptoCostoId: number;
-  conceptoCodigo: string;
-  conceptoNombre: string;
-  estimado: number;
-  real: number;
-  diferencia: number;
-  variacionPorcentaje?: number | null;
-  superaUmbral: boolean;
 };
 
 export type RentabilidadLote = {
@@ -223,38 +218,15 @@ export type RentabilidadLote = {
   presentaciones: RentabilidadPresentacion[];
   ventas: VentaLote[];
   pareto: unknown[];
-  variacionEstimadoReal: VariacionConcepto[];
   advertencias: string[];
 };
 
 export type RegistrarCostoLotePayload = {
-  conceptoCostoId: number;
-  presentacionCafeId?: number | null;
-  tipoCafeId?: number | null;
-  tipoCosteo: TipoCosteo;
-  tarifaConceptoId?: number | null;
-  tarifaAplicada?: number | null;
-  baseCantidad?: number | null;
-  monto?: number | null;
-  fechaCosto?: string | null;
-  proveedorNombre?: string | null;
-  referenciaDocumento?: string | null;
-  observacion?: string | null;
-};
-
-export type ActualizarCostoLotePayload = Omit<
-  RegistrarCostoLotePayload,
-  'conceptoCostoId' | 'tipoCosteo'
->;
-
-export type RegistrarAjusteCostoLotePayload = {
-  costoRelacionadoId: number;
+  concepto: string;
   monto: number;
-  fechaCosto?: string | null;
-  motivo: string;
-  proveedorNombre?: string | null;
-  referenciaDocumento?: string | null;
 };
+
+export type ActualizarCostoLotePayload = RegistrarCostoLotePayload;
 
 export type ResumenCostoCategoria =
   | 'materiaPrima'
@@ -276,6 +248,10 @@ export type ResumenCostoItem = {
 
 export type ResumenCostosLote = {
   items: ResumenCostoItem[];
+  materiaPrima: number;
+  gastosAdicionales: number;
+  ajustes: number;
+  total: number;
   totalEstimado: number;
   totalReal: number;
   totalAjuste: number;
@@ -285,13 +261,13 @@ export type ResumenCostosLote = {
 
 export type CostoLoteFila = {
   key: string;
-  conceptoCostoId: number;
+  claseCostoLote: ClaseCostoLote;
+  conceptoCostoId?: number | null;
   conceptoCodigo: string;
   conceptoNombre: string;
   etapa: EtapaCosto;
   categoria: CategoriaCosto;
   metodoDistribucion: MetodoDistribucionCosto;
-  baseCalculo?: BaseCalculoConcepto | null;
   presentacionCafeId?: number | null;
   presentacionNombre?: string | null;
   tipoCafeId?: number | null;
@@ -348,32 +324,13 @@ export type TotalesDistribucion = {
   margen?: number | null;
 };
 
-export type EstimadoRealFila = {
-  conceptoCostoId: number;
-  conceptoCodigo: string;
-  conceptoNombre: string;
-  estimado: number;
-  real: number;
-  ajuste: number;
-  diferencia: number;
-  variacionPorcentaje?: number | null;
-  superaUmbral: boolean;
-};
-
-export type EstimadoRealResumen = {
-  filas: EstimadoRealFila[];
-  totalEstimado: number;
-  totalReal: number;
-  totalAjuste: number;
-  totalDiferencia: number;
-  totalVariacionPorcentaje?: number | null;
-};
-
 export type TotalesVentas = {
   lineas: number;
   cantidadPaquetes: number;
   ingresos: number;
   costoAplicado: number;
+  costoAjustes: number;
+  costoAplicadoActualizado: number;
   costoActual: number;
   comisionAsignada: number;
   utilidad: number;
@@ -381,18 +338,8 @@ export type TotalesVentas = {
 };
 
 export type CostoLoteFormValues = {
-  tipoCosteo: '1' | '2';
-  conceptoCostoId: string;
-  scope: 'shared' | 'direct';
-  presentacionCafeId: string;
-  tipoCafeId: string;
-  rateMode: 'tariff' | 'manual';
-  tarifaConceptoId: string;
+  concepto: string;
   monto: string;
-  fechaCosto: string;
-  proveedorNombre: string;
-  referenciaDocumento: string;
-  observacion: string;
 };
 
 export type CostoLoteFieldError =
@@ -400,29 +347,12 @@ export type CostoLoteFieldError =
   | 'invalid'
   | 'maxLength'
   | 'maxDecimals'
-  | 'presentationRequired'
-  | 'tariffRequired'
   | 'amountRequired'
   | 'amountInvalid'
   | 'dateBeforeProduction'
-  | 'futureDate'
-  | 'salesRequired';
+  | 'futureDate';
 
 export type CostoLoteFormErrors = Partial<Record<keyof CostoLoteFormValues, CostoLoteFieldError>>;
-
-export type AjusteCostoFormValues = {
-  monto: string;
-  motivo: string;
-  fechaCosto: string;
-  proveedorNombre: string;
-  referenciaDocumento: string;
-};
-
-export type AjusteCostoFormErrors = Partial<
-  Record<keyof AjusteCostoFormValues, CostoLoteFieldError>
->;
-
-export type AjusteCostoFieldError = CostoLoteFieldError;
 
 const ESTADO_COSTEO_KEYS: Record<EstadoCosteoLote, string> = {
   1: 'costingStateSinCosteo',
@@ -484,6 +414,15 @@ export function estadoCosteoKey(value: EstadoCosteoLote): string {
   return ESTADO_COSTEO_KEYS[value] ?? 'costingStateSinCosteo';
 }
 
+const ESTADOS_COSTEO_ORDEN: readonly EstadoCosteoLote[] = [1, 2, 3, 4];
+
+export function estadosCosteoDisponibles(
+  estados: readonly EstadoCosteoLote[],
+): EstadoCosteoLote[] {
+  const presentes = new Set(estados);
+  return ESTADOS_COSTEO_ORDEN.filter((estado) => presentes.has(estado));
+}
+
 export function estadoCosteoColor(value: EstadoCosteoLote): ChipColor {
   switch (value) {
     case 2:
@@ -530,7 +469,56 @@ export function porcentaje(parte: number, total: number): number | null {
   return round2((parte / total) * 100);
 }
 
-export function calcularResumenCostos(costeo: CosteoLote | null): ResumenCostosLote {
+export function claseCostoLoteRegistro(costo: CostoLoteRegistro): ClaseCostoLote {
+  if (
+    costo.claseCostoLote === 1 ||
+    costo.claseCostoLote === 2 ||
+    costo.claseCostoLote === 3
+  ) {
+    return costo.claseCostoLote;
+  }
+  if (costo.tipoCosteo === 3 || costo.origenCosto === 4) return 3;
+  if (
+    costo.origenCosto === 1 ||
+    costo.conceptoCodigoAplicado?.trim() === 'MATERIA_PRIMA'
+  ) {
+    return 1;
+  }
+  return 2;
+}
+
+export function nombreConceptoRegistro(costo: CostoLoteRegistro): string {
+  const nombre = (costo.concepto ?? costo.conceptoNombreAplicado ?? '').trim();
+  if (nombre) return nombre;
+
+  const clase = claseCostoLoteRegistro(costo);
+  if (clase === 1) return 'Materia prima';
+  if (clase === 3) return 'Ajuste';
+  return 'Gasto adicional';
+}
+
+export function esMateriaPrimaRegistro(costo: CostoLoteRegistro): boolean {
+  return claseCostoLoteRegistro(costo) === 1;
+}
+
+function claseCostoCalculado(
+  concepto: CosteoLote['conceptos'][number],
+): ClaseCostoLote {
+  if (
+    concepto.claseCostoLote === 1 ||
+    concepto.claseCostoLote === 2 ||
+    concepto.claseCostoLote === 3
+  ) {
+    return concepto.claseCostoLote;
+  }
+  return concepto.categoria === 1 ? 1 : 2;
+}
+
+export function calcularResumenCostos(
+  costeo: CosteoLote | null,
+  _ledger: CostosLoteLedger | null = null,
+): ResumenCostosLote {
+  void _ledger;
   const items = new Map<ResumenCostoCategoria, ResumenCostoItem>();
   for (const categoria of RESUMEN_CATEGORIAS) {
     items.set(categoria, {
@@ -543,14 +531,38 @@ export function calcularResumenCostos(costeo: CosteoLote | null): ResumenCostosL
     });
   }
 
-  for (const concepto of costeo?.conceptos ?? []) {
+  const conceptos = costeo?.conceptos ?? [];
+  let materiaPrima = 0;
+  let gastosAdicionales = 0;
+  let ajustes = 0;
+
+  for (const concepto of conceptos) {
     const item = items.get(CATEGORIA_RESUMEN[concepto.categoria] ?? 'otros');
-    if (!item) continue;
-    item.estimado += concepto.estimado;
-    item.real += concepto.real;
-    item.ajuste += concepto.ajuste;
-    item.vigente += concepto.vigente;
-    item.diferencia += concepto.diferencia;
+    if (item) {
+      item.estimado += concepto.estimado;
+      item.real += concepto.real;
+      item.ajuste += concepto.ajuste;
+      item.vigente += concepto.vigente;
+      item.diferencia += concepto.diferencia;
+    }
+
+    const clase = claseCostoCalculado(concepto);
+    if (clase === 1) {
+      materiaPrima += concepto.vigente - concepto.ajuste;
+      ajustes += concepto.ajuste;
+    } else if (clase === 2) {
+      gastosAdicionales += concepto.vigente - concepto.ajuste;
+      ajustes += concepto.ajuste;
+    } else {
+      ajustes += concepto.vigente;
+    }
+  }
+
+  if (conceptos.length === 0) {
+    materiaPrima = costeo?.costoMateriaPrima ?? 0;
+    gastosAdicionales = costeo?.costoGastosAdicionales ?? 0;
+    const totalCosteo = costeo?.costoTotal ?? 0;
+    ajustes = round2(totalCosteo - materiaPrima - gastosAdicionales);
   }
 
   const rows = RESUMEN_CATEGORIAS.map((categoria) => {
@@ -570,12 +582,24 @@ export function calcularResumenCostos(costeo: CosteoLote | null): ResumenCostosL
   const totalAjuste = round2(rows.reduce((total, item) => total + item.ajuste, 0));
   const totalVigente = round2(rows.reduce((total, item) => total + item.vigente, 0));
 
+  materiaPrima = round2(materiaPrima);
+  gastosAdicionales = round2(gastosAdicionales);
+  ajustes = round2(ajustes);
+  const total =
+    conceptos.length > 0
+      ? round2(materiaPrima + gastosAdicionales + ajustes)
+      : round2(costeo?.costoTotal ?? materiaPrima + gastosAdicionales + ajustes);
+
   return {
     items: rows,
+    materiaPrima,
+    gastosAdicionales,
+    ajustes,
+    total,
     totalEstimado,
     totalReal,
     totalAjuste,
-    totalVigente,
+    totalVigente: conceptos.length > 0 ? total : totalVigente,
     diferencia: round2(totalReal - totalEstimado),
   };
 }
@@ -587,32 +611,39 @@ function skuKey(
   return `${presentacionCafeId ?? 0}:${tipoCafeId ?? 0}`;
 }
 
+const CLASE_ORDEN: Record<ClaseCostoLote, number> = {
+  1: 0,
+  2: 1,
+  3: 2,
+};
+
 export function construirFilasCostos(
   costeo: CosteoLote | null,
   ledger: CostosLoteLedger | null,
-  conceptos: readonly ConceptoCosto[] = [],
 ): CostoLoteFila[] {
   const registros = ledger?.costos ?? [];
-  const conceptosPorId = new Map(conceptos.map((concepto) => [concepto.conceptoCostoId, concepto]));
   const filas =
     costeo?.conceptos.length && costeo.conceptos.length > 0
       ? costeo.conceptos.map((concepto) => {
+          const clase = claseCostoCalculado(concepto);
+          const nombre = concepto.conceptoNombre;
           const key = skuKey(concepto.presentacionCafeId, concepto.tipoCafeId);
           const related = registros.filter(
             (registro) =>
-              registro.conceptoCostoId === concepto.conceptoCostoId &&
+              claseCostoLoteRegistro(registro) === clase &&
+              nombreConceptoRegistro(registro) === nombre &&
               skuKey(registro.presentacionCafeId, registro.tipoCafeId) === key,
           );
 
           return {
-            key: `${concepto.conceptoCostoId}:${key}`,
-            conceptoCostoId: concepto.conceptoCostoId,
+            key: `${clase}:${nombre}:${key}`,
+            claseCostoLote: clase,
+            conceptoCostoId: concepto.conceptoCostoId ?? null,
             conceptoCodigo: concepto.conceptoCodigo,
-            conceptoNombre: concepto.conceptoNombre,
+            conceptoNombre: nombre,
             etapa: concepto.etapa,
             categoria: concepto.categoria,
             metodoDistribucion: concepto.metodoDistribucion,
-            baseCalculo: conceptosPorId.get(concepto.conceptoCostoId)?.baseCalculo ?? null,
             presentacionCafeId: concepto.presentacionCafeId,
             presentacionNombre:
               related.find((row) => row.presentacionNombre)?.presentacionNombre ?? null,
@@ -631,21 +662,56 @@ export function construirFilasCostos(
             filas: related,
           };
         })
-      : agruparRegistros(registros, conceptosPorId);
+      : agruparRegistros(registros);
 
   return filas.sort((a, b) => {
+    if (a.claseCostoLote !== b.claseCostoLote) {
+      return CLASE_ORDEN[a.claseCostoLote] - CLASE_ORDEN[b.claseCostoLote];
+    }
     if (a.etapa !== b.etapa) return a.etapa - b.etapa;
     return a.conceptoNombre.localeCompare(b.conceptoNombre);
   });
 }
 
-function agruparRegistros(
-  registros: readonly CostoLoteRegistro[],
-  conceptosPorId: ReadonlyMap<number, ConceptoCosto>,
-): CostoLoteFila[] {
+export function tiposCosteoFila(fila: CostoLoteFila): TipoCosteo[] {
+  const tipos = new Set<TipoCosteo>();
+  for (const costo of fila.filas) {
+    tipos.add(costo.tipoCosteo);
+  }
+
+  if (fila.filas.length === 0) {
+    if (fila.ajuste !== 0) tipos.add(3);
+    if (fila.real !== 0) tipos.add(2);
+    if (fila.estimado !== 0) tipos.add(1);
+    if (tipos.size === 0 && fila.vigente !== 0) tipos.add(1);
+  }
+
+  return [...tipos].sort((a, b) => a - b);
+}
+
+export function tiposCosteoVisibles(
+  claseCostoLote: ClaseCostoLote,
+  tipos: readonly TipoCosteo[],
+): TipoCosteo[] {
+  if (claseCostoLote === 1) return [];
+  const sinDuplicarAjuste =
+    claseCostoLote === 3 ? tipos.filter((tipo) => tipo !== 3) : [...tipos];
+  if (
+    claseCostoLote === 2 &&
+    sinDuplicarAjuste.length === 1 &&
+    sinDuplicarAjuste[0] === 2
+  ) {
+    return [];
+  }
+  return sinDuplicarAjuste;
+}
+
+function agruparRegistros(registros: readonly CostoLoteRegistro[]): CostoLoteFila[] {
   const groups = new Map<string, CostoLoteRegistro[]>();
   for (const registro of registros) {
-    const key = `${registro.conceptoCostoId}:${skuKey(
+    const clase = claseCostoLoteRegistro(registro);
+    const nombre = nombreConceptoRegistro(registro);
+    const key = `${clase}:${nombre}:${skuKey(
       registro.presentacionCafeId,
       registro.tipoCafeId,
     )}`;
@@ -656,6 +722,7 @@ function agruparRegistros(
 
   return [...groups.entries()].map(([key, filas]) => {
     const first = filas[0];
+    const clase = claseCostoLoteRegistro(first);
     const real = filas
       .filter((fila) => fila.tipoCosteo === 2 && fila.estadoCosto === 1)
       .reduce((total, fila) => total + fila.monto, 0);
@@ -665,17 +732,17 @@ function agruparRegistros(
     const ajuste = filas
       .filter((fila) => fila.tipoCosteo === 3 && fila.estadoCosto === 1)
       .reduce((total, fila) => total + fila.monto, 0);
-    const vigente = real > 0 ? real : estimado;
+    const vigente = clase === 3 ? ajuste : (real !== 0 ? real : estimado) + ajuste;
 
     return {
       key,
-      conceptoCostoId: first.conceptoCostoId,
-      conceptoCodigo: first.conceptoCodigoAplicado,
-      conceptoNombre: first.conceptoNombreAplicado,
+      claseCostoLote: clase,
+      conceptoCostoId: first.conceptoCostoId ?? null,
+      conceptoCodigo: first.conceptoCodigoAplicado ?? '',
+      conceptoNombre: nombreConceptoRegistro(first),
       etapa: first.etapaAplicada,
       categoria: first.categoriaAplicada,
-      metodoDistribucion: 1,
-      baseCalculo: conceptosPorId.get(first.conceptoCostoId)?.baseCalculo ?? null,
+      metodoDistribucion: 1 as const,
       presentacionCafeId: first.presentacionCafeId,
       presentacionNombre: first.presentacionNombre ?? null,
       tipoCafeId: first.tipoCafeId,
@@ -685,7 +752,7 @@ function agruparRegistros(
       estimado: round2(estimado),
       real: round2(real),
       ajuste: round2(ajuste),
-      vigente: round2(vigente + ajuste),
+      vigente: round2(vigente),
       diferencia: round2(real - estimado),
       esDirecto: first.presentacionCafeId != null,
       distribuido: false,
@@ -801,6 +868,10 @@ export function calcularTotalesVentas(rows: readonly VentaLote[]): TotalesVentas
       cantidadPaquetes: acc.cantidadPaquetes + row.cantidadPaquetes,
       ingresos: acc.ingresos + row.subtotal,
       costoAplicado: acc.costoAplicado + (row.costoAplicado ?? 0),
+      costoAjustes: acc.costoAjustes + (row.costoAjustes ?? 0),
+      costoAplicadoActualizado:
+        acc.costoAplicadoActualizado +
+        (row.costoAplicadoActualizado ?? row.costoAplicado ?? 0),
       costoActual: acc.costoActual + (row.costoActual ?? 0),
       comisionAsignada: acc.comisionAsignada + row.comisionAsignada,
       utilidad: acc.utilidad + (row.utilidad ?? 0),
@@ -809,6 +880,8 @@ export function calcularTotalesVentas(rows: readonly VentaLote[]): TotalesVentas
       cantidadPaquetes: 0,
       ingresos: 0,
       costoAplicado: 0,
+      costoAjustes: 0,
+      costoAplicadoActualizado: 0,
       costoActual: 0,
       comisionAsignada: 0,
       utilidad: 0,
@@ -820,6 +893,8 @@ export function calcularTotalesVentas(rows: readonly VentaLote[]): TotalesVentas
     cantidadPaquetes: total.cantidadPaquetes,
     ingresos: round2(total.ingresos),
     costoAplicado: round2(total.costoAplicado),
+    costoAjustes: round2(total.costoAjustes),
+    costoAplicadoActualizado: round2(total.costoAplicadoActualizado),
     costoActual: round2(total.costoActual),
     comisionAsignada: round2(total.comisionAsignada),
     utilidad: round2(total.utilidad),
@@ -827,72 +902,15 @@ export function calcularTotalesVentas(rows: readonly VentaLote[]): TotalesVentas
   };
 }
 
-export function agruparEstimadoReal(
-  costeo: CosteoLote | null,
-  umbralPorcentaje = 10,
-): EstimadoRealResumen {
-  const groups = new Map<number, EstimadoRealFila>();
-
-  for (const concepto of costeo?.conceptos ?? []) {
-    const current = groups.get(concepto.conceptoCostoId) ?? {
-      conceptoCostoId: concepto.conceptoCostoId,
-      conceptoCodigo: concepto.conceptoCodigo,
-      conceptoNombre: concepto.conceptoNombre,
-      estimado: 0,
-      real: 0,
-      ajuste: 0,
-      diferencia: 0,
-      variacionPorcentaje: null,
-      superaUmbral: false,
-    };
-
-    current.estimado += concepto.estimado;
-    current.real += concepto.real;
-    current.ajuste += concepto.ajuste;
-    groups.set(concepto.conceptoCostoId, current);
-  }
-
-  const filas = [...groups.values()]
-    .map((fila) => {
-      const diferencia = round2(fila.real - fila.estimado);
-      const variacion = porcentaje(diferencia, fila.estimado);
-      return {
-        ...fila,
-        estimado: round2(fila.estimado),
-        real: round2(fila.real),
-        ajuste: round2(fila.ajuste),
-        diferencia,
-        variacionPorcentaje: variacion,
-        superaUmbral: variacion != null && Math.abs(variacion) > umbralPorcentaje,
-      };
-    })
-    .sort((a, b) => a.conceptoNombre.localeCompare(b.conceptoNombre));
-
-  const totalEstimado = round2(filas.reduce((total, fila) => total + fila.estimado, 0));
-  const totalReal = round2(filas.reduce((total, fila) => total + fila.real, 0));
-  const totalAjuste = round2(filas.reduce((total, fila) => total + fila.ajuste, 0));
-  const totalDiferencia = round2(totalReal - totalEstimado);
-
-  return {
-    filas,
-    totalEstimado,
-    totalReal,
-    totalAjuste,
-    totalDiferencia,
-    totalVariacionPorcentaje: porcentaje(totalDiferencia, totalEstimado),
-  };
-}
-
 export function esCostoEditable(
   costo: CostoLoteRegistro,
   options: { loteTieneVentas: boolean; esLoteHistorico: boolean },
 ): boolean {
+  void options.loteTieneVentas;
   return (
     !options.esLoteHistorico &&
-    !options.loteTieneVentas &&
     costo.estadoCosto === 1 &&
-    costo.tipoCosteo !== 3 &&
-    costo.origenCosto !== 1
+    !esMateriaPrimaRegistro(costo)
   );
 }
 
@@ -903,222 +921,62 @@ export function esCostoAnulable(
   return esCostoEditable(costo, options);
 }
 
-export function esCostoAjustable(
-  costo: CostoLoteRegistro,
-  options: { loteTieneVentas: boolean; esLoteHistorico: boolean },
-): boolean {
-  return (
-    !options.esLoteHistorico &&
-    options.loteTieneVentas &&
-    costo.estadoCosto === 1 &&
-    costo.tipoCosteo !== 3
-  );
+export function normalizarMontoInput(value: string): string {
+  const cleaned = value.replace(/[^\d.,]/g, '');
+  const separatorIndex = cleaned.search(/[.,]/);
+  if (separatorIndex === -1) return cleaned;
+
+  const integerPart = cleaned.slice(0, separatorIndex);
+  const separator = cleaned[separatorIndex];
+  const decimalPart = cleaned
+    .slice(separatorIndex + 1)
+    .replace(/[.,]/g, '')
+    .slice(0, 2);
+  return `${integerPart}${separator}${decimalPart}`;
 }
 
-export function estaVigenteTarifa(tarifa: TarifaConcepto, fecha: string): boolean {
-  const target = fecha.slice(0, 10);
-  const desde = tarifa.vigenteDesde?.slice(0, 10) ?? '';
-  const hasta = tarifa.vigenteHasta?.slice(0, 10) ?? '';
-  return desde <= target && (!hasta || hasta >= target);
+export function defaultCostoLoteValues(
+  options: { editing?: CostoLoteRegistro | null } = {},
+): CostoLoteFormValues {
+  const editing = options.editing ?? null;
+
+  return {
+    concepto: editing
+      ? (editing.concepto ?? editing.conceptoNombreAplicado ?? '')
+      : '',
+    monto: editing ? String(editing.monto) : '',
+  };
 }
 
-export function buscarTarifaVigente(
-  tarifas: readonly TarifaConcepto[],
-  conceptoCostoId: number,
-  presentacionCafeId: number | null | undefined,
-  fecha: string,
-): TarifaConcepto | null {
-  return (
-    tarifas
-      .filter(
-        (tarifa) =>
-          tarifa.conceptoCostoId === conceptoCostoId &&
-          tarifa.estado === 1 &&
-          (tarifa.presentacionCafeId ?? null) === (presentacionCafeId ?? null) &&
-          estaVigenteTarifa(tarifa, fecha),
-      )
-      .sort((a, b) => {
-        const byDate = b.vigenteDesde.localeCompare(a.vigenteDesde);
-        return byDate !== 0 ? byDate : b.tarifaConceptoId - a.tarifaConceptoId;
-      })[0] ?? null
-  );
-}
-
-export function conceptosSinTarifa(
-  conceptos: readonly ConceptoCosto[],
-  tarifas: readonly TarifaConcepto[],
-  fecha: string,
-): ConceptoCosto[] {
-  return conceptos.filter((concepto) => {
-    if (
-      concepto.estado !== 1 ||
-      concepto.esSistema ||
-      !concepto.generaEstimadoAutomatico ||
-      concepto.baseCalculo === 6 ||
-      concepto.baseCalculo === 7
-    ) {
-      return false;
-    }
-
-    return !tarifas.some(
-      (tarifa) =>
-        tarifa.conceptoCostoId === concepto.conceptoCostoId &&
-        tarifa.estado === 1 &&
-        estaVigenteTarifa(tarifa, fecha) &&
-        (concepto.requierePresentacion
-          ? tarifa.presentacionCafeId != null
-          : tarifa.presentacionCafeId == null),
-    );
-  });
-}
-
-export function validateCostoLoteInput(
-  values: CostoLoteFormValues,
-  options: {
-    concepto?: ConceptoCosto | null;
-    tarifas: readonly TarifaConcepto[];
-    fechaProduccion: string;
-    hoy: string;
-    loteTieneVentas?: boolean;
-  },
-): CostoLoteFormErrors {
+export function validateCostoLoteInput(values: CostoLoteFormValues): CostoLoteFormErrors {
   const errors: CostoLoteFormErrors = {};
-  const concepto = options.concepto;
 
-  if (!values.conceptoCostoId.trim()) {
-    errors.conceptoCostoId = 'required';
-  } else if (!concepto) {
-    errors.conceptoCostoId = 'invalid';
+  if (!values.concepto.trim()) {
+    errors.concepto = 'required';
+  } else if (values.concepto.trim().length > 150) {
+    errors.concepto = 'maxLength';
   }
 
-  const presentacionId = Number(values.presentacionCafeId);
-  if (concepto?.requierePresentacion || values.scope === 'direct') {
-    if (!values.presentacionCafeId.trim() || !Number.isInteger(presentacionId)) {
-      errors.presentacionCafeId = 'presentationRequired';
-    }
-  }
-
-  if (concepto?.baseCalculo === 6 && options.loteTieneVentas === false) {
-    errors.conceptoCostoId = 'salesRequired';
-  }
-
-  if (values.rateMode === 'tariff') {
-    if (!values.tarifaConceptoId.trim()) {
-      errors.tarifaConceptoId = 'tariffRequired';
-    }
-    const tarifa = options.tarifas.find(
-      (item) => item.tarifaConceptoId === Number(values.tarifaConceptoId),
-    );
-    if (!tarifa) {
-      errors.tarifaConceptoId = 'tariffRequired';
-    } else if (!estaVigenteTarifa(tarifa, values.fechaCosto)) {
-      errors.tarifaConceptoId = 'invalid';
-    }
+  const montoText = values.monto.trim();
+  if (!montoText) {
+    errors.monto = 'amountRequired';
   } else {
-    const monto = Number(values.monto.replace(',', '.'));
-    if (!values.monto.trim()) {
-      errors.monto = 'amountRequired';
-    } else if (!Number.isFinite(monto) || monto < 0) {
+    const monto = Number(montoText.replace(',', '.'));
+    if (!Number.isFinite(monto) || monto <= 0) {
       errors.monto = 'amountInvalid';
     } else if (Math.abs(monto * 100 - Math.round(monto * 100)) > 1e-6) {
       errors.monto = 'maxDecimals';
     }
   }
 
-  if (!values.fechaCosto) {
-    errors.fechaCosto = 'required';
-  } else if (values.fechaCosto < options.fechaProduccion.slice(0, 10)) {
-    errors.fechaCosto = 'dateBeforeProduction';
-  } else if (values.fechaCosto > options.hoy) {
-    errors.fechaCosto = 'futureDate';
-  }
-
-  if (values.proveedorNombre.trim().length > 150) errors.proveedorNombre = 'maxLength';
-  if (values.referenciaDocumento.trim().length > 100) {
-    errors.referenciaDocumento = 'maxLength';
-  }
-  if (values.observacion.trim().length > 250) errors.observacion = 'maxLength';
-
   return errors;
 }
 
 export function buildCostoLotePayload(
   values: CostoLoteFormValues,
-  concepto: ConceptoCosto,
 ): RegistrarCostoLotePayload {
-  const presentation =
-    concepto.requierePresentacion || values.scope === 'direct'
-      ? Number(values.presentacionCafeId)
-      : null;
-  const tipoCafeId = values.tipoCafeId.trim() ? Number(values.tipoCafeId) : null;
-
   return {
-    conceptoCostoId: concepto.conceptoCostoId,
-    presentacionCafeId: Number.isInteger(presentation) && presentation! > 0 ? presentation : null,
-    tipoCafeId: tipoCafeId && Number.isInteger(tipoCafeId) && tipoCafeId > 0 ? tipoCafeId : null,
-    tipoCosteo: Number(values.tipoCosteo) as TipoCosteo,
-    tarifaConceptoId:
-      values.rateMode === 'tariff' && values.tarifaConceptoId.trim()
-        ? Number(values.tarifaConceptoId)
-        : null,
-    monto:
-      values.rateMode === 'manual' && values.monto.trim()
-        ? Number(values.monto.replace(',', '.'))
-        : null,
-    fechaCosto: values.fechaCosto || null,
-    proveedorNombre: values.proveedorNombre.trim() || null,
-    referenciaDocumento: values.referenciaDocumento.trim() || null,
-    observacion: values.observacion.trim() || null,
-  };
-}
-
-export function validateAjusteCostoInput(
-  values: AjusteCostoFormValues,
-  options: { fechaProduccion: string; hoy: string },
-): AjusteCostoFormErrors {
-  const errors: AjusteCostoFormErrors = {};
-  const monto = Number(values.monto.replace(',', '.'));
-
-  if (!values.monto.trim()) {
-    errors.monto = 'amountRequired';
-  } else if (!Number.isFinite(monto) || monto === 0) {
-    errors.monto = 'amountInvalid';
-  } else if (Math.abs(monto * 100 - Math.round(monto * 100)) > 1e-6) {
-    errors.monto = 'maxDecimals';
-  }
-
-  if (!values.motivo.trim()) {
-    errors.motivo = 'required';
-  } else if (values.motivo.trim().length > 250) {
-    errors.motivo = 'maxLength';
-  }
-
-  if (!values.fechaCosto) {
-    errors.fechaCosto = 'required';
-  } else if (values.fechaCosto < options.fechaProduccion.slice(0, 10)) {
-    errors.fechaCosto = 'dateBeforeProduction';
-  } else if (values.fechaCosto > options.hoy) {
-    errors.fechaCosto = 'futureDate';
-  }
-
-  if (values.proveedorNombre.trim().length > 150) errors.proveedorNombre = 'maxLength';
-  if (values.referenciaDocumento.trim().length > 100) {
-    errors.referenciaDocumento = 'maxLength';
-  }
-
-  return errors;
-}
-
-export function buildAjusteCostoPayload(
-  values: AjusteCostoFormValues,
-  costoRelacionadoId: number,
-): RegistrarAjusteCostoLotePayload {
-  return {
-    costoRelacionadoId,
-    monto: Number(values.monto.replace(',', '.')),
-    motivo: values.motivo.trim(),
-    fechaCosto: values.fechaCosto || null,
-    proveedorNombre: values.proveedorNombre.trim() || null,
-    referenciaDocumento: values.referenciaDocumento.trim() || null,
+    concepto: values.concepto.trim(),
+    monto: Number(values.monto.trim().replace(',', '.')),
   };
 }

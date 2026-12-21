@@ -28,7 +28,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<CompraCafeService>();
         services.AddScoped<InventarioCompraCafeService>();
         services.AddScoped<DashboardService>();
-        services.AddScoped<ConceptoCostoService>();
+        services.AddScoped<ParametroCosteoService>();
         services.AddScoped<CostoLoteService>();
         services.AddScoped<CostoLoteCalculadora>();
         services.AddScoped<RentabilidadService>();

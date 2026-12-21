@@ -2,24 +2,6 @@ using ProyectoCafe.Domain.Entities;
 
 namespace ProyectoCafe.Application.DTOs.Costos;
 
-public enum TipoAlertaCosto
-{
-    ConceptoSinTarifa = 1,
-    LoteSinCostos = 2,
-    VariacionEstimadoReal = 3,
-    MargenBajoObjetivo = 4,
-    VentaSinCosto = 5,
-    ComisionPendiente = 6,
-}
-
-public enum SeveridadAlertaCosto
-{
-    Baja = 1,
-    Media = 2,
-    Alta = 3,
-    Critica = 4,
-}
-
 /// <summary>Rango de fechas aplicado al reporte. Nulo significa histórico completo.</summary>
 public sealed class PeriodoRentabilidadDto
 {
@@ -99,9 +81,6 @@ public sealed class RentabilidadLoteDto
 
     public IReadOnlyList<ParetoConceptoDto> Pareto { get; init; } =
         Array.Empty<ParetoConceptoDto>();
-
-    public IReadOnlyList<VariacionConceptoDto> VariacionEstimadoReal { get; init; } =
-        Array.Empty<VariacionConceptoDto>();
 
     public IReadOnlyList<string> Advertencias { get; init; } = Array.Empty<string>();
 }
@@ -184,6 +163,12 @@ public sealed class VentaLoteDto
     /// <summary>Snapshot congelado al registrar la venta.</summary>
     public decimal? CostoAplicado { get; init; }
 
+    /// <summary>Suma de ajustes posteriores aplicados a esta línea.</summary>
+    public required decimal CostoAjustes { get; init; }
+
+    /// <summary>Snapshot original más ajustes posteriores activos.</summary>
+    public decimal? CostoAplicadoActualizado { get; init; }
+
     /// <summary>Costo vigente del SKU a la fecha del reporte.</summary>
     public decimal? CostoActual { get; init; }
 
@@ -201,9 +186,7 @@ public sealed class VentaLoteDto
 /// <summary>Participación de un concepto dentro del costo total (Pareto).</summary>
 public sealed class ParetoConceptoDto
 {
-    public required int ConceptoCostoId { get; init; }
-
-    public required string ConceptoCodigo { get; init; }
+    public required ClaseCostoLote ClaseCostoLote { get; init; }
 
     public required string ConceptoNombre { get; init; }
 
@@ -214,26 +197,6 @@ public sealed class ParetoConceptoDto
     public required decimal Porcentaje { get; init; }
 
     public required decimal AcumuladoPorcentaje { get; init; }
-}
-
-/// <summary>Comparación estimado vs real de un concepto.</summary>
-public sealed class VariacionConceptoDto
-{
-    public required int ConceptoCostoId { get; init; }
-
-    public required string ConceptoCodigo { get; init; }
-
-    public required string ConceptoNombre { get; init; }
-
-    public required decimal Estimado { get; init; }
-
-    public required decimal Real { get; init; }
-
-    public required decimal Diferencia { get; init; }
-
-    public decimal? VariacionPorcentaje { get; init; }
-
-    public required bool SuperaUmbral { get; init; }
 }
 
 public sealed class KpiRentabilidadDto
@@ -362,22 +325,6 @@ public sealed class RentabilidadResumenDto
         Array.Empty<RentabilidadPresentacionResumenDto>();
 
     public IReadOnlyList<string> Advertencias { get; init; } = Array.Empty<string>();
-}
-
-public sealed class AlertaCostoDto
-{
-    public required TipoAlertaCosto Tipo { get; init; }
-
-    public required SeveridadAlertaCosto Severidad { get; init; }
-
-    public required string Entidad { get; init; }
-
-    public int? EntidadId { get; init; }
-
-    public required string Mensaje { get; init; }
-
-    /// <summary>Ruta del Portal que permite resolver o revisar la alerta.</summary>
-    public required string RutaAccion { get; init; }
 }
 
 public sealed class SimulacionRequest

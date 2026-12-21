@@ -10,6 +10,8 @@ public sealed class ConsumoLoteCostoRow
 {
     public required int MovimientoInventarioCompraCafeId { get; set; }
     public required int CompraCafeId { get; set; }
+    public required int NumeroCompra { get; set; }
+    public required DateTime FechaCompra { get; set; }
     public required int LoteCafeId { get; set; }
     public required decimal PesoConsumidoKg { get; set; }
     public required decimal TotalPagar { get; set; }
@@ -70,11 +72,44 @@ public sealed class ExistenciaCostoRow
     public required decimal PesoNetoKg { get; set; }
 }
 
+/// <summary>
+/// Línea de venta activa de un lote usada para distribuir un costo posterior.
+/// </summary>
+public sealed class VentaLineaAjusteCostoRow
+{
+    public required int VentaId { get; set; }
+    public required int VentaDetalleId { get; set; }
+    public required int PresentacionCafeId { get; set; }
+    public required int TipoCafeId { get; set; }
+    public required int CantidadPaquetes { get; set; }
+    public decimal? CostoUnitarioProduccionAplicado { get; set; }
+    public required decimal CostoProduccionTotalAplicado { get; set; }
+    public required decimal AjustesAcumulados { get; set; }
+}
+
 public interface ICostoLoteRepository
 {
     Task<LoteCafeTerminado?> FindLoteAsync(int loteCafeId, CancellationToken ct);
 
+    /// <summary>
+    /// Bloquea la fila del lote durante la transacción actual para serializar
+    /// sincronizaciones concurrentes del costo de materia prima.
+    /// </summary>
+    Task LockLoteAsync(int loteCafeId, CancellationToken ct);
+
     Task<IReadOnlyList<CostoLote>> ListByLoteAsync(int loteCafeId, CancellationToken ct);
+
+    Task<IReadOnlyList<CostoLote>> ListActivosMateriaPrimaByLoteAsync(
+        int loteCafeId,
+        CancellationToken ct);
+
+    Task AddDetalleMateriaPrimaAsync(
+        CostoLoteMateriaPrimaDetalle detalle,
+        CancellationToken ct);
+
+    Task RemoveDetallesMateriaPrimaAsync(
+        IReadOnlyCollection<CostoLoteMateriaPrimaDetalle> detalles,
+        CancellationToken ct);
 
     Task<IReadOnlyList<CostoLote>> ListActivosByLoteAsync(int loteCafeId, CancellationToken ct);
 
@@ -90,6 +125,14 @@ public interface ICostoLoteRepository
     Task AddAsync(CostoLote costo, CancellationToken ct);
 
     Task UpdateAsync(CostoLote costo, CancellationToken ct);
+
+    Task<IReadOnlyList<VentaLineaAjusteCostoRow>> ListLineasVentaActivasParaAjusteAsync(
+        int loteCafeId,
+        CancellationToken ct);
+
+    Task AddAjustesCostoVentaAsync(
+        IReadOnlyCollection<AjusteCostoVenta> ajustes,
+        CancellationToken ct);
 
     Task<IReadOnlyList<ConsumoLoteCostoRow>> ListConsumosLoteAsync(
         int loteCafeId,

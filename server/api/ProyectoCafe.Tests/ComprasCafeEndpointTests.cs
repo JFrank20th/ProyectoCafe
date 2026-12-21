@@ -26,6 +26,7 @@ public sealed class ComprasCafeEndpointTests
         (Permissions.Modulos.ComprasVariedades, Permissions.Actions.Eliminar),
         (Permissions.Modulos.ComprasCompras, Permissions.Actions.Ver),
         (Permissions.Modulos.ComprasCompras, Permissions.Actions.Crear),
+        (Permissions.Modulos.ComprasCompras, Permissions.Actions.Eliminar),
         (Permissions.Modulos.ComprasInventario, Permissions.Actions.Ver),
         (Permissions.Modulos.ComprasInventario, Permissions.Actions.Crear),
         (Permissions.Modulos.ComprasSecado, Permissions.Actions.Crear),
@@ -776,6 +777,101 @@ public sealed class ComprasCafeEndpointTests
         Assert.Equal(
             TipoMovimientoInventarioCompraCafe.EntradaCompra,
             Assert.Single(movimientos).TipoMovimiento);
+    }
+
+    [Fact]
+    public async Task DeleteCompra_ElegibleEliminaCascadaYReutilizaNumero()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-eliminar@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "940123456", "Elena Eliminar");
+        var tipoId = await CreateTipoAsync(client, "SECO", "Café seco", requiereSecado: false);
+        var compraId = await CreateCompraAsync(client, caficultorId, tipoId);
+
+        var detail = await GetFromJsonAsync<CompraCafeDetalleDto>(
+            client,
+            $"/api/v1/compras/compras/{compraId}");
+        Assert.True(detail.PuedeEliminarse);
+        Assert.Null(detail.MotivoBloqueoEliminacion);
+
+        var response = await client.DeleteAsync($"/api/v1/compras/compras/{compraId}");
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        var notFound = await client.GetAsync($"/api/v1/compras/compras/{compraId}");
+        Assert.Equal(HttpStatusCode.NotFound, notFound.StatusCode);
+
+        var inventario = await GetFromJsonAsync<InventarioCompraCafeResumenDto[]>(
+            client,
+            "/api/v1/compras/inventario");
+        Assert.Empty(inventario);
+
+        var nextResponse = await PostCompraAsync(client, caficultorId, tipoId);
+        Assert.Equal(HttpStatusCode.Created, nextResponse.StatusCode);
+        var next = await nextResponse.Content.ReadFromJsonAsync<CompraCafeDetalleDto>();
+        Assert.NotNull(next);
+        Assert.Equal(1, next!.NumeroCompra);
+    }
+
+    [Fact]
+    public async Task DeleteCompra_ConSecado_ReturnsValidationProblemYConservaCompra()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-eliminar-secado@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "950123456", "Mateo Secado");
+        var tipoId = await CreateTipoAsync(client, "LAVADO", "Café lavado", requiereSecado: true);
+        var compraId = await CreateCompraAsync(client, caficultorId, tipoId);
+
+        var secado = await client.PostAsJsonAsync(
+            $"/api/v1/compras/compras/{compraId}/secado",
+            new
+            {
+                fechaRecoleccion = Today.AddDays(-2),
+                pesoFinalKg = 90m,
+                completo = false,
+            });
+        Assert.Equal(HttpStatusCode.Created, secado.StatusCode);
+
+        var detail = await GetFromJsonAsync<CompraCafeDetalleDto>(
+            client,
+            $"/api/v1/compras/compras/{compraId}");
+        Assert.False(detail.PuedeEliminarse);
+        Assert.Equal(
+            MotivoBloqueoEliminacionCompraCafe.SecadoRegistrado,
+            detail.MotivoBloqueoEliminacion);
+
+        var delete = await client.DeleteAsync($"/api/v1/compras/compras/{compraId}");
+        await AssertValidationProblemAsync(delete, "Compra");
+
+        var persisted = await client.GetAsync($"/api/v1/compras/compras/{compraId}");
+        Assert.Equal(HttpStatusCode.OK, persisted.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteCompra_SinPermisoEliminar_ReturnsForbidden()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        await factory.SeedUserWithPermissionsAsync(
+            "compras-sin-eliminar@test.local",
+            (Permissions.Modulos.ComprasCompras, Permissions.Actions.Ver),
+            (Permissions.Modulos.ComprasCompras, Permissions.Actions.Crear));
+        using var client = await factory.CreateAuthenticatedClientAsync("compras-sin-eliminar@test.local");
+
+        var response = await client.DeleteAsync("/api/v1/compras/compras/1");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteCompra_Inexistente_ReturnsNotFound()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-eliminar-inexistente@test.local");
+
+        var response = await client.DeleteAsync("/api/v1/compras/compras/999");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     private static async Task<HttpClient> CreateComprasClientAsync(

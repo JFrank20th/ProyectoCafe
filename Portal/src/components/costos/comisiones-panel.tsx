@@ -2,7 +2,13 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+
+import Accordion from '@mui/material/Accordion';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
 import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
@@ -13,12 +19,14 @@ import InputLabel from '@mui/material/InputLabel';
 import MenuItem from '@mui/material/MenuItem';
 import Select, { type SelectChangeEvent } from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
+import Tab from '@mui/material/Tab';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
+import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
@@ -35,10 +43,22 @@ import {
   estadoComisionKey,
   modalidadComisionKey,
 } from '@/lib/costos/operations';
-import type { ComisionVenta } from '@/lib/ventas/comisiones';
+import {
+  COMISIONES_TABS,
+  DEFAULT_COMISIONES_TAB,
+  estadoComisionDeTab,
+  type ComisionVenta,
+  type ComisionesTab,
+} from '@/lib/ventas/comisiones';
 
 import { ComisionAnularDialog } from './comision-anular-dialog';
 import { ComisionPagoDialog } from './comision-pago-dialog';
+
+const TAB_LABEL_KEYS: Record<ComisionesTab, string> = {
+  pending: 'commissionTabPending',
+  paid: 'commissionTabPaid',
+  all: 'commissionTabAll',
+};
 
 export type ComisionesPanelProps = {
   canView: boolean;
@@ -62,72 +82,117 @@ export function ComisionesPanel({
   const [success, setSuccess] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const [vendedorId, setVendedorId] = useState('all');
-  const [estado, setEstado] = useState('all');
-  const [fechaDesde, setFechaDesde] = useState('');
-  const [fechaHasta, setFechaHasta] = useState('');
+  const [statusTab, setStatusTab] = useState<ComisionesTab>(DEFAULT_COMISIONES_TAB);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const [draftVendedorId, setDraftVendedorId] = useState('all');
+  const [draftFechaDesde, setDraftFechaDesde] = useState('');
+  const [draftFechaHasta, setDraftFechaHasta] = useState('');
+
+  const [appliedVendedorId, setAppliedVendedorId] = useState('all');
+  const [appliedFechaDesde, setAppliedFechaDesde] = useState('');
+  const [appliedFechaHasta, setAppliedFechaHasta] = useState('');
+
+  const [sellerNames, setSellerNames] = useState<Map<number, string>>(() => new Map());
 
   const [payingItem, setPayingItem] = useState<ComisionVenta | null>(null);
   const [annullingItem, setAnnullingItem] = useState<ComisionVenta | null>(null);
 
-  async function loadComisiones() {
+  useEffect(() => {
     if (!canView) return;
 
-    setLoading(true);
-    setError(null);
-    try {
-      const list = await getComisiones({
-        vendedorId: vendedorId === 'all' ? undefined : Number(vendedorId),
-        estadoComision:
-          estado === 'all' ? undefined : (Number(estado) as 1 | 2 | 3),
-        fechaDesde: fechaDesde || undefined,
-        fechaHasta: fechaHasta || undefined,
-      });
-      setItems(list);
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error ? requestError.message : t('errorLoadingComisiones'),
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
+    let cancelled = false;
 
-  useEffect(() => {
+    async function loadComisiones() {
+      setLoading(true);
+      setError(null);
+      try {
+        const list = await getComisiones({
+          vendedorId:
+            appliedVendedorId === 'all' ? undefined : Number(appliedVendedorId),
+          estadoComision: estadoComisionDeTab(statusTab),
+          fechaDesde: appliedFechaDesde || undefined,
+          fechaHasta: appliedFechaHasta || undefined,
+        });
+        if (cancelled) return;
+        setItems(list);
+        setSellerNames((current) => {
+          const next = new Map(current);
+          for (const item of list) {
+            next.set(
+              item.vendedorId,
+              item.vendedorNombreAplicado || item.vendedorNombre,
+            );
+          }
+          return next;
+        });
+      } catch (requestError) {
+        if (cancelled) return;
+        setError(
+          requestError instanceof Error ? requestError.message : t('errorLoadingComisiones'),
+        );
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
     void loadComisiones();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canView, reloadKey]);
 
-  const sellerOptions = useMemo(() => {
-    const map = new Map<number, string>();
-    for (const item of items) {
-      map.set(item.vendedorId, item.vendedorNombreAplicado || item.vendedorNombre);
-    }
-    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]));
-  }, [items]);
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    canView,
+    statusTab,
+    appliedVendedorId,
+    appliedFechaDesde,
+    appliedFechaHasta,
+    reloadKey,
+  ]);
+
+  const sellerOptions = useMemo(
+    () => [...sellerNames.entries()].sort((a, b) => a[1].localeCompare(b[1])),
+    [sellerNames],
+  );
+
+  const hasActiveFilters =
+    appliedVendedorId !== 'all' ||
+    Boolean(appliedFechaDesde) ||
+    Boolean(appliedFechaHasta);
+  const activeFilterCount = [
+    appliedVendedorId !== 'all',
+    Boolean(appliedFechaDesde),
+    Boolean(appliedFechaHasta),
+  ].filter(Boolean).length;
 
   function applyFilters() {
+    setAppliedVendedorId(draftVendedorId);
+    setAppliedFechaDesde(draftFechaDesde);
+    setAppliedFechaHasta(draftFechaHasta);
     setSuccess(null);
     setReloadKey((value) => value + 1);
   }
 
   function clearFilters() {
-    setVendedorId('all');
-    setEstado('all');
-    setFechaDesde('');
-    setFechaHasta('');
+    setDraftVendedorId('all');
+    setDraftFechaDesde('');
+    setDraftFechaHasta('');
+    setAppliedVendedorId('all');
+    setAppliedFechaDesde('');
+    setAppliedFechaHasta('');
     setSuccess(null);
     setReloadKey((value) => value + 1);
   }
 
   function onPaid() {
     setSuccess(t('comisionPaid'));
-    void loadComisiones();
+    setReloadKey((value) => value + 1);
   }
 
   function onAnnulled() {
     setSuccess(t('comisionAnnulled'));
-    void loadComisiones();
+    setReloadKey((value) => value + 1);
   }
 
   if (!canView) {
@@ -135,6 +200,14 @@ export function ComisionesPanel({
   }
 
   const hasActions = canPay || canAnnull;
+
+  const emptyMessage = hasActiveFilters
+    ? t('noComisionesFiltered')
+    : statusTab === 'pending'
+      ? t('noComisionesPending')
+      : statusTab === 'paid'
+        ? t('noComisionesPaid')
+        : t('noComisiones');
 
   return (
     <Card variant="outlined">
@@ -148,77 +221,105 @@ export function ComisionesPanel({
           ) : null}
           {error ? <Alert severity="error">{error}</Alert> : null}
 
-          <Stack
-            direction={{ xs: 'column', md: 'row' }}
-            spacing={2}
-            alignItems={{ xs: 'stretch', md: 'center' }}
-            useFlexGap
-            flexWrap="wrap"
-          >
-            <FormControl size="small" sx={{ minWidth: { xs: '100%', md: 220 } }}>
-              <InputLabel id="comisiones-vendedor-label">{t('filterVendedor')}</InputLabel>
-              <Select
-                labelId="comisiones-vendedor-label"
-                label={t('filterVendedor')}
-                value={vendedorId}
-                onChange={(event: SelectChangeEvent) => setVendedorId(event.target.value)}
-              >
-                <MenuItem value="all">{t('allSellers')}</MenuItem>
-                {sellerOptions.map(([id, nombre]) => (
-                  <MenuItem key={id} value={String(id)}>
-                    {nombre}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-
-            <FormControl size="small" sx={{ minWidth: { xs: '100%', md: 180 } }}>
-              <InputLabel id="comisiones-estado-label">{t('filterEstado')}</InputLabel>
-              <Select
-                labelId="comisiones-estado-label"
-                label={t('filterEstado')}
-                value={estado}
-                onChange={(event: SelectChangeEvent) => setEstado(event.target.value)}
-              >
-                <MenuItem value="all">{t('allStatuses')}</MenuItem>
-                <MenuItem value="1">{t('statusPending')}</MenuItem>
-                <MenuItem value="2">{t('statusPaid')}</MenuItem>
-                <MenuItem value="3">{t('statusAnnulled')}</MenuItem>
-              </Select>
-            </FormControl>
-
-            <TextField
-              size="small"
-              type="date"
-              label={t('filterDesde')}
-              value={fechaDesde}
-              onChange={(event) => setFechaDesde(event.target.value)}
-              sx={{ minWidth: { xs: '100%', md: 180 } }}
-              slotProps={{ inputLabel: { shrink: true } }}
-            />
-            <TextField
-              size="small"
-              type="date"
-              label={t('filterHasta')}
-              value={fechaHasta}
-              onChange={(event) => setFechaHasta(event.target.value)}
-              sx={{ minWidth: { xs: '100%', md: 180 } }}
-              slotProps={{ inputLabel: { shrink: true } }}
-            />
-            <Button variant="outlined" onClick={applyFilters} disabled={loading}>
-              {t('applyFilters')}
-            </Button>
-            <Button
-              variant="text"
-              onClick={clearFilters}
-              disabled={
-                loading ||
-                (vendedorId === 'all' && estado === 'all' && !fechaDesde && !fechaHasta)
-              }
+          <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+            <Tabs
+              value={statusTab}
+              onChange={(_event, value: ComisionesTab) => {
+                setStatusTab(value);
+                setSuccess(null);
+              }}
+              variant="scrollable"
+              allowScrollButtonsMobile
+              aria-label={t('commissionStatus')}
             >
-              {t('clearFilters')}
-            </Button>
-          </Stack>
+              {COMISIONES_TABS.map((tab) => (
+                <Tab key={tab} value={tab} label={t(TAB_LABEL_KEYS[tab])} />
+              ))}
+            </Tabs>
+          </Box>
+
+          <Accordion
+            variant="outlined"
+            expanded={filtersOpen}
+            onChange={(_event, expanded) => setFiltersOpen(expanded)}
+            sx={{ '&:before': { display: 'none' } }}
+          >
+            <AccordionSummary
+              expandIcon={<ExpandMoreIcon />}
+              aria-controls="comisiones-filtros-content"
+              id="comisiones-filtros-header"
+            >
+              <Stack direction="row" spacing={1} alignItems="center">
+                <Typography variant="subtitle2">{t('filtersTitle')}</Typography>
+                {activeFilterCount > 0 ? (
+                  <Chip size="small" label={activeFilterCount} />
+                ) : null}
+              </Stack>
+            </AccordionSummary>
+            <AccordionDetails>
+              <Stack
+                direction={{ xs: 'column', md: 'row' }}
+                spacing={2}
+                alignItems={{ xs: 'stretch', md: 'center' }}
+                useFlexGap
+                flexWrap="wrap"
+              >
+                <FormControl size="small" sx={{ minWidth: { xs: '100%', md: 220 } }}>
+                  <InputLabel id="comisiones-vendedor-label">{t('filterVendedor')}</InputLabel>
+                  <Select
+                    labelId="comisiones-vendedor-label"
+                    label={t('filterVendedor')}
+                    value={draftVendedorId}
+                    onChange={(event: SelectChangeEvent) =>
+                      setDraftVendedorId(event.target.value)
+                    }
+                  >
+                    <MenuItem value="all">{t('allSellers')}</MenuItem>
+                    {sellerOptions.map(([id, nombre]) => (
+                      <MenuItem key={id} value={String(id)}>
+                        {nombre}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+
+                <TextField
+                  size="small"
+                  type="date"
+                  label={t('filterDesde')}
+                  value={draftFechaDesde}
+                  onChange={(event) => setDraftFechaDesde(event.target.value)}
+                  sx={{ minWidth: { xs: '100%', md: 180 } }}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                />
+                <TextField
+                  size="small"
+                  type="date"
+                  label={t('filterHasta')}
+                  value={draftFechaHasta}
+                  onChange={(event) => setDraftFechaHasta(event.target.value)}
+                  sx={{ minWidth: { xs: '100%', md: 180 } }}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                />
+                <Button variant="outlined" onClick={applyFilters} disabled={loading}>
+                  {t('applyFilters')}
+                </Button>
+                <Button
+                  variant="text"
+                  onClick={clearFilters}
+                  disabled={
+                    loading ||
+                    (draftVendedorId === 'all' &&
+                      !draftFechaDesde &&
+                      !draftFechaHasta &&
+                      !hasActiveFilters)
+                  }
+                >
+                  {t('clearFilters')}
+                </Button>
+              </Stack>
+            </AccordionDetails>
+          </Accordion>
 
           <Typography variant="body2" color="text.secondary">
             {t('comisionesCount', { count: items.length })}
@@ -229,7 +330,7 @@ export function ComisionesPanel({
               {tc('loading')}
             </Typography>
           ) : items.length === 0 ? (
-            <Alert severity="info">{t('noComisiones')}</Alert>
+            <Alert severity="info">{emptyMessage}</Alert>
           ) : (
             <TableContainer>
               <Table size="small" sx={{ minWidth: 1250 }}>
@@ -304,7 +405,7 @@ export function ComisionesPanel({
                                 variant="outlined"
                                 onClick={() => setAnnullingItem(item)}
                               >
-                                {t('annul')}
+                                {t('annull')}
                               </Button>
                             ) : null}
                           </Stack>

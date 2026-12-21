@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
-import { apiFetch } from '@/lib/api/client';
+import { apiFetch, invalidateApiCache } from '@/lib/api/client';
 import { type Cliente } from '@/lib/ventas/clientes';
 import {
   estadoEntregaTranslationKey,
@@ -31,7 +31,25 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
+import { IconCircleCheck, IconCircleHalf2, IconClockHour4, IconHelpCircle } from '@tabler/icons-react';
+
 import { VentaDetalleDialog } from './venta-detalle-dialog';
+
+type EstadoPagoChipColor = 'warning' | 'info' | 'success' | 'default';
+
+function estadoPagoChipColor(estado: number): EstadoPagoChipColor {
+  if (estado === 3) return 'success';
+  if (estado === 2) return 'info';
+  if (estado === 1) return 'warning';
+  return 'default';
+}
+
+function estadoPagoChipIcon(estado: number) {
+  if (estado === 3) return <IconCircleCheck size={14} aria-hidden="true" />;
+  if (estado === 2) return <IconCircleHalf2 size={14} aria-hidden="true" />;
+  if (estado === 1) return <IconClockHour4 size={14} aria-hidden="true" />;
+  return <IconHelpCircle size={14} aria-hidden="true" />;
+}
 
 export type VentasHistorialPanelProps = {
   canView: boolean;
@@ -147,7 +165,15 @@ export function VentasHistorialPanel({
         title={ts('salesHistoryTitle')}
         subheader={ts('salesHistoryCount', { count: filteredItems.length })}
         action={
-          <Button variant="outlined" size="small" onClick={() => void loadVentas()} disabled={loading}>
+          <Button
+            variant="outlined"
+            size="small"
+            onClick={() => {
+              invalidateApiCache();
+              void loadVentas();
+            }}
+            disabled={loading}
+          >
             {tc('refresh')}
           </Button>
         }
@@ -328,7 +354,15 @@ export function VentasHistorialPanel({
                           label={estadoLabel(venta.estado)}
                         />
                       </TableCell>
-                      <TableCell>{estadoPagoLabel(venta.estadoPago)}</TableCell>
+                      <TableCell>
+                        <Chip
+                          size="small"
+                          color={estadoPagoChipColor(venta.estadoPago)}
+                          icon={estadoPagoChipIcon(venta.estadoPago)}
+                          label={estadoPagoLabel(venta.estadoPago)}
+                          sx={{ fontWeight: 600 }}
+                        />
+                      </TableCell>
                       <TableCell>{estadoEntregaLabel(venta.estadoEntrega)}</TableCell>
                       <TableCell align="right">
                         <Button size="small" variant="outlined" onClick={() => openDetail(venta)}>

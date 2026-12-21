@@ -45,8 +45,7 @@ export function TablaDistribucionPresentacion({
                 <TableCell align="right">{t('sold')}</TableCell>
                 <TableCell align="right">{t('available')}</TableCell>
                 <TableCell align="right">{t('kg')}</TableCell>
-                <TableCell align="right">{t('directCost')}</TableCell>
-                <TableCell align="right">{t('sharedCost')}</TableCell>
+                <TableCell align="right">{t('assignedCost')}</TableCell>
                 <TableCell align="right">{t('unitCost')}</TableCell>
                 <TableCell align="right">{t('averagePrice')}</TableCell>
                 <TableCell align="right">{t('revenue')}</TableCell>
@@ -71,8 +70,7 @@ export function TablaDistribucionPresentacion({
                   <TableCell align="right">{formatNumber(locale, fila.vendidas)}</TableCell>
                   <TableCell align="right">{formatNumber(locale, fila.disponibles)}</TableCell>
                   <TableCell align="right">{formatKg(locale, fila.kgProducidos)}</TableCell>
-                  <TableCell align="right">{formatCop(locale, fila.costoDirecto)}</TableCell>
-                  <TableCell align="right">{formatCop(locale, fila.costoCompartido)}</TableCell>
+                  <TableCell align="right">{formatCop(locale, fila.costoTotal)}</TableCell>
                   <TableCell align="right">{formatCop(locale, fila.costoUnitario)}</TableCell>
                   <TableCell align="right">{formatCop(locale, fila.precioPromedio)}</TableCell>
                   <TableCell align="right">{formatCop(locale, fila.ingresos)}</TableCell>
@@ -92,8 +90,7 @@ export function TablaDistribucionPresentacion({
                 <TableCell align="right">{formatNumber(locale, total.vendidas)}</TableCell>
                 <TableCell align="right">{formatNumber(locale, total.disponibles)}</TableCell>
                 <TableCell align="right">{formatKg(locale, total.kgProducidos)}</TableCell>
-                <TableCell align="right">{formatCop(locale, total.costoDirecto)}</TableCell>
-                <TableCell align="right">{formatCop(locale, total.costoCompartido)}</TableCell>
+                <TableCell align="right">{formatCop(locale, total.costoTotal)}</TableCell>
                 <TableCell align="right">—</TableCell>
                 <TableCell align="right">—</TableCell>
                 <TableCell align="right">{formatCop(locale, total.ingresos)}</TableCell>

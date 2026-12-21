@@ -288,6 +288,7 @@ public sealed class VentaCancelacionTests
             new CreatePagoVentaRequest
             {
                 Monto = 1000m,
+                FechaPago = DateTime.UtcNow.AddDays(-1),
                 MetodoPago = "Efectivo",
             },
             null,
@@ -315,6 +316,7 @@ public sealed class VentaCancelacionTests
             new CreatePagoVentaRequest
             {
                 Monto = 1000m,
+                FechaPago = DateTime.UtcNow.AddDays(-1),
                 MetodoPago = "Efectivo",
             },
             null,
@@ -655,6 +657,7 @@ public sealed class VentaCancelacionTests
             new CreatePagoVentaRequest
             {
                 Monto = 20000m,
+                FechaPago = DateTime.UtcNow.AddDays(-1),
                 MetodoPago = "Efectivo",
             },
             null,

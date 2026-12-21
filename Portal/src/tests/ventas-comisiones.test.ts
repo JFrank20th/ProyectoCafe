@@ -1,15 +1,21 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
+import { todayDateInput } from '@/lib/costos/operations';
 import {
+  DEFAULT_COMISIONES_TAB,
   anularComision,
   calcularComisionVenta,
   createReglaComision,
+  createVendedor,
+  estadoComisionDeTab,
   fetchComisiones,
   fetchVendedores,
   findReglaVigente,
   isReglaVigente,
   pagarComision,
+  reglaComisionResumenKey,
+  reglaComisionToFormValues,
   validateReglaComisionInput,
   validateVendedorInput,
   vendedoresSeleccionables,
@@ -227,6 +233,26 @@ test('seller and rule form validations mirror the API rules', () => {
   );
 });
 
+test('commission tabs default to pending and map to the API state filter', () => {
+  assert.equal(DEFAULT_COMISIONES_TAB, 'pending');
+  assert.equal(estadoComisionDeTab('pending'), 1);
+  assert.equal(estadoComisionDeTab('paid'), 2);
+  assert.equal(estadoComisionDeTab('all'), undefined);
+});
+
+test('rule summaries use plain-language keys and inline rules start today', () => {
+  assert.equal(reglaComisionResumenKey(1), 'ruleSummaryPercentageSale');
+  assert.equal(reglaComisionResumenKey(2), 'ruleSummaryFixedSale');
+  assert.equal(reglaComisionResumenKey(3), 'ruleSummaryFixedUnit');
+  assert.equal(reglaComisionResumenKey(4), 'ruleSummaryPercentageProfit');
+
+  const values = reglaComisionToFormValues(null);
+  assert.equal(values.vigenteDesde, todayDateInput());
+  assert.equal(values.modalidad, 1);
+  assert.equal(values.estado, 1);
+  assert.equal(values.vigenteHasta, '');
+});
+
 test('commission endpoints use the expected paths, methods and payloads', async () => {
   installBrowser();
   respond(200, []);
@@ -255,6 +281,26 @@ test('commission endpoints use the expected paths, methods and payloads', async 
   assert.equal(calls[0].init.method, 'POST');
   assert.equal(calls[0].init.headers instanceof Headers, true);
   assert.equal(new Headers(calls[0].init.headers).get('X-CSRF'), 'csrf-token');
+
+  calls = [];
+  respond(201, { vendedorId: 7 });
+  await createVendedor({
+    nombre: 'Ana',
+    documento: null,
+    usuarioId: null,
+    reglaComisionId: 9,
+    estado: 1,
+  });
+
+  assert.equal(calls[0].url, 'https://api.test/api/v1/ventas/vendedores');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.deepEqual(JSON.parse(String(calls[0].init.body)), {
+    nombre: 'Ana',
+    documento: null,
+    usuarioId: null,
+    reglaComisionId: 9,
+    estado: 1,
+  });
 
   calls = [];
   respond(204);

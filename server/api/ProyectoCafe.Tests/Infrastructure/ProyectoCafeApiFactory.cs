@@ -363,22 +363,6 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
         var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
         var now = DateTime.UtcNow;
 
-        if (!await db.ConceptosCosto.AnyAsync(c => c.Codigo == "MATERIA_PRIMA"))
-        {
-            db.ConceptosCosto.Add(new ConceptoCosto
-            {
-                Codigo = "MATERIA_PRIMA",
-                Nombre = "Materia prima",
-                Etapa = EtapaCosto.Produccion,
-                Categoria = CategoriaCosto.MateriaPrima,
-                BaseCalculo = BaseCalculoConcepto.Manual,
-                MetodoDistribucion = MetodoDistribucionCosto.PorKgNeto,
-                EsSistema = true,
-                Estado = EstadoCatalogoCafe.Activo,
-                CreadoEn = now,
-            });
-        }
-
         if (!await db.ParametrosCosteo.AnyAsync())
         {
             db.ParametrosCosteo.Add(new ParametroCosteo

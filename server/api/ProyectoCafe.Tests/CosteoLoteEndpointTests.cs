@@ -32,7 +32,9 @@ public sealed class CosteoLoteEndpointTests
         Assert.NotNull(dto);
         Assert.Equal(loteId, dto!.LoteCafeId);
         Assert.Equal("LOTE-COSTEO-ENDPOINT", dto.CodigoLote);
-        Assert.Equal(EstadoCosteoLote.Estimado, dto.EstadoCosteo);
+        Assert.Equal(EstadoCosteoLote.Real, dto.EstadoCosteo);
+        Assert.Equal(100_000m, dto.CostoMateriaPrima);
+        Assert.Equal(7_500m, dto.CostoGastosAdicionales);
         Assert.Equal(107_500m, dto.CostoTotal);
         Assert.Equal(5m, dto.KgProducidos);
         Assert.NotEmpty(dto.Conceptos);
@@ -63,15 +65,6 @@ public sealed class CosteoLoteEndpointTests
         var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
 
         await CostoLoteTestData.SeedParametrosAsync(db, new DateTime(2026, 1, 1));
-        await CostoLoteTestData.SeedMateriaPrimaAsync(db);
-        var tostion = await CostoLoteTestData.SeedConceptoAsync(
-            db,
-            "MAQUILA_TOSTION",
-            BaseCalculoConcepto.PorKgProducido,
-            generaEstimado: true,
-            categoria: CategoriaCosto.Maquila);
-        await CostoLoteTestData.SeedTarifaAsync(db, tostion, 1_500m);
-
         var compra = await CostoLoteTestData.SeedCompraAsync(db, 1_000_000m, 100m);
         var presentacion = await CostoLoteTestData.SeedPresentacionAsync(db, "250G", 250);
         var tipo = await CostoLoteTestData.SeedTipoCafeAsync(db, "GRANO");
@@ -84,6 +77,16 @@ public sealed class CosteoLoteEndpointTests
 
         var service = scope.ServiceProvider.GetRequiredService<CostoLoteService>();
         await service.GenerarCostosInicialesAsync(lote.Lote.LoteCafeId, default);
+        var gasto = await service.RegistrarCostoAsync(
+            lote.Lote.LoteCafeId,
+            new RegistrarCostoLoteRequest
+            {
+                Concepto = "Tostión",
+                Monto = 7_500m,
+            },
+            null,
+            default);
+        Assert.True(gasto.IsSuccess);
 
         return lote.Lote.LoteCafeId;
     }

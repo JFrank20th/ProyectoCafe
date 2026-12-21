@@ -5,6 +5,7 @@ import {
   NAV,
   canSeeItem,
   filterVisibleNavItems,
+  findBreadcrumbMatch,
   type NavItem,
 } from '@/lib/navigation';
 import {
@@ -115,7 +116,7 @@ test('coffee purchases are shown with any purchases read permission', () => {
   );
 });
 
-test('costs are shown with profitability or concepts read permission', () => {
+test('costs are shown with profitability, sellers or commissions read permission', () => {
   const costos = NAV.find((section) => section.labelKey === 'costos');
   assert.ok(costos);
 
@@ -123,7 +124,8 @@ test('costs are shown with profitability or concepts read permission', () => {
 
   for (const permission of [
     'PERM:COSTOS.RENTABILIDAD:VER',
-    'perm:Costos.Conceptos:Ver',
+    'perm:Ventas.Vendedores:Ver',
+    'perm:Ventas.Comisiones:Ver',
   ]) {
     const visible = filterVisibleNavItems([], [permission], costos.items);
 
@@ -201,4 +203,32 @@ test('navigation sections keep the expected order with ventas right after dashbo
   assert.ok(
     sectionLabelKeys.indexOf('ventasCafe') < sectionLabelKeys.indexOf('comprasCafe'),
   );
+});
+
+test('findBreadcrumbMatch resuelve rutas, subrutas y rutas anidadas', () => {
+  assert.deepEqual(findBreadcrumbMatch('/dashboard'), {
+    sectionLabelKey: 'main',
+    itemLabelKey: 'dashboard',
+    trailLabelKeys: [],
+  });
+
+  assert.deepEqual(findBreadcrumbMatch('/dashboard/ventas'), {
+    sectionLabelKey: 'ventas',
+    itemLabelKey: 'ventasCafe',
+    trailLabelKeys: [],
+  });
+
+  assert.deepEqual(findBreadcrumbMatch('/costos/lotes/12'), {
+    sectionLabelKey: 'costos',
+    itemLabelKey: 'costos',
+    trailLabelKeys: [],
+  });
+
+  assert.deepEqual(findBreadcrumbMatch('/administracion/usuarios'), {
+    sectionLabelKey: 'administration',
+    itemLabelKey: 'usuarios',
+    trailLabelKeys: ['seguridad'],
+  });
+
+  assert.equal(findBreadcrumbMatch('/ruta-desconocida'), null);
 });

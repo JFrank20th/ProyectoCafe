@@ -16,6 +16,8 @@ import { Header } from '@/components/layout/header';
 import { Footer } from '@/components/layout/footer';
 import MainContentStyled from '@/components/layout/main-content-styled';
 import { useUiConfig } from '@/hooks/useUiConfig';
+import { withAlpha } from '@/theme/berry/color-utils';
+import { berryHeaderCompactHeight, berryHeaderHeight } from '@/theme/berry/constants';
 
 export type MainLayoutProps = {
   children: ReactNode;
@@ -35,6 +37,7 @@ export function MainLayout({ children, user, onLogout }: MainLayoutProps) {
   } = useUiConfig();
 
   const [drawerOpen, setDrawerOpen] = useState(true);
+  const [compactHeader, setCompactHeader] = useState(false);
 
   useEffect(() => {
     if (downMD) {
@@ -44,9 +47,33 @@ export function MainLayout({ children, user, onLogout }: MainLayoutProps) {
     }
   }, [downMD]);
 
+  useEffect(() => {
+    let frame = 0;
+
+    const update = () => {
+      frame = 0;
+      setCompactHeader(window.scrollY > 24);
+    };
+
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(update);
+    };
+
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+
   function toggleDrawer() {
     setDrawerOpen((prev) => !prev);
   }
+
+  const paperColor = theme.vars?.palette.background.paper ?? theme.palette.background.paper;
 
   return (
     <Box sx={{ display: 'flex' }}>
@@ -55,14 +82,42 @@ export function MainLayout({ children, user, onLogout }: MainLayoutProps) {
         position="fixed"
         color="inherit"
         elevation={0}
-        sx={{ bgcolor: 'background.paper', zIndex: (t) => t.zIndex.drawer + 1 }}
+        sx={{
+          bgcolor: compactHeader ? withAlpha(paperColor, 0.9) : 'background.paper',
+          backdropFilter: compactHeader ? 'blur(10px)' : 'none',
+          WebkitBackdropFilter: compactHeader ? 'blur(10px)' : 'none',
+          borderBottom: '1px solid',
+          borderColor: compactHeader ? 'divider' : 'transparent',
+          boxShadow: compactHeader ? theme.shadows[2] : 'none',
+          transition: theme.transitions.create(
+            ['background-color', 'border-color', 'box-shadow', 'backdrop-filter'],
+            { duration: theme.transitions.duration.shorter },
+          ),
+          zIndex: (t) => t.zIndex.drawer + 1,
+        }}
       >
-        <Toolbar sx={{ p: 2 }}>
-          <Header user={user} onLogout={onLogout} onToggleDrawer={toggleDrawer} />
+        <Toolbar
+          sx={{
+            height: compactHeader ? berryHeaderCompactHeight : berryHeaderHeight,
+            minHeight: '0 !important',
+            px: 2,
+            py: 0,
+            overflow: 'hidden',
+            transition: theme.transitions.create('height', {
+              duration: theme.transitions.duration.shorter,
+              easing: theme.transitions.easing.easeOut,
+            }),
+          }}
+        >
+          <Header user={user} onLogout={onLogout} onToggleDrawer={toggleDrawer} compact={compactHeader} />
         </Toolbar>
       </AppBar>
 
-      <AppSidebar open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      <AppSidebar
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        headerCompact={compactHeader}
+      />
 
       <MainContentStyled open={drawerOpen} borderRadius={borderRadius}>
         <Box
@@ -73,13 +128,15 @@ export function MainLayout({ children, user, onLogout }: MainLayoutProps) {
             flexDirection: 'column',
           }}
         >
-          <AppBreadcrumbs />
+          <Box sx={{ display: { xs: 'block', md: 'none' } }}>
+            <AppBreadcrumbs />
+          </Box>
           <Box sx={{ flex: 1, width: '100%' }}>{children}</Box>
           <Footer />
         </Box>
       </MainContentStyled>
 
-      <Customization />
+      <Customization headerCompact={compactHeader} />
     </Box>
   );
 }

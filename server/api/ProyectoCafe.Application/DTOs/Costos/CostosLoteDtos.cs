@@ -3,98 +3,45 @@ using ProyectoCafe.Domain.Entities;
 namespace ProyectoCafe.Application.DTOs.Costos;
 
 /// <summary>
-/// Registro de un costo estimado o real de un lote. Si <see cref="Monto"/> no se
-/// envía, se calcula con la tarifa vigente y la base del concepto. Si se envía,
-/// se usa como monto manual.
+/// Alta de un gasto adicional del lote, antes o después de la primera venta.
+/// El usuario solo captura el concepto (sugerido o texto libre) y el monto
+/// total para todo el lote.
 /// </summary>
 public sealed class RegistrarCostoLoteRequest
 {
-    public int? ConceptoCostoId { get; set; }
-
-    public int? PresentacionCafeId { get; set; }
-
-    public int? TipoCafeId { get; set; }
-
-    public TipoCosteo? TipoCosteo { get; set; }
-
-    public int? TarifaConceptoId { get; set; }
-
-    public decimal? TarifaAplicada { get; set; }
-
-    public decimal? BaseCantidad { get; set; }
+    public string? Concepto { get; set; }
 
     public decimal? Monto { get; set; }
-
-    public DateTime? FechaCosto { get; set; }
-
-    public string? ProveedorNombre { get; set; }
-
-    public string? ReferenciaDocumento { get; set; }
-
-    public string? Observacion { get; set; }
 }
 
 /// <summary>
-/// Edición de una fila de costo antes de la primera venta del lote. No permite
-/// cambiar el concepto ni la naturaleza estimado/real de la fila.
+/// Edición de un costo activo del lote (gasto adicional o ajuste), antes o
+/// después de la primera venta. La materia prima automática no se edita.
 /// </summary>
 public sealed class ActualizarCostoLoteRequest
 {
-    public int? PresentacionCafeId { get; set; }
-
-    public int? TipoCafeId { get; set; }
-
-    public int? TarifaConceptoId { get; set; }
-
-    public decimal? TarifaAplicada { get; set; }
-
-    public decimal? BaseCantidad { get; set; }
+    public string? Concepto { get; set; }
 
     public decimal? Monto { get; set; }
-
-    public DateTime? FechaCosto { get; set; }
-
-    public string? ProveedorNombre { get; set; }
-
-    public string? ReferenciaDocumento { get; set; }
-
-    public string? Observacion { get; set; }
-}
-
-/// <summary>
-/// Ajuste positivo o negativo sobre una fila existente. La fila original no se
-/// modifica; el ajuste queda relacionado para trazabilidad.
-/// </summary>
-public sealed class RegistrarAjusteCostoLoteRequest
-{
-    public int CostoRelacionadoId { get; set; }
-
-    public decimal? Monto { get; set; }
-
-    public DateTime? FechaCosto { get; set; }
-
-    public string? Motivo { get; set; }
-
-    public string? ProveedorNombre { get; set; }
-
-    public string? ReferenciaDocumento { get; set; }
 }
 
 public sealed class CostoLoteDto
 {
     public required int CostoLoteId { get; set; }
     public required int LoteCafeId { get; set; }
-    public required int ConceptoCostoId { get; set; }
-    public required string ConceptoCodigoAplicado { get; set; }
-    public required string ConceptoNombreAplicado { get; set; }
+    public required ClaseCostoLote ClaseCostoLote { get; set; }
+    public string? Concepto { get; set; }
+    public int? ConceptoCostoId { get; set; }
+    public string? ConceptoCodigoAplicado { get; set; }
+    public string? ConceptoNombreAplicado { get; set; }
     public int? PresentacionCafeId { get; set; }
     public string? PresentacionCodigo { get; set; }
     public string? PresentacionNombre { get; set; }
     public int? TipoCafeId { get; set; }
     public string? TipoCafeCodigo { get; set; }
     public string? TipoCafeNombre { get; set; }
-    public required EtapaCosto EtapaAplicada { get; set; }
-    public required CategoriaCosto CategoriaAplicada { get; set; }
+    public EtapaCosto? EtapaAplicada { get; set; }
+    public CategoriaCosto? CategoriaAplicada { get; set; }
     public required TipoCosteo TipoCosteo { get; set; }
     public required OrigenCosto OrigenCosto { get; set; }
     public int? MovimientoInventarioCompraCafeId { get; set; }

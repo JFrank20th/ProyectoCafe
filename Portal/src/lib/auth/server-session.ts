@@ -71,6 +71,48 @@ function toSession(body: unknown): ServerSession | null {
  * siga activo. Cualquier error de red o respuesta no válida se trata como
  * sesión inexistente (fail closed).
  */
+type SessionCacheEntry = {
+  expiresAt: number;
+  session: ServerSession;
+};
+
+type FetchSessionCache = {
+  entries: Map<string, SessionCacheEntry>;
+  inFlight: Map<string, Promise<ServerSession | null>>;
+};
+
+/**
+ * Caché corta por token para evitar que cada navegación (y cada prefetch del
+ * sidebar) vuelva a consultar /auth/me en la API. Las respuestas inválidas no
+ * se cachean y la API sigue validando el JWT en cada operación.
+ */
+const SESSION_CACHE_TTL_MS = 30_000;
+const SESSION_CACHE_MAX_ENTRIES = 500;
+const sessionCacheByFetch = new WeakMap<typeof fetch, FetchSessionCache>();
+
+function getFetchSessionCache(fetchImpl: typeof fetch): FetchSessionCache {
+  let cache = sessionCacheByFetch.get(fetchImpl);
+  if (!cache) {
+    cache = { entries: new Map(), inFlight: new Map() };
+    sessionCacheByFetch.set(fetchImpl, cache);
+  }
+  return cache;
+}
+
+function pruneSessionCache(cache: FetchSessionCache, now: number) {
+  for (const [key, entry] of cache.entries) {
+    if (entry.expiresAt <= now) {
+      cache.entries.delete(key);
+    }
+  }
+
+  while (cache.entries.size >= SESSION_CACHE_MAX_ENTRIES) {
+    const oldestKey = cache.entries.keys().next().value;
+    if (oldestKey === undefined) break;
+    cache.entries.delete(oldestKey);
+  }
+}
+
 export async function fetchSessionFromCookie(
   token: string | null | undefined,
   options: FetchSessionOptions = {},
@@ -81,27 +123,64 @@ export async function fetchSessionFromCookie(
   const cookieName = options.cookieName ?? AUTH_COOKIE_NAME;
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? 5000;
+  const cacheKey = `${apiUrl}|${cookieName}|${token}`;
+  const cache = getFetchSessionCache(fetchImpl);
+  const now = Date.now();
+  const cached = cache.entries.get(cacheKey);
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  if (cached) {
+    if (cached.expiresAt > now) {
+      return cached.session;
+    }
+    cache.entries.delete(cacheKey);
+  }
+
+  const pending = cache.inFlight.get(cacheKey);
+  if (pending) {
+    return pending;
+  }
+
+  const request = (async (): Promise<ServerSession | null> => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const response = await fetchImpl(joinUrl(apiUrl, '/api/v1/auth/me'), {
+        method: 'GET',
+        headers: {
+          accept: 'application/json',
+          cookie: `${cookieName}=${token}`,
+        },
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+
+      if (!response.ok) return null;
+
+      return toSession(await response.json());
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timeout);
+    }
+  })();
+
+  cache.inFlight.set(cacheKey, request);
 
   try {
-    const response = await fetchImpl(joinUrl(apiUrl, '/api/v1/auth/me'), {
-      method: 'GET',
-      headers: {
-        accept: 'application/json',
-        cookie: `${cookieName}=${token}`,
-      },
-      cache: 'no-store',
-      signal: controller.signal,
-    });
+    const session = await request;
 
-    if (!response.ok) return null;
+    if (session) {
+      const currentTime = Date.now();
+      pruneSessionCache(cache, currentTime);
+      cache.entries.set(cacheKey, {
+        expiresAt: currentTime + SESSION_CACHE_TTL_MS,
+        session,
+      });
+    }
 
-    return toSession(await response.json());
-  } catch {
-    return null;
+    return session;
   } finally {
-    clearTimeout(timeout);
+    cache.inFlight.delete(cacheKey);
   }
 }

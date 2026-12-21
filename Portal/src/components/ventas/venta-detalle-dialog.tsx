@@ -127,36 +127,36 @@ export function VentaDetalleDialog({
 
     void (async () => {
       try {
-        const lotes = await apiFetch<LoteCafeResumen[]>('/api/v1/inventario/lotes');
-        const responses = await Promise.all(
-          lotes.map(async (lote) => {
-            type InventarioMovimientoResponse = {
-              movimientoLoteCafeId: number;
-              tipoMovimiento: number;
-              cantidadPaquetes: number;
-              fechaMovimiento: string;
-              referencia?: string | null;
-            };
+        type InventarioMovimientoResponse = {
+          movimientoLoteCafeId: number;
+          loteCafeId: number;
+          tipoMovimiento: number;
+          cantidadPaquetes: number;
+          fechaMovimiento: string;
+          referencia?: string | null;
+        };
 
-            const list = await apiFetch<InventarioMovimientoResponse[]>(
-              `/api/v1/inventario/lotes/${lote.loteCafeId}/movimientos`,
-            );
-            return list.map((movimiento) => ({
-              movimientoLoteCafeId: movimiento.movimientoLoteCafeId,
-              loteCodigo: lote.codigoLote,
-              tipoMovimiento: movimiento.tipoMovimiento,
-              cantidadPaquetes: movimiento.cantidadPaquetes,
-              fechaMovimiento: movimiento.fechaMovimiento,
-              referencia: movimiento.referencia,
-            }));
-          }),
-        );
+        const referencia = `VENTA-${ventaActual.numeroVenta}`;
+        const [lotes, movimientosVenta] = await Promise.all([
+          apiFetch<LoteCafeResumen[]>('/api/v1/inventario/lotes'),
+          apiFetch<InventarioMovimientoResponse[]>(
+            `/api/v1/inventario/movimientos?referencia=${encodeURIComponent(referencia)}`,
+          ),
+        ]);
 
         if (cancelled) return;
 
-        const asociados = responses
-          .flat()
-          .filter((movimiento) => movimiento.referencia === `VENTA-${ventaActual.numeroVenta}`);
+        const loteCodigoById = new Map(lotes.map((lote) => [lote.loteCafeId, lote.codigoLote]));
+        const asociados = movimientosVenta
+          .filter((movimiento) => movimiento.referencia === referencia)
+          .map((movimiento) => ({
+            movimientoLoteCafeId: movimiento.movimientoLoteCafeId,
+            loteCodigo: loteCodigoById.get(movimiento.loteCafeId) ?? String(movimiento.loteCafeId),
+            tipoMovimiento: movimiento.tipoMovimiento,
+            cantidadPaquetes: movimiento.cantidadPaquetes,
+            fechaMovimiento: movimiento.fechaMovimiento,
+            referencia: movimiento.referencia,
+          }));
 
         setMovimientos(asociados);
       } catch (requestError) {

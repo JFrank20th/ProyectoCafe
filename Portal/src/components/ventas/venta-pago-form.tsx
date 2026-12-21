@@ -88,7 +88,7 @@ export function VentaPagoForm({
     setError(null);
     setSuccess(null);
 
-    const validation = validatePagoVentaInput(monto, saldoPendiente);
+    const validation = validatePagoVentaInput(monto, saldoPendiente, fecha);
     if (validation === 'invalid') {
       setError(ts('paymentAmountInvalid'));
       return;
@@ -97,12 +97,20 @@ export function VentaPagoForm({
       setError(ts('paymentExceedsBalance'));
       return;
     }
+    if (validation === 'dateRequired') {
+      setError(ts('paymentDateRequired'));
+      return;
+    }
+    if (validation === 'dateInvalid') {
+      setError(ts('paymentDateFuture'));
+      return;
+    }
 
     setSaving(true);
     try {
       await onRegister({
         monto: Number(monto.trim()),
-        fechaPago: fecha ? new Date(fecha).toISOString() : null,
+        fechaPago: new Date(fecha).toISOString(),
         metodoPago: metodo,
         referencia: referencia.trim() || null,
       });
@@ -142,6 +150,7 @@ export function VentaPagoForm({
             sx={{ minWidth: 140 }}
           />
           <TextField
+            required
             size="small"
             type="date"
             label={tf('date')}

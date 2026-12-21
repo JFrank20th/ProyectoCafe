@@ -10,9 +10,11 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 
-import { useTranslations } from '@/hooks/useTranslations';
+import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { anularComision } from '@/lib/costos/api';
+import { formatCop } from '@/lib/costos/format';
 import type { ComisionVenta } from '@/lib/ventas/comisiones';
 
 export type ComisionAnularDialogProps = {
@@ -30,6 +32,7 @@ export function ComisionAnularDialog({
 }: ComisionAnularDialogProps) {
   const tc = useTranslations('common');
   const t = useTranslations('costos');
+  const locale = useLocale();
 
   const [motivo, setMotivo] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -64,12 +67,7 @@ export function ComisionAnularDialog({
     setDialogError(null);
 
     const normalized = motivo.trim();
-    if (!normalized || normalized.length > 250) {
-      setDialogError(
-        !normalized ? t('annulReasonRequired') : t('annulReasonMax'),
-      );
-      return;
-    }
+    if (!normalized || normalized.length > 250) return;
 
     setSaving(true);
     try {
@@ -93,7 +91,15 @@ export function ComisionAnularDialog({
           {dialogError ? <Alert severity="error">{dialogError}</Alert> : null}
           {comision ? (
             <Alert severity="warning">
-              #{comision.numeroVenta ?? comision.ventaId} · {comision.vendedorNombreAplicado}
+              <Stack spacing={0.25}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  #{comision.numeroVenta ?? comision.ventaId} ·{' '}
+                  {comision.vendedorNombreAplicado}
+                </Typography>
+                <Typography variant="body2">
+                  {t('commissionAmount')}: {formatCop(locale, comision.monto, 2)}
+                </Typography>
+              </Stack>
             </Alert>
           ) : null}
 
@@ -108,7 +114,7 @@ export function ComisionAnularDialog({
             disabled={saving}
             fullWidth
             multiline
-            minRows={3}
+            minRows={2}
             slotProps={{ htmlInput: { maxLength: 250 } }}
           />
         </Stack>

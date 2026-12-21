@@ -48,6 +48,7 @@ export function TablaVentasLote({ ventas, mostrarMargen }: TablaVentasLoteProps)
                   <TableCell align="right">{tf('quantity')}</TableCell>
                   <TableCell align="right">{t('price')}</TableCell>
                   <TableCell align="right">{t('appliedCost')}</TableCell>
+                  <TableCell align="right">{t('costAdjustments')}</TableCell>
                   <TableCell align="right">{t('currentCost')}</TableCell>
                   <TableCell align="right">{t('assignedCommission')}</TableCell>
                   <TableCell align="right">{t('profit')}</TableCell>
@@ -73,9 +74,15 @@ export function TablaVentasLote({ ventas, mostrarMargen }: TablaVentasLoteProps)
                       {formatCop(locale, venta.precioUnitario)}
                     </TableCell>
                     <TableCell align="right">
-                      {venta.costoAplicado == null
+                      {(venta.costoAplicadoActualizado ?? venta.costoAplicado) == null
                         ? t('noCost')
-                        : formatCop(locale, venta.costoAplicado)}
+                        : formatCop(
+                            locale,
+                            venta.costoAplicadoActualizado ?? venta.costoAplicado,
+                          )}
+                    </TableCell>
+                    <TableCell align="right">
+                      {formatCop(locale, venta.costoAjustes ?? 0)}
                     </TableCell>
                     <TableCell align="right">
                       {venta.costoActual == null ? '-' : formatCop(locale, venta.costoActual)}
@@ -99,7 +106,8 @@ export function TablaVentasLote({ ventas, mostrarMargen }: TablaVentasLoteProps)
                     {formatNumber(locale, total.cantidadPaquetes)}
                   </TableCell>
                   <TableCell align="right">{formatCop(locale, total.ingresos)}</TableCell>
-                  <TableCell align="right">{formatCop(locale, total.costoAplicado)}</TableCell>
+                  <TableCell align="right">{formatCop(locale, total.costoAplicadoActualizado)}</TableCell>
+                  <TableCell align="right">{formatCop(locale, total.costoAjustes)}</TableCell>
                   <TableCell align="right">{formatCop(locale, total.costoActual)}</TableCell>
                   <TableCell align="right">
                     {formatCop(locale, total.comisionAsignada)}

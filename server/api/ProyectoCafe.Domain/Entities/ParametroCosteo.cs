@@ -14,8 +14,6 @@ public sealed class ParametroCosteo
 
     public int DiasAlertaCostoPendiente { get; set; } = 7;
 
-    public decimal UmbralVariacionPorcentaje { get; set; } = 10m;
-
     /// <summary>
     /// Fecha a partir de la cual aplican las alertas y márgenes. Excluye los
     /// históricos anteriores al inicio del costeo.

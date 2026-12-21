@@ -43,13 +43,13 @@ public sealed class RentabilidadLoteTests
         var dto = resultado.Value!;
 
         Assert.Equal(1_425_000m, dto.Ingresos);
-        Assert.Equal(495_884.55m, dto.CostoVendido);
-        Assert.Equal(929_115.45m, dto.UtilidadBruta);
+        Assert.Equal(494_258.13m, dto.CostoVendido);
+        Assert.Equal(930_741.87m, dto.UtilidadBruta);
         Assert.Equal(71_250m, dto.ComisionAsignada);
-        Assert.Equal(857_865.45m, dto.UtilidadNeta);
-        Assert.Equal(60.2011m, dto.MargenNeto);
-        Assert.Equal(60.20m, Math.Round(dto.MargenNeto!.Value, 2));
-        Assert.Equal(65.2011m, dto.MargenBruto);
+        Assert.Equal(859_491.87m, dto.UtilidadNeta);
+        Assert.Equal(60.3152m, dto.MargenNeto);
+        Assert.Equal(60.32m, Math.Round(dto.MargenNeto!.Value, 2));
+        Assert.Equal(65.3152m, dto.MargenBruto);
         Assert.Equal(100m, dto.CoberturaPorcentaje);
         Assert.Equal(3, dto.LineasVenta);
         Assert.Equal(3, dto.LineasConCosto);
@@ -60,8 +60,8 @@ public sealed class RentabilidadLoteTests
         Assert.Equal(121, dto.UnidadesVendidas);
         Assert.Equal(75, dto.UnidadesDisponibles);
 
-        Assert.Equal(330_520.66m, dto.CostoInventarioDisponible);
-        Assert.Equal(1_475_344.79m, dto.UtilidadProyectada);
+        Assert.Equal(332_147.31m, dto.CostoInventarioDisponible);
+        Assert.Equal(1_475_344.56m, dto.UtilidadProyectada);
 
         var p250 = dto.Presentaciones.Single(p =>
             p.PresentacionCafeId == seed.Presentacion250.PresentacionCafeId);
@@ -76,15 +76,15 @@ public sealed class RentabilidadLoteTests
         Assert.Equal(720_000m, p250.Ingresos);
         Assert.Equal(640_000m, p454.Ingresos);
         Assert.Equal(65_000m, p2500.Ingresos);
-        Assert.Equal(251_802.40m, p250.CostoVendido);
-        Assert.Equal(217_356.80m, p454.CostoVendido);
-        Assert.Equal(26_725.35m, p2500.CostoVendido);
-
-        Assert.Equal(6, dto.Pareto.Count);
+        Assert.Equal(243_117.60m, p250.CostoVendido);
+        Assert.Equal(220_750.80m, p454.CostoVendido);
+        Assert.Equal(30_389.73m, p2500.CostoVendido);
+        Assert.Equal(7, dto.Pareto.Count);
         Assert.Equal(444_000m, dto.Pareto[0].Monto);
-        Assert.Equal("MATERIA_PRIMA", dto.Pareto[0].ConceptoCodigo);
+        Assert.Equal(ClaseCostoLote.MateriaPrima, dto.Pareto[0].ClaseCostoLote);
+        Assert.Equal("Materia prima", dto.Pareto[0].ConceptoNombre);
         Assert.Equal(826_406m, dto.Pareto.Sum(p => p.Monto));
-        Assert.Equal(100m, dto.Pareto[^1].AcumuladoPorcentaje);
+        Assert.Equal(99.9999m, dto.Pareto[^1].AcumuladoPorcentaje);
     }
 
     [Fact]

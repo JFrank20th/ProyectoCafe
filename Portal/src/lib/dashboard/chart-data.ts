@@ -290,31 +290,65 @@ export function buildPurchaseTypeBars(
 export type PresentationBar = ExistenciaPresentacionDashboard & {
   key: string;
   label: string;
+  /** Proporción visual frente a la presentación con más paquetes. */
   relativePercent: number;
+  /** Participación de esta presentación en el total de paquetes. */
+  sharePercent: number;
 };
 
+function safePackages(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
+}
+
 /**
- * Barras de existencias por presentación. La proporción es sobre los kg, no
- * sobre un stock mínimo inexistente.
+ * Tarjetas de paquetes disponibles por presentación.
+ *
+ * Se ordenan de mayor a menor cantidad de paquetes para priorizar lo que más
+ * hay disponible para vender. Las proporciones usan paquetes, no kg ni un
+ * stock mínimo inexistente.
  */
 export function buildPresentationBars(
   rows: readonly ExistenciaPresentacionDashboard[],
 ): PresentationBar[] {
-  const max = rows.reduce((current, row) => Math.max(current, safeAmount(row.kg)), 0);
-
-  return rows.map((row, index) => {
+  const normalized = rows.map((row, index) => {
     const label = row.presentacion.trim();
 
     return {
       ...row,
       presentacion: label,
-      paquetes: Number.isFinite(row.paquetes) ? row.paquetes : 0,
+      paquetes: safePackages(row.paquetes),
       kg: safeAmount(row.kg),
       key: label ? `${label}::${index}` : `presentacion-${index}`,
       label,
-      relativePercent: relativePercentage(row.kg, max),
+      originalIndex: index,
     };
   });
+
+  const total = normalized.reduce((current, row) => current + row.paquetes, 0);
+  const max = normalized.reduce((current, row) => Math.max(current, row.paquetes), 0);
+
+  return normalized
+    .slice()
+    .sort((a, b) => b.paquetes - a.paquetes || a.originalIndex - b.originalIndex)
+    .map((row) => ({
+      presentacion: row.presentacion,
+      paquetes: row.paquetes,
+      kg: row.kg,
+      key: row.key,
+      label: row.label,
+      relativePercent: relativePercentage(row.paquetes, max),
+      sharePercent: total > 0 ? Math.max(0, Math.min(100, (row.paquetes / total) * 100)) : 0,
+    }));
+}
+
+/**
+ * Presentaciones con al menos un paquete disponible para la venta.
+ * Conserva el orden de mayor a menor cantidad de paquetes.
+ */
+export function buildAvailablePresentationBars(
+  rows: readonly ExistenciaPresentacionDashboard[],
+): PresentationBar[] {
+  return buildPresentationBars(rows).filter((row) => row.paquetes > 0);
 }
 
 export type DryingProgress = {

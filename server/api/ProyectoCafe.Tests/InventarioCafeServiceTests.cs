@@ -61,7 +61,9 @@ public sealed class InventarioCafeServiceTests
             new CostoLoteService(
                 new CostoLoteRepository(db),
                 new CatalogoCostoRepository(db),
-                new CatalogoCafeRepository(db),
+                new CostoLoteCalculadora(
+                    new CostoLoteRepository(db),
+                    new CatalogoCostoRepository(db)),
                 new UnitOfWork(db),
                 TimeProvider.System));
 

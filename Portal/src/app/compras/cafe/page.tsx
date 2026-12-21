@@ -29,7 +29,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
-import { apiFetch } from '@/lib/api/client';
+import { apiFetch, invalidateApiCache } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import {
   COMPRAS_CAFE_PATH,
@@ -67,6 +67,7 @@ export default function ComprasCafePage() {
 
   const canViewCompras = has('Compras.Compras', 'Ver');
   const canCreateCompras = has('Compras.Compras', 'Crear');
+  const canDeleteCompras = has('Compras.Compras', 'Eliminar');
   const canViewInventario = has('Compras.Inventario', 'Ver');
   const canRegisterSecado = has('Compras.Secado', 'Crear');
   const canViewCaficultores = has('Compras.Caficultores', 'Ver');
@@ -210,11 +211,13 @@ export default function ComprasCafePage() {
     setCreatedCompra(null);
 
     if (effectiveTab === 'compras') {
+      invalidateApiCache();
       const ok = await loadCompras();
       if (ok) setSuccess(tco('refreshSuccess'));
       return;
     }
 
+    invalidateApiCache();
     setRefreshToken((value) => value + 1);
     setSuccess(tco('refreshSuccess'));
   }
@@ -240,6 +243,16 @@ export default function ComprasCafePage() {
   function onSecadoRegistered() {
     setSuccess(tco('dryingRegisteredSuccess'));
     setRefreshToken((value) => value + 1);
+    void loadCompras();
+  }
+
+  function onCompraDeleted(compra: CompraCafeDetalle) {
+    setDetailOpen(false);
+    setSelectedCompraId(null);
+    setCreatedCompra(null);
+    setSuccess(tco('compraDeleted', { numero: compra.numeroCompra }));
+    setRefreshToken((value) => value + 1);
+    invalidateApiCache();
     void loadCompras();
   }
 
@@ -640,8 +653,10 @@ export default function ComprasCafePage() {
         open={detailOpen}
         compraId={selectedCompraId}
         canRegisterSecado={canRegisterSecado}
+        canDeleteCompra={canDeleteCompras}
         onClose={() => setDetailOpen(false)}
         onSecadoRegistered={onSecadoRegistered}
+        onDeleted={onCompraDeleted}
       />
     </Stack>
   );

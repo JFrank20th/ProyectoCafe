@@ -149,12 +149,21 @@ test('sale payment summary calculates pending balance from total and registered 
 });
 
 test('payment validation mirrors the sale detail rules', () => {
-  assert.equal(validatePagoVentaInput('', 40000), 'invalid');
-  assert.equal(validatePagoVentaInput('0', 40000), 'invalid');
-  assert.equal(validatePagoVentaInput('-5', 40000), 'invalid');
-  assert.equal(validatePagoVentaInput('50000', 40000), 'exceeds');
-  assert.equal(validatePagoVentaInput('40000', 40000), null);
-  assert.equal(validatePagoVentaInput(' 12500 ', 40000), null);
+  const today = new Date();
+  const pastDate = new Date(today.getTime() - 24 * 60 * 60 * 1000);
+  const past = `${pastDate.getFullYear()}-${String(pastDate.getMonth() + 1).padStart(2, '0')}-${String(pastDate.getDate()).padStart(2, '0')}`;
+  const future = new Date(today.getTime() + 24 * 60 * 60 * 1000);
+  const futureIso = `${future.getFullYear()}-${String(future.getMonth() + 1).padStart(2, '0')}-${String(future.getDate()).padStart(2, '0')}`;
+
+  assert.equal(validatePagoVentaInput('', 40000, past), 'invalid');
+  assert.equal(validatePagoVentaInput('0', 40000, past), 'invalid');
+  assert.equal(validatePagoVentaInput('-5', 40000, past), 'invalid');
+  assert.equal(validatePagoVentaInput('50000', 40000, past), 'exceeds');
+  assert.equal(validatePagoVentaInput('40000', 40000, past), null);
+  assert.equal(validatePagoVentaInput(' 12500 ', 40000, past), null);
+  assert.equal(validatePagoVentaInput('40000', 40000, ''), 'dateRequired');
+  assert.equal(validatePagoVentaInput('40000', 40000, 'fecha-invalida'), 'dateRequired');
+  assert.equal(validatePagoVentaInput('40000', 40000, futureIso), 'dateInvalid');
 });
 
 test('sale creation and payment/delivery endpoints use the shared contracts', async () => {
@@ -197,7 +206,7 @@ test('sale creation and payment/delivery endpoints use the shared contracts', as
   respond(201, { pagoVentaId: 9 });
   await registerPagoVenta(42, {
     monto: 5000,
-    fechaPago: null,
+    fechaPago: '2026-12-19T00:00:00.000Z',
     metodoPago: 'Transferencia',
     referencia: 'TRX-1',
   });
@@ -205,7 +214,7 @@ test('sale creation and payment/delivery endpoints use the shared contracts', as
   assert.equal(calls[0].init.method, 'POST');
   assert.deepEqual(JSON.parse(String(calls[0].init.body)), {
     monto: 5000,
-    fechaPago: null,
+    fechaPago: '2026-12-19T00:00:00.000Z',
     metodoPago: 'Transferencia',
     referencia: 'TRX-1',
   });

@@ -29,7 +29,6 @@ public static class Permissions
         public const string ComprasSecado = "Compras.Secado";
         public const string ComprasTipos = "Compras.Tipos";
         public const string ComprasVariedades = "Compras.Variedades";
-        public const string CostosConceptos = "Costos.Conceptos";
         public const string CostosLotes = "Costos.Lotes";
         public const string CostosRentabilidad = "Costos.Rentabilidad";
         public const string InventarioLotes = "Inventario.Lotes";
@@ -54,7 +53,6 @@ public static class Permissions
             ComprasSecado,
             ComprasTipos,
             ComprasVariedades,
-            CostosConceptos,
             CostosLotes,
             CostosRentabilidad,
             InventarioLotes,

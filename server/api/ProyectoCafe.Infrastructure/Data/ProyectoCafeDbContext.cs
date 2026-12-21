@@ -58,13 +58,14 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
     public DbSet<CompraCafeEvento> EventosCompraCafe => Set<CompraCafeEvento>();
 
-    public DbSet<ConceptoCosto> ConceptosCosto => Set<ConceptoCosto>();
-
-    public DbSet<TarifaConcepto> TarifasConcepto => Set<TarifaConcepto>();
-
     public DbSet<ParametroCosteo> ParametrosCosteo => Set<ParametroCosteo>();
 
     public DbSet<CostoLote> CostosLote => Set<CostoLote>();
+
+    public DbSet<CostoLoteMateriaPrimaDetalle> CostosLoteMateriaPrimaDetalle =>
+        Set<CostoLoteMateriaPrimaDetalle>();
+
+    public DbSet<AjusteCostoVenta> AjustesCostoVenta => Set<AjusteCostoVenta>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -1700,210 +1701,6 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 .HasDatabaseName("IX_Compras_EventosCompraCafe_CompraFecha");
         });
 
-        modelBuilder.Entity<ConceptoCosto>(entity =>
-        {
-            entity.ToTable("ConceptosCosto", schema: "Costos", table =>
-            {
-                table.HasCheckConstraint(
-                    "CK_Costos_ConceptosCosto_Etapa",
-                    "[Etapa] IN (1, 2)");
-                table.HasCheckConstraint(
-                    "CK_Costos_ConceptosCosto_Categoria",
-                    "[Categoria] IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 99)");
-                table.HasCheckConstraint(
-                    "CK_Costos_ConceptosCosto_BaseCalculo",
-                    "[BaseCalculo] IN (1, 2, 3, 4, 5, 6, 7)");
-                table.HasCheckConstraint(
-                    "CK_Costos_ConceptosCosto_MetodoDistribucion",
-                    "[MetodoDistribucion] IN (1, 2, 3, 4, 5, 6)");
-                table.HasCheckConstraint(
-                    "CK_Costos_ConceptosCosto_Estado",
-                    "[Estado] IN (1, 2, 3)");
-                table.HasCheckConstraint(
-                    "CK_Costos_ConceptosCosto_Orden",
-                    "[Orden] >= 0");
-            });
-            entity.HasKey(x => x.ConceptoCostoId);
-
-            entity.Property(x => x.ConceptoCostoId)
-                .ValueGeneratedOnAdd();
-
-            entity.Property(x => x.Codigo)
-                .HasMaxLength(50)
-                .IsRequired();
-
-            entity.HasIndex(x => x.Codigo)
-                .IsUnique()
-                .HasDatabaseName("UQ_Costos_ConceptosCosto_Codigo");
-
-            entity.Property(x => x.Nombre)
-                .HasMaxLength(150)
-                .IsRequired();
-
-            entity.Property(x => x.Descripcion)
-                .HasMaxLength(500);
-
-            entity.Property(x => x.Etapa)
-                .IsRequired();
-
-            entity.Property(x => x.Categoria)
-                .IsRequired();
-
-            entity.Property(x => x.BaseCalculo)
-                .IsRequired();
-
-            entity.Property(x => x.MetodoDistribucion)
-                .IsRequired();
-
-            entity.Property(x => x.RequierePresentacion)
-                .HasDefaultValue(false)
-                .IsRequired();
-
-            entity.Property(x => x.GeneraEstimadoAutomatico)
-                .HasDefaultValue(false)
-                .IsRequired();
-
-            entity.Property(x => x.EsSistema)
-                .HasDefaultValue(false)
-                .IsRequired();
-
-            entity.Property(x => x.Estado)
-                .HasDefaultValue(EstadoCatalogoCafe.Activo)
-                .IsRequired();
-
-            entity.Property(x => x.Orden)
-                .HasDefaultValue(0)
-                .IsRequired();
-
-            entity.HasOne<Usuario>()
-                .WithMany()
-                .HasForeignKey(x => x.CreadoPorUsuarioId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            entity.HasOne<Usuario>()
-                .WithMany()
-                .HasForeignKey(x => x.ActualizadoPorUsuarioId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            entity.Property(x => x.CreadoEn)
-                .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
-                .ValueGeneratedOnAdd()
-                .IsRequired();
-
-            entity.Property(x => x.ActualizadoEn)
-                .HasColumnType("datetime2(7)");
-
-            entity.Property(x => x.RowVersion)
-                .IsRowVersion();
-
-            entity.HasIndex(x => new { x.Estado, x.Orden })
-                .HasDatabaseName("IX_Costos_ConceptosCosto_Estado_Orden");
-
-            entity.HasIndex(x => x.EsSistema)
-                .HasDatabaseName("IX_Costos_ConceptosCosto_EsSistema");
-        });
-
-        modelBuilder.Entity<TarifaConcepto>(entity =>
-        {
-            entity.ToTable("TarifasConcepto", schema: "Costos", table =>
-            {
-                table.HasCheckConstraint(
-                    "CK_Costos_TarifasConcepto_Valor",
-                    "[Valor] >= 0");
-                table.HasCheckConstraint(
-                    "CK_Costos_TarifasConcepto_PorcentajeDesperdicio",
-                    "[PorcentajeDesperdicio] >= 0 AND [PorcentajeDesperdicio] <= 100");
-                table.HasCheckConstraint(
-                    "CK_Costos_TarifasConcepto_Vigencia",
-                    "[VigenteHasta] IS NULL OR [VigenteHasta] >= [VigenteDesde]");
-                table.HasCheckConstraint(
-                    "CK_Costos_TarifasConcepto_Estado",
-                    "[Estado] IN (1, 2, 3)");
-            });
-            entity.HasKey(x => x.TarifaConceptoId);
-
-            entity.Property(x => x.TarifaConceptoId)
-                .ValueGeneratedOnAdd();
-
-            entity.Property(x => x.ConceptoCostoId)
-                .IsRequired();
-
-            entity.HasOne(x => x.ConceptoCosto)
-                .WithMany(x => x.Tarifas)
-                .HasForeignKey(x => x.ConceptoCostoId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            entity.Property(x => x.PresentacionCafeId);
-
-            entity.HasOne(x => x.PresentacionCafe)
-                .WithMany()
-                .HasForeignKey(x => x.PresentacionCafeId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            entity.Property(x => x.Valor)
-                .HasColumnType("decimal(18,4)")
-                .IsRequired();
-
-            entity.Property(x => x.PorcentajeDesperdicio)
-                .HasColumnType("decimal(9,4)")
-                .HasDefaultValue(0m)
-                .IsRequired();
-
-            entity.Property(x => x.VigenteDesde)
-                .HasColumnType("date")
-                .IsRequired();
-
-            entity.Property(x => x.VigenteHasta)
-                .HasColumnType("date");
-
-            entity.Property(x => x.Estado)
-                .HasDefaultValue(EstadoCatalogoCafe.Activo)
-                .IsRequired();
-
-            entity.Property(x => x.Observacion)
-                .HasMaxLength(250);
-
-            entity.HasOne<Usuario>()
-                .WithMany()
-                .HasForeignKey(x => x.CreadoPorUsuarioId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            entity.HasOne<Usuario>()
-                .WithMany()
-                .HasForeignKey(x => x.ActualizadoPorUsuarioId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            entity.Property(x => x.CreadoEn)
-                .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
-                .ValueGeneratedOnAdd()
-                .IsRequired();
-
-            entity.Property(x => x.ActualizadoEn)
-                .HasColumnType("datetime2(7)");
-
-            entity.Property(x => x.RowVersion)
-                .IsRowVersion();
-
-            entity.HasIndex(x => new { x.ConceptoCostoId, x.PresentacionCafeId })
-                .HasDatabaseName("IX_Costos_TarifasConcepto_ConceptoPresentacion");
-
-            entity.HasIndex(x => x.PresentacionCafeId)
-                .HasDatabaseName("IX_Costos_TarifasConcepto_PresentacionCafeId");
-
-            entity.HasIndex(x => new
-                {
-                    x.ConceptoCostoId,
-                    x.PresentacionCafeId,
-                    x.VigenteDesde,
-                })
-                .IsUnique()
-                .HasFilter("[Estado] = 1")
-                .HasDatabaseName(
-                    "UQ_Costos_TarifasConcepto_ConceptoPresentacionVigenteDesde");
-        });
-
         modelBuilder.Entity<ParametroCosteo>(entity =>
         {
             entity.ToTable("ParametrosCosteo", schema: "Costos", table =>
@@ -1917,9 +1714,6 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 table.HasCheckConstraint(
                     "CK_Costos_ParametrosCosteo_DiasAlerta",
                     "[DiasAlertaCostoPendiente] >= 1 AND [DiasAlertaCostoPendiente] <= 365");
-                table.HasCheckConstraint(
-                    "CK_Costos_ParametrosCosteo_UmbralVariacion",
-                    "[UmbralVariacionPorcentaje] >= 0 AND [UmbralVariacionPorcentaje] <= 100");
             });
             entity.HasKey(x => x.ParametroCosteoId);
 
@@ -1933,11 +1727,6 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.DiasAlertaCostoPendiente)
                 .HasDefaultValue(7)
-                .IsRequired();
-
-            entity.Property(x => x.UmbralVariacionPorcentaje)
-                .HasColumnType("decimal(9,4)")
-                .HasDefaultValue(10m)
                 .IsRequired();
 
             entity.Property(x => x.FechaInicioCosteo)
@@ -1972,11 +1761,14 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
             entity.ToTable("CostosLote", schema: "Costos", table =>
             {
                 table.HasCheckConstraint(
+                    "CK_Costos_CostosLote_ClaseCostoLote",
+                    "[ClaseCostoLote] IN (1, 2, 3)");
+                table.HasCheckConstraint(
                     "CK_Costos_CostosLote_Etapa",
-                    "[EtapaAplicada] IN (1, 2)");
+                    "[EtapaAplicada] IS NULL OR [EtapaAplicada] IN (1, 2)");
                 table.HasCheckConstraint(
                     "CK_Costos_CostosLote_Categoria",
-                    "[CategoriaAplicada] IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 99)");
+                    "[CategoriaAplicada] IS NULL OR [CategoriaAplicada] IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 99)");
                 table.HasCheckConstraint(
                     "CK_Costos_CostosLote_TipoCosteo",
                     "[TipoCosteo] IN (1, 2, 3)");
@@ -2012,13 +1804,16 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 .HasForeignKey(x => x.LoteCafeId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            entity.Property(x => x.ConceptoCostoId)
+            entity.Property(x => x.ClaseCostoLote)
+                .HasDefaultValue(ClaseCostoLote.GastoAdicional)
                 .IsRequired();
 
-            entity.HasOne(x => x.ConceptoCosto)
-                .WithMany()
-                .HasForeignKey(x => x.ConceptoCostoId)
-                .OnDelete(DeleteBehavior.Restrict);
+            // Columna legada nullable: el catálogo de conceptos fue retirado y
+            // no se mantiene navegación ni clave foránea.
+            entity.Property(x => x.ConceptoCostoId);
+
+            entity.Property(x => x.Concepto)
+                .HasMaxLength(250);
 
             entity.Property(x => x.PresentacionCafeId);
 
@@ -2034,19 +1829,15 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 .HasForeignKey(x => x.TipoCafeId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            entity.Property(x => x.EtapaAplicada)
-                .IsRequired();
+            entity.Property(x => x.EtapaAplicada);
 
-            entity.Property(x => x.CategoriaAplicada)
-                .IsRequired();
+            entity.Property(x => x.CategoriaAplicada);
 
             entity.Property(x => x.ConceptoCodigoAplicado)
-                .HasMaxLength(50)
-                .IsRequired();
+                .HasMaxLength(50);
 
             entity.Property(x => x.ConceptoNombreAplicado)
-                .HasMaxLength(150)
-                .IsRequired();
+                .HasMaxLength(150);
 
             entity.Property(x => x.TipoCosteo)
                 .IsRequired();
@@ -2120,9 +1911,6 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
             entity.HasIndex(x => x.LoteCafeId)
                 .HasDatabaseName("IX_Costos_CostosLote_LoteCafeId");
 
-            entity.HasIndex(x => x.ConceptoCostoId)
-                .HasDatabaseName("IX_Costos_CostosLote_ConceptoCostoId");
-
             entity.HasIndex(x => new { x.PresentacionCafeId, x.TipoCafeId })
                 .HasDatabaseName("IX_Costos_CostosLote_PresentacionTipo");
 
@@ -2134,6 +1922,11 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 .HasFilter("[MovimientoInventarioCompraCafeId] IS NOT NULL")
                 .HasDatabaseName("UQ_Costos_CostosLote_MovimientoMateriaPrima");
 
+            entity.HasIndex(x => x.LoteCafeId)
+                .IsUnique()
+                .HasFilter("[ClaseCostoLote] = 1 AND [EstadoCosto] = 1")
+                .HasDatabaseName("UQ_Costos_CostosLote_MateriaPrimaActiva");
+
             entity.HasIndex(x => new
                 {
                     x.LoteCafeId,
@@ -2144,6 +1937,190 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 .IsUnique()
                 .HasFilter("[TipoCosteo] = 1 AND [EstadoCosto] = 1")
                 .HasDatabaseName("UQ_Costos_CostosLote_Estimado");
+
+            entity.HasMany(x => x.DetallesMateriaPrima)
+                .WithOne(x => x.CostoLote)
+                .HasForeignKey(x => x.CostoLoteId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<CostoLoteMateriaPrimaDetalle>(entity =>
+        {
+            entity.ToTable("CostosLoteMateriaPrimaDetalle", schema: "Costos", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_Costos_CostosLoteMateriaPrimaDetalle_PesoConsumidoKg",
+                    "[PesoConsumidoKg] > 0");
+                table.HasCheckConstraint(
+                    "CK_Costos_CostosLoteMateriaPrimaDetalle_CostoKg",
+                    "[CostoKg] >= 0");
+                table.HasCheckConstraint(
+                    "CK_Costos_CostosLoteMateriaPrimaDetalle_Monto",
+                    "[Monto] >= 0");
+            });
+            entity.HasKey(x => x.CostoLoteMateriaPrimaDetalleId);
+
+            entity.Property(x => x.CostoLoteMateriaPrimaDetalleId)
+                .ValueGeneratedOnAdd();
+
+            entity.Property(x => x.CostoLoteId)
+                .IsRequired();
+
+            entity.HasOne(x => x.CostoLote)
+                .WithMany(x => x.DetallesMateriaPrima)
+                .HasForeignKey(x => x.CostoLoteId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.Property(x => x.MovimientoInventarioCompraCafeId)
+                .IsRequired();
+
+            entity.HasOne(x => x.MovimientoInventarioCompraCafe)
+                .WithMany()
+                .HasForeignKey(x => x.MovimientoInventarioCompraCafeId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.Property(x => x.CompraCafeId)
+                .IsRequired();
+
+            entity.HasOne(x => x.CompraCafe)
+                .WithMany()
+                .HasForeignKey(x => x.CompraCafeId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.Property(x => x.PesoConsumidoKg)
+                .HasColumnType("decimal(18,3)")
+                .IsRequired();
+
+            entity.Property(x => x.CostoKg)
+                .HasColumnType("decimal(18,4)")
+                .IsRequired();
+
+            entity.Property(x => x.Monto)
+                .HasColumnType("decimal(18,2)")
+                .IsRequired();
+
+            entity.Property(x => x.NumeroCompra)
+                .IsRequired();
+
+            entity.Property(x => x.FechaCompra)
+                .HasColumnType("date")
+                .IsRequired();
+
+            entity.Property(x => x.PesoInicialKg)
+                .HasColumnType("decimal(18,3)")
+                .IsRequired();
+
+            entity.Property(x => x.PesoFinalKg)
+                .HasColumnType("decimal(18,3)")
+                .IsRequired();
+
+            entity.Property(x => x.TotalPagar)
+                .HasColumnType("decimal(18,2)")
+                .IsRequired();
+
+            entity.Property(x => x.SecadoCompleto)
+                .IsRequired();
+
+            entity.HasIndex(x => x.CostoLoteId)
+                .HasDatabaseName("IX_Costos_CostosLoteMateriaPrimaDetalle_CostoLoteId");
+
+            entity.HasIndex(x => x.CompraCafeId)
+                .HasDatabaseName("IX_Costos_CostosLoteMateriaPrimaDetalle_CompraCafeId");
+
+            entity.HasIndex(x => x.MovimientoInventarioCompraCafeId)
+                .IsUnique()
+                .HasDatabaseName("UQ_Costos_CostosLoteMateriaPrimaDetalle_Movimiento");
+        });
+
+        modelBuilder.Entity<AjusteCostoVenta>(entity =>
+        {
+            entity.ToTable("AjustesCostoVenta", schema: "Costos", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_Costos_AjustesCostoVenta_CantidadPaquetes",
+                    "[CantidadPaquetes] > 0");
+                table.HasCheckConstraint(
+                    "CK_Costos_AjustesCostoVenta_CostosUnitarios",
+                    "[CostoUnitarioAnterior] >= 0 AND [CostoUnitarioNuevo] >= 0");
+                table.HasCheckConstraint(
+                    "CK_Costos_AjustesCostoVenta_Monto",
+                    "[Monto] <> 0");
+            });
+            entity.HasKey(x => x.AjusteCostoVentaId);
+
+            entity.Property(x => x.AjusteCostoVentaId)
+                .ValueGeneratedOnAdd();
+
+            entity.Property(x => x.CostoLoteId)
+                .IsRequired();
+
+            entity.HasOne(x => x.CostoLote)
+                .WithMany(c => c.AjustesCostoVenta)
+                .HasForeignKey(x => x.CostoLoteId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.Property(x => x.VentaId)
+                .IsRequired();
+
+            entity.HasOne(x => x.Venta)
+                .WithMany()
+                .HasForeignKey(x => x.VentaId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.Property(x => x.VentaDetalleId)
+                .IsRequired();
+
+            entity.HasOne(x => x.VentaDetalle)
+                .WithMany(d => d.AjustesCosto)
+                .HasForeignKey(x => x.VentaDetalleId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.Property(x => x.CantidadPaquetes)
+                .IsRequired();
+
+            entity.Property(x => x.CostoUnitarioAnterior)
+                .HasColumnType("decimal(18,6)")
+                .IsRequired();
+
+            entity.Property(x => x.CostoUnitarioNuevo)
+                .HasColumnType("decimal(18,6)")
+                .IsRequired();
+
+            entity.Property(x => x.Monto)
+                .HasColumnType("decimal(18,2)")
+                .IsRequired();
+
+            entity.Property(x => x.FechaAjuste)
+                .HasColumnType("datetime2(7)")
+                .IsRequired();
+
+            entity.Property(x => x.UsuarioId);
+
+            entity.HasOne(x => x.Usuario)
+                .WithMany()
+                .HasForeignKey(x => x.UsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.Property(x => x.Observacion)
+                .HasMaxLength(250);
+
+            entity.Property(x => x.CreadoEn)
+                .HasColumnType("datetime2(7)")
+                .HasDefaultValueSql("sysdatetime()")
+                .ValueGeneratedOnAdd()
+                .IsRequired();
+
+            entity.Property(x => x.RowVersion)
+                .IsRowVersion();
+
+            entity.HasIndex(x => new { x.CostoLoteId, x.VentaDetalleId })
+                .HasDatabaseName("IX_Costos_AjustesCostoVenta_CostoLoteDetalle");
+
+            entity.HasIndex(x => x.VentaId)
+                .HasDatabaseName("IX_Costos_AjustesCostoVenta_VentaId");
+
+            entity.HasIndex(x => x.VentaDetalleId)
+                .HasDatabaseName("IX_Costos_AjustesCostoVenta_VentaDetalleId");
         });
     }
 }

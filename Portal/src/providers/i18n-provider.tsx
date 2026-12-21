@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { defaultLocale, type Locale } from '@/i18n/config';
 import { getCurrentLocale } from '@/lib/locale-utils';
 
@@ -51,10 +51,16 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     setLocale(getCurrentLocale());
   }, []);
 
-  const t = (namespace: string): TFunc => (key, params) =>
-    translate(allMessages[locale], namespace, key, params);
+  const t = useCallback(
+    (namespace: string): TFunc =>
+      (key, params) =>
+        translate(allMessages[locale], namespace, key, params),
+    [locale],
+  );
 
-  return <I18nContext.Provider value={{ locale, t }}>{children}</I18nContext.Provider>;
+  const value = useMemo(() => ({ locale, t }), [locale, t]);
+
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
 export function useI18n() {

@@ -119,7 +119,13 @@ public sealed class PagoVentaService(
                 "La referencia no puede exceder 100 caracteres."));
         }
 
-        var fechaPago = request.FechaPago ?? now;
+        if (request.FechaPago is not { } fechaPago || fechaPago == default)
+        {
+            return OperationResult<PagoVentaValidado>.Validation(Error(
+                nameof(CreatePagoVentaRequest.FechaPago),
+                "La fecha del pago es requerida."));
+        }
+
         if (fechaPago > now)
         {
             return OperationResult<PagoVentaValidado>.Validation(Error(

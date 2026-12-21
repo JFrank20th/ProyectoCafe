@@ -201,14 +201,14 @@ public sealed class VentasEndpointTests
                 new
                 {
                     monto = 15000m,
-                    fechaPago = (DateTime?)null,
+                    fechaPago = DateTime.UtcNow.AddDays(-1),
                     metodoPago = "Efectivo",
                     referencia = (string?)"Caja 1",
                 },
                 new
                 {
                     monto = 25000m,
-                    fechaPago = (DateTime?)null,
+                    fechaPago = DateTime.UtcNow.AddDays(-1),
                     metodoPago = "Transferencia",
                     referencia = (string?)null,
                 },
@@ -263,6 +263,7 @@ public sealed class VentasEndpointTests
                 new
                 {
                     monto = 25000m,
+                    fechaPago = DateTime.UtcNow.AddDays(-1),
                     metodoPago = "Efectivo",
                 },
             },
@@ -279,6 +280,47 @@ public sealed class VentasEndpointTests
             },
         });
         Assert.Equal(HttpStatusCode.BadRequest, excessivePayment.StatusCode);
+
+        var missingPaymentDate = await client.PostAsJsonAsync("/api/v1/ventas/ventas", new
+        {
+            estadoEntrega = 1,
+            pagos = new[]
+            {
+                new
+                {
+                    monto = 10000m,
+                    metodoPago = "Efectivo",
+                },
+            },
+            detalles = new[]
+            {
+                new
+                {
+                    loteCafeId = loteId,
+                    presentacionCafeId = catalogs.Presentacion250Id,
+                    tipoCafeId = catalogs.TipoGranoId,
+                    precioVentaId = precioId,
+                    cantidadPaquetes = 1,
+                },
+            },
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, missingPaymentDate.StatusCode);
+        var missingDateErrors = await missingPaymentDate.Content.ReadFromJsonAsync<ValidationErrorsResponse>();
+        Assert.NotNull(missingDateErrors);
+        Assert.True(missingDateErrors!.Errors.ContainsKey("FechaPago"));
+
+        var registerMissingPaymentDate = await client.PostAsJsonAsync(
+            $"/api/v1/ventas/ventas/{ventaId}/pagos",
+            new
+            {
+                monto = 1000m,
+                metodoPago = "Efectivo",
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, registerMissingPaymentDate.StatusCode);
+        var registerMissingDateErrors =
+            await registerMissingPaymentDate.Content.ReadFromJsonAsync<ValidationErrorsResponse>();
+        Assert.NotNull(registerMissingDateErrors);
+        Assert.True(registerMissingDateErrors!.Errors.ContainsKey("FechaPago"));
 
         var ventas = await client.GetFromJsonAsync<VentaResponse[]>("/api/v1/ventas/ventas");
         Assert.Single(ventas!);
@@ -1665,6 +1707,9 @@ public sealed class VentasEndpointTests
         decimal Monto,
         string MetodoPago,
         string? Referencia);
+
+    private sealed record ValidationErrorsResponse(
+        Dictionary<string, string[]> Errors);
 
     private sealed record VentaDetalleResponse(
         int CantidadPaquetes,

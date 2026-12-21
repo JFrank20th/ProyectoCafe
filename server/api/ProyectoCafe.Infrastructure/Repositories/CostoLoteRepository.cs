@@ -15,11 +15,63 @@ public sealed class CostoLoteRepository(ProyectoCafeDbContext db) : ICostoLoteRe
             l => l.LoteCafeId == loteCafeId && l.Estado != EstadoLoteCafe.Eliminado,
             ct);
 
+    public async Task LockLoteAsync(int loteCafeId, CancellationToken ct)
+    {
+        if (!_db.Database.IsRelational() ||
+            string.Equals(
+                _db.Database.ProviderName,
+                "Microsoft.EntityFrameworkCore.InMemory",
+                StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        await _db.LotesCafeTerminado
+            .FromSql($"""
+                SELECT *
+                FROM [Inventario].[LotesCafeTerminado] WITH (XLOCK, HOLDLOCK)
+                WHERE [LoteCafeId] = {loteCafeId}
+                """)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<CostoLote>> ListActivosMateriaPrimaByLoteAsync(
+        int loteCafeId,
+        CancellationToken ct) =>
+        await _db.CostosLote
+            .Include(c => c.DetallesMateriaPrima)
+            .Where(c => c.LoteCafeId == loteCafeId &&
+                        c.EstadoCosto == EstadoCosto.Activo &&
+                        (c.ClaseCostoLote == ClaseCostoLote.MateriaPrima ||
+                         c.OrigenCosto == OrigenCosto.MateriaPrimaAutomatica))
+            .OrderBy(c => c.CostoLoteId)
+            .ToListAsync(ct);
+
+    public Task AddDetalleMateriaPrimaAsync(
+        CostoLoteMateriaPrimaDetalle detalle,
+        CancellationToken ct)
+    {
+        _db.CostosLoteMateriaPrimaDetalle.Add(detalle);
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveDetallesMateriaPrimaAsync(
+        IReadOnlyCollection<CostoLoteMateriaPrimaDetalle> detalles,
+        CancellationToken ct)
+    {
+        if (detalles.Count > 0)
+        {
+            _db.CostosLoteMateriaPrimaDetalle.RemoveRange(detalles);
+        }
+
+        return Task.CompletedTask;
+    }
+
     public async Task<IReadOnlyList<CostoLote>> ListByLoteAsync(
         int loteCafeId,
         CancellationToken ct) =>
         await _db.CostosLote
-            .Include(c => c.ConceptoCosto)
             .Include(c => c.PresentacionCafe)
             .Include(c => c.TipoCafe)
             .Where(c => c.LoteCafeId == loteCafeId)
@@ -31,7 +83,6 @@ public sealed class CostoLoteRepository(ProyectoCafeDbContext db) : ICostoLoteRe
         int loteCafeId,
         CancellationToken ct) =>
         await _db.CostosLote
-            .Include(c => c.ConceptoCosto)
             .Include(c => c.PresentacionCafe)
             .Include(c => c.TipoCafe)
             .Where(c => c.LoteCafeId == loteCafeId &&
@@ -45,7 +96,6 @@ public sealed class CostoLoteRepository(ProyectoCafeDbContext db) : ICostoLoteRe
         int costoLoteId,
         CancellationToken ct) =>
         _db.CostosLote
-            .Include(c => c.ConceptoCosto)
             .Include(c => c.PresentacionCafe)
             .Include(c => c.TipoCafe)
             .FirstOrDefaultAsync(
@@ -76,6 +126,43 @@ public sealed class CostoLoteRepository(ProyectoCafeDbContext db) : ICostoLoteRe
         return Task.CompletedTask;
     }
 
+    public async Task<IReadOnlyList<VentaLineaAjusteCostoRow>> ListLineasVentaActivasParaAjusteAsync(
+        int loteCafeId,
+        CancellationToken ct) =>
+        await _db.VentaDetalles
+            .AsNoTracking()
+            .Where(d => d.LoteCafeId == loteCafeId &&
+                        d.CostoProduccionTotalAplicado != null &&
+                        d.Venta!.Estado == EstadoVenta.Registrada)
+            .OrderBy(d => d.VentaId)
+            .ThenBy(d => d.VentaDetalleId)
+            .Select(d => new VentaLineaAjusteCostoRow
+            {
+                VentaId = d.VentaId,
+                VentaDetalleId = d.VentaDetalleId,
+                PresentacionCafeId = d.PresentacionCafeId,
+                TipoCafeId = d.TipoCafeId,
+                CantidadPaquetes = d.CantidadPaquetes,
+                CostoUnitarioProduccionAplicado = d.CostoUnitarioProduccionAplicado,
+                CostoProduccionTotalAplicado = d.CostoProduccionTotalAplicado!.Value,
+                AjustesAcumulados = _db.AjustesCostoVenta
+                    .Where(a => a.VentaDetalleId == d.VentaDetalleId)
+                    .Sum(a => (decimal?)a.Monto) ?? 0m,
+            })
+            .ToListAsync(ct);
+
+    public Task AddAjustesCostoVentaAsync(
+        IReadOnlyCollection<AjusteCostoVenta> ajustes,
+        CancellationToken ct)
+    {
+        if (ajustes.Count > 0)
+        {
+            _db.AjustesCostoVenta.AddRange(ajustes);
+        }
+
+        return Task.CompletedTask;
+    }
+
     public async Task<IReadOnlyList<ConsumoLoteCostoRow>> ListConsumosLoteAsync(
         int loteCafeId,
         CancellationToken ct) =>
@@ -89,6 +176,8 @@ public sealed class CostoLoteRepository(ProyectoCafeDbContext db) : ICostoLoteRe
             {
                 MovimientoInventarioCompraCafeId = m.MovimientoInventarioCompraCafeId,
                 CompraCafeId = m.CompraCafeId,
+                NumeroCompra = m.CompraCafe!.NumeroCompra,
+                FechaCompra = m.CompraCafe!.FechaCompra,
                 LoteCafeId = m.LoteCafeId!.Value,
                 PesoConsumidoKg = m.PesoKg,
                 TotalPagar = m.CompraCafe!.TotalPagar,

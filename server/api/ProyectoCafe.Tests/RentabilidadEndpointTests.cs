@@ -33,10 +33,6 @@ public sealed class RentabilidadEndpointTests
                 "/api/v1/costos/rentabilidad/resumen")).StatusCode);
         Assert.Equal(
             HttpStatusCode.Forbidden,
-            (await sinPermiso.GetAsync(
-                "/api/v1/costos/rentabilidad/alertas")).StatusCode);
-        Assert.Equal(
-            HttpStatusCode.Forbidden,
             (await sinPermiso.PostAsJsonAsync(
                 "/api/v1/costos/rentabilidad/simulacion",
                 new { ajustePrecioPorcentaje = 5m })).StatusCode);
@@ -57,17 +53,13 @@ public sealed class RentabilidadEndpointTests
                 "/api/v1/costos/rentabilidad/resumen?periodo=2026-11")).StatusCode);
         Assert.Equal(
             HttpStatusCode.OK,
-            (await conPermiso.GetAsync(
-                "/api/v1/costos/rentabilidad/alertas")).StatusCode);
-        Assert.Equal(
-            HttpStatusCode.OK,
             (await conPermiso.PostAsJsonAsync(
                 "/api/v1/costos/rentabilidad/simulacion",
                 new { ajustePrecioPorcentaje = 5m })).StatusCode);
     }
 
     [Fact]
-    public async Task Contrato_RentabilidadResumenAlertasYSimulacion()
+    public async Task Contrato_RentabilidadResumenYSimulacion()
     {
         await using var factory = new ProyectoCafeApiFactory();
         var escenario = await SeedEscenarioAsync(factory);
@@ -82,10 +74,10 @@ public sealed class RentabilidadEndpointTests
         Assert.NotNull(lote);
         Assert.Equal(escenario.LoteCafeId, lote!.LoteCafeId);
         Assert.Equal(1_425_000m, lote.Ingresos);
-        Assert.Equal(495_884.55m, lote.CostoVendido);
+        Assert.Equal(494_258.13m, lote.CostoVendido);
         Assert.Equal(71_250m, lote.ComisionAsignada);
-        Assert.Equal(857_865.45m, lote.UtilidadNeta);
-        Assert.Equal(60.2011m, lote.MargenNeto);
+        Assert.Equal(859_491.87m, lote.UtilidadNeta);
+        Assert.Equal(60.3152m, lote.MargenNeto);
         Assert.Equal(3, lote.Presentaciones.Count);
         Assert.Equal(3, lote.Ventas.Count);
         Assert.NotEmpty(lote.Pareto);
@@ -94,14 +86,10 @@ public sealed class RentabilidadEndpointTests
             "/api/v1/costos/rentabilidad/resumen?periodo=2026-11");
         Assert.NotNull(resumen);
         Assert.Equal(1_425_000m, resumen!.Kpis.Ingresos);
-        Assert.Equal(857_865.45m, resumen.Kpis.UtilidadNeta);
+        Assert.Equal(859_491.87m, resumen.Kpis.UtilidadNeta);
         Assert.Equal(100m, resumen.CoberturaPorcentaje);
         Assert.Single(resumen.TopLotes);
         Assert.Equal(3, resumen.TopPresentaciones.Count);
-
-        var alertas = await client.GetFromJsonAsync<AlertaCostoDto[]>(
-            "/api/v1/costos/rentabilidad/alertas");
-        Assert.NotNull(alertas);
 
         var antes = await ContarEscrituraAsync(factory);
         var simulacionHttp = await client.PostAsJsonAsync(
@@ -120,6 +108,39 @@ public sealed class RentabilidadEndpointTests
         Assert.Equal(78_375m, simulacion.Simulado.Comision);
         Assert.Equal(escenario.LoteCafeId, Assert.Single(simulacion.Lotes).LoteCafeId);
         Assert.Equal(antes, await ContarEscrituraAsync(factory));
+    }
+
+    [Fact]
+    public async Task Contrato_ResumenIncluyeLotesSinVentasSoloConElParametro()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        var escenario = await SeedEscenarioAsync(factory);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+            await RentabilidadTestData.SeedLoteConMateriaPrimaAsync(
+                db,
+                "P666",
+                new DateTime(2026, 11, 15));
+        }
+
+        await factory.SeedUserWithPermissionsAsync(
+            "rentabilidad-sin-ventas@test.local",
+            (Permissions.Modulos.CostosRentabilidad, Permissions.Actions.Ver));
+        using var client = await factory.CreateAuthenticatedClientAsync(
+            "rentabilidad-sin-ventas@test.local");
+
+        var porDefecto = await client.GetFromJsonAsync<RentabilidadResumenDto>(
+            "/api/v1/costos/rentabilidad/resumen");
+        Assert.NotNull(porDefecto);
+        Assert.Single(porDefecto!.TopLotes);
+        Assert.Equal(escenario.LoteCafeId, porDefecto.TopLotes[0].LoteCafeId);
+
+        var conSinVentas = await client.GetFromJsonAsync<RentabilidadResumenDto>(
+            "/api/v1/costos/rentabilidad/resumen?incluirSinVentas=true");
+        Assert.NotNull(conSinVentas);
+        Assert.Equal(2, conSinVentas!.TopLotes.Count);
+        Assert.Contains(conSinVentas.TopLotes, l => l.CodigoLote == "P666");
     }
 
     [Fact]

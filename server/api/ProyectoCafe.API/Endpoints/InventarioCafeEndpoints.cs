@@ -123,6 +123,17 @@ public static class InventarioCafeEndpoints
 
     private static void MapExistencias(IEndpointRouteBuilder group)
     {
+        group.MapGet("/existencias", async (
+            [FromServices] LoteCafeService service,
+            CancellationToken ct) =>
+        {
+            var existencias = await service.GetAllExistenciasAsync(ct);
+            return Results.Ok(existencias);
+        })
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.InventarioExistencias,
+            Permissions.Actions.Ver));
+
         group.MapGet("/lotes/{id:int}/existencias", async (
             int id,
             [FromServices] LoteCafeService service,
@@ -138,6 +149,26 @@ public static class InventarioCafeEndpoints
 
     private static void MapMovimientos(IEndpointRouteBuilder group)
     {
+        group.MapGet("/movimientos", async (
+            [FromQuery] string? referencia,
+            [FromServices] LoteCafeService service,
+            CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(referencia))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["referencia"] = ["La referencia es requerida."],
+                });
+            }
+
+            var movimientos = await service.GetMovimientosByReferenciaAsync(referencia, ct);
+            return Results.Ok(movimientos);
+        })
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.InventarioMovimientos,
+            Permissions.Actions.Ver));
+
         group.MapGet("/lotes/{id:int}/movimientos", async (
             int id,
             [FromServices] LoteCafeService service,

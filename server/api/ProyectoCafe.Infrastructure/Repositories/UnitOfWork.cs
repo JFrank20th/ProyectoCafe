@@ -28,6 +28,12 @@ public sealed class UnitOfWork(ProyectoCafeDbContext db) : IUnitOfWork
                 "La operación no se pudo completar porque otra solicitud creó un registro con los mismos datos.",
                 ex);
         }
+        catch (DbUpdateException ex) when (IsForeignKeyConstraintViolation(ex))
+        {
+            throw new ConcurrencyConflictException(
+                "La operación no se pudo completar porque un registro relacionado fue modificado o eliminado por otra solicitud.",
+                ex);
+        }
     }
 
     public async Task<TResult> ExecuteInTransactionAsync<TResult>(
@@ -75,6 +81,24 @@ public sealed class UnitOfWork(ProyectoCafeDbContext db) : IUnitOfWork
         for (var index = 0; index < sqlException.Errors.Count; index++)
         {
             if (sqlException.Errors[index].Number is 2601 or 2627)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsForeignKeyConstraintViolation(DbUpdateException ex)
+    {
+        if (ex.InnerException is not SqlException sqlException)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < sqlException.Errors.Count; index++)
+        {
+            if (sqlException.Errors[index].Number == 547)
             {
                 return true;
             }

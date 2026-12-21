@@ -2,6 +2,19 @@ using ProyectoCafe.Domain.Entities;
 
 namespace ProyectoCafe.Application.DTOs.Compras;
 
+/// <summary>
+/// Motivo por el cual una compra no puede eliminarse físicamente sin afectar
+/// procesos posteriores o la trazabilidad de otros módulos.
+/// </summary>
+public enum MotivoBloqueoEliminacionCompraCafe
+{
+    SecadoRegistrado = 1,
+    ConsumidaPorLotes = 2,
+    MovimientosInventario = 3,
+    CostosLote = 4,
+    SaldoConsumido = 5,
+}
+
 public sealed class UpsertCaficultorRequest
 {
     public string? TipoIdentificacion { get; set; }
@@ -238,6 +251,8 @@ public sealed class CompraCafeDetalleDto
     public int? RegistradoPorUsuarioId { get; set; }
     public required DateTime CreadoEn { get; set; }
     public DateTime? ActualizadoEn { get; set; }
+    public required bool PuedeEliminarse { get; set; }
+    public MotivoBloqueoEliminacionCompraCafe? MotivoBloqueoEliminacion { get; set; }
     public List<CompraCafeIncentivoDto> Incentivos { get; set; } = new();
     public List<SecadoCompraCafeDto> Secados { get; set; } = new();
     public InventarioCompraCafeResumenDto? Inventario { get; set; }

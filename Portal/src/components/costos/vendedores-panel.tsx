@@ -17,17 +17,23 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
-import { useTranslations } from '@/hooks/useTranslations';
+import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import {
   deleteVendedor,
   getReglasComision,
   getVendedores,
 } from '@/lib/costos/api';
+import { formatCop, formatPorcentaje } from '@/lib/costos/format';
 import {
+  esModalidadPorcentual,
   estadoCatalogoColor,
   estadoCatalogoKey,
 } from '@/lib/costos/operations';
-import type { ReglaComision, Vendedor } from '@/lib/ventas/comisiones';
+import {
+  reglaComisionResumenKey,
+  type ReglaComision,
+  type Vendedor,
+} from '@/lib/ventas/comisiones';
 
 import {
   VendedorDialog,
@@ -40,6 +46,7 @@ export type VendedoresPanelProps = {
   canEdit: boolean;
   canDelete: boolean;
   canLoadReglas: boolean;
+  canManageReglas: boolean;
 };
 
 export function VendedoresPanel({
@@ -48,10 +55,12 @@ export function VendedoresPanel({
   canEdit,
   canDelete,
   canLoadReglas,
+  canManageReglas,
 }: VendedoresPanelProps) {
   const tc = useTranslations('common');
   const tf = useTranslations('fields');
   const t = useTranslations('costos');
+  const locale = useLocale();
 
   const [items, setItems] = useState<Vendedor[]>([]);
   const [reglas, setReglas] = useState<ReglaComision[]>([]);
@@ -110,6 +119,10 @@ export function VendedoresPanel({
     void loadVendedores();
   }
 
+  function onRuleCreated() {
+    void loadReglas();
+  }
+
   async function remove(item: Vendedor) {
     if (!canDelete) return;
     if (!window.confirm(t('deleteVendedorMessage', { name: item.nombre }))) return;
@@ -127,6 +140,24 @@ export function VendedoresPanel({
     } finally {
       setBusyId(null);
     }
+  }
+
+  function resumenRegla(item: Vendedor): string {
+    const regla = item.reglaComisionId
+      ? reglas.find((candidate) => candidate.reglaComisionId === item.reglaComisionId)
+      : undefined;
+
+    if (!regla) {
+      return (
+        item.reglaComisionNombre ??
+        (item.reglaComisionId ? String(item.reglaComisionId) : t('noRuleAssigned'))
+      );
+    }
+
+    const valor = esModalidadPorcentual(regla.modalidad)
+      ? formatPorcentaje(locale, regla.valor)
+      : formatCop(locale, regla.valor, 2);
+    return t(reglaComisionResumenKey(regla.modalidad), { value: valor });
   }
 
   if (!canView) {
@@ -171,13 +202,11 @@ export function VendedoresPanel({
             <Alert severity="info">{t('noVendedores')}</Alert>
           ) : (
             <TableContainer>
-              <Table size="small" sx={{ minWidth: 820 }}>
+              <Table size="small" sx={{ minWidth: 640 }}>
                 <TableHead>
                   <TableRow>
                     <TableCell>{t('sellerName')}</TableCell>
-                    <TableCell>{t('sellerDocument')}</TableCell>
                     <TableCell>{t('sellerRule')}</TableCell>
-                    <TableCell>{t('sellerUser')}</TableCell>
                     <TableCell>{tf('status')}</TableCell>
                     {hasActions ? <TableCell align="right">{tf('actions')}</TableCell> : null}
                   </TableRow>
@@ -190,12 +219,7 @@ export function VendedoresPanel({
                           {item.nombre}
                         </Typography>
                       </TableCell>
-                      <TableCell>{item.documento ?? '—'}</TableCell>
-                      <TableCell>
-                        {item.reglaComisionNombre ??
-                          (item.reglaComisionId ? String(item.reglaComisionId) : t('noRuleAssigned'))}
-                      </TableCell>
-                      <TableCell>{item.usuarioId ?? '—'}</TableCell>
+                      <TableCell>{resumenRegla(item)}</TableCell>
                       <TableCell>
                         <Chip
                           size="small"
@@ -248,8 +272,10 @@ export function VendedoresPanel({
         open={dialogOpen}
         item={editingItem}
         reglas={reglas}
+        canManageReglas={canManageReglas}
         onClose={() => setDialogOpen(false)}
         onSaved={onSaved}
+        onRuleCreated={onRuleCreated}
       />
     </Card>
   );

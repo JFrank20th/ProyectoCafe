@@ -1,46 +1,28 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import { buildRentabilidadResumenQuery, RENTABILIDAD_RESUMEN_PATH } from '@/lib/costos/api';
 import { formatCop, formatKg, formatPercent } from '@/lib/costos/format';
 import {
-  parseDecimalInput,
-  seSolapanVigencias,
-  toDateInputValue,
-  validateConceptoCostoInput,
-  validateParametroCosteoInput,
-  validateTarifaConceptoInput,
-  type ConceptoCostoFormValues,
-  type ParametroCosteoFormValues,
-  type TarifaConceptoFormValues,
-} from '@/lib/costos/operations';
-import {
-  baseCalculoKey,
-  categoriaCostoKey,
-  etapaCostoKey,
-  metodoDistribucionKey,
-} from '@/lib/costos/types';
+  buildCostosUrl,
+  getAvailableConfigSubsections,
+  getAvailableCostosSections,
+  parseConfigSubsection,
+  parseCostosSection,
+  resolveConfigSubsection,
+  resolveCostosSection,
+  type CostosPermissions,
+} from '@/lib/costos/navegacion';
+import { parseDecimalInput, toDateInputValue } from '@/lib/costos/operations';
+import { etapaCostoKey } from '@/lib/costos/types';
 
 function readMessages(locale: string): Record<string, Record<string, string>> {
   return JSON.parse(
     readFileSync(join(process.cwd(), 'messages', `${locale}.json`), 'utf8'),
   ) as Record<string, Record<string, string>>;
 }
-
-const validConcepto: ConceptoCostoFormValues = {
-  codigo: ' MAQUILA_TOSTION ',
-  nombre: 'Tostión',
-  descripcion: '',
-  etapa: 2,
-  categoria: 2,
-  baseCalculo: 6,
-  metodoDistribucion: 1,
-  requierePresentacion: false,
-  generaEstimadoAutomatico: true,
-  estado: 1,
-  orden: '3',
-};
 
 test('parseDecimalInput accepts comma decimals and rejects empty or invalid values', () => {
   assert.equal(parseDecimalInput(' 12,5 '), 12.5);
@@ -55,100 +37,6 @@ test('toDateInputValue keeps the ISO business date without time', () => {
   assert.equal(toDateInputValue('sin-fecha'), '');
 });
 
-test('percentage-of-sale base requires the commercialization stage', () => {
-  const errors = validateConceptoCostoInput({ ...validConcepto, etapa: 1 });
-
-  assert.equal(errors.baseCalculo, 'baseRequiresCommercialization');
-  assert.deepEqual(validateConceptoCostoInput(validConcepto), {});
-});
-
-test('concept validation enforces required fields, lengths and order', () => {
-  const errors = validateConceptoCostoInput({
-    ...validConcepto,
-    codigo: '',
-    nombre: '',
-    descripcion: 'x'.repeat(501),
-    orden: '-1',
-  });
-
-  assert.equal(errors.codigo, 'required');
-  assert.equal(errors.nombre, 'required');
-  assert.equal(errors.descripcion, 'maxLength');
-  assert.equal(errors.orden, 'invalid');
-});
-
-test('tariff validation controls presentation, percentage, waste and validity dates', () => {
-  const values: TarifaConceptoFormValues = {
-    presentacionCafeId: '',
-    valor: '0',
-    porcentajeDesperdicio: '101',
-    vigenteDesde: '2026-06-10',
-    vigenteHasta: '2026-06-01',
-    estado: 1,
-    observacion: '',
-  };
-
-  const errors = validateTarifaConceptoInput(values, {
-    requierePresentacion: true,
-    esPorcentual: true,
-  });
-
-  assert.equal(errors.presentacionCafeId, 'required');
-  assert.equal(errors.valor, 'percentagePositive');
-  assert.equal(errors.porcentajeDesperdicio, 'percentageRange');
-  assert.equal(errors.vigenteHasta, 'dateRange');
-
-  const overLimit = validateTarifaConceptoInput(
-    { ...values, presentacionCafeId: '3', valor: '120', porcentajeDesperdicio: '0' },
-    { requierePresentacion: true, esPorcentual: true },
-  );
-  assert.equal(overLimit.valor, 'percentageRange');
-
-  const fixed = validateTarifaConceptoInput(
-    {
-      ...values,
-      presentacionCafeId: '3',
-      valor: '1500',
-      porcentajeDesperdicio: '0',
-      vigenteHasta: '',
-    },
-    { requierePresentacion: true, esPorcentual: false },
-  );
-  assert.deepEqual(fixed, {});
-});
-
-test('costing parameters validate margin, alert days and variation threshold', () => {
-  const values: ParametroCosteoFormValues = {
-    margenObjetivoPorcentaje: '120',
-    diasAlertaCostoPendiente: '0',
-    umbralVariacionPorcentaje: 'abc',
-    fechaInicioCosteo: '',
-  };
-
-  const errors = validateParametroCosteoInput(values);
-
-  assert.equal(errors.margenObjetivoPorcentaje, 'percentageRange');
-  assert.equal(errors.diasAlertaCostoPendiente, 'invalid');
-  assert.equal(errors.umbralVariacionPorcentaje, 'percentageRange');
-  assert.equal(errors.fechaInicioCosteo, 'required');
-
-  assert.deepEqual(
-    validateParametroCosteoInput({
-      margenObjetivoPorcentaje: '30',
-      diasAlertaCostoPendiente: '7',
-      umbralVariacionPorcentaje: '10',
-      fechaInicioCosteo: '2026-12-01',
-    }),
-    {},
-  );
-});
-
-test('validity overlap is inclusive on both ends', () => {
-  assert.equal(seSolapanVigencias('2026-01-01', '2026-01-31', '2026-01-15', null), true);
-  assert.equal(seSolapanVigencias('2026-01-01', '2026-01-31', '2026-02-01', null), false);
-  assert.equal(seSolapanVigencias('2026-01-01', null, '2026-12-31', null), true);
-});
-
 test('cost formatting uses COP, kilograms and percentages', () => {
   const cop = formatCop('es', 1234.5);
   assert.match(cop, /1\.?234,50/);
@@ -158,12 +46,9 @@ test('cost formatting uses COP, kilograms and percentages', () => {
   assert.equal(formatPercent('es', 84.98), '84,98 %');
 });
 
-test('catalog key helpers cover every enum value', () => {
+test('stage key helper covers the stage enum', () => {
   assert.equal(etapaCostoKey(1), 'etapaProduccion');
   assert.equal(etapaCostoKey(2), 'etapaComercializacion');
-  assert.equal(categoriaCostoKey(99), 'categoriaOtro');
-  assert.equal(baseCalculoKey(5), 'basePorcentajeCostoMateriaPrima');
-  assert.equal(metodoDistribucionKey(6), 'metodoNoDistribuir');
 });
 
 test('costos translations exist in the four languages with the same keys', () => {
@@ -181,15 +66,186 @@ test('costos translations exist in the four languages with the same keys', () =>
   }
 
   for (const key of [
-    'tabConceptos',
-    'tabComisiones',
-    'conceptosTitle',
-    'tarifasTitle',
-    'parametrosTitle',
+    'tabConfiguracion',
     'subTabVendedores',
-    'subTabReglas',
     'subTabComisiones',
+    'simuladorAccordionTitle',
+    'firstStepConfigTitle',
+    'rawMaterialAutomatic',
+    'additionalExpenses',
+    'costTotalLot',
   ]) {
     assert.ok(reference[key], `missing costos.${key} in es.json`);
   }
+
+  for (const removedKey of [
+    'conceptosTitle',
+    'tarifasTitle',
+    'parametrosTitle',
+    'subTabCostos',
+    'plantillaButton',
+    'prepararCatalogoRecomendado',
+    'comoSeCalcula',
+    'tarifaVigente',
+    'definirTarifa',
+    'reglasAlertasTitle',
+    'umbralVariacionHelp',
+    'calculoBasePorKgProducido',
+  ]) {
+    assert.equal(reference[removedKey], undefined, `costos.${removedKey} should be removed`);
+  }
+});
+
+const noPermissions: CostosPermissions = {
+  canViewRentabilidad: false,
+  canViewVendedores: false,
+  canViewComisiones: false,
+};
+
+test('las secciones y subsecciones de costos visibles dependen de los permisos', () => {
+  assert.deepEqual(getAvailableCostosSections(noPermissions), []);
+  assert.deepEqual(getAvailableConfigSubsections(noPermissions), []);
+
+  assert.deepEqual(
+    getAvailableCostosSections({ ...noPermissions, canViewRentabilidad: true }),
+    ['resumen', 'lotes'],
+  );
+  assert.deepEqual(
+    getAvailableCostosSections({ ...noPermissions, canViewVendedores: true }),
+    ['configuracion'],
+  );
+  assert.deepEqual(
+    getAvailableConfigSubsections({ ...noPermissions, canViewComisiones: true }),
+    ['comisiones'],
+  );
+  assert.deepEqual(
+    getAvailableConfigSubsections({
+      ...noPermissions,
+      canViewVendedores: true,
+    }),
+    ['comisiones'],
+  );
+});
+
+test('la sección y subsección pedidas caen a la primera disponible', () => {
+  const rentabilidadYComisiones = {
+    ...noPermissions,
+    canViewRentabilidad: true,
+    canViewComisiones: true,
+  };
+
+  assert.equal(parseCostosSection('lotes'), 'lotes');
+  assert.equal(parseCostosSection('otra'), null);
+  assert.equal(parseConfigSubsection('comisiones'), 'comisiones');
+  assert.equal(parseConfigSubsection('costos'), null);
+  assert.equal(parseConfigSubsection('otra'), null);
+
+  assert.equal(
+    resolveCostosSection(
+      'configuracion',
+      getAvailableCostosSections(rentabilidadYComisiones),
+    ),
+    'configuracion',
+  );
+  assert.equal(
+    resolveCostosSection(
+      'lotes',
+      getAvailableCostosSections({ ...noPermissions, canViewComisiones: true }),
+    ),
+    'configuracion',
+  );
+  assert.equal(resolveCostosSection('resumen', []), null);
+
+  assert.equal(
+    resolveConfigSubsection(
+      'comisiones',
+      getAvailableConfigSubsections({ ...noPermissions, canViewComisiones: true }),
+    ),
+    'comisiones',
+  );
+  assert.equal(resolveConfigSubsection('comisiones', []), null);
+});
+
+test('la URL de costos sincroniza sección y subsección conservando otros parámetros', () => {
+  assert.equal(
+    buildCostosUrl('/costos', '', 'resumen', null),
+    '/costos?seccion=resumen',
+  );
+  assert.equal(
+    buildCostosUrl(
+      '/costos',
+      'seccion=resumen&config=costos&origen=alerta',
+      'configuracion',
+      'comisiones',
+    ),
+    '/costos?seccion=configuracion&config=comisiones&origen=alerta',
+  );
+  assert.equal(
+    buildCostosUrl('/costos', 'seccion=configuracion&config=comisiones', 'lotes', 'comisiones'),
+    '/costos?seccion=lotes',
+  );
+});
+
+test('la página de costos agrupa Resumen, Lotes y Configuración de comisiones y monta el simulador al expandir', () => {
+  const pageSource = readFileSync(
+    join(process.cwd(), 'src', 'app', 'costos', 'page.tsx'),
+    'utf8',
+  );
+
+  assert.match(pageSource, /ResumenRentabilidadPanel/);
+  assert.match(pageSource, /LotesRentabilidadPanel/);
+  assert.match(pageSource, /VendedoresPanel/);
+  assert.match(pageSource, /ReglasComisionPanel/);
+  assert.match(pageSource, /ComisionesPanel/);
+  assert.doesNotMatch(pageSource, /ConceptosCostoPanel/);
+  assert.doesNotMatch(pageSource, /ParametrosCosteoPanel/);
+  assert.doesNotMatch(pageSource, /TarifasCostoPanel/);
+  assert.doesNotMatch(pageSource, /Costos\.Conceptos/);
+  assert.doesNotMatch(pageSource, /config=costos/);
+  assert.match(pageSource, /<Accordion/);
+  assert.match(pageSource, /expanded=\{simuladorOpen\}/);
+  assert.match(pageSource, /simuladorOpen \? \(/);
+  assert.match(pageSource, /<\/Accordion>/);
+  assert.doesNotMatch(pageSource, /value="conceptos"/);
+  assert.doesNotMatch(pageSource, /value="simulador"/);
+  assert.match(pageSource, /searchParams\.get\('seccion'\)/);
+  assert.match(pageSource, /searchParams\.get\('config'\)/);
+  assert.match(pageSource, /history\.replaceState/);
+  assert.match(pageSource, /router\.replace/);
+});
+
+test('no quedan componentes ni helpers de conceptos, tarifas, parámetros o estimados', () => {
+  for (const path of [
+    ['src', 'components', 'costos', 'conceptos-costo-panel.tsx'],
+    ['src', 'components', 'costos', 'concepto-costo-dialog.tsx'],
+    ['src', 'components', 'costos', 'tarifas-costo-panel.tsx'],
+    ['src', 'components', 'costos', 'tarifa-costo-dialog.tsx'],
+    ['src', 'components', 'costos', 'parametros-costeo-panel.tsx'],
+    ['src', 'components', 'costos', 'panel-estimado-real.tsx'],
+    ['src', 'lib', 'costos', 'catalogo.ts'],
+  ]) {
+    assert.equal(existsSync(join(process.cwd(), ...path)), false, path.join('/'));
+  }
+});
+
+test('la sección Lotes solicita lotes sin ventas y arma la query del resumen', () => {
+  assert.equal(buildRentabilidadResumenQuery(), RENTABILIDAD_RESUMEN_PATH);
+  assert.equal(
+    buildRentabilidadResumenQuery('2026-11'),
+    `${RENTABILIDAD_RESUMEN_PATH}?periodo=2026-11`,
+  );
+  assert.equal(
+    buildRentabilidadResumenQuery('2026-11', true),
+    `${RENTABILIDAD_RESUMEN_PATH}?periodo=2026-11&incluirSinVentas=true`,
+  );
+  assert.equal(
+    buildRentabilidadResumenQuery(null, true),
+    `${RENTABILIDAD_RESUMEN_PATH}?incluirSinVentas=true`,
+  );
+
+  const panelSource = readFileSync(
+    join(process.cwd(), 'src', 'components', 'costos', 'lotes-rentabilidad-panel.tsx'),
+    'utf8',
+  );
+  assert.match(panelSource, /incluirSinVentas:\s*true/);
 });

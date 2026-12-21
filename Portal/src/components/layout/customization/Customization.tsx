@@ -18,9 +18,9 @@ import { IconPlus, IconSettings } from '@tabler/icons-react';
 import { BorderRadius } from '@/components/layout/customization/BorderRadius';
 import { useUiConfig } from '@/hooks/useUiConfig';
 import { useTranslations } from '@/hooks/useTranslations';
-import { berryHeaderHeight } from '@/theme/berry/constants';
+import { berryHeaderCompactHeight, berryHeaderHeight } from '@/theme/berry/constants';
 
-export function Customization() {
+export function Customization({ headerCompact = false }: { headerCompact?: boolean }) {
   const theme = useTheme();
   const t = useTranslations('customization');
   const { resetState } = useUiConfig();
@@ -82,8 +82,9 @@ export function Customization() {
             sx: {
               width: 375,
               // Evita que la AppBar fija oculte el título y el botón de cierre.
-              top: berryHeaderHeight,
-              height: `calc(100% - ${berryHeaderHeight}px)`,
+              top: headerCompact ? berryHeaderCompactHeight : berryHeaderHeight,
+              height: `calc(100% - ${headerCompact ? berryHeaderCompactHeight : berryHeaderHeight}px)`,
+              transition: 'top .2s ease, height .2s ease',
             },
           },
         }}

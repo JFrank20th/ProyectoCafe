@@ -21,6 +21,13 @@ public enum EstadoCosto
     Anulado = 2,
 }
 
+public enum ClaseCostoLote
+{
+    MateriaPrima = 1,
+    GastoAdicional = 2,
+    Ajuste = 3,
+}
+
 public enum EstadoCosteoLote
 {
     SinCosteo = 1,
@@ -42,9 +49,17 @@ public sealed class CostoLote
 
     public LoteCafeTerminado? LoteCafe { get; set; }
 
-    public int ConceptoCostoId { get; set; }
+    public ClaseCostoLote ClaseCostoLote { get; set; } = ClaseCostoLote.GastoAdicional;
 
-    public ConceptoCosto? ConceptoCosto { get; set; }
+    /// <summary>
+    /// Referencia histórica al catálogo de conceptos retirado. Se conserva la
+    /// columna nullable sin navegación ni uso activo; las filas nuevas usan
+    /// <see cref="Concepto"/> y <see cref="Monto"/>.
+    /// </summary>
+    public int? ConceptoCostoId { get; set; }
+
+    /// <summary>Descripción del costo o gasto adicional capturada por el usuario.</summary>
+    public string? Concepto { get; set; }
 
     /// <summary>Costo directo a una presentación; nulo cuando es compartido.</summary>
     public int? PresentacionCafeId { get; set; }
@@ -56,13 +71,13 @@ public sealed class CostoLote
 
     public TipoCafe? TipoCafe { get; set; }
 
-    public EtapaCosto EtapaAplicada { get; set; }
+    public EtapaCosto? EtapaAplicada { get; set; }
 
-    public CategoriaCosto CategoriaAplicada { get; set; }
+    public CategoriaCosto? CategoriaAplicada { get; set; }
 
-    public required string ConceptoCodigoAplicado { get; set; }
+    public string? ConceptoCodigoAplicado { get; set; }
 
-    public required string ConceptoNombreAplicado { get; set; }
+    public string? ConceptoNombreAplicado { get; set; }
 
     public TipoCosteo TipoCosteo { get; set; }
 
@@ -109,4 +124,11 @@ public sealed class CostoLote
     public DateTime? ActualizadoEn { get; set; }
 
     public byte[] RowVersion { get; set; } = Array.Empty<byte>();
+
+    public ICollection<CostoLoteMateriaPrimaDetalle> DetallesMateriaPrima { get; set; } =
+        new List<CostoLoteMateriaPrimaDetalle>();
+
+    /// <summary>Ajustes de costo de venta originados por esta fila de costo.</summary>
+    public ICollection<AjusteCostoVenta> AjustesCostoVenta { get; set; } =
+        new List<AjusteCostoVenta>();
 }

@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -16,9 +17,13 @@ import Typography from '@mui/material/Typography';
 import { IconArrowsExchange } from '@tabler/icons-react';
 
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
-import { formatDate, formatInteger, formatKg } from '@/lib/dashboard/format';
+import { formatDate, formatInteger } from '@/lib/dashboard/format';
 import type { MovimientoRecienteDashboard } from '@/lib/dashboard/types';
-import { tipoMovimientoKey, type TipoMovimientoLoteCafe } from '@/lib/inventario/cafe';
+import {
+  tipoMovimientoColor,
+  tipoMovimientoKey,
+  type TipoMovimientoLoteCafe,
+} from '@/lib/inventario/cafe';
 import { INVENTARIO_CAFE_ROUTE } from '@/lib/routes';
 
 import { SectionCard } from './section-card';
@@ -38,7 +43,7 @@ export function RecentMovementsTable({ rows }: RecentMovementsTableProps) {
       subtitle={t('recentMovementsSubtitle')}
       icon={<IconArrowsExchange size={20} />}
       iconColor="info.main"
-      minHeight={240}
+      minHeight={200}
       action={
         <Link href={INVENTARIO_CAFE_ROUTE} style={{ textDecoration: 'none' }}>
           <Button size="small" variant="outlined" aria-label={t('recentMovementsViewAllAria')}>
@@ -49,13 +54,25 @@ export function RecentMovementsTable({ rows }: RecentMovementsTableProps) {
     >
       {rows.length === 0 ? (
         <Stack
+          direction="row"
+          spacing={1.25}
           alignItems="center"
           justifyContent="center"
-          spacing={1}
-          sx={{ flex: 1, minHeight: 160, textAlign: 'center', color: 'text.secondary' }}
+          sx={{
+            flex: 1,
+            minHeight: 100,
+            px: 2,
+            py: 2,
+            border: 1,
+            borderColor: 'divider',
+            borderRadius: 2,
+            bgcolor: 'background.default',
+            color: 'text.secondary',
+            textAlign: 'left',
+          }}
         >
-          <Box aria-hidden="true" sx={{ display: 'flex' }}>
-            <IconArrowsExchange size={32} />
+          <Box aria-hidden="true" sx={{ display: 'flex', color: 'text.secondary', flex: '0 0 auto' }}>
+            <IconArrowsExchange size={24} />
           </Box>
           <Typography variant="body2">{t('noRecentMovements')}</Typography>
         </Stack>
@@ -66,7 +83,7 @@ export function RecentMovementsTable({ rows }: RecentMovementsTableProps) {
           aria-label={t('recentMovementsTableAria')}
           sx={{ overflowX: 'auto', minWidth: 0 }}
         >
-          <Table size="small" aria-label={t('recentMovementsTableAria')} sx={{ minWidth: 860 }}>
+          <Table size="small" aria-label={t('recentMovementsTableAria')} sx={{ minWidth: 680 }}>
             <TableHead>
               <TableRow>
                 <TableCell scope="col">{t('dateColumn')}</TableCell>
@@ -74,36 +91,68 @@ export function RecentMovementsTable({ rows }: RecentMovementsTableProps) {
                 <TableCell scope="col">{t('presentationColumn')}</TableCell>
                 <TableCell scope="col">{t('movementTypeColumn')}</TableCell>
                 <TableCell scope="col" align="right">
-                  {t('packages')}
-                </TableCell>
-                <TableCell scope="col" align="right">
-                  {t('kgColumn')}
+                  {t('movementPackagesColumn')}
                 </TableCell>
                 <TableCell scope="col">{t('referenceColumn')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {rows.map((row, index) => (
-                <TableRow key={`${row.fecha}-${row.lote}-${index}`} hover>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                    {formatDate(locale, row.fecha, { dateStyle: 'short', timeStyle: 'short' })}
-                  </TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.lote}</TableCell>
-                  <TableCell sx={{ maxWidth: 200, overflowWrap: 'anywhere' }}>
-                    {row.tipoCafe ? `${row.presentacion} · ${row.tipoCafe}` : row.presentacion}
-                  </TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                    {ti(tipoMovimientoKey(row.tipoMovimiento as TipoMovimientoLoteCafe))}
-                  </TableCell>
-                  <TableCell align="right">{formatInteger(locale, row.paquetes)}</TableCell>
-                  <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                    {formatKg(locale, row.kg)}
-                  </TableCell>
-                  <TableCell sx={{ maxWidth: 160, overflowWrap: 'anywhere' }}>
-                    {row.referencia ?? '—'}
-                  </TableCell>
-                </TableRow>
-              ))}
+              {rows.map((row, index) => {
+                const tipo = row.tipoMovimiento as TipoMovimientoLoteCafe;
+                const esEntrada = tipo === 1 || tipo === 3;
+                const packagesText = `${esEntrada ? '+' : '−'}${formatInteger(
+                  locale,
+                  row.paquetes,
+                )}`;
+
+                return (
+                  <TableRow key={`${row.fecha}-${row.lote}-${index}`} hover>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      {formatDate(locale, row.fecha, { dateStyle: 'short', timeStyle: 'short' })}
+                    </TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        {row.lote}
+                      </Typography>
+                    </TableCell>
+                    <TableCell sx={{ maxWidth: 200 }}>
+                      <Typography variant="body2">{row.presentacion}</Typography>
+                      {row.tipoCafe ? (
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{ display: 'block', overflowWrap: 'anywhere' }}
+                        >
+                          {row.tipoCafe}
+                        </Typography>
+                      ) : null}
+                    </TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      <Chip
+                        size="small"
+                        color={tipoMovimientoColor(tipo)}
+                        label={ti(tipoMovimientoKey(tipo))}
+                      />
+                    </TableCell>
+                    <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                      <Typography
+                        component="span"
+                        variant="body2"
+                        sx={{
+                          fontWeight: 700,
+                          fontVariantNumeric: 'tabular-nums',
+                          color: esEntrada ? 'success.main' : 'error.main',
+                        }}
+                      >
+                        {packagesText}
+                      </Typography>
+                    </TableCell>
+                    <TableCell sx={{ maxWidth: 160, overflowWrap: 'anywhere' }}>
+                      {row.referencia ?? '—'}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </TableContainer>
