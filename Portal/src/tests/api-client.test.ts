@@ -56,7 +56,7 @@ afterEach(() => {
   (globalThis as { document?: unknown }).document = originalDocument;
 });
 
-test('apiFetch builds the URL, sends credentials and the CSRF header on mutations', async () => {
+test('apiFetch uses the same-origin BFF prefix, sends credentials and the CSRF header on mutations', async () => {
   installBrowser();
   respondWith(JSON.stringify({ ok: true }), {
     status: 200,
@@ -70,7 +70,7 @@ test('apiFetch builds the URL, sends credentials and the CSRF header on mutation
 
   assert.deepEqual(result, { ok: true });
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, 'https://api.test/api/v1/admin/roles');
+  assert.equal(calls[0].url, '/api/backend/api/v1/admin/roles');
   assert.equal(calls[0].init.credentials, 'include');
   assert.equal(calls[0].init.cache, 'no-store');
 
@@ -193,7 +193,7 @@ test('apiFetch returns plain text when the response is not JSON', async () => {
   installBrowser();
   respondWith('ok', { status: 200, headers: { 'content-type': 'text/plain' } });
 
-  const result = await apiFetch<string>('/health');
+  const result = await apiFetch<string>('/api/v1/auth/me');
 
   assert.equal(result, 'ok');
 });

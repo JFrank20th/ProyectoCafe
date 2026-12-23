@@ -65,6 +65,44 @@ public sealed class AuthLoginEndpointTests
         {
             Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("samesite=lax", cookie, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("domain=", cookie, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public async Task Login_WithEmptyCookieDomain_EmitsHostOnlyCookies()
+    {
+        await using var factory = new ProyectoCafeApiFactory(
+            new Dictionary<string, string?>
+            {
+                ["Auth:Cookie:Domain"] = "   ",
+                ["Auth:Cookie:Secure"] = "true",
+                ["Auth:Cookie:SameSite"] = "Lax",
+            },
+            environment: "Production");
+        await factory.SeedUserAsync("host-only@test.local", password: Password);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            HandleCookies = false,
+        });
+
+        var response = await client.PostAsJsonAsync("/api/v1/auth/login", new
+        {
+            email = "host-only@test.local",
+            password = Password,
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.TryGetValues("Set-Cookie", out var cookies));
+
+        var authCookie = cookies!.Single(cookie => cookie.StartsWith("pc_at=", StringComparison.Ordinal));
+        var csrfCookie = cookies!.Single(cookie => cookie.StartsWith("pc_csrf=", StringComparison.Ordinal));
+
+        foreach (var cookie in new[] { authCookie, csrfCookie })
+        {
+            Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("samesite=lax", cookie, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("domain=", cookie, StringComparison.OrdinalIgnoreCase);
         }
     }
 

@@ -7,7 +7,8 @@ flowchart LR
     B[Navegador público] -->|HTTPS 443| W[pc-web<br/>Next.js :3000]
     W -->|Server Components/BFF<br/>HTTPS 443| A[pc-api<br/>.NET :8080]
     B2[Administrador] -->|HTTPS 443| P[pc-portal<br/>Next.js :3000]
-    P -->|HTTPS 443| A
+    B2 -.->|mismo origen /api/backend<br/>cookies host-only| P
+    P -->|BFF same-origin<br/>HTTPS 443| A
     A -->|TDS 1433| S[(Azure SQL<br/>coffee.dev<br/>free + auto-pause)]
     A -->|identidad administrada<br/>Storage Blob Data Contributor<br/>solo web-media| ST[(storagecoffedev<br/>StorageV2 / LRS / Hot<br/>solo web-media)]
     B -.->|HTTPS lectura anónima<br/>web-media (sin listado)| ST
@@ -34,12 +35,17 @@ Data Contributor` acotado al contenedor). El procedimiento de despliegue y el
 inventario de recursos están en
 [`DESPLIEGUE-AZURE.md`](DESPLIEGUE-AZURE.md#despliegue-actual-con-docker-hub-entorno-0).
 
-En Azure Container Apps las tres apps usan ingress externo: el navegador del
-Portal llama directamente a la API para enviar cookies y CSRF (CORS solo con
-`pc-portal`), mientras que el navegador público de `pc-web` solo habla con su
-propio origen y el servidor/BFF de Next llama a `pc-api` (`PC_WEB_API_URL`). El
-contenedor de la API no publica puertos fuera del ingress de la plataforma. La
-plantilla Bicep que crea esta topología está en
+En Azure Container Apps las tres apps usan ingress externo. **Decisión CORR-02
+(Vía A):** el navegador del Portal ya **no** llama directamente a `pc-api`;
+consume el BFF same-origin de Next (`/api/backend/...`), que reenvía la petición
+al backend con `Cookie`/`X-CSRF` y reescribe `Set-Cookie` sin `Domain`. Así
+`pc_at`/`pc_csrf` quedan **host-only del host de `pc-portal`** y `pc-web` no
+comparte host ni dominio de cookie. La allowlist CORS de `pc-api` se conserva
+solo con el origen exacto de `pc-portal` (defensa en profundidad; `pc-web` nunca
+se agrega). El navegador público de `pc-web` solo habla con su propio origen y
+el servidor/BFF de Next llama a `pc-api` (`PC_WEB_API_URL`) sin reenviar cookies
+de administración. El contenedor de la API no publica puertos fuera del ingress
+de la plataforma. La plantilla Bicep que crea esta topología está en
 [`../infra/README.md`](../infra/README.md).
 
 ## API
@@ -116,7 +122,7 @@ dominio personalizado sustituye los FQDN y el dominio de cookie.
 | `Auth__Jwt__SigningKey` | `secretRef` a `jwt-signing-key` (clave HS256 de 64 caracteres). |
 | `Auth__Cookie__Secure` | `true` |
 | `Auth__Cookie__SameSite` | `Lax` (`None` solo si Portal y API están en sitios distintos). |
-| `Auth__Cookie__Domain` | `orangemushroom-7496c01d.centralus.azurecontainerapps.io` (dominio común de las dos apps). |
+| `Auth__Cookie__Domain` | **Ausente/vacío (cookies host-only).** La plantilla Bicep ya no define esta variable. En producción el valor compartido `orangemushroom-7496c01d.centralus.azurecontainerapps.io` se retira en CORR-04 (después del despliegue del Portal con BFF). |
 | `Cors__AllowedOrigins__0` | `https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (origen exacto del Portal; **nunca** `pc-web`). |
 | `Storage__BlobServiceUri` | `https://storagecoffedev.blob.core.windows.net` (endpoint de datos; se autentica con la identidad administrada de sistema de `pc-api`). |
 | `Storage__AccountName` | `storagecoffedev` (alternativa a `BlobServiceUri` para construir el endpoint). |
@@ -131,8 +137,8 @@ la app y toma `Information` de `appsettings.json`.
 
 | Variable | Valor actual / origen |
 | --- | --- |
-| `PROYECTOCAFE_API_URL` | `https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (URL pública que usa el navegador). |
-| `PROYECTOCAFE_API_URL_INTERNAL` | `https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (misma URL pública; la usan middleware y Server Components). |
+| `PROYECTOCAFE_API_URL` | `https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (URL de `pc-api` como fallback del servidor/BFF; el cliente del navegador usa `/api/backend/...` same-origin). |
+| `PROYECTOCAFE_API_URL_INTERNAL` | `https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (misma URL; la usan middleware, Server Components y el route handler BFF). |
 | `PROYECTOCAFE_AUTH_COOKIE_NAME` | `pc_at` |
 | `APP_NAME` | `ProyectoCafe` en el entorno actual; el valor por defecto de marca en el código es `Grieta`. Cambiarlo crea una revisión nueva. |
 | `PORTAL_PUBLIC_ORIGIN` | Opcional/recomendada: `https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io`; actualmente no está definida y el código usa su fallback. |
@@ -153,12 +159,14 @@ producción; no se usan `NEXT_PUBLIC_*` para valores por entorno):
 se agrega a `pc-api`: la allowlist global de CORS sigue siendo exclusiva de
 `pc-portal`.
 
-`Cors__AllowedOrigins__0`, `Auth__Cookie__SameSite`, `Auth__Cookie__Domain` y las
-URLs del Portal deben ser coherentes con los dominios de las apps. Si se aplica la
-plantilla Bicep sin `portalPublicFqdn`, `apiPublicFqdn`, `webPublicFqdn` y `cookieDomain`,
-las apps recuperan los FQDN por defecto y la cookie vuelve a ser host-only. El
-ejemplo `infra/main.parameters.example.json` ya incluye los valores del entorno
-actual para esos parámetros.
+`Cors__AllowedOrigins__0`, `Auth__Cookie__SameSite` y las URLs del Portal deben
+ser coherentes con los dominios de las apps. La plantilla Bicep **no** define
+`Auth__Cookie__Domain`: las cookies `pc_at`/`pc_csrf` se emiten host-only (sin
+atributo `Domain`) y el BFF del Portal además elimina cualquier `Domain` que
+llegara en `Set-Cookie`. Si se aplica la plantilla sin `portalPublicFqdn`,
+`apiPublicFqdn` y `webPublicFqdn`, las apps usan los FQDN por defecto. El ejemplo
+`infra/main.parameters.example.json` incluye los FQDN del entorno actual y no
+incluye `cookieDomain`.
 
 ### Secretos en Azure Container Apps (entorno actual)
 
@@ -246,14 +254,12 @@ $env:Cors__AllowedOrigins__1 = "https://admin.example.com"
 $env:CORS_ALLOWED_ORIGINS = "https://portal.example.com,https://admin.example.com"
 ```
 
-> Si el Portal y la API son subdominios del mismo dominio registrable
-> (`app.example.com` y `api.example.com`), configura además
-> `Auth:Cookie:Domain=example.com` para que el middleware del Portal reciba
-> `pc_at`. Si están en sitios distintos, `SameSite=None` y `Secure` permiten el
-> envío cross-site a la API, pero el middleware del Portal no puede leer una
-> cookie de otro dominio registrable: publica la API bajo el mismo origen del
-> Portal (proxy inverso) o usa un dominio común. Consulta la sección «Cookies de
-> sesión y SameSite».
+> **Arquitectura actual (Vía A de CORR-02):** el Portal consume la API a través
+> de su BFF same-origin `/api/backend/...`; por eso las cookies deben ser
+> **host-only** (`Auth__Cookie__Domain` ausente o vacío). No configures un
+> dominio padre común como `orangemushroom-7496c01d.centralus.azurecontainerapps.io`:
+> abarcaría `pc-web` y volvería a exponer `pc_at`/`pc_csrf` al dominio público.
+> Consulta la sección «Cookies de sesión y SameSite».
 
 ### Cookies de sesión y SameSite
 
@@ -264,40 +270,35 @@ política de sitio y seguridad:
   hace fallar el arranque.
 - `Auth:Cookie:Secure` — booleano opcional. Si no se define, es `true` fuera de
   Development y `false` en Development. En QA/PROD debe permanecer `true`.
-- `Auth:Cookie:Domain` — opcional. Dominio del atributo `Domain` de `pc_at` y
-  `pc_csrf`, sin esquema ni punto inicial (`example.com`). Si se omite, la cookie es
-  **host-only** y solo se envía al host de la API. Configúralo cuando el Portal y
-  la API sean subdominios del mismo dominio registrable (`app.example.com` y
-  `api.example.com`): el middleware del Portal lee `pc_at` de su propio host y, sin
-  `Domain`, redirige a `/login` aunque el navegador tenga la cookie en el host de
-  la API.
+- `Auth:Cookie:Domain` - opcional en la API, pero **debe omitirse/vaciarse en la
+  arquitectura actual**: con el BFF same-origin del Portal las cookies quedan
+  host-only del host del Portal (`Set-Cookie` sin `Domain`). Un dominio padre común
+  compartido con `pc-web` está prohibido porque filtra la sesión al dominio público.
+  El atributo `Domain` solo tendría sentido en un despliegue heredado sin BFF y con
+  un dominio común que no incluya `pc-web`.
 - `SameSite=None` exige `Secure=true` (explícito o por el valor por defecto del
   entorno); si no, la API falla al arrancar porque los navegadores rechazan esa
   combinación.
-- `Auth:Cookie:Domain` debe ser un sufijo del host de la API y el dominio común
-  más específico posible. No uses un sufijo público (por ejemplo, `com`) ni un
-  dominio del que la API no sea subdominio: el navegador rechazará la cookie o la
-  compartirá con hosts no deseados.
+- Si algún despliegue heredado necesitara `Auth:Cookie:Domain`, debe ser un sufijo
+  del host de la API y un dominio común que **no** abarque `pc-web`. No uses un
+  sufijo público (por ejemplo, `com`) ni un dominio del que la API no sea
+  subdominio. En la arquitectura actual con BFF el valor correcto es vacío/ausente.
 
 Decisión según el dominio del Portal y de la API:
 
 | Escenario | `SameSite` | `Secure` | `Domain` | Notas |
 | --- | --- | --- | --- | --- |
-| Mismo sitio (mismo dominio registrable, aunque sean subdominios distintos: `app.example.com` y `api.example.com`) | `Lax` | `true` (QA/PROD) | `example.com` | Configuración recomendada. La cookie se envía porque el sitio es el mismo y `Domain` la comparte con el Portal. |
-| Mismos hosts, sin subdominios separados (desarrollo con `localhost`) | `Lax` | `false` en Development | vacío | Cookie host-only; el navegador la envía porque el host es el mismo. |
-| Sitios distintos (dominios sin relación) | `None` | `true` | vacío | `None` solo permite que el navegador envíe la cookie a la API en peticiones cross-site. El middleware del Portal **no** puede leer una cookie de otro dominio registrable: publica la API bajo el mismo origen que el Portal (proxy inverso) o usa un dominio registrable común. Algunos navegadores bloquean cookies de terceros. |
-| Aislamiento máximo sin enlaces externos que deban conservar la sesión | `Strict` | `true` (QA/PROD) | el dominio común, si aplica | La cookie no se envía en navegaciones provenientes de otros sitios. |
+| **Arquitectura actual: Portal con BFF same-origin `/api/backend` + cookies host-only** | `Lax` | `true` (QA/PROD) | **vacío/ausente** | **Recomendado y aplicado.** El navegador solo habla con el host del Portal; el BFF reenvía `Cookie`/`X-CSRF` a la API y elimina `Domain` de `Set-Cookie`. `pc_at`/`pc_csrf` no alcanzan `pc-web`. |
+| Mismos hosts, sin subdominios separados (desarrollo con `localhost` / Docker Compose) | `Lax` | `false` en Development | vacío | Cookie host-only; funciona igual con el BFF del Portal. |
+| Subdominios de administración sin BFF (heredado; **no usar si `pc-web` comparte el dominio padre**) | `Lax` | `true` (QA/PROD) | dominio común | Solo si el dominio público está en un dominio registrable distinto aprobado. En la topología actual está prohibido. |
+| Aislamiento máximo sin enlaces externos que deban conservar la sesión | `Strict` | `true` (QA/PROD) | vacío/ausente | La cookie no se envía en navegaciones provenientes de otros sitios. |
 
 ```powershell
-# Mismo sitio con subdominios (por defecto)
+# Arquitectura actual (Vía A): cookies host-only + BFF same-origin en el Portal
 $env:Auth__Cookie__SameSite = "Lax"
 $env:Auth__Cookie__Secure = "true"
-$env:Auth__Cookie__Domain = "example.com"
-
-# Portal y API en sitios distintos (requiere proxy del API en el origen del Portal)
-$env:Auth__Cookie__SameSite = "None"
-$env:Auth__Cookie__Secure = "true"
-# No definas Domain: no existe un dominio común entre sitios distintos.
+# No definas Auth__Cookie__Domain: el BFF elimina cualquier Domain y las cookies
+# deben quedar limitadas al host de pc-portal.
 ```
 
 ### Forwarded headers (ingress/proxy)
@@ -503,8 +504,8 @@ Al superarse un límite se responde `429` con un mensaje genérico y cabecera `R
 ## Portal
 
 - `NEXT_PUBLIC_PROYECTOCAFE_API_URL` - base URL del backend (ej: `http://localhost:5000`). Se usa en el cliente y como valor por defecto del servidor.
-- `PROYECTOCAFE_API_URL` - **URL pública** del backend. Se publica al cliente en `window.__RUNTIME_ENV__` y es la que usa el navegador para llamar a la API. Tiene prioridad sobre la variable pública. En Docker/QA/PROD permite cambiar el destino sin recompilar la imagen.
-- `PROYECTOCAFE_API_URL_INTERNAL` - **solo servidor**. URL que usan el middleware, los Server Components y los Route Handlers del Portal para validar la sesión. Si no se define, se usa `PROYECTOCAFE_API_URL`. No se inyecta en `window.__RUNTIME_ENV__`.
+- `PROYECTOCAFE_API_URL` - **URL del backend para el servidor/BFF** (fallback de `PROYECTOCAFE_API_URL_INTERNAL`). Se inyecta en `window.__RUNTIME_ENV__` por compatibilidad, pero el cliente ya no la usa para llamar a la API: todas las peticiones del navegador pasan por `/api/backend/...` same-origin. En Docker/QA/PROD permite cambiar el destino sin recompilar la imagen.
+- `PROYECTOCAFE_API_URL_INTERNAL` - **solo servidor**. URL que usan el middleware, los Server Components y el Route Handler BFF (`/api/backend/[...path]`) para validar la sesión y reenviar las peticiones a `pc-api`. Si no se define, se usa `PROYECTOCAFE_API_URL`. No se inyecta en `window.__RUNTIME_ENV__`.
 - `PROYECTOCAFE_AUTH_COOKIE_NAME` - nombre de la cookie HttpOnly de sesión emitida por la API (`pc_at` por defecto).
 - `APP_NAME` - **nombre visible de la marca** en UI, pestaña y metadatos. Por defecto y en QA/PROD: `Grieta`. No cambia el issuer/audience JWT, las cookies (`pc_at`, `pc_csrf`), las rutas de API ni los nombres de contenedores.
 - `NEXT_PUBLIC_APP_NAME` - nombre a mostrar horneado en el build. Se usa como fallback de `APP_NAME` (build y local). En local: `Grieta`.
@@ -528,9 +529,9 @@ environment:
   PROYECTOCAFE_API_URL_INTERNAL: http://api:8080       # servidor del Portal
 ```
 
-- El navegador solo conoce `PROYECTOCAFE_API_URL`; debe ser alcanzable desde el
-  host y coincidir con el origen permitido en `Cors:AllowedOrigins`
-  (`http://localhost:3010` en local).
+- El cliente del navegador solo llama a `/api/backend/...` en su propio origen
+  (`http://localhost:3010` en local), sin CORS cross-origin. El route handler BFF
+  del Portal usa las URLs del servidor para reenviar a la API.
 - El servidor del Portal usa `http://api:8080`, el nombre del servicio en la red
   interna. Nunca publiques esta URL al cliente.
 - Si faltan ambas, el servidor cae a `NEXT_PUBLIC_PROYECTOCAFE_API_URL` y, por
@@ -545,7 +546,8 @@ El archivo `compose.yaml` de la raíz ya aplica este reparto. Ver
 - El token CSRF se entrega en la cookie legible `pc_csrf`; el Portal lo reenvía en la cabecera `X-CSRF` en cada petición no idempotente.
 - `POST /api/v1/auth/refresh` renueva el JWT y rota el token CSRF. Requiere sesión válida y `X-CSRF`.
 - `POST /api/v1/auth/logout` elimina ambas cookies, incluso si la sesión ya caducó.
-- El navegador envía la cookie automáticamente (`credentials: 'include'`). El JWT nunca se incluye en el body ni se guarda en `localStorage` o `sessionStorage`.
+- El navegador envía la cookie automáticamente a su propio host (`credentials: 'include'` sobre `/api/backend/...` same-origin). El BFF reenvía `Cookie` y `X-CSRF` a la API y elimina `Domain` de `Set-Cookie`, por lo que `pc_at`/`pc_csrf` quedan host-only del host del Portal. El JWT nunca se incluye en el body ni se guarda en `localStorage` o `sessionStorage`.
+- El middleware del Portal (`src/middleware.ts`) lee `pc_at` del host del Portal (cookie host-only) y la valida contra la API; excluye `/api/backend/*` del guard de páginas para que login/registro lleguen al BFF y sea la API quien valide cada operación.
 
 ### Protección de rutas en el servidor
 
@@ -596,6 +598,9 @@ el servicio `web` construye `./Web`, publica `3020:3000`, usa
 - `pc-web` nunca se agrega a `Cors__AllowedOrigins` de `pc-api` (la allowlist
   sigue solo con `pc-portal`) y no comparte cookies `pc_at`/`pc_csrf`. El BFF no
   reenvía la cabecera `Cookie` del navegador ni cookies de administración.
+- CORR-02 (Vía A) añadió el BFF same-origin equivalente en `pc-portal`
+  (`/api/backend/[...path]`) y cookies host-only, de modo que las cookies admin
+  tampoco son válidas para el host `pc-web`.
 - En un futuro dominio personalizado, el dominio público debe quedar aislado del
   dominio registrable del Portal/API de administración.
 

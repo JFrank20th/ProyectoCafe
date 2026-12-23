@@ -91,10 +91,13 @@ para DEV, QA y PROD cambiando solo las variables del contenedor.
 
 La URL se reparte entre dos consumidores distintos:
 
-1. **Navegador**: `app/layout.tsx` publica `PROYECTOCAFE_API_URL` en
-   `window.__RUNTIME_ENV__` y el cliente llama directamente a la API.
-2. **Servidor del Portal**: el middleware y los Server Components validan la
-   sesión contra `/api/v1/auth/me` usando `PROYECTOCAFE_API_URL_INTERNAL` y, si
+1. **Navegador**: llama únicamente a `/api/backend/...` en su propio origen
+   (BFF same-origin del Portal). El route handler reenvía la petición a la API y
+   elimina `Domain` de `Set-Cookie` para que `pc_at`/`pc_csrf` queden host-only.
+   `app/layout.tsx` sigue publicando `PROYECTOCAFE_API_URL` en
+   `window.__RUNTIME_ENV__` por compatibilidad, pero el cliente no la usa.
+2. **Servidor del Portal**: el middleware, los Server Components y el BFF validan
+   la sesión y reenvían peticiones usando `PROYECTOCAFE_API_URL_INTERNAL` y, si
    no está definida, `PROYECTOCAFE_API_URL`.
 
 En Docker Compose el navegador usa `http://localhost:5000` y el contenedor del

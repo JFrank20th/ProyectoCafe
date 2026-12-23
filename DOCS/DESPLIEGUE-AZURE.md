@@ -32,15 +32,68 @@ El entorno productivo actual está en la suscripción
 | API | `https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (Container App `pc-api`, puerto `8080`). |
 | Certificados | Gestionados por Container Apps; en este entorno se usan los FQDN por defecto `*.orangemushroom-7496c01d.centralus.azurecontainerapps.io`. |
 | CORS API | `Cors__AllowedOrigins__0=https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (origen exacto, sin barra final). `pc-web` nunca se agrega a esta allowlist. |
-| Cookies | `SameSite=Lax`, `Secure=true`, `Domain=orangemushroom-7496c01d.centralus.azurecontainerapps.io`. |
+| Cookies | **Decisión CORR-02 (Vía A):** `SameSite=Lax`, `Secure=true`, **sin `Auth__Cookie__Domain`** (host-only del host que responde, `pc-portal` mediante su BFF same-origin). La plantilla Bicep ya eliminó el parámetro `cookieDomain` y la variable de entorno. En producción, el valor compartido `orangemushroom-7496c01d.centralus.azurecontainerapps.io` se retira en CORR-04 mediante `az containerapp update --remove-env-vars Auth__Cookie__Domain` sin cambiar la imagen. |
 | Secretos | Secretos de Container App `db-connection-string` y `jwt-signing-key` en `pc-api` (sin Key Vault). |
 | Azure SQL | `databasesqlcoffee` / `coffee.dev`, oferta gratuita con auto-pausa; firewall `AllowAllWindowsAzureIps` más IPs de desarrollo. |
 | Imágenes | `index.docker.io/frank12th/pc-api:e5acf6c` y `index.docker.io/frank12th/pc-portal:e5acf6c`; `index.docker.io/frank12th/pc-web:<sha>` para la web pública. |
 | Web pública | `pc-web` (Container App en `cae-proyectocafe-prod`, puerto `3000`, `minReplicas=0`, `maxReplicas=1`, `0.5 CPU/1Gi`, `GET /api/health`). Sin secretos ni cookies admin; BFF del mismo origen. |
-| Verificación | `pwsh -File scripts/smoke-azure.ps1 -ApiBaseUrl ... -PortalBaseUrl ... -ExpectedCookieSameSite Lax -ExpectedCookieDomain orangemushroom-7496c01d.centralus.azurecontainerapps.io`. |
+| Verificación | `pwsh -File scripts/smoke-azure.ps1 -ApiBaseUrl ... -PortalBaseUrl ... -ExpectedCookieSameSite Lax` (sin `-ExpectedCookieDomain`; comprobar en DevTools/`Set-Cookie` que **no** hay atributo `Domain` y que `pc-web` no recibe `pc_at`/`pc_csrf`). |
 
 Los valores concretos de otro entorno se pasan por variables; no se versionan
 secretos.
+
+## CORR-02 — decisión Vía A: BFF same-origin en Portal + cookies host-only
+
+**Decisión:** se elige la **Vía A** (sin costo ni dependencia de DNS externo).
+
+- `Portal/src/app/api/backend/[...path]/route.ts` (+ `Portal/src/lib/server/backend-proxy.ts`)
+  implementa un BFF same-origin con **allowlist explícita de rutas y métodos**
+  (no es un proxy abierto), límites de tamaño (1 MiB JSON / 9 MiB subida de
+  medios), límites de respuesta (16 MiB) y timeout (15 s / 30 s subida). Solo
+  reenvía `Cookie`, `X-CSRF`, `Content-Type`, `Accept` y `X-Forwarded-For`
+  saneado; **nunca** reenvía `Authorization` ni acepta orígenes externos, y
+  **no** emite cabeceras CORS.
+- `Portal/src/lib/api/client.ts` usa el prefijo relativo `/api/backend` para
+  todas las llamadas del navegador (mantiene lectura de `pc_csrf`, envío de
+  `X-CSRF`, `credentials: 'include'`, caché, manejo de errores y redirección
+  401). El middleware del Portal excluye `/api/backend/*` de su guard de páginas;
+  la API sigue siendo la autoridad de sesión/permisos/CSRF.
+- El BFF reescribe cada `Set-Cookie` eliminando el atributo `Domain`, de modo que
+  `pc_at` y `pc_csrf` quedan **host-only del host de `pc-portal`**.
+- `auth__cookie__secure=true`, `auth__cookie__samesite=Lax` y
+  `Cors__AllowedOrigins__0` solo con el origen exacto de `pc-portal` se
+  conservan. `pc-web` nunca se agrega a CORS ni comparte host/dominio de cookie.
+- `infra/main.bicep` y `infra/main.parameters.example.json` ya **no** definen
+  `cookieDomain`/`Auth__Cookie__Domain`. `AuthOptionsValidator` y las pruebas de
+  API siguen aceptando el caso vacío como cookie host-only.
+
+**Activación en producción (se ejecuta en CORR-04, no en CORR-02):** una vez
+desplegado por el pipeline el commit con el BFF y verificado `pc-portal` Healthy:
+
+```powershell
+$Rg = 'rg-proyectocafe-prod'
+# 1) Verificar configuración actual sin escribir en Azure
+az containerapp show -n pc-api -g $Rg `
+  --query "properties.template.containers[0].env[?name=='Auth__Cookie__Domain' || starts_with(name,'Cors__AllowedOrigins') || starts_with(name,'Auth__Cookie')].{name:name,value:value}" -o table
+
+# 2) Retirar solo la variable de dominio, sin cambiar la imagen del pipeline
+az containerapp update -n pc-api -g $Rg --remove-env-vars Auth__Cookie__Domain
+
+# 3) Confirmar nueva revisión Healthy con la misma imagen <SHA>
+az containerapp revision list -n pc-api -g $Rg `
+  --query "[?properties.active].{name:name,image:properties.template.containers[0].image,health:properties.healthState,traffic:properties.trafficWeight}" -o table
+```
+
+Si en CORR-04 se elige aplicar `infra/main.bicep` en lugar de la actualización
+puntual, ejecutar primero `az deployment group what-if` y confirmar que no crea
+recursos de pago ni cambia nada ajeno; aplicar solo el cambio aprobado. Después:
+ejecutar `scripts/smoke-azure.ps1` sin `-ExpectedCookieDomain`, verificar en
+DevTools que `pc_at`/`pc_csrf` están en el host de `pc-portal` sin `Domain`, que
+las llamadas del Portal van a `/api/backend/...`, y que `pc-web` no recibe
+`pc_at`/`pc_csrf` ni CORS administrativo. Rollback de configuración solo con
+aprobación: volver a fijar `Auth__Cookie__Domain` únicamente si se restaura la
+imagen anterior del Portal sin BFF; el orden recomendado es restaurar la imagen
+anterior de `pc-portal` antes de tocar `pc-api`.
 
 ## Topología desplegada
 
@@ -49,7 +102,8 @@ flowchart LR
     B[Navegador público] -->|HTTPS 443| W[pc-web<br/>Next.js :3000]
     W -->|Server Components/BFF<br/>HTTPS 443| A[pc-api<br/>.NET :8080]
     B2[Administrador] -->|HTTPS 443| P[pc-portal<br/>Next.js :3000]
-    P -->|HTTPS 443| A
+    B2 -.->|mismo origen /api/backend<br/>cookies host-only| P
+    P -->|BFF same-origin<br/>HTTPS 443| A
     A -->|TDS 1433| S[(Azure SQL<br/>coffee.dev<br/>free + auto-pause)]
     A -->|logs| LA[Log Analytics<br/>tope 0.1 GB/día]
     DH[Docker Hub público<br/>frank12th/pc-api<br/>frank12th/pc-portal<br/>frank12th/pc-web] -->|pull| P
@@ -64,11 +118,14 @@ flowchart LR
 | `pc-web` | Docker Hub `frank12th/pc-web:<sha>` | `3000` | Externo `443` → `3000` | Startup TCP `3000`; liveness/readiness HTTP `GET /api/health` | `PC_WEB_API_URL`, `PC_WEB_PUBLIC_ORIGIN`, `APP_NAME`; sin secretos ni CORS. |
 | Azure SQL | `databasesqlcoffee` / `coffee.dev` | `1433` | No expuesto | La API lo valida en readiness | Oferta gratuita con auto-pausa; no lo crea la plantilla. |
 
-La API se publica con ingress externo porque el navegador la llama directamente
-con cookies y CSRF. El Portal no actúa como proxy de la API. No abras puertos del
-contenedor fuera del ingress ni agregues CORS en el ingress de Container Apps.
-Las variables exactas por app están en
-[`ENV.md`](ENV.md#variables-en-azure-container-apps-entorno-actual).
+La API se publica con ingress externo para el BFF del Portal y para
+`pc-web` (solo servidor), pero el navegador del Portal ya no la llama
+directamente: consume `/api/backend/...` same-origin en `pc-portal`, que reenvía
+`Cookie`/`X-CSRF` y elimina `Domain` de `Set-Cookie` (cookies host-only). La
+allowlist CORS de `pc-api` se mantiene solo con `pc-portal` como defensa en
+profundidad; `pc-web` nunca se agrega. No abras puertos del contenedor fuera del
+ingress ni agregues CORS en el ingress de Container Apps. Las variables exactas
+por app están en [`ENV.md`](ENV.md#variables-en-azure-container-apps-entorno-actual).
 
 ## Despliegue actual con Docker Hub (entorno $0)
 
@@ -144,10 +201,11 @@ $WebUrl    = 'https://pc-web.orangemushroom-7496c01d.centralus.azurecontainerapp
 
 Para el smoke funcional completo, define las credenciales en variables de entorno
 (sin imprimirlas ni pasarlas por la línea de comandos) y ejecuta
-`scripts/smoke-azure.ps1` con `-ExpectedCookieSameSite Lax` y
-`-ExpectedCookieDomain orangemushroom-7496c01d.centralus.azurecontainerapps.io`.
-Con `minReplicas=0` y la base en auto-pausa, el primer acceso puede tardar >30 s:
-precalienta `/health/ready` o usa un `-TimeoutSec` amplio (p. ej. `120`).
+`scripts/smoke-azure.ps1` con `-ExpectedCookieSameSite Lax` **sin**
+`-ExpectedCookieDomain` (las cookies son host-only; verifica además en
+`Set-Cookie`/DevTools que no aparece `Domain`). Con `minReplicas=0` y la base en
+auto-pausa, el primer acceso puede tardar >30 s: precalienta `/health/ready` o
+usa un `-TimeoutSec` amplio (p. ej. `120`).
 
 ### Secretos y rotación en Container Apps
 
@@ -434,10 +492,12 @@ ajusta los parámetros.
 Configuración esperada en las apps:
 
 - El Portal con ingress externo y target port `3000`.
-- La API con target port `8080`. El navegador llama directamente a la API, así
-  que `PROYECTOCAFE_API_URL` debe ser una URL pública alcanzable y coincidir con
-  `Cors:AllowedOrigins`; si usas ingress interno, el smoke test necesita un
-  runner self-hosted con acceso a la red y `API_BASE_URL` configurada.
+- La API con target port `8080`. El navegador del Portal consume el BFF
+  same-origin `/api/backend/...` de `pc-portal`; el servidor/BFF necesita una URL
+  alcanzable a la API (`PROYECTOCAFE_API_URL_INTERNAL`/`PROYECTOCAFE_API_URL`).
+  La allowlist CORS se conserva solo con el origen de `pc-portal`. Si usas
+  ingress interno, el smoke test necesita un runner self-hosted con acceso a la
+  red y `API_BASE_URL` configurada.
 - Modo de revisiones con la última revisión recibiendo tráfico (comportamiento
   por defecto de Container Apps). El smoke test espera que la revisión nueva esté
   activa y con `trafficWeight > 0`; si fijas el tráfico a una revisión concreta,
@@ -605,15 +665,15 @@ az containerapp update --name pc-api --resource-group $Rg --set-env-vars `
   "Database__ConnectionString=secretref:db-conn" `
   "Auth__Jwt__SigningKey=secretref:jwt-key" `
   "Auth__Cookie__Secure=true" `
-  "Auth__Cookie__Domain=<dominio-comun>" `
+  "Auth__Cookie__SameSite=Lax" `
   "Cors__AllowedOrigins__0=https://<portal-fqdn>"
 ```
 
-Ajusta `Auth__Cookie__SameSite` según el dominio del Portal y de la API: `Lax`
-si comparten sitio, `None` si son sitios distintos. En ambos casos `Secure` debe
-ser `true` fuera de Development. Si Portal y API son subdominios del mismo dominio
-registrable, configura además `Auth__Cookie__Domain` con ese dominio común; sin
-él, el middleware del Portal no recibe `pc_at`. Consulta la tabla de
+No definas `Auth__Cookie__Domain`: con el BFF same-origin del Portal (Vía A de
+CORR-02), `pc_at`/`pc_csrf` deben ser host-only del host de `pc-portal`. Si
+quedara un `Domain` heredado, retíralo con
+`az containerapp update --name pc-api --resource-group $Rg --remove-env-vars Auth__Cookie__Domain`.
+`Secure` debe ser `true` fuera de Development. Consulta la tabla de
 [`ENV.md`](ENV.md) y la sección de cookies de este documento.
 
 El Portal no necesita secretos, pero sí las URLs de runtime:
@@ -627,9 +687,9 @@ az containerapp update --name pc-portal --resource-group $Rg --set-env-vars `
   "PORTAL_PUBLIC_ORIGIN=https://<portal-fqdn>"
 ```
 
-`PROYECTOCAFE_API_URL` es la URL que recibe el navegador; debe coincidir con el
-origen permitido en `Cors:AllowedOrigins`. `PROYECTOCAFE_API_URL_INTERNAL` solo la
-usa el servidor del Portal.
+`PROYECTOCAFE_API_URL_INTERNAL` (o `PROYECTOCAFE_API_URL` como fallback) la usa
+solo el servidor/BFF del Portal. El navegador llama a `/api/backend/...` en su
+propio origen y no consume directamente `PROYECTOCAFE_API_URL`.
 
 No agregues estos valores como variables del workflow ni como secrets de GitHub.
 
@@ -656,7 +716,7 @@ Crea el environment si no existe (puedes añadir reviewers como protección).
 | `SQL_SKIP_FIREWALL_CHECK` | No | `false` | `true` solo si el runner ya tiene acceso de red a Azure SQL. |
 | `API_BASE_URL` | No | `https://api.tudominio.com` | URL pública de la API para el smoke test y el resumen. |
 | `PORTAL_BASE_URL` | No | `https://app.tudominio.com` | URL pública del Portal para el smoke test. |
-| `COOKIE_DOMAIN` | No | `tudominio.com` | Solo para el smoke test opcional: dominio esperado en `pc_at`/`pc_csrf`. |
+| `COOKIE_DOMAIN` | No | vacío | Solo para el smoke test opcional de un despliegue heredado; en la arquitectura Vía A las cookies son host-only y debe omitirse. |
 | `SMOKE_TEST_ENABLED` | No | `false` | Activa el paso opcional de smoke test con credenciales. |
 | `SMOKE_EMAIL` | No | `smoke-admin@tudominio.com` | Usuario dedicado para el smoke test. La contraseña va en el secret `SMOKE_PASSWORD`. |
 
@@ -802,14 +862,15 @@ az containerapp update -n $PortalApp -g $Rg --set-env-vars `
     "PROYECTOCAFE_API_URL_INTERNAL=https://$ApiDomain"
 ```
 
-`PROYECTOCAFE_API_URL` es la URL que usa el navegador y debe coincidir con el
-origen permitido en CORS. `PROYECTOCAFE_API_URL_INTERNAL` la usa solo el servidor
-del Portal.
+`PROYECTOCAFE_API_URL_INTERNAL` (y `PROYECTOCAFE_API_URL` como fallback) la usa
+solo el servidor/BFF del Portal; el navegador llama a `/api/backend/...` en su
+propio origen. No definas `Auth__Cookie__Domain`: las cookies quedan host-only.
 
 Si más adelante vuelves a aplicar `infra/main.bicep`, pasa
-`portalPublicFqdn`, `apiPublicFqdn` y `cookieDomain` con estos mismos valores.
-La plantilla declara las variables de entorno como estado deseado; si los omites,
-las apps vuelven a los FQDN por defecto y la cookie a host-only.
+`portalPublicFqdn`, `apiPublicFqdn` y `webPublicFqdn` con estos mismos valores.
+La plantilla declara las variables de entorno como estado deseado y ya no define
+`cookieDomain`/`Auth__Cookie__Domain`; si omites los FQDN, las apps vuelven a los
+FQDN por defecto.
 
 ## CORS exacto y nueva revisión
 
@@ -822,8 +883,8 @@ $PortalOrigin = "https://$PortalDomain"
 az containerapp update -n $ApiApp -g $Rg --set-env-vars `
     "Cors__AllowedOrigins__0=$PortalOrigin" `
     "Auth__Cookie__SameSite=Lax" `
-    "Auth__Cookie__Secure=true" `
-    "Auth__Cookie__Domain=$CookieDomain"
+    "Auth__Cookie__Secure=true"
+az containerapp update -n $ApiApp -g $Rg --remove-env-vars "Auth__Cookie__Domain"
 ```
 
 Revisa si quedaron orígenes antiguos (por ejemplo, el FQDN
@@ -885,55 +946,51 @@ Esperado: `204`, `https://app.tudominio.com`, `true` y `Origin` en `Vary`. Si el
 preflight falla, no sigas: el navegador bloqueará el login aunque la API responda
 por `curl`.
 
-## Cookies: SameSite, Secure y dominio compartido
+## Cookies: SameSite, Secure y aislamiento (decisión CORR-02)
 
-La decisión depende del dominio registrable, no solo del host:
-
-> El dominio debe ser propio (no un sufijo público como `azurecontainerapps.io`,
-> `azurewebsites.net` o `github.io`). En un sufijo público, dos subdominios se
-> consideran sitios distintos y `Lax` no envía la cookie entre ellos.
+**Decisión vigente (Vía A):** el Portal usa su BFF same-origin
+(`/api/backend/...`) y las cookies `pc_at`/`pc_csrf` son **host-only del host de
+`pc-portal`**. No se configura `Auth__Cookie__Domain` con un dominio padre común:
+en la topología actual `orangemushroom-7496c01d.centralus.azurecontainerapps.io`
+también abarca `pc-web` y filtraría la sesión administrativa al dominio público.
+El BFF además elimina cualquier `Domain` de `Set-Cookie`.
 
 | Escenario | `SameSite` | `Secure` | `Domain` | Resultado |
 | --- | --- | --- | --- | --- |
-| `app.tudominio.com` + `api.tudominio.com` (mismo dominio registrable) | `Lax` | `true` | `tudominio.com` | **Configuración elegida.** El navegador envía las cookies en las llamadas del Portal a la API y el middleware del Portal puede leer `pc_at`. |
+| **Portal con BFF same-origin + cookies host-only (actual)** | `Lax` | `true` | vacío/ausente | **Configuración elegida.** El navegador solo llama a `/api/backend/...` en el host del Portal; el BFF reenvía `Cookie`/`X-CSRF` a `pc-api` y el middleware lee `pc_at` del host del Portal. `pc_at`/`pc_csrf` no son válidas para `pc-web`. |
 | Hosts idénticos (`localhost`, desarrollo) | `Lax` | `false` en Development | vacío | Cookie host-only; funciona porque el host es el mismo. |
-| Dominios registrables distintos | `None` | `true` | vacío | `None` permite el envío cross-site a la API, pero el middleware del Portal no puede leer una cookie de otro dominio: publica la API bajo el mismo origen del Portal (proxy inverso) o usa un dominio común. |
+| Subdominios de administración sin BFF (heredado) | `Lax` | `true` | dominio común | **No usar en la topología actual** si `pc-web` comparte el dominio padre; solo sería válido con `pc-web` en un dominio registrable distinto aprobado. |
 
-> Sin `Auth:Cookie:Domain`, `pc_at` es host-only en `api.tudominio.com`. El
-> middleware del Portal (`app.tudominio.com`) no la recibe y redirige a `/login`
-> en bucle aunque el login haya respondido `200`. Este es el error más frecuente
-> al pasar de `localhost` a subdominios.
-
-Configuración aplicada en la sección de CORS:
+Configuración objetivo en la API:
 
 ```text
 Auth__Cookie__SameSite=Lax
 Auth__Cookie__Secure=true
-Auth__Cookie__Domain=tudominio.com
+# Auth__Cookie__Domain ausente/vacío (retirar con --remove-env-vars en CORR-04)
 ```
 
 ### Verificación en el navegador (obligatoria)
 
 1. Abre `https://app.tudominio.com/login` y entra con un usuario real.
-2. DevTools → **Application → Storage → Cookies → `https://api.tudominio.com`**:
-   - `pc_at`: `HttpOnly` ✓, `Secure` ✓, `SameSite=Lax`, `Domain=.tudominio.com`
-     (Chrome puede mostrar el punto inicial), `Path=/`.
+2. DevTools → **Network → `POST /api/backend/api/v1/auth/login` → Response Headers**:
+   aparecen dos `Set-Cookie` para `pc_at` y `pc_csrf` **sin atributo `Domain`**;
+   el cuerpo JSON solo contiene `user` (nunca el JWT). No hay llamadas del
+   navegador a `api.tudominio.com`.
+3. DevTools → **Application → Storage → Cookies → `https://app.tudominio.com`**:
+   - `pc_at`: `HttpOnly` V, `Secure` V, `SameSite=Lax`, `Path=/`, sin `Domain`.
    - `pc_csrf`: `HttpOnly` **desmarcado** (el Portal lo lee por JavaScript),
-     `Secure` ✓, `SameSite=Lax`, mismo `Domain`.
-3. DevTools → **Network → `login` → Response Headers**: aparecen dos
-   `Set-Cookie`; el cuerpo JSON solo contiene `user` (nunca el JWT).
-4. **Application → Cookies → `https://app.tudominio.com`**: también aparecen
-   `pc_at` y `pc_csrf`; esto demuestra que `Domain` comparte la cookie con el
-   Portal.
+     `Secure` V, `SameSite=Lax`, sin `Domain`.
+4. En un perfil con sesión en el Portal, abre `pc-web` (o el dominio público
+   aislado): no deben existir ni enviarse `pc_at`/`pc_csrf` hacia `pc-web`, y
+   `pc-web` no responde con cabeceras CORS ni `Set-Cookie` administrativo.
 5. Navega a `/dashboard` y recarga con `F5`: debe seguir autenticado, sin
    redirección a `/login`.
-6. Network → `me`: `200` con el usuario. Network → una petición `POST` del Portal
-   (por ejemplo, refrescar sesión): incluye `X-CSRF` y responde `200`; sin la
-   cabecera, la API responde `403`.
-7. Si el navegador bloquea cookies de terceros (Safari ITP, modo estricto), usa
-   el escenario de mismo dominio registrable; `SameSite=None` no garantiza que
-   una cookie de otro sitio sea aceptada.
-
+6. Network → una petición `POST` del Portal (por ejemplo refrescar sesión) hacia
+   `/api/backend/api/v1/auth/refresh`: incluye `Cookie` y `X-CSRF` hacia la API;
+   sin `X-CSRF`, la API responde `403`.
+7. Verifica que el preflight desde el origen de `pc-web` contra `pc-api` responde
+   `204` sin `Access-Control-Allow-Origin`, y que `Cors__AllowedOrigins__*` de
+   `pc-api` solo contiene el origen exacto de `pc-portal`.
 ## Key Vault: secretos, permisos y rotación (topología histórica)
 
 > En el entorno $0 actual no hay Key Vault. Los secretos están en la Container
@@ -1163,9 +1220,12 @@ $env:PROYECTOCAFE_SMOKE_PASSWORD = "<contraseña-del-usuario-de-smoke>"
 pwsh -File .\scripts\smoke-azure.ps1 `
     -ApiBaseUrl "https://api.tudominio.com" `
     -PortalBaseUrl "https://app.tudominio.com" `
-    -ExpectedCookieSameSite Lax `
-    -ExpectedCookieDomain "tudominio.com"
+    -ExpectedCookieSameSite Lax
 ```
+
+No pases `-ExpectedCookieDomain` en la arquitectura Vía A: `pc_at`/`pc_csrf`
+deben salir sin `Domain`. Comprueba el `Set-Cookie` y la ausencia de cookies
+administrativas en `pc-web` según la verificación de navegador anterior.
 
 El usuario debe ser un usuario real con permisos de lectura para administración,
 ventas e inventario. No reutilices el administrador personal: crea un usuario de
@@ -1252,8 +1312,7 @@ el despliegue:
     ./scripts/smoke-azure.ps1 `
       -ApiBaseUrl "${{ vars.API_BASE_URL }}" `
       -PortalBaseUrl "${{ vars.PORTAL_BASE_URL }}" `
-      -ExpectedCookieSameSite Lax `
-      -ExpectedCookieDomain "${{ vars.COOKIE_DOMAIN }}"
+      -ExpectedCookieSameSite Lax
 ```
 
 
@@ -1376,9 +1435,11 @@ az containerapp update -n $PortalApp -g $Rg --set-env-vars `
     "PROYECTOCAFE_API_URL_INTERNAL=https://<api-fqdn-anterior>"
 ```
 
-Ojo: vaciar `Auth__Cookie__Domain` hace que `pc_at` vuelva a ser host-only; el
-Portal en un subdominio distinto dejará de ver la sesión. Es un rollback válido
-solo si también vuelves a un esquema de mismo host.
+Ojo: en la arquitectura Vía A (BFF same-origin en `pc-portal`) las cookies ya
+son host-only y el Portal las recibe en su propio host. Vaciar o retirar
+`Auth__Cookie__Domain` es el estado esperado. Si necesitas un rollback completo
+a una imagen anterior del Portal sin BFF, restaura primero esa imagen y solo
+entonces valora (con aprobación) un `Auth__Cookie__Domain` heredado que no abarque `pc-web`.
 
 ### 4. Quitar un dominio personalizado
 
@@ -1438,8 +1499,8 @@ en [`PLAN-DESPLIEGUE-TRAZABILIDAD.md`](PLAN-DESPLIEGUE-TRAZABILIDAD.md).
 | El hostname aparece `Secured` pero HTTPS da `404`/`502` | El dominio se enlazó a la app equivocada o el target port no es el correcto. | Revisa `az containerapp hostname list` y el ingress; `pc-portal` → `3000`, `pc-api` → `8080`. |
 | `No 'Access-Control-Allow-Origin' header` en el navegador | El origen no coincide exactamente (http/https, puerto, barra final) o la revisión con la nueva allowlist no está activa. | Compara `Cors__AllowedOrigins__0` con `window.location.origin`; espera la revisión y prueba el preflight. |
 | Preflight `204` sin `Access-Control-Allow-Origin` | Origen no permitido o petición sin `Origin`. | Usa el origen exacto del Portal y `-Headers @{ Origin = ... }` en la prueba. |
-| Login responde `200` pero el Portal vuelve a `/login` | `pc_at` es host-only y el Portal está en otro subdominio. | Configura `Auth__Cookie__Domain=tudominio.com` y verifica `Domain` en DevTools; crea una revisión nueva. |
-| `pc_at` no aparece en las cookies del host del Portal | `Domain` ausente/incorrecto, `Secure` sobre HTTP o cookie de terceros bloqueada. | Usa HTTPS, `Domain` del dominio registrable común y el escenario de mismo sitio; evita `SameSite=None` entre sitios distintos. |
+| Login responde `200` pero el Portal vuelve a `/login` | El BFF no está desplegado/activo, la cookie no quedó host-only del host del Portal o el middleware no alcanza `PROYECTOCAFE_API_URL_INTERNAL`. | Verifica que el navegador llama a `/api/backend/...`, que `Set-Cookie` no tiene `Domain`, que la cookie existe en el host de `pc-portal` y que la URL interna responde `/api/v1/auth/me`. No configures un dominio padre común con `pc-web`. |
+| `pc_at` no aparece en las cookies del host del Portal | `Set-Cookie` bloqueado, `Secure` sobre HTTP o BFF devolviendo error. | Usa HTTPS, revisa la respuesta de `/api/backend/api/v1/auth/login` (debe retransmitir `Set-Cookie` sin `Domain`) y confirma que el BFF tiene `PROYECTOCAFE_API_URL_INTERNAL` correcta. |
 | `pc_csrf` no es legible por JavaScript | La cookie quedó `HttpOnly` o el navegador la bloqueó. | La API la emite sin `HttpOnly`; revisa que no haya un proxy que reescriba `Set-Cookie`. |
 | `403 CSRF` en una operación del Portal | Falta `X-CSRF`, la cookie `pc_csrf` no está o no coincide. | Comprueba `document.cookie`, que el Portal envíe `X-CSRF` y que el token se haya refrescado tras `refresh`. |
 | `401` en `/auth/me` justo después de rotar el JWT | La clave de firma cambió y las cookies antiguas ya no son válidas. | Es esperado: vuelve a iniciar sesión. Si no debe invalidarse, no rotes la clave sin ventana de mantenimiento. |
@@ -1447,8 +1508,8 @@ en [`PLAN-DESPLIEGUE-TRAZABILIDAD.md`](PLAN-DESPLIEGUE-TRAZABILIDAD.md).
 | El CI falla al migrar con SQL privado | El runner alojado no tiene ruta a la VNet. | Usa runner self-hosted en la VNet con `SQL_SKIP_FIREWALL_CHECK=true` o un job dentro de la VNet. |
 | Smoke test `000` | URL inalcanzable, DNS sin propagar o ingress interno. | Define `API_BASE_URL`/`PORTAL_BASE_URL`, espera el DNS o usa un runner con acceso. |
 | Smoke test `404` | Ruta, target port o ingress incorrectos. | Verifica `/health` en `8080` y `/login` en `3000`. |
-| Smoke test falla en cookies | `Domain`, `SameSite` o `Secure` no son los esperados. | Ejecuta con `-ExpectedCookieSameSite` y `-ExpectedCookieDomain`; revisa DevTools y la revisión activa. |
-| El Portal carga pero las pantallas protegidas redirigen | El servidor del Portal no ve la cookie o la URL interna de la API es incorrecta. | Revisa `PROYECTOCAFE_API_URL_INTERNAL`, `Domain` de la cookie y `/api/v1/auth/me`. |
+| Smoke test falla en cookies | `SameSite`, `Secure` o un `Domain` inesperado. | Ejecuta con `-ExpectedCookieSameSite Lax` y sin `-ExpectedCookieDomain`; revisa DevTools y la revisión activa. |
+| El Portal carga pero las pantallas protegidas redirigen | El servidor del Portal no ve la cookie host-only o la URL interna de la API es incorrecta. | Revisa `PROYECTOCAFE_API_URL_INTERNAL`, que `/api/backend/api/v1/auth/login` devuelva `Set-Cookie` sin `Domain` y `/api/v1/auth/me`. |
 
 ## Checklist de verificación
 
@@ -1489,9 +1550,10 @@ y no aplican al entorno $0 actual ni a la plantilla Bicep/CI ya migrada.
 - [ ] Preflight `OPTIONS` devuelve `204` con el origen exacto y
       `Access-Control-Allow-Credentials: true`.
 - [ ] `Auth__Cookie__SameSite=Lax`, `Auth__Cookie__Secure=true` y
-      `Auth__Cookie__Domain=tudominio.com`.
+      `Auth__Cookie__Domain` ausente/vacío (cookies host-only; el BFF del Portal
+      elimina `Domain` de `Set-Cookie`).
 - [ ] `pc_at` es `HttpOnly`, `Secure`, `SameSite=Lax` y visible en el host del
-      Portal; `pc_csrf` es legible por JavaScript.
+      Portal; `pc_csrf` es legible por JavaScript; `pc-web` no recibe esas cookies.
 - [ ] El cuerpo del login no contiene el JWT.
 - [ ] `/dashboard` sobrevive a una recarga sin volver a `/login`.
 
@@ -1517,8 +1579,8 @@ y no aplican al entorno $0 actual ni a la plantilla Bicep/CI ya migrada.
 - [ ] Managed identity de `pc-api` y `pc-portal` con `AcrPull`; `pc-api` además
       con `Key Vault Secrets User`.
 - [ ] Probes y target ports correctos.
-- [ ] `infra/` validado con `az bicep build` y `what-if`; `cookieDomain`
-      configurado para los subdominios.
+- [ ] `infra/` validado con `az bicep build` y `what-if`; sin `cookieDomain`
+      (cookies host-only + BFF same-origin en el Portal).
 - [ ] Imagen y revisión anteriores guardadas antes de desplegar.
 - [ ] `scripts/smoke-azure.ps1` devuelve `0` en API y Portal.
 - [ ] `CI required` marcado como required status check en la rama principal.

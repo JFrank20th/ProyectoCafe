@@ -121,7 +121,6 @@ el repositorio.
 | `logAnalyticsRetentionInDays` | `30` | Entre 30 y 730 días. |
 | `logAnalyticsDailyQuotaGb` | `"0.1"` | Cuota diaria de ingesta en GB (cadena decimal; `0.1` = 100 MB/día). |
 | `cookieSameSite` | `Lax` | `None` solo si Portal y API son sitios distintos. |
-| `cookieDomain` | vacío | Dominio del atributo `Domain` de las cookies, sin esquema ni punto inicial. |
 | `portalBrandName` | `ProyectoCafe` | Valor de `APP_NAME` en `pc-portal`. |
 | `databaseConnectionString` | requerido (`@secure`) | Cadena de Azure SQL (`coffee.dev`). |
 | `jwtSigningKey` | requerido (`@secure`, mín. 32) | Clave HS256 de la API. |
@@ -132,13 +131,13 @@ el repositorio.
 
 Si `portalPublicFqdn`, `apiPublicFqdn` y `webPublicFqdn` se omiten, la plantilla
 calcula `<nombre-app>.<defaultDomain>` del environment. Para el entorno actual el
-ejemplo incluye los FQDN `*.orangemushroom-7496c01d.centralus.azurecontainerapps.io`
-y `cookieDomain=orangemushroom-7496c01d.centralus.azurecontainerapps.io`, que
-comparten `pc_at`/`pc_csrf` entre Portal y API. El dominio de `pc-web` no debe
-compartir cookies de administración: su navegador solo habla con su propio
-origen y no recibe `Cors__AllowedOrigins` de `pc-api`. En otro entorno,
-sustituye los FQDN por los correspondientes; si la cookie queda host-only, el
-middleware del Portal no recibe `pc_at` y redirige a `/login`.
+ejemplo incluye los FQDN `*.orangemushroom-7496c01d.centralus.azurecontainerapps.io`.
+La plantilla **no** define `cookieDomain`/`Auth__Cookie__Domain`: las cookies
+`pc_at`/`pc_csrf` son host-only (decisión CORR-02, Vía A: BFF same-origin
+`/api/backend/...` en `pc-portal` que además elimina `Domain` de `Set-Cookie`).
+El navegador de `pc-web` solo habla con su propio origen y no recibe
+`Cors__AllowedOrigins` de `pc-api`. En otro entorno sustituye los FQDN por los
+correspondientes y no reactives un dominio padre compartido con `pc-web`.
 
 `pc-web` recibe en runtime `PC_WEB_API_URL` (URL de `pc-api` usada solo por
 servidor/BFF), `PC_WEB_PUBLIC_ORIGIN` (origen público para SEO/Open Graph) y

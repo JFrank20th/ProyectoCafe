@@ -123,6 +123,23 @@ public sealed class SecurityConfigurationTests
         Assert.Contains("sin esquema", exception.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(".")]
+    public void EmptyCookieDomain_IsAcceptedAsHostOnly(string domain)
+    {
+        using var factory = new ProyectoCafeApiFactory(
+            new Dictionary<string, string?>
+            {
+                ["Auth:Cookie:Domain"] = domain,
+            },
+            environment: "Production");
+
+        using var client = factory.CreateClient();
+        Assert.NotNull(client);
+    }
+
     [Fact]
     public void KnownDemoAccountsWithDefaultPasswords_AreDetected()
     {

@@ -609,7 +609,7 @@ test('getConceptosSugeridos fetches suggestions from the API', async () => {
 
     const result = await getConceptosSugeridos();
     assert.deepEqual(result, ['Trilla', 'Tostión']);
-    assert.equal(calledUrl, 'https://api.test/api/v1/costos/conceptos-sugeridos');
+    assert.equal(calledUrl, '/api/backend/api/v1/costos/conceptos-sugeridos');
   } finally {
     globalThis.fetch = originalFetch;
     (globalThis as { window?: unknown }).window = originalWindow;

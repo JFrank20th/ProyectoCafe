@@ -38,6 +38,20 @@ public sealed class CorsEndpointTests
     }
 
     [Fact]
+    public async Task Preflight_FromPublicWebOrigin_DoesNotReturnCorsPermissions()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = factory.CreateClient();
+
+        using var request = BuildPreflight(
+            "https://pc-web.orangemushroom-7496c01d.centralus.azurecontainerapps.io");
+        using var response = await client.SendAsync(request);
+
+        Assert.False(response.Headers.Contains("Access-Control-Allow-Origin"));
+        Assert.False(response.Headers.Contains("Access-Control-Allow-Credentials"));
+    }
+
+    [Fact]
     public async Task SimpleRequest_FromAllowedOrigin_NeverUsesWildcardWithCredentials()
     {
         await using var factory = new ProyectoCafeApiFactory();

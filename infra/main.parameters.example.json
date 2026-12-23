@@ -68,9 +68,6 @@
     "cookieSameSite": {
       "value": "Lax"
     },
-    "cookieDomain": {
-      "value": "orangemushroom-7496c01d.centralus.azurecontainerapps.io"
-    },
     "portalBrandName": {
       "value": "ProyectoCafe"
     },

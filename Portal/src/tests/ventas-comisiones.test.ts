@@ -260,7 +260,7 @@ test('commission endpoints use the expected paths, methods and payloads', async 
   await fetchVendedores();
   await fetchComisiones({ vendedorId: 3, estadoComision: 1, fechaDesde: '2026-06-01' });
 
-  assert.equal(calls[0].url, 'https://api.test/api/v1/ventas/vendedores');
+  assert.equal(calls[0].url, '/api/backend/api/v1/ventas/vendedores');
   assert.equal(calls[1].url.includes('vendedorId=3'), true);
   assert.equal(calls[1].url.includes('estado=1'), true);
   assert.equal(calls[1].url.includes('fechaDesde=2026-06-01'), true);
@@ -277,7 +277,7 @@ test('commission endpoints use the expected paths, methods and payloads', async 
     observacion: null,
   });
 
-  assert.equal(calls[0].url, 'https://api.test/api/v1/ventas/reglas-comision');
+  assert.equal(calls[0].url, '/api/backend/api/v1/ventas/reglas-comision');
   assert.equal(calls[0].init.method, 'POST');
   assert.equal(calls[0].init.headers instanceof Headers, true);
   assert.equal(new Headers(calls[0].init.headers).get('X-CSRF'), 'csrf-token');
@@ -292,7 +292,7 @@ test('commission endpoints use the expected paths, methods and payloads', async 
     estado: 1,
   });
 
-  assert.equal(calls[0].url, 'https://api.test/api/v1/ventas/vendedores');
+  assert.equal(calls[0].url, '/api/backend/api/v1/ventas/vendedores');
   assert.equal(calls[0].init.method, 'POST');
   assert.deepEqual(JSON.parse(String(calls[0].init.body)), {
     nombre: 'Ana',
@@ -307,11 +307,11 @@ test('commission endpoints use the expected paths, methods and payloads', async 
   await pagarComision(5, { fechaPago: '2026-06-20', referenciaPago: 'TRX-1' });
   await anularComision(6, 'Motivo válido');
 
-  assert.equal(calls[0].url, 'https://api.test/api/v1/ventas/comisiones/5/pagar');
+  assert.equal(calls[0].url, '/api/backend/api/v1/ventas/comisiones/5/pagar');
   assert.deepEqual(JSON.parse(String(calls[0].init.body)), {
     fechaPago: '2026-06-20',
     referenciaPago: 'TRX-1',
   });
-  assert.equal(calls[1].url, 'https://api.test/api/v1/ventas/comisiones/6/anular');
+  assert.equal(calls[1].url, '/api/backend/api/v1/ventas/comisiones/6/anular');
   assert.deepEqual(JSON.parse(String(calls[1].init.body)), { motivo: 'Motivo válido' });
 });

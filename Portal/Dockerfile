@@ -83,15 +83,13 @@ EXPOSE 3000
 # Variables de runtime — DEBEN pasarse al contenedor (Azure Container Apps,
 # docker-compose, etc.). Ver .env.example para la lista completa.
 #
-# PROYECTOCAFE_API_URL es la URL PUBLICA que usa el navegador:
-# app/layout.tsx la inyecta en window.__RUNTIME_ENV__ y el cliente llama
-# directamente a la API.
+# El navegador solo llama al BFF same-origin /api/backend/... del Portal,
+# que reenvia a pc-api y transmite Set-Cookie sin Domain (cookies host-only).
 #
-# PROYECTOCAFE_API_URL_INTERNAL es opcional y SOLO se lee en el servidor del
-# Portal (middleware, Server Components y Route Handlers). Permite que el
-# contenedor use un host interno de Docker (p. ej. http://api:8080) mientras el
-# navegador sigue usando una URL publica. Si falta, se usa
-# PROYECTOCAFE_API_URL.
+# PROYECTOCAFE_API_URL_INTERNAL (o PROYECTOCAFE_API_URL como fallback) es SOLO
+# servidor: la usan middleware, Server Components y el Route Handler BFF.
+# Permite que el contenedor use un host interno de Docker (p. ej.
+# http://api:8080). Si falta, se usa PROYECTOCAFE_API_URL.
 # =============================================================================
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"

@@ -66,7 +66,7 @@ test('cancelVenta calls the cancellation endpoint with the trimmed reason', asyn
   await cancelVenta(7, '  Motivo de prueba  ');
 
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, 'https://api.test/api/v1/ventas/ventas/7/cancelar');
+  assert.equal(calls[0].url, '/api/backend/api/v1/ventas/ventas/7/cancelar');
   assert.equal(calls[0].init.method, 'POST');
   assert.deepEqual(JSON.parse(String(calls[0].init.body)), { motivo: '  Motivo de prueba  ' });
 });
@@ -78,7 +78,7 @@ test('anulateVenta calls the annulment endpoint with the reason', async () => {
   await anulateVenta(9, 'Motivo administrativo');
 
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, 'https://api.test/api/v1/ventas/ventas/9/anular');
+  assert.equal(calls[0].url, '/api/backend/api/v1/ventas/ventas/9/anular');
   assert.equal(calls[0].init.method, 'POST');
   assert.deepEqual(JSON.parse(String(calls[0].init.body)), { motivo: 'Motivo administrativo' });
 });
@@ -195,7 +195,7 @@ test('sale creation and payment/delivery endpoints use the shared contracts', as
     ],
   });
 
-  assert.equal(calls[0].url, 'https://api.test/api/v1/ventas/ventas');
+  assert.equal(calls[0].url, '/api/backend/api/v1/ventas/ventas');
   assert.equal(calls[0].init.method, 'POST');
   const createBody = JSON.parse(String(calls[0].init.body));
   assert.equal(createBody.estadoEntrega, 3);
@@ -210,7 +210,7 @@ test('sale creation and payment/delivery endpoints use the shared contracts', as
     metodoPago: 'Transferencia',
     referencia: 'TRX-1',
   });
-  assert.equal(calls[0].url, 'https://api.test/api/v1/ventas/ventas/42/pagos');
+  assert.equal(calls[0].url, '/api/backend/api/v1/ventas/ventas/42/pagos');
   assert.equal(calls[0].init.method, 'POST');
   assert.deepEqual(JSON.parse(String(calls[0].init.body)), {
     monto: 5000,
@@ -222,7 +222,7 @@ test('sale creation and payment/delivery endpoints use the shared contracts', as
   calls = [];
   respond(204);
   await updateEstadoEntregaVenta(42, 4);
-  assert.equal(calls[0].url, 'https://api.test/api/v1/ventas/ventas/42/estado-entrega');
+  assert.equal(calls[0].url, '/api/backend/api/v1/ventas/ventas/42/estado-entrega');
   assert.equal(calls[0].init.method, 'PUT');
   assert.deepEqual(JSON.parse(String(calls[0].init.body)), { estadoEntrega: 4 });
 });

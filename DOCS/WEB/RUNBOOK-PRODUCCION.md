@@ -15,10 +15,51 @@
 - Checkout verificado: rama `Development`, `HEAD` = `origin/Development` = `0504ff7df54b2d2e111647313080322e17e6e86a`, árbol limpio.
 - **Bloqueo 1 — política del workflow:** `.github/workflows/ci.yml` en `HEAD` todavía permite `deploy` desde `main` en `push` y `workflow_dispatch` con `deploy=true`, y la descripción del input menciona `main`. No se editó el workflow.
 - **Bloqueo 2 — pipeline del commit actual:** el run `51239279571` (push a `Development`, SHA `0504ff7…`) tiene `backend`, `frontend`, `web` y `ci-success` en **success**, pero `deploy` quedó **`waiting`** por revisión requerida del environment `production` (no se aprobó ni se forzó). Producción sigue con imagen `603cd1d…` en las tres apps. El run anterior `51232991195` del commit `603cd1d…` falló en `Deploy pc-web image` (`containerapp 'pc-web' does not exist`), por lo que no hay despliegue confirmado por pipeline del SHA actual ni del anterior.
-- **Bloqueo 3 — aislamiento de cookies admin:** `Auth__Cookie__Domain` de `pc-api` es `orangemushroom-7496c01d.centralus.azurecontainerapps.io`, dominio padre común de `pc-api`, `pc-portal` y `pc-web`; el código aplica `Domain` a `pc_at` y `pc_csrf`. El navegador en `pc-web` recibiría esas cookies (se enviarían al dominio público). No se cambió configuración.
+- **Bloqueo 3 - aislamiento de cookies admin:** `Auth__Cookie__Domain` de `pc-api` es `orangemushroom-7496c01d.centralus.azurecontainerapps.io`, dominio padre común de `pc-api`, `pc-portal` y `pc-web`; el código aplica `Domain` a `pc_at` y `pc_csrf`. El navegador en `pc-web` recibiría esas cookies (se enviarían al dominio público). No se cambió configuración en la verificación. **Corrección preparada en CORR-02 (Vía A: BFF same-origin en Portal + cookies host-only); activación en producción pendiente en CORR-04 (ver §0.1).**
 - **Bloqueo 4 — contenido vacío:** `GET /api/public/v1/products` y `/stories` devuelven `total: 0`; no se pudo ejecutar el smoke E2E de producto/historia/pedido ni crear pedido de prueba identificable. Las páginas y health checks responden `200`.
 - **Verificado OK en lectura:** FQDN de las tres apps, TLS gestionado válido hasta `2027-03-16`, probes/revisiones Healthy (revisión activa, tráfico 100; `pc-web` `min 0 / max 1`), allowlist CORS de `pc-api` solo con `pc-portal`, preflight desde `pc-web` sin `Access-Control-Allow-Origin`, cabeceras de seguridad de `pc-web` sin CORS ni `Set-Cookie`, inventario actual sin recursos de pago no aprobados, SQL `coffee.dev` dentro de oferta gratuita, Storage mínimo, presupuesto existente.
-- **Hallazgos de costo:** Cost Management del mes en la suscripción muestra USD 37.258 en RG `AzureSql` por las bases **ya eliminadas** `proyectcoffee.dev` y backup (deleted 18–21/12/2026) más Storage mínimo; USD 2.857 histórico del ACR retirado en RG `rg-proyectocafe-prod`; `coffee.dev`, Log Analytics y Container Apps sin cargos en la consulta. El presupuesto `presupuesto-proyectocafe-prod` está limitado al RG `rg-proyectocafe-prod` y **no cubre** el RG `AzureSql`. Revisar con el owner.
+- **Hallazgos de costo:** Cost Management del mes en la suscripción muestra USD 37.258 en RG `AzureSql` por las bases **ya eliminadas** `proyectcoffee.dev` y backup (deleted 18-21/12/2026) más Storage mínimo; USD 2.857 histórico del ACR retirado en RG `rg-proyectocafe-prod`; `coffee.dev`, Log Analytics y Container Apps sin cargos en la consulta. El presupuesto `presupuesto-proyectocafe-prod` está limitado al RG `rg-proyectocafe-prod` y **no cubre** el RG `AzureSql`. Revisar con el owner.
+
+### 0.1 Decisión CORR-02 y activación en producción (se ejecuta en CORR-04)
+
+**Decisión: Vía A — BFF same-origin en `pc-portal` + cookies `pc_at`/`pc_csrf`
+host-only.** No requiere DNS externo ni recursos de pago.
+
+- El navegador del Portal llama a `/api/backend/...` en el mismo origen
+  (`Portal/src/app/api/backend/[...path]/route.ts` +
+  `Portal/src/lib/server/backend-proxy.ts`). El route handler aplica allowlist
+  estricta de rutas/métodos, límites de tamaño/timeout y no emite CORS; reenvía
+  `Cookie`/`X-CSRF`/`Content-Type` a `PROYECTOCAFE_API_URL_INTERNAL` (o
+  `PROYECTOCAFE_API_URL`) y nunca `Authorization` a hosts no configurados.
+- Cada `Set-Cookie` de la API se retransmite **sin el atributo `Domain`**, por lo
+  que `pc_at`/`pc_csrf` quedan limitadas al host de `pc-portal`.
+- `Portal/src/lib/api/client.ts` usa el prefijo relativo `/api/backend` y conserva
+  `pc_csrf`, `X-CSRF`, `credentials: 'include'`, caché, manejo de errores y
+  redirección 401. El middleware excluye `/api/backend/*` de su guard de páginas;
+  la API sigue validando sesión/permisos/CSRF.
+- `infra/main.bicep` y `infra/main.parameters.example.json` eliminaron
+  `cookieDomain`/`Auth__Cookie__Domain`. `Cors__AllowedOrigins__0` sigue solo con
+  `https://pc-portal...`; `pc-web` nunca se agrega.
+- Pruebas locales añadidas/actualizadas en `Portal/src/tests/backend-proxy.test.ts`,
+  `api-client.test.ts` y pruebas de API para cookies host-only/CORS.
+
+**Activación en producción (solo CORR-04, después del despliegue del pipeline):**
+
+1. Confirmar que el run de `Development` desplegó `pc-portal` con el BFF y que la
+   revisión está Healthy (login/refresh/logout/CSRF funcionando desde el Portal).
+2. Retirar únicamente la variable de dominio de `pc-api` sin tocar la imagen:
+   ```powershell
+   az containerapp update -n pc-api -g rg-proyectocafe-prod `
+     --remove-env-vars Auth__Cookie__Domain
+   ```
+   (Si se aplica Bicep, ejecutar antes `what-if` y confirmar que no hay recursos
+   de pago ni cambios ajenos; el estado deseado ya no incluye la variable.)
+3. Verificar `Auth__Cookie__Domain` ausente, `Auth__Cookie__Secure=true`,
+   `Auth__Cookie__SameSite=Lax`, `Cors__AllowedOrigins__*` solo con `pc-portal`,
+   revisión Healthy con la misma imagen `<SHA>` y `Set-Cookie` sin `Domain`.
+4. Ejecutar `scripts/smoke-azure.ps1` con `-ExpectedCookieSameSite Lax` **sin**
+   `-ExpectedCookieDomain`; completar la prueba de navegador de §3.3 confirmando
+   `pc_at`/`pc_csrf` en el host de `pc-portal` y ausencia total en `pc-web`.
 
 ---
 
@@ -192,7 +233,7 @@ Resultado esperado:
 - `Cors__AllowedOrigins__*` contiene únicamente `https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io`; no existe ningún índice con `pc-web`.
 - Preflight administrativo con `Origin` de `pc-web` sin `Access-Control-Allow-Origin` (y sin `Access-Control-Allow-Credentials`).
 - `pc-web` no emite cabeceras CORS ni `Set-Cookie` de sesión administrativa.
-- **Cookies admin aisladas:** `Auth__Cookie__Domain` no debe ser un dominio padre compartido con `pc-web`. En la verificación actual está configurado `orangemushroom-7496c01d.centralus.azurecontainerapps.io` y el código aplica `Domain` a `pc_at`/`pc_csrf`: esto es un **bloqueo de seguridad** hasta corregirlo (cookie host-only o dominio público en dominio registrable distinto).
+- **Cookies admin aisladas:** `Auth__Cookie__Domain` no debe ser un dominio padre compartido con `pc-web`. El código de CORR-02 (BFF same-origin en Portal + cookies host-only) y la plantilla Bicep ya lo garantizan; en producción debe retirarse `Auth__Cookie__Domain` en CORR-04 (ver §0.1) y confirmar en navegador que `pc_at`/`pc_csrf` no llegan a `pc-web` y que el Portal funciona con cookies host-only. Hasta completar esa activación, la configuración compartida observada sigue siendo bloqueo de seguridad.
 
 **Comprobación en navegador (obligatoria, perfil limpio/incógnito):**
 
@@ -536,7 +577,7 @@ Solo ejecutar con **instrucción explícita** del negocio. Por defecto se usa el
 
 - Usar DNS **fuera de Azure** o una zona ya existente; crear Azure DNS requiere aprobación por costo. No usar CDN/Front Door.
 - El certificado gestionado de ACA es gratuito, pero el CNAME debe apuntar **directamente** al FQDN de la Container App (sin proxy naranja de Cloudflare ni CNAME intermedio); el TXT `asuid.<host>` debe existir para la validación.
-- Mantener el dominio público (`pc-web`) **aislado del dominio registrable del Portal/API de administración** para que las cookies `pc_at`/`pc_csrf` no se compartan. Si no se puede aislar, no habilitar el dominio personalizado sin revisar de nuevo la política de cookies. Tener en cuenta que actualmente `Auth__Cookie__Domain` ya está fijado al dominio padre común de las apps por defecto; cambiar el dominio público requiere corregir también ese aislamiento.
+- Mantener el dominio público (`pc-web`) **aislado del dominio registrable del Portal/API de administración** para que las cookies `pc_at`/`pc_csrf` no se compartan. Con la Vía A de CORR-02 las cookies admin ya son host-only del host de `pc-portal` (independientes del dominio público) y no se debe reactivar `Auth__Cookie__Domain` con el dominio padre común.
 - Pasos de referencia (no ejecutar en esta tarea):
   1. Agregar hostname a `pc-web` y obtener FQDN objetivo y `customDomainVerificationId`:
      ```powershell
@@ -557,7 +598,7 @@ Solo ejecutar con **instrucción explícita** del negocio. Por defecto se usa el
      - `PC_WEB_PUBLIC_ORIGIN=https://web.<dominio>`
      - `PC_WEB_API_URL` sigue apuntando a la URL de `pc-api` (no se agrega `pc-web` a CORS de `pc-api`).
      - Verificar health checks y smoke E2E con el nuevo dominio; verificar de nuevo que el navegador en el dominio público no recibe CORS administrativo ni envía `pc_at`/`pc_csrf`.
-  5. Registrar en el runbook de operación los cambios de DNS, URLs y revisión; no modificar `Cors__AllowedOrigins` ni `Auth__Cookie__Domain` sin revisar el aislamiento de sesiones admin.
+  5. Registrar en el runbook de operación los cambios de DNS, URLs y revisión; no modificar `Cors__AllowedOrigins` ni reactivar `Auth__Cookie__Domain` con un dominio padre compartido con `pc-web` (la Vía A mantiene las cookies host-only en el host de `pc-portal`).
 
 ---
 
@@ -568,7 +609,7 @@ Solo ejecutar con **instrucción explícita** del negocio. Por defecto se usa el
 - [ ] Ejecución del workflow del SHA actual en verde y desplegada, con imágenes `<SHA>`, migración aplicada, orden `pc-api` → `pc-portal` → `pc-web` y revisiones Healthy. **Bloqueado**: run `51239279571` con deploy `waiting`; producción sigue en `603cd1d…` y su run `51232991195` falló en `Deploy pc-web image`.
 - [x] FQDN, certificado gestionado vigente (`hasta 2027-03-16`), probes/estado Healthy de las tres apps verificados (sobre imagen `603cd1d…`; repetir tras despliegue válido).
 - [x] CORS de `pc-api` solo con `pc-portal`; preflight desde `pc-web` sin `Access-Control-Allow-Origin`; `pc-web` sin cabeceras CORS ni `Set-Cookie`.
-- [ ] Navegador en `pc-web` sin cookies `pc_at`/`pc_csrf` ni llamadas directas a `pc-api`. **Bloqueado**: `Auth__Cookie__Domain` es el dominio padre común y las cookies admin se emiten con ese `Domain`.
+- [ ] Navegador en `pc-web` sin cookies `pc_at`/`pc_csrf` ni llamadas directas a `pc-api`. **Pendiente de activación en CORR-04**: CORR-02 dejó listo el BFF same-origin del Portal, las cookies host-only y la infraestructura sin `Auth__Cookie__Domain`; falta desplegar por pipeline y retirar la variable compartida en `pc-api` según §0.1, y verificarlo en navegador.
 - [ ] Smoke E2E real en producción (home, historia, tienda, pedido identificable, health checks, cold start) ejecutado y pedido cancelado. **Parcial/Bloqueado**: páginas y health `200`; catálogo e historias vacíos (`total: 0`), no se creó pedido.
 - [ ] Cost Management: revisar consumo Container Apps/Log Analytics/Storage/SQL en ámbito suscripción y RG `AzureSql`; aclarar USD 37.258 históricos de bases eliminadas y alcance del presupuesto; confirmar logs sin secretos/PII en KQL cuando haya datos. **Parcial**: inventario activo limpio, SQL `coffee.dev` en oferta gratuita, Storage mínimo, presupuesto activo; KQL devolvió `tables: []`; hallazgo de costos del RG `AzureSql`.
 - [x] Runbook, rollback por imagen previa y backup verificado sin costo documentados en este archivo.

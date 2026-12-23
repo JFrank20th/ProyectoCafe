@@ -105,9 +105,6 @@ param logAnalyticsDailyQuotaGb string = '0.1'
 ])
 param cookieSameSite string = 'Lax'
 
-@description('Dominio de las cookies (atributo Domain), sin esquema ni punto inicial (ej. example.com). Vacio = host-only.')
-param cookieDomain string = ''
-
 @description('Nombre visible de la marca en pc-portal (APP_NAME).')
 param portalBrandName string = 'ProyectoCafe'
 
@@ -193,6 +190,8 @@ var storagePublicBaseUrl = '${storageBlobEndpoint}/${storageContainerName}'
 // Variables de entorno y secretos
 // -----------------------------------------------------------------------------
 
+// Las cookies pc_at/pc_csrf se emiten host-only (sin Auth__Cookie__Domain):
+// el navegador del Portal solo habla con su BFF same-origin y nunca con pc-web.
 var apiEnvironmentVariables = [
   {
     name: 'Database__ConnectionString'
@@ -209,10 +208,6 @@ var apiEnvironmentVariables = [
   {
     name: 'Auth__Cookie__SameSite'
     value: cookieSameSite
-  }
-  {
-    name: 'Auth__Cookie__Domain'
-    value: cookieDomain
   }
   {
     name: 'Cors__AllowedOrigins__0'

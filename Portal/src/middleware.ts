@@ -102,6 +102,9 @@ export const config = {
   // Node.js permite leer variables de entorno en runtime (Docker/QA/PROD).
   runtime: 'nodejs',
   matcher: [
-    '/((?!_next/|favicon.ico|manifest.webmanifest|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|css|js|map|woff|woff2|ttf|otf|eot)$).*)',
+    // `/api/backend/*` es el BFF same-origin del Portal: la API valida la
+    // sesión y el handler aplica su propia allowlist. Evitamos que el guard de
+    // páginas bloquee login/registro antes de llegar al backend.
+    '/((?!api/backend/|_next/|favicon.ico|manifest.webmanifest|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|css|js|map|woff|woff2|ttf|otf|eot)$).*)',
   ],
 };

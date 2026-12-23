@@ -1,10 +1,15 @@
-import { getRuntimeConfig } from '@/lib/runtime-config';
 import { buildLoginRedirect, isPublicRoute } from '@/lib/routes';
 
-function joinUrl(base: string, path: string) {
-  const trimmedBase = base.replace(/\/+$/, '');
+/**
+ * Todas las llamadas del navegador pasan por el BFF same-origin del Portal.
+ * El navegador nunca llama directamente a `pc-api` ni conoce su URL: así
+ * `pc_at`/`pc_csrf` quedan host-only del host del Portal.
+ */
+export const API_PROXY_PREFIX = '/api/backend';
+
+function buildProxyUrl(path: string) {
   const trimmedPath = path.startsWith('/') ? path : `/${path}`;
-  return `${trimmedBase}${trimmedPath}`;
+  return `${API_PROXY_PREFIX}${trimmedPath}`;
 }
 
 export class ApiError extends Error {
@@ -139,8 +144,7 @@ export function invalidateApiCache(): void {
 }
 
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const { API_URL } = getRuntimeConfig();
-  const url = joinUrl(API_URL, path);
+  const url = buildProxyUrl(path);
   const method = (init?.method ?? 'GET').toUpperCase();
   const isSafe = method === 'GET' || method === 'HEAD' || method === 'OPTIONS';
   const isGet = method === 'GET';
