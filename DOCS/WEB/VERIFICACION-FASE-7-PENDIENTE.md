@@ -1,73 +1,88 @@
 # Verificación de Fase 7 — estado bloqueado y procedimiento pendiente
 
-- **Fecha:** 22 de diciembre de 2026
-- **Rama actual:** `Development` (`HEAD` = `origin/Development` = `603cd1dbd4cc3266278a8c89839ff67ceacb7281`, commit `Add web schema and related entities for public orders and multimedia resources`).
-- **Resultado de esta ejecución:** **NO VERIFICADA / BLOQUEADA.** La Fase 7 **no** se marcó como completada en `DOCS/PLAN-PC-WEB.md`.
-- **Documento operativo asociado:** [`RUNBOOK-PRODUCCION.md`](RUNBOOK-PRODUCCION.md).
+- **Fecha de verificación:** 22–23 de diciembre de 2026 (UTC para GitHub/Azure).
+- **Rama y commit verificados:** `Development`, commit `0504ff7df54b2d2e111647313080322e17e6e86a` (`HEAD` = `origin/Development`), árbol de trabajo **limpio** (`git status --porcelain=v1` vacío).
+- **Resultado:** **NO VERIFICADA / BLOQUEADA.** La Fase 7 **no** se marcó como completada en `DOCS/PLAN-PC-WEB.md`.
+- **Runbook operativo:** [`RUNBOOK-PRODUCCION.md`](RUNBOOK-PRODUCCION.md).
+- **Prompts correctivos asociados:** [`PROMPTS-CORRECTIVOS-FASE-7.md`](PROMPTS-CORRECTIVOS-FASE-7.md).
 
-## 1. Bloqueos detectados
+## 1. Bloqueos y hallazgos
 
-### 1.1 Precondición de checkout limpio incumplida (bloquea verificaciones)
+### 1.1 `.github/workflows/ci.yml` sigue violando la política de despliegue (bloqueo)
 
-`git status --porcelain=v1` devolvió cambios sin confirmar en 5 archivos:
-
-```text
- M .github/workflows/ci.yml
- M DOCS/DESPLIEGUE-AZURE.md
- M README.md
- M infra/README.md
- M scripts/aca-verify-revision.sh
-```
-
-La precondición del Prompt 14 exige un checkout **limpio** de `Development` sincronizado con `origin/Development` y prohíbe cambiar de rama, hacer stash, reset o checkout automáticamente. Al haber cambios sin confirmar:
-
-- No se ejecutaron verificaciones dependientes del commit actual.
-- No se ejecutaron acciones de solo lectura ni de escritura sobre Azure (inventario, revisiones, Cost Management, SQL, logs, etc.).
-- No se consultó el historial de ejecuciones de GitHub Actions ni se ejecutó `gh run view` para el commit actual.
-- No se ejecutaron smoke tests de producción ni se creó ningún pedido de prueba.
-- No se aplicaron migraciones ni se hizo ningún despliegue o cambio de infraestructura.
-- No se pudo confirmar el despliegue del pipeline, por lo que no se cumple la condición para marcar Fase 7 como completada.
-
-> Nota: aunque `HEAD` coincide con `origin/Development`, los cambios locales sin confirmar modifican el workflow (creación automática de `pc-web` si no existe), documentación y `scripts/aca-verify-revision.sh`; el estado actual del árbol no es el commit sincronizado que exige la precondición.
-
-### 1.2 `.github/workflows/ci.yml` no cumple la política de despliegue (bloqueo de acción pendiente)
-
-Revisión estática del workflow (tanto en `HEAD` como en el árbol de trabajo, ya que el diff local no cambia los disparadores):
+En el commit actual de `Development` (`0504ff7`) el workflow mantiene:
 
 - `on.push.branches: [main, master, Development]`.
-- El job `deploy` tiene la condición:
+- `deploy.if` permite `push` a `refs/heads/main` **y** a `refs/heads/Development`:
   ```yaml
   (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/Development')) ||
   (github.event_name == 'workflow_dispatch' && inputs.deploy == true && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/Development'))
   ```
-  Por tanto **un push/merge a `main` despliega a producción** y **`workflow_dispatch` con `deploy=true` desde `main` también despliega**, lo que viola la política del Prompt 14.
-- La descripción del input `deploy` dice `"Desplegar a producción (solo desde main o Development)"` y hay comentarios que mencionan despliegue desde `main`.
-- Lo que sí se conserva: `deploy` depende de `ci-success`; `pull_request` no despliega; los jobs `backend`, `frontend` y `web` existen; se publican imágenes con tag SHA y `latest`; se aplica migración SQL idempotente; se actualiza en orden `pc-api` → `pc-portal` → `pc-web` con `aca-verify-revision.sh`; el resumen incluye comandos de rollback por imagen previa.
+- Descripción del input `deploy`: `"Desplegar a producción (solo desde main o Development)"` y comentarios que mencionan `main`.
 
-**Acción pendiente (no realizada en esta tarea por restricción expresa de no editar workflows):** en un cambio autorizado, restringir el `if` de `deploy` a `github.ref == 'refs/heads/Development'` para `push` y para `workflow_dispatch` con `inputs.deploy == true`, actualizar la descripción/comentarios y validar que `main`, otras ramas y `pull_request` nunca ejecuten `deploy`. Hasta entonces no se debe ejecutar ningún despliegue ni `workflow_dispatch`.
+Por tanto, un push a `main` y un `workflow_dispatch` con `deploy=true` desde `main` pueden desplegar a producción. **No se editó el workflow** (restricción del prompt). Acción pendiente en un cambio autorizado: restringir el `if` de `deploy` a `refs/heads/Development` para `push` y para `workflow_dispatch` con `inputs.deploy == true`, actualizar descripción/comentarios y validar que `main`, otras ramas y `pull_request` nunca ejecutan `deploy`. Hasta entonces no se autoriza ningún despliegue.
 
-## 2. Comprobaciones que quedan pendientes (no ejecutadas)
+Lo que sí conserva el pipeline: jobs `backend`/`frontend`/`web` → `ci-success` → `deploy`; `pull_request` no despliega; publicación de imágenes `pc-api`, `pc-portal` y `pc-web` con tag SHA y `latest`; migración SQL idempotente (`tools/sqlserver-migrate-current.sql`) antes de actualizar `pc-api`; actualización en orden `pc-api` → `pc-portal` → `pc-web`; verificación con `scripts/aca-verify-revision.sh` y rollback por imagen previa en el resumen.
 
-Todas deben ejecutarse cuando exista un checkout limpio de `Development`, el commit esté en `origin/Development` y el workflow haya sido corregido y ejecutado desde `Development`. Los comandos exactos están en [`RUNBOOK-PRODUCCION.md`](RUNBOOK-PRODUCCION.md) §3–§4.
+### 1.2 El pipeline del commit actual no completó el despliegue (bloqueo)
 
-- [ ] **Workflow:** localizar la ejecución de `.github/workflows/ci.yml` asociada al SHA actual de `Development`; confirmar `conclusion=success`, `ci-success` y `deploy` en verde, imágenes `pc-api`/`pc-portal`/`pc-web` con el SHA del commit, migración aplicada sobre `coffee.dev`, orden `pc-api` → `pc-portal` → `pc-web` y smoke tests del pipeline en `200`.
-- [ ] **Azure Container Apps:** FQDN de las tres apps, certificado gestionado/TLS, probes, revisión activa `Healthy` con tráfico `100` e imagen `<SHA>`; `pc-web` con `minReplicas=0`/`maxReplicas=1`, `0.5 CPU / 1 GiB`.
-- [ ] **CORS y sesión:** allowlist `Cors__AllowedOrigins__*` de `pc-api` solo con el origen de `pc-portal`; preflight desde `Origin` de `pc-web` a endpoint administrativo sin `Access-Control-Allow-Origin`; navegador en `pc-web` sin cookies `pc_at`/`pc_csrf` (probar también tras login en `pc-portal` en el mismo perfil, por si el dominio común de cookies las comparte) y sin llamadas directas del navegador a `pc-api`.
-- [ ] **Smoke E2E en producción:** home, `/origen`, `/historias`, `/tienda`, ficha de producto e historia, health checks, cold start real y creación/consulta/cancelación de un pedido identificable `SMOKE-FASE7-...` a través del BFF.
-- [ ] **Cost Management:** consumo de Container Apps frente a la concesión gratuita compartida (`180 000 vCPU-s`, `360 000 GiB-s`, `2 000 000` solicitudes/mes); Log Analytics con cuota diaria `0.1 GB` y franquicia de cuenta de facturación, sin Application Insights ni diagnostic settings; operaciones/egress de `storagecoffedev`; Azure SQL `coffee.dev` dentro de `100 000 vCore-s/mes`, `32 GB` de datos/backup, `useFreeLimit=true` y `AutoPause`; presupuesto y alertas existentes.
-- [ ] **Logs y seguridad:** búsqueda de secretos/PII en logs de Container Apps; secretos de `pc-api` solo por nombre/referencia; `storagecoffedev` sin claves compartidas ni features de pago.
-- [ ] **Inventario:** `az resource list` sin ACR, Key Vault, Application Insights, Front Door/CDN, WAF, Redis, Functions, Logic Apps, Container Apps Jobs, Private Endpoints, Azure SQL adicional ni Storage distinto de `storagecoffedev`; documentar cualquier excepción.
-- [ ] **Backup sin costo:** antes de ejecutar cualquier backup, confirmar que el método elegido no crea recursos facturables; el procedimiento recomendado es exportación local con `SqlPackage`/`sqlcmd` y verificación de restauración en SQL Server local, sin `az sql db copy` ni Azure SQL adicional.
-- [ ] **Rollback:** documentar imágenes previas del resumen del pipeline y confirmar que el rollback por imagen no revierte migraciones SQL.
-- [ ] **Cierre:** solo tras completar todo lo anterior, actualizar los checkboxes de Fase 7 en `DOCS/PLAN-PC-WEB.md`.
+- Ejecución del workflow `CI` para `Development` y `0504ff7…`: **run `51239279571`** (`https://github.com/JFrank20th/ProyectoCafe/actions/runs/51239279571`), evento `push`.
+- Resultado: `Frontend (Next.js)`, `Backend (.NET)`, `Web (Next.js)` y `CI required` en **success** (03:38–03:42 UTC del 23/12/2026). El job `Deploy to Azure Container Apps` quedó en estado **`waiting`** (environment `production` con revisor requerido, `current_user_can_approve=true`, sin pasos ejecutados). No se aprobó ni se forzó el despliegue.
+- Producción sigue ejecutando la imagen del commit anterior `603cd1dbd4cc3266278a8c89839ff67ceacb7281` en las tres Container Apps:
+  - `pc-api`: `index.docker.io/frank12th/pc-api:603cd1d…` (revisión `pc-api--0000006`, Healthy).
+  - `pc-portal`: `index.docker.io/frank12th/pc-portal:603cd1d…` (revisión `pc-portal--0000006`, Healthy).
+  - `pc-web`: `index.docker.io/frank12th/pc-web:603cd1d…` (revisión `pc-web--0000001`, Healthy).
+- La ejecución anterior del commit `603cd1d…` (**run `51232991195`**) terminó en **failure** en el paso `Deploy pc-web image` con `ERROR: The containerapp 'pc-web' does not exist` (la Container App `pc-web` existe en Azure con revisión creada a las 03:22:06 UTC, pero no hay una ejecución exitosa del pipeline que la respalde). No se sustituyó por un despliegue manual.
+- Consecuencia: no existen imágenes `0504ff7…` publicadas por el pipeline, no hay evidencia de migración aplicada por esta ejecución y no se puede confirmar el orden de actualización de este commit. Las comprobaciones funcionales se hicieron en modo lectura contra el estado actual (imagen `603cd1d…`) y quedan pendientes de repetir tras un despliegue válido del pipeline.
 
-## 3. Evidencia de las comprobaciones realizadas en esta sesión
+### 1.3 Aislamiento de cookies admin incumplido en la configuración actual (bloqueo de seguridad)
 
-| Comprobación | Resultado |
+`pc-api` tiene configurado:
+
+```text
+Auth__Cookie__Domain = orangemushroom-7496c01d.centralus.azurecontainerapps.io
+Auth__Cookie__SameSite = Lax
+Auth__Cookie__Secure = true
+```
+
+Y el código (`server/api/ProyectoCafe.API/Endpoints/AuthEndpoints.cs` + `AuthOptions.cs`) aplica `Domain = cookieOptions.ResolveDomain()` a `pc_at` y `pc_csrf`. Ese dominio es el dominio padre común de `pc-api`, `pc-portal` **y** `pc-web` (`pc-web.orangemushroom-7496c01d.centralus.azurecontainerapps.io`). Un navegador que haya iniciado sesión en el Portal enviará `pc_at`/`pc_csrf` también a `pc-web`, lo que incumple el requisito de que el dominio público no reciba cookies de administración. La cookie host-only (`Domain` vacío) o un dominio público aislado requeriría un cambio de configuración aprobado; no se modificó. Es bloqueo de seguridad para cerrar Fase 7.
+
+### 1.4 Catálogo público de producción vacío: smoke E2E de pedido no ejecutable (bloqueo)
+
+`GET /api/public/v1/products` → `{"items":[],...,"total":0}` y `GET /api/public/v1/stories` → `{"items":[],...,"total":0}`; `GET /api/public/v1/site` responde `200` con ajustes por defecto. Las páginas públicas responden `200`, pero no hay producto publicado con stock ni historia publicada, por lo que no se pudo ejecutar el smoke test de ficha de producto, historia ni crear un pedido de prueba identificable a través del BFF (no se creó ningún pedido). También falta validar el flujo Portal `/web/pedidos` y la cancelación del pedido de prueba tras un despliegue válido con contenido publicado.
+
+## 2. Comprobaciones ejecutadas (solo lectura)
+
+| Comprobación | Resultado real |
 | --- | --- |
-| Rama actual | `Development` |
-| `HEAD` vs `origin/Development` | Coinciden (`603cd1d…`) |
-| Árbol de trabajo | **Sucio** (5 archivos modificados sin confirmar) |
-| Revisión estática de `ci.yml` | **No cumple** política (permite deploy desde `main` y `workflow_dispatch` desde `main`) |
-| Ejecución de workflow/Azure/smoke/costos | **No ejecutada** por bloqueo de precondición; sin resultados inventados |
-| Escrituras realizadas | Solo documentación en `DOCS/WEB/`; sin cambios a código, infraestructura, workflows ni `DOCS/PLAN-PC-WEB.md` |
+| Precondición de rama/árbol | Cumple: `Development`, `HEAD` = `origin/Development` = `0504ff7…`, árbol limpio. |
+| Revisión estática de `ci.yml` | **No cumple** (permite deploy desde `main` y `workflow_dispatch` desde `main`). |
+| Workflow del commit actual | Run `51239279571`: CI en verde; **deploy pendiente (`waiting`) sin ejecutar**. |
+| Workflow del commit anterior en producción | Run `51232991195`: **failure** en `Deploy pc-web image` (`containerapp 'pc-web' does not exist`). |
+| FQDN de las tres apps | `pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io`, `pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io`, `pc-web.orangemushroom-7496c01d.centralus.azurecontainerapps.io`; ingress externo, TLS válido. |
+| Certificado | `CN=orangemushroom-7496c01d.centralus.azurecontainerapps.io`, emisor `Microsoft TLS G2 RSA CA OCSP 16`, vigente hasta `2027-03-16T13:24:16Z` en los tres FQDN; sin certificados/hostnames personalizados (`certificate list` y `hostname list` vacíos). |
+| Probes y revisiones | `pc-api`: Startup/Readiness/Liveness TCP `8080`, revisión `0000006` Provisioned/Running/Healthy, activa, tráfico 100, `min 0 / max 2`. `pc-portal`: probes TCP `3000`, revisión `0000006` Healthy (`ScaledToZero`), activa, tráfico 100, `min 0 / max 3`. `pc-web`: Startup TCP `3000` + Liveness/Readiness HTTP `/api/health` `3000`, revisión `0000001` Provisioned/RunningAtMaxScale/Healthy, activa, tráfico 100, `min 0 / max 1`, `0.5 CPU / 1Gi`. |
+| Health checks | `pc-api /health` 200 (0.59 s), `/health/ready` 200 (0.36 s); `pc-portal /login` 200 (20.4 s, cold start); `pc-web /api/health` 200 (0.42 s). |
+| Páginas públicas | `/`, `/origen`, `/historias`, `/tienda`, `/legal/privacidad`, `/sitemap.xml`, `/robots.txt` → 200. |
+| CORS `pc-api` | Allowlist global solo `Cors__AllowedOrigins__0 = https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io`; sin índice de `pc-web`. Preflight `OPTIONS /api/v1/auth/login` con `Origin: https://pc-web…` → `204` sin `Access-Control-Allow-Origin`; con origen no permitido tampoco devuelve ACAO. Login inválido con `Origin: pc-portal` → 401 con ACAO solo de `pc-portal`. |
+| Cabeceras `pc-web` | Sin `Access-Control-*` ni `Set-Cookie`; CSP, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, HSTS `max-age=31536000; includeSubDomains`. |
+| Cookies admin en `pc-web` | **No cumple**: `Auth__Cookie__Domain` es el dominio padre común; `pc_at`/`pc_csrf` se configuran con ese `Domain`, por lo que el navegador las enviaría a `pc-web`. |
+| Smoke E2E de pedido | **No ejecutado**: catálogo e historias vacíos (`total: 0`); no se creó pedido de prueba. |
+| Inventario actual (`az resource list` suscripción) | Recursos esperados: `databasesqlcoffee` (`master`, `coffee.dev`) en RG `AzureSql`; `log-proyectocafe-prod`, `cae-proyectocafe-prod`, `pc-api`, `pc-portal`, `pc-web`, `storagecoffedev` en RG `rg-proyectocafe-prod`. Sin ACR, Key Vault, App Insights, Front Door/CDN, WAF, Redis, Functions, Logic Apps, Container Apps Jobs, Private Endpoints ni Azure SQL adicional **activos**. |
+| Azure SQL | `coffee.dev` en RG `AzureSql`: `GP_S_Gen5`, capacidad 2, `useFreeLimit=true`, `freeLimit=AutoPause`, `autoPauseDelay=60`, `maxSizeBytes=32 GiB` (34 359 738 368), `zoneRedundant=false`, almacenamiento ~31.3 MB, CPU media ~0.026 %; `proyectcoffee.dev` y `proyectcoffee.dev_backup_20261201` aparecen como **deleted** (18–21/12/2026). |
+| Cost Management (ActualCost, mes en curso, suscripción) | `coffee.dev`: USD 0.00; `Log Analytics`: USD 0.00; `storagecoffedev` actual: ~USD 0.00001; `Container Apps`: sin cargos en la consulta; `ACR retirado` (`acrproyectocafe` en RG prod): USD 2.857 histórico; RG `AzureSql`: **USD 37.258** de SQL (y Storage mínimo) correspondientes al mes en curso de las bases ya eliminadas `proyectcoffee.dev` y su backup. Presupuesto `presupuesto-proyectocafe-prod` (ámbito RG `rg-proyectocafe-prod`, importe USD 1, gasto actual USD 2.857, avisos 60/80/100 % activos) **no cubre** los costos del RG `AzureSql`. |
+| Log Analytics | `log-proyectocafe-prod`: `PerGB2018`, retención 30 días, cuota diaria `0.1 GB`, `dataIngestionStatus=RespectQuota`; sin Application Insights ni diagnostic settings. Las consultas de la API de Log Analytics (`Usage` y `ContainerAppConsoleLogs_CL`) devolvieron `tables: []` (sin filas); no se pudo validar la ausencia de secretos/PII por KQL. |
+| Logs en vivo (últimas 100 líneas por app) | `pc-api`: solo eventos de autorización fallida (sin secretos); `pc-portal` y `pc-web`: sin coincidencias de secretos/PII. `pc-api` usa `secretRef` para `Database__ConnectionString` (`db-connection-string`) y `Auth__Jwt__SigningKey` (`jwt-signing-key`); secretos listados: solo esos dos nombres. |
+| Storage `storagecoffedev` | `StorageV2`, `Standard_LRS`, `Hot`, TLS 1.2, HTTPS only, `allowSharedKeyAccess=false`, `allowBlobPublicAccess=true`, `networkRuleSet=Allow`; único contenedor `web-media` con acceso público `blob`; sin versionado, sin soft delete, sin static website, sin CORS; lifecycle activo para `tmp/` (1 día), `orphans/` (7 días) y `obsolete/` (7 días); sin diagnostic settings; `UsedCapacity` 374 bytes; métricas Transactions/Egress/Ingress sin datos en la consulta. Sin features de pago. |
+
+## 3. Acciones pendientes para desbloquear y cerrar Fase 7
+
+1. **Corregir `ci.yml`** en un cambio autorizado (fuera de este prompt) para que solo `Development` pueda desplegar (push y `workflow_dispatch` con `deploy=true`); `main`, otras ramas y `pull_request` bloqueados. Validar la matriz de disparadores.
+2. **Resolver el aislamiento de cookies admin**: quitar `Auth__Cookie__Domain` compartido o aislar el dominio público en un dominio registrable distinto, con aprobación; verificar en navegador que `pc-web` no recibe `pc_at`/`pc_csrf` ni llamadas directas a `pc-api`.
+3. **Aprobar/ejecutar el despliegue del pipeline** del commit corregido en `Development` (no manual) y confirmar: CI verde, imágenes `<SHA>` y `latest`, migración SQL idempotente aplicada, orden `pc-api` → `pc-portal` → `pc-web`, revisiones Healthy y smoke `/health`, `/login`, `/api/health`.
+4. **Publicar contenido de prueba/real y ejecutar smoke E2E completo** en producción: home, origen, historia, tienda, ficha, pedido identificable `SMOKE-FASE7-…` vía BFF, consulta con token, verificación en Portal y cancelación para liberar stock; comprobar cold start real.
+5. **Revisar Cost Management** con el ámbito correcto (suscripción y RG `AzureSql`, no solo `rg-proyectocafe-prod`): confirmar consumo de Container Apps contra la concesión gratuita compartida, cuota/franquicia de Log Analytics, operaciones/egress de Storage, vCore-s/32 GB de SQL y ausencia de recursos de pago no aprobados. Aclarar con el owner los USD 37.26 históricos del RG `AzureSql` y el alcance del presupuesto.
+6. **Volver a verificar logs sin secretos/PII** (KQL/portal) cuando la consulta de Log Analytics devuelva datos.
+7. **Solo cuando todo lo anterior esté confirmado**, marcar Fase 7 como `- [x]` en `DOCS/PLAN-PC-WEB.md`.
+
+No se ejecutaron acciones de escritura en Azure, migraciones, `az containerapp update/create/delete`, `docker push`, `workflow_dispatch`, commits, cambios de rama ni modificaciones a código, infraestructura o workflows. Las únicas escrituras fueron documentación en `DOCS/WEB/`.
