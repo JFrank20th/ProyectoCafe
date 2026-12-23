@@ -114,9 +114,9 @@ az containerapp update -n pc-web -g $Rg `
 ```
 
 `pc-web` se actualiza después de `pc-api`/`pc-portal`; si aún no existe la
-Container App, aplícala primero con `infra/main.bicep` (o crea solo esa app con
-el `what-if` revisado). No agregues `pc-web` a `Cors__AllowedOrigins` de
-`pc-api`.
+Container App, el job `deploy` la crea automáticamente con la configuración de
+`pc-web` (o puede crearse antes con `infra/main.bicep` revisando el `what-if`).
+No agregues `pc-web` a `Cors__AllowedOrigins` de `pc-api`.
 
 Verifica que cada revisión quede `Provisioned/Succeeded`, `Running`, `Healthy`
 y con tráfico `100`:
@@ -195,9 +195,13 @@ environment `production` y OIDC para Azure:
    `tools/sqlserver-migrate-current.sql` antes de actualizar la API. No se usa
    Key Vault ni se imprime la cadena.
 5. Actualiza `pc-api`, `pc-portal` y `pc-web` (en ese orden) con
-   `az containerapp update --image` usando los tags inmutables, espera revisión
-   Healthy y ejecuta el smoke test con `scripts/aca-verify-revision.sh`
-   (`/health`, `/login` y `/api/health`).
+   `az containerapp update --image` usando los tags inmutables; si `pc-web` aún
+   no existe, la crea con `az containerapp create` usando el mismo Container
+   Apps Environment de `pc-api`, ingress externo en el puerto `3000`,
+   `minReplicas=0`/`maxReplicas=1`, `PC_WEB_API_URL`, `PC_WEB_PUBLIC_ORIGIN`,
+   `APP_NAME` y los probes de `/api/health`. Espera revisión Healthy y ejecuta el
+   smoke test con `scripts/aca-verify-revision.sh` (`/health`, `/login` y
+   `/api/health`).
 6. Publica el resumen con imágenes y comandos de rollback de las tres apps y
    ejecuta `docker logout` y `az logout`.
 

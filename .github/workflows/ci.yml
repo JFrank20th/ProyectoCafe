@@ -470,12 +470,127 @@ jobs:
           if [ -n "${WEB_CONTAINER_NAME:-}" ]; then
             container_args+=(--container-name "$WEB_CONTAINER_NAME")
           fi
-          az containerapp update \
+          if az containerapp show \
             --name "$WEB_APP_NAME" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
-            --image "$WEB_IMAGE" \
-            "${container_args[@]}" \
-            --output none
+            --only-show-errors >/dev/null 2>&1; then
+            az containerapp update \
+              --name "$WEB_APP_NAME" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --image "$WEB_IMAGE" \
+              "${container_args[@]}" \
+              --output none
+          else
+            echo "La Container App '$WEB_APP_NAME' no existe; se creará con la configuración de pc-web (minReplicas=0, maxReplicas=1)."
+            container_name="${WEB_CONTAINER_NAME:-$WEB_APP_NAME}"
+            managed_environment_id="$(az containerapp show \
+              --name "$API_APP_NAME" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --query 'properties.managedEnvironmentId' \
+              -o tsv)"
+            if [ -z "$managed_environment_id" ]; then
+              echo "::error::No se pudo resolver el Container Apps Environment desde '$API_APP_NAME'."
+              exit 1
+            fi
+            location="$(az group show \
+              --name "$AZURE_RESOURCE_GROUP" \
+              --query location \
+              -o tsv)"
+            default_domain="$(az containerapp env show \
+              --ids "$managed_environment_id" \
+              --query 'properties.defaultDomain' \
+              -o tsv)"
+            if [ -z "$default_domain" ]; then
+              echo "::error::No se pudo resolver el dominio por defecto del Container Apps Environment."
+              exit 1
+            fi
+            api_url="${API_BASE_URL:-}"
+            if [ -z "$api_url" ]; then
+              api_fqdn="$(az containerapp show \
+                --name "$API_APP_NAME" \
+                --resource-group "$AZURE_RESOURCE_GROUP" \
+                --query 'properties.configuration.ingress.fqdn' \
+                -o tsv)"
+              api_url="https://${api_fqdn}"
+            fi
+            web_origin="${WEB_BASE_URL:-https://${WEB_APP_NAME}.${default_domain}}"
+            api_url="${api_url%/}"
+            web_origin="${web_origin%/}"
+            web_yaml="$(mktemp)"
+            trap 'rm -f "$web_yaml"' EXIT
+            cat > "$web_yaml" <<EOF
+          location: ${location}
+          name: ${WEB_APP_NAME}
+          type: Microsoft.App/containerApps
+          properties:
+            environmentId: ${managed_environment_id}
+            configuration:
+              activeRevisionsMode: Single
+              ingress:
+                external: true
+                targetPort: 3000
+                allowInsecure: false
+                transport: auto
+                traffic:
+                  - latestRevision: true
+                    weight: 100
+            template:
+              containers:
+                - name: ${container_name}
+                  image: ${WEB_IMAGE}
+                  resources:
+                    cpu: 0.5
+                    memory: 1Gi
+                    ephemeralStorage: 2Gi
+                  env:
+                    - name: PC_WEB_API_URL
+                      value: "${api_url}"
+                    - name: PC_WEB_PUBLIC_ORIGIN
+                      value: "${web_origin}"
+                    - name: APP_NAME
+                      value: "Grieta Café"
+                  probes:
+                    - type: Startup
+                      tcpSocket:
+                        port: 3000
+                      initialDelaySeconds: 1
+                      periodSeconds: 1
+                      timeoutSeconds: 3
+                      failureThreshold: 240
+                      successThreshold: 1
+                    - type: Liveness
+                      httpGet:
+                        path: /api/health
+                        port: 3000
+                      initialDelaySeconds: 0
+                      periodSeconds: 10
+                      timeoutSeconds: 5
+                      failureThreshold: 3
+                      successThreshold: 1
+                    - type: Readiness
+                      httpGet:
+                        path: /api/health
+                        port: 3000
+                      initialDelaySeconds: 0
+                      periodSeconds: 5
+                      timeoutSeconds: 5
+                      failureThreshold: 48
+                      successThreshold: 1
+              scale:
+                minReplicas: 0
+                maxReplicas: 1
+                rules:
+                  - name: http-scaler
+                    http:
+                      metadata:
+                        concurrentRequests: "10"
+          EOF
+            az containerapp create \
+              --name "$WEB_APP_NAME" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --yaml "$web_yaml" \
+              --output none
+          fi
 
       - name: Wait for pc-web revision and smoke test /api/health
         run: |

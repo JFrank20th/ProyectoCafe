@@ -218,7 +218,10 @@ Incluye un job `web` obligatorio (`lint`, `type-check`, `test` y `build` en
 `Web/`) agregado a `ci-success`, y en `deploy` construye/publica
 `frank12th/pc-web:${GITHUB_SHA}` y `:latest`, guarda la imagen previa de
 `pc-web`, actualiza `pc-web` después de `pc-api`/`pc-portal` y verifica
-`/api/health`. Variables opcionales del environment `production`:
+`/api/health`. Si `pc-web` no existe todavía, el job la crea con
+`az containerapp create` usando el mismo entorno, ingress, escala
+(`minReplicas=0`/`maxReplicas=1`), variables y probes definidos en
+`infra/main.bicep`. Variables opcionales del environment `production`:
 `WEB_APP_NAME` (por defecto `pc-web`), `WEB_IMAGE_NAME` (por defecto `pc-web`),
 `WEB_CONTAINER_NAME` y `WEB_BASE_URL`.
 

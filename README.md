@@ -418,7 +418,10 @@ referencia (`pc-api`, `pc-portal` y `pc-web`); guarda las imágenes previas, lee
 la cadena SQL del secreto propio de Container App `db-connection-string` de
 `pc-api` (enmascarada en logs), aplica las migraciones idempotentes con
 `azure/sql-action`, actualiza `pc-api`, `pc-portal` y después `pc-web` a los tags
-inmutables y verifica la revisión Healthy (`/health`, `/login` y `/api/health`).
+inmutables (si `pc-web` aún no existe, la crea con la misma configuración de
+referencia de `pc-api`/`pc-portal`: entorno existente, ingress externo puerto
+`3000`, `minReplicas=0`/`maxReplicas=1` y probes de `/api/health`) y verifica la
+revisión Healthy (`/health`, `/login` y `/api/health`).
 No crea ACR ni otros servicios de pago; el job `web` y la imagen adicional
 incrementan minutos de GitHub Actions (posible costo en repo privado) y pulls de
 Docker Hub.

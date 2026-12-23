@@ -97,7 +97,7 @@ while [ "$elapsed" -lt "$timeout" ]; do
         --name "$app" \
         --resource-group "$resource_group" \
         --query "[?contains(properties.template.containers[].image, '$image')] | sort_by(@, &properties.createdTime) | [-1].[name, properties.provisioningState, properties.runningState, properties.healthState, properties.active, properties.trafficWeight]" \
-        --output tsv 2>&1 | tr '\n' '\t')"; then
+        --output tsv 2>&1 | tr '\n' '\t' | tr -d '\r')"; then
         if [ "$query_error_printed" -eq 0 ]; then
             echo "No se pudo consultar las revisiones de $app:" >&2
             printf '%s\n' "$row" >&2
@@ -129,7 +129,7 @@ while [ "$elapsed" -lt "$timeout" ]; do
     fi
 
     if { [ "$provisioning" = "Provisioned" ] || [ "$provisioning" = "Succeeded" ]; } \
-        && [ "$running" = "Running" ] \
+        && { [ "$running" = "Running" ] || [ "$running" = "RunningAtMaxScale" ]; } \
         && [ "$health" = "Healthy" ] \
         && { [ "$active" = "true" ] || [ "$active" = "True" ]; } \
         && [ "$traffic_ok" -eq 1 ]; then
