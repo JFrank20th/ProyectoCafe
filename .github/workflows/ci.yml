@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       deploy:
-        description: "Desplegar a producción (solo desde main o Development)"
+        description: "Desplegar a producción (solo desde Development y con deploy=true en ejecución manual)"
         required: false
         default: false
         type: boolean
@@ -17,7 +17,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  # No canceles un despliegue de main a mitad de camino. Los PR sí se cancelan.
+  # No canceles un despliegue de Development a mitad de camino. Los PR sí se cancelan.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -192,10 +192,11 @@ jobs:
   deploy:
     name: Deploy to Azure Container Apps
     needs: [ci-success]
-    # Automático en push a main o Development; manual con deploy=true desde esas ramas.
+    # Solo despliega automáticamente en push a Development; manual con deploy=true desde Development.
+    # main/master solo ejecutan CI (backend, frontend, web, ci-success), nunca deploy.
     if: >-
-      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/Development')) ||
-      (github.event_name == 'workflow_dispatch' && inputs.deploy == true && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/Development'))
+      (github.event_name == 'push' && github.ref == 'refs/heads/Development') ||
+      (github.event_name == 'workflow_dispatch' && inputs.deploy == true && github.ref == 'refs/heads/Development')
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 60
