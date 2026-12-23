@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" role="img" aria-label="Finca cafetera entre montañas">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#DACCB1"/>
+      <stop offset="0.55" stop-color="#E9E6DC"/>
+      <stop offset="1" stop-color="#CC8B3F"/>
+    </linearGradient>
+    <linearGradient id="hill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#333C24"/>
+      <stop offset="1" stop-color="#232B17"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="1000" fill="url(#sky)"/>
+  <circle cx="820" cy="270" r="112" fill="#FBF8F1" opacity="0.72"/>
+  <path d="M0 520 L160 340 L310 470 L470 280 L650 470 L820 350 L1000 500 L1200 390 L1200 1000 L0 1000 Z" fill="#4B4A33" opacity="0.45"/>
+  <path d="M0 640 C180 540 300 620 480 520 C660 420 780 600 980 520 C1080 480 1150 510 1200 500 L1200 1000 L0 1000 Z" fill="url(#hill)"/>
+  <path d="M0 760 C220 690 460 760 700 700 C900 650 1080 700 1200 670 L1200 1000 L0 1000 Z" fill="#2E3111"/>
+  <g transform="translate(760 560)">
+    <rect x="0" y="60" width="240" height="130" fill="#533C2F"/>
+    <path d="M-28 60 L120 0 L268 60 Z" fill="#2E3111"/>
+    <rect x="90" y="112" width="54" height="78" fill="#D1C4A1"/>
+    <rect x="30" y="90" width="38" height="38" fill="#D98B36"/>
+    <rect x="176" y="90" width="38" height="38" fill="#D98B36"/>
+  </g>
+  <g fill="#333C24" stroke="#D1C4A1" stroke-width="2" opacity="0.9">
+    <circle cx="160" cy="735" r="54"/><circle cx="280" cy="700" r="44"/><circle cx="400" cy="750" r="58"/>
+    <circle cx="540" cy="705" r="46"/><circle cx="1070" cy="760" r="52"/>
+  </g>
+  <g fill="none" stroke="#CC8B3F" stroke-width="3" opacity="0.6">
+    <path d="M0 880 C260 820 540 900 800 840 C980 800 1080 840 1200 820"/>
+  </g>
+</svg>

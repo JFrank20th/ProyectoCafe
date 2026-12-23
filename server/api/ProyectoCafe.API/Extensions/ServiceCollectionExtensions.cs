@@ -12,6 +12,8 @@ using ProyectoCafe.Application.Extensions;
 using ProyectoCafe.API.Auth;
 using ProyectoCafe.API.Configuration;
 using ProyectoCafe.API.Health;
+using ProyectoCafe.API.Web;
+using ProyectoCafe.Application.Web.Abstractions;
 using ProyectoCafe.Infrastructure.Extensions;
 
 namespace ProyectoCafe.API.Extensions;
@@ -169,8 +171,22 @@ public static class ServiceCollectionExtensions
 
         services.AddHostedService<SecurityBootstrapHostedService>();
 
+        // Caché de salida en memoria por réplica (sin Redis) para contenido público.
+        services.AddOutputCache(options =>
+        {
+            options.AddPolicy(OutputCachePolicyNames.PublicContent, builder =>
+            {
+                builder
+                    .Expire(TimeSpan.FromSeconds(90))
+                    .SetVaryByQuery("*");
+            });
+        });
+
+        services.AddWebRateLimiting(configuration);
+
         services.AddApplication();
         services.AddInfrastructure(configuration);
+        services.AddSingleton<IContentCacheInvalidator, OutputCacheInvalidator>();
 
         return services;
     }

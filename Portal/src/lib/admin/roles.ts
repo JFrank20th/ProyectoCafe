@@ -277,6 +277,11 @@ export const PERMISSION_MODULE_LABEL_KEYS: Readonly<Record<string, string>> = {
   'ventas.clientes': 'moduleVentasClientes',
   'ventas.vendedores': 'moduleVentasVendedores',
   'ventas.comisiones': 'moduleVentasComisiones',
+  'web.productos': 'moduleWebProductos',
+  'web.historias': 'moduleWebHistorias',
+  'web.pedidos': 'moduleWebPedidos',
+  'web.medios': 'moduleWebMedios',
+  'web.ajustes': 'moduleWebAjustes',
 };
 
 export function getPermissionModuleLabelKey(modulo: string): string | undefined {

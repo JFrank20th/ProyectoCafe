@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1000" role="img" aria-label="Relieve y quebradas del territorio cafetero">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E9E6DC"/>
+      <stop offset="1" stop-color="#DACCB1"/>
+    </linearGradient>
+    <linearGradient id="valley" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#333C24"/>
+      <stop offset="1" stop-color="#533C2F"/>
+    </linearGradient>
+  </defs>
+  <rect width="1400" height="1000" fill="url(#bg)"/>
+  <g opacity="0.2" stroke="#333C24" fill="none">
+    <circle cx="700" cy="500" r="180"/><circle cx="700" cy="500" r="330"/><circle cx="700" cy="500" r="480"/>
+    <path d="M700 20V980M220 500H1180"/>
+  </g>
+  <path d="M0 760 C170 690 260 520 430 470 C600 420 660 540 820 500 C1000 455 1130 250 1400 300 L1400 1000 L0 1000 Z" fill="url(#valley)"/>
+  <path d="M0 820 C230 760 360 600 540 570 C720 540 830 650 1010 600 C1180 552 1290 460 1400 470 L1400 1000 L0 1000 Z" fill="#333C24" opacity="0.86"/>
+  <path d="M0 900 C260 860 450 740 660 760 C900 782 1080 720 1400 820 L1400 1000 L0 1000 Z" fill="#2E3111"/>
+  <g fill="none" stroke="#E9E6DC" stroke-width="3" opacity="0.55" stroke-linecap="round">
+    <path d="M130 1000 C260 830 310 650 250 430"/>
+    <path d="M430 1000 C520 840 600 690 690 500"/>
+    <path d="M1080 1000 C1010 820 960 680 900 560"/>
+  </g>
+  <g fill="#D98B36">
+    <circle cx="250" cy="430" r="14"/><circle cx="690" cy="500" r="14"/><circle cx="900" cy="560" r="14"/>
+    <circle cx="520" cy="715" r="10"/><circle cx="1160" cy="760" r="10"/>
+  </g>
+  <g fill="#E9E6DC" opacity="0.9" font-family="Georgia, serif" font-size="28">
+    <text x="270" y="420">1750 msnm</text>
+    <text x="705" y="490">Origen</text>
+  </g>
+  <rect x="60" y="60" width="300" height="3" fill="#CC8B3F"/>
+  <text x="60" y="112" fill="#333C24" font-family="Georgia, serif" font-size="42">Cordillera → taza</text>
+  <text x="60" y="150" fill="#533C2F" font-family="Arial, sans-serif" font-size="17" letter-spacing="4">MAPA EDITORIAL · TERRITORIO</text>
+</svg>

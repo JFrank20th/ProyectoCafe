@@ -33,7 +33,7 @@ public sealed class AdministrationPredefinedRolesBootstrapTests
         var allPermissions = catalog
             .SelectMany(module => module.Acciones.Select(accion => (Modulo: module.Modulo, Accion: accion)))
             .ToArray();
-        Assert.Equal(70, allPermissions.Length);
+        Assert.Equal(85, allPermissions.Length);
 
         var expectedByRole = new Dictionary<string, HashSet<(string Modulo, string Accion)>>
         {
@@ -58,12 +58,12 @@ public sealed class AdministrationPredefinedRolesBootstrapTests
                 .ToHashSet(),
         };
 
-        Assert.Equal(70, expectedByRole["Admin"].Count);
-        Assert.Equal(50, expectedByRole["Supervisor"].Count);
+        Assert.Equal(85, expectedByRole["Admin"].Count);
+        Assert.Equal(62, expectedByRole["Supervisor"].Count);
         Assert.Equal(18, expectedByRole["Ventas"].Count);
         Assert.Equal(18, expectedByRole["Compras"].Count);
         Assert.Equal(24, expectedByRole["Inventario y costos"].Count);
-        Assert.Equal(18, expectedByRole["Consulta"].Count);
+        Assert.Equal(23, expectedByRole["Consulta"].Count);
 
         var service = CreateService(factory);
         await service.StartAsync(CancellationToken.None);
@@ -131,7 +131,7 @@ public sealed class AdministrationPredefinedRolesBootstrapTests
         var roles = await LoadRolesAsync(factory);
         var admin = Assert.Single(roles, r => r.Nombre == "Admin");
         Assert.True(admin.EsPredefinido);
-        Assert.Equal(70, admin.Permisos.Count);
+        Assert.Equal(85, admin.Permisos.Count);
 
         var customVentas = Assert.Single(roles, r => r.Nombre == "Ventas");
         Assert.False(customVentas.EsPredefinido);
@@ -147,7 +147,7 @@ public sealed class AdministrationPredefinedRolesBootstrapTests
 
         var supervisor = Assert.Single(roles, r => r.Nombre == "Supervisor");
         Assert.True(supervisor.EsPredefinido);
-        Assert.Equal(50, supervisor.Permisos.Count);
+        Assert.Equal(62, supervisor.Permisos.Count);
 
         Assert.Contains(
             factory.Logs.Entries,

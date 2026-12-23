@@ -2216,6 +2216,720 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.Web.AjusteSitio", b =>
+                {
+                    b.Property<int>("AjusteSitioId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<string>("ContactoEmail")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysdatetime()");
+
+                    b.Property<string>("FacebookUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("HabilitarRecogida")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("InstagramUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("SeoDescripcionGlobal")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("SeoTituloGlobal")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<decimal>("TarifaEnvio")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("TextoLegalEnvios")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("TextoLegalPrivacidad")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("TextoLegalTerminos")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("TikTokUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<decimal>("UmbralEnvioGratis")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("WhatsApp")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("AjusteSitioId");
+
+                    b.ToTable("AjustesSitio", "Web", t =>
+                        {
+                            t.HasCheckConstraint("CK_Web_AjustesSitio_FilaUnica", "[AjusteSitioId] = 1");
+
+                            t.HasCheckConstraint("CK_Web_AjustesSitio_Valores", "[TarifaEnvio] >= 0 AND [UmbralEnvioGratis] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.Web.ArticuloHistoria", b =>
+                {
+                    b.Property<int>("ArticuloHistoriaId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ArticuloHistoriaId"));
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<string>("Autor")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Categoria")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysdatetime()");
+
+                    b.Property<bool>("Destacado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("Estado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<string>("Extracto")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("ImagenPortadaId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PublicadoEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("SeoDescription")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("SeoTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Tags")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("ArticuloHistoriaId");
+
+                    b.HasIndex("ImagenPortadaId")
+                        .HasDatabaseName("IX_Web_ArticulosHistoria_ImagenPortadaId");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Web_ArticulosHistoria_Slug");
+
+                    b.HasIndex("Estado", "PublicadoEn")
+                        .HasDatabaseName("IX_Web_ArticulosHistoria_EstadoPublicadoEn");
+
+                    b.ToTable("ArticulosHistoria", "Web", t =>
+                        {
+                            t.HasCheckConstraint("CK_Web_ArticulosHistoria_Estado", "[Estado] IN (1, 2, 3)");
+                        });
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.Web.PedidoPublico", b =>
+                {
+                    b.Property<int>("PedidoPublicoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PedidoPublicoId"));
+
+                    b.Property<bool>("AceptaHabeasData")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<string>("Ciudad")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ClienteDocumento")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("ClienteEmail")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("ClienteNombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("ClienteTelefono")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("CodigoPostal")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("CodigoPublico")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysdatetime()");
+
+                    b.Property<string>("Departamento")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("DireccionEntrega")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<decimal>("Envio")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("Estado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<int>("EstadoPago")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<int>("MetodoEntrega")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MetodoPago")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Moneda")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)")
+                        .HasDefaultValue("COP");
+
+                    b.Property<string>("Notas")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("TokenConsultaExpiraEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<string>("TokenConsultaHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<decimal>("Total")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("UtmCampaign")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("UtmMedium")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("UtmSource")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("VentaId")
+                        .HasColumnType("int");
+
+                    b.HasKey("PedidoPublicoId");
+
+                    b.HasIndex("CodigoPublico")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Web_PedidosPublicos_CodigoPublico");
+
+                    b.HasIndex("CreadoEn")
+                        .HasDatabaseName("IX_Web_PedidosPublicos_CreadoEn");
+
+                    b.HasIndex("Estado")
+                        .HasDatabaseName("IX_Web_PedidosPublicos_Estado");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Web_PedidosPublicos_IdempotencyKey")
+                        .HasFilter("[IdempotencyKey] IS NOT NULL");
+
+                    b.HasIndex("TokenConsultaHash")
+                        .HasDatabaseName("IX_Web_PedidosPublicos_TokenConsultaHash");
+
+                    b.HasIndex("VentaId")
+                        .HasDatabaseName("IX_Web_PedidosPublicos_VentaId");
+
+                    b.ToTable("PedidosPublicos", "Web", t =>
+                        {
+                            t.HasCheckConstraint("CK_Web_PedidosPublicos_Estado", "[Estado] IN (1, 2, 3, 4, 5, 6)");
+
+                            t.HasCheckConstraint("CK_Web_PedidosPublicos_EstadoPago", "[EstadoPago] IN (1, 2, 3, 4)");
+
+                            t.HasCheckConstraint("CK_Web_PedidosPublicos_MetodoEntrega", "[MetodoEntrega] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_Web_PedidosPublicos_MetodoPago", "[MetodoPago] IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_Web_PedidosPublicos_Totales", "[Subtotal] >= 0 AND [Envio] >= 0 AND [Total] >= 0 AND [Total] = [Subtotal] + [Envio]");
+                        });
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.Web.PedidoPublicoEvento", b =>
+                {
+                    b.Property<int>("PedidoPublicoEventoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PedidoPublicoEventoId"));
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysdatetime()");
+
+                    b.Property<int?>("EstadoAnterior")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("EstadoNuevo")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("EstadoPagoAnterior")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("EstadoPagoNuevo")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FechaEvento")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<string>("Nota")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("PedidoPublicoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TipoEvento")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("VentaId")
+                        .HasColumnType("int");
+
+                    b.HasKey("PedidoPublicoEventoId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("VentaId");
+
+                    b.HasIndex("PedidoPublicoId", "FechaEvento")
+                        .HasDatabaseName("IX_Web_PedidosPublicosEventos_PedidoFecha");
+
+                    b.ToTable("PedidosPublicosEventos", "Web");
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.Web.PedidoPublicoItem", b =>
+                {
+                    b.Property<int>("PedidoPublicoItemId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PedidoPublicoItemId"));
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysdatetime()");
+
+                    b.Property<int?>("LoteCafeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Molienda")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NombreProducto")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("PedidoPublicoId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("PrecioUnitario")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("PresentacionGramos")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ProductoPublicoVarianteId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SlugProducto")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("PedidoPublicoItemId");
+
+                    b.HasIndex("LoteCafeId")
+                        .HasDatabaseName("IX_Web_PedidosPublicosItems_LoteCafeId");
+
+                    b.HasIndex("PedidoPublicoId")
+                        .HasDatabaseName("IX_Web_PedidosPublicosItems_PedidoPublicoId");
+
+                    b.HasIndex("ProductoPublicoVarianteId")
+                        .HasDatabaseName("IX_Web_PedidosPublicosItems_ProductoPublicoVarianteId");
+
+                    b.ToTable("PedidosPublicosItems", "Web", t =>
+                        {
+                            t.HasCheckConstraint("CK_Web_PedidosPublicosItems_Cantidad", "[Cantidad] > 0");
+
+                            t.HasCheckConstraint("CK_Web_PedidosPublicosItems_Montos", "[PrecioUnitario] >= 0 AND [Subtotal] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.Web.ProductoPublico", b =>
+                {
+                    b.Property<int>("ProductoPublicoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ProductoPublicoId"));
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<int?>("AlturaMsnm")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Cosecha")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysdatetime()");
+
+                    b.Property<bool>("Destacado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("Estado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<string>("Finca")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Historia")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("LoteCafeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("NotasCata")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("Orden")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<int>("Proceso")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ProductorPublico")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Region")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Resumen")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("SeoDescription")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("SeoTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("TituloEditorial")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Tueste")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("VariedadTexto")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("ProductoPublicoId");
+
+                    b.HasIndex("LoteCafeId")
+                        .HasDatabaseName("IX_Web_ProductosPublicos_LoteCafeId");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Web_ProductosPublicos_Slug");
+
+                    b.HasIndex("Estado", "Orden")
+                        .HasDatabaseName("IX_Web_ProductosPublicos_EstadoOrden");
+
+                    b.ToTable("ProductosPublicos", "Web", t =>
+                        {
+                            t.HasCheckConstraint("CK_Web_ProductosPublicos_Altura", "[AlturaMsnm] IS NULL OR ([AlturaMsnm] >= 0 AND [AlturaMsnm] <= 9000)");
+
+                            t.HasCheckConstraint("CK_Web_ProductosPublicos_Estado", "[Estado] IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_Web_ProductosPublicos_Proceso", "[Proceso] IN (1, 2, 3)");
+                        });
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.Web.ProductoPublicoVariante", b =>
+                {
+                    b.Property<int>("ProductoPublicoVarianteId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ProductoPublicoVarianteId"));
+
+                    b.Property<bool>("Activo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTime?>("ActualizadoEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysdatetime()");
+
+                    b.Property<int>("Molienda")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Precio")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("PresentacionGramos")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductoPublicoId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("SKU")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<int>("StockPublico")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.HasKey("ProductoPublicoVarianteId");
+
+                    b.HasIndex("ProductoPublicoId", "PresentacionGramos", "Molienda")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Web_ProductosPublicoVariantes_ProductoGramajeMolienda");
+
+                    b.ToTable("ProductosPublicoVariantes", "Web", t =>
+                        {
+                            t.HasCheckConstraint("CK_Web_ProductosPublicoVariantes_Molienda", "[Molienda] IN (1, 2, 3, 4, 5, 6, 7)");
+
+                            t.HasCheckConstraint("CK_Web_ProductosPublicoVariantes_Precio", "[Precio] > 0");
+
+                            t.HasCheckConstraint("CK_Web_ProductosPublicoVariantes_Presentacion", "[PresentacionGramos] IN (250, 340, 500, 1000)");
+
+                            t.HasCheckConstraint("CK_Web_ProductosPublicoVariantes_Stock", "[StockPublico] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.Web.RecursoMultimedia", b =>
+                {
+                    b.Property<int>("RecursoMultimediaId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RecursoMultimediaId"));
+
+                    b.Property<string>("Alt")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int?>("Alto")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Ancho")
+                        .HasColumnType("int");
+
+                    b.Property<string>("BlobName")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("BlurHash")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("sysdatetime()");
+
+                    b.Property<string>("Credito")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Mime")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("PuntoFocal")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("nvarchar(600)");
+
+                    b.HasKey("RecursoMultimediaId");
+
+                    b.HasIndex("BlobName")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Web_RecursosMultimedia_BlobName");
+
+                    b.ToTable("RecursosMultimedia", "Web");
+                });
+
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.AjusteCostoVenta", b =>
                 {
                     b.HasOne("ProyectoCafe.Domain.Entities.CostoLote", "CostoLote")
@@ -2749,6 +3463,86 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Navigation("Venta");
                 });
 
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.Web.ArticuloHistoria", b =>
+                {
+                    b.HasOne("ProyectoCafe.Domain.Entities.Web.RecursoMultimedia", "ImagenPortada")
+                        .WithMany()
+                        .HasForeignKey("ImagenPortadaId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ImagenPortada");
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.Web.PedidoPublico", b =>
+                {
+                    b.HasOne("ProyectoCafe.Domain.Entities.Venta", "Venta")
+                        .WithMany()
+                        .HasForeignKey("VentaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Venta");
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.Web.PedidoPublicoEvento", b =>
+                {
+                    b.HasOne("ProyectoCafe.Domain.Entities.Web.PedidoPublico", "PedidoPublico")
+                        .WithMany("Eventos")
+                        .HasForeignKey("PedidoPublicoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ProyectoCafe.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ProyectoCafe.Domain.Entities.Venta", "Venta")
+                        .WithMany()
+                        .HasForeignKey("VentaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("PedidoPublico");
+
+                    b.Navigation("Venta");
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.Web.PedidoPublicoItem", b =>
+                {
+                    b.HasOne("ProyectoCafe.Domain.Entities.Web.PedidoPublico", "PedidoPublico")
+                        .WithMany("Items")
+                        .HasForeignKey("PedidoPublicoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ProyectoCafe.Domain.Entities.Web.ProductoPublicoVariante", "ProductoPublicoVariante")
+                        .WithMany()
+                        .HasForeignKey("ProductoPublicoVarianteId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("PedidoPublico");
+
+                    b.Navigation("ProductoPublicoVariante");
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.Web.ProductoPublico", b =>
+                {
+                    b.HasOne("ProyectoCafe.Domain.Entities.LoteCafeTerminado", null)
+                        .WithMany()
+                        .HasForeignKey("LoteCafeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.Web.ProductoPublicoVariante", b =>
+                {
+                    b.HasOne("ProyectoCafe.Domain.Entities.Web.ProductoPublico", "ProductoPublico")
+                        .WithMany("Variantes")
+                        .HasForeignKey("ProductoPublicoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ProductoPublico");
+                });
+
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.CompraCafe", b =>
                 {
                     b.Navigation("Eventos");
@@ -2812,6 +3606,18 @@ namespace ProyectoCafe.Infrastructure.Migrations
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.VentaDetalle", b =>
                 {
                     b.Navigation("AjustesCosto");
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.Web.PedidoPublico", b =>
+                {
+                    b.Navigation("Eventos");
+
+                    b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("ProyectoCafe.Domain.Entities.Web.ProductoPublico", b =>
+                {
+                    b.Navigation("Variantes");
                 });
 #pragma warning restore 612, 618
         }

@@ -8,8 +8,26 @@ export const COSTOS_LOTE_ROUTE = '/costos/lotes';
 export const LOGIN_ROUTE = '/login';
 export const REGISTER_ROUTE = '/register';
 export const ADMIN_USUARIOS_REVISION_ROUTE = '/administracion/usuarios/revision';
+export const WEB_PRODUCTOS_ROUTE = '/web/productos';
+export const WEB_PRODUCTOS_NUEVO_ROUTE = '/web/productos/nuevo';
+export const WEB_HISTORIAS_ROUTE = '/web/historias';
+export const WEB_HISTORIAS_NUEVO_ROUTE = '/web/historias/nuevo';
+export const WEB_PEDIDOS_ROUTE = '/web/pedidos';
+export const WEB_AJUSTES_ROUTE = '/web/ajustes';
 export const FORBIDDEN_ROUTE = '/acceso-denegado';
 export const INVITATION_QUERY_PARAM = 'invitacion';
+
+export function webProductoPath(id: number | string): string {
+  return `${WEB_PRODUCTOS_ROUTE}/${id}`;
+}
+
+export function webHistoriaPath(id: number | string): string {
+  return `${WEB_HISTORIAS_ROUTE}/${id}`;
+}
+
+export function webPedidoPath(id: number | string): string {
+  return `${WEB_PEDIDOS_ROUTE}/${id}`;
+}
 
 export function buildRegisterInvitationRoute(token: string): string {
   return `${REGISTER_ROUTE}?${INVITATION_QUERY_PARAM}=${encodeURIComponent((token ?? '').trim())}`;

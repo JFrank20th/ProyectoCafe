@@ -40,8 +40,11 @@ import {
   IconDashboard,
   IconPackage,
   IconReceipt,
+  IconSettings,
   IconShield,
+  IconShoppingCart,
   IconUsers,
+  IconWorld,
 } from '@tabler/icons-react';
 
 export type AppSidebarProps = {
@@ -108,6 +111,11 @@ const navIconByKey: Record<string, ComponentType<{ size?: number; stroke?: numbe
   roles: IconShield,
   seguridad: IconShield,
   costos: IconChartPie,
+  web: IconWorld,
+  productosWeb: IconCoffee,
+  historiasWeb: IconReceipt,
+  pedidosWeb: IconShoppingCart,
+  ajustesWeb: IconSettings,
 };
 
 export function AppSidebar({ open, onClose, headerCompact = false }: AppSidebarProps) {

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-label="Taza de café recién colado">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E9E6DC"/>
+      <stop offset="1" stop-color="#D1C4A1"/>
+    </linearGradient>
+    <radialGradient id="coffee" cx="0.5" cy="0.45" r="0.6">
+      <stop offset="0" stop-color="#8B5A34"/>
+      <stop offset="1" stop-color="#2E1B12"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="900" fill="url(#bg)"/>
+  <circle cx="600" cy="460" r="320" fill="#DACCB1" opacity="0.65"/>
+  <g>
+    <ellipse cx="600" cy="690" rx="310" ry="58" fill="#533C2F" opacity="0.28"/>
+    <path d="M350 400 L850 400 C850 590 760 690 600 690 C440 690 350 590 350 400 Z" fill="#FBF8F1" stroke="#533C2F" stroke-width="8"/>
+    <ellipse cx="600" cy="400" rx="250" ry="52" fill="#FBF8F1" stroke="#533C2F" stroke-width="8"/>
+    <ellipse cx="600" cy="406" rx="204" ry="34" fill="url(#coffee)"/>
+    <path d="M840 470 C980 470 980 620 840 630" fill="none" stroke="#533C2F" stroke-width="24" stroke-linecap="round"/>
+  </g>
+  <g fill="none" stroke="#FBF8F1" stroke-width="10" stroke-linecap="round" opacity="0.75">
+    <path d="M520 300 C490 250 550 220 520 170"/>
+    <path d="M610 290 C580 240 640 210 610 150"/>
+    <path d="M700 305 C670 255 730 225 700 175"/>
+  </g>
+</svg>

@@ -7,6 +7,10 @@ import {
   isPublicRoute,
   normalizePathname,
   VENTAS_ROUTE,
+  WEB_AJUSTES_ROUTE,
+  WEB_HISTORIAS_ROUTE,
+  WEB_PEDIDOS_ROUTE,
+  WEB_PRODUCTOS_ROUTE,
 } from '@/lib/routes';
 
 export type RouteAccess =
@@ -78,6 +82,22 @@ export const PERMISSION_ROUTES: readonly PermissionRoute[] = [
       buildPermission('Ventas.Precios', 'Ver'),
       buildPermission('Ventas.Clientes', 'Ver'),
     ],
+  },
+  {
+    path: WEB_PRODUCTOS_ROUTE,
+    permission: buildPermission('Web.Productos', 'Ver'),
+  },
+  {
+    path: WEB_HISTORIAS_ROUTE,
+    permission: buildPermission('Web.Historias', 'Ver'),
+  },
+  {
+    path: WEB_PEDIDOS_ROUTE,
+    permission: buildPermission('Web.Pedidos', 'Ver'),
+  },
+  {
+    path: WEB_AJUSTES_ROUTE,
+    permission: buildPermission('Web.Ajustes', 'Ver'),
   },
 ];
 

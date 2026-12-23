@@ -178,7 +178,7 @@ public sealed class AdministrationUserAccessTests
         Assert.DoesNotContain(roles, r => r.GetProperty("nombre").GetString() == "GammaEliminado");
 
         var catalog = body.RootElement.GetProperty("catalogo").EnumerateArray().ToArray();
-        Assert.Equal(22, catalog.Length);
+        Assert.Equal(27, catalog.Length);
         var usuarios = Assert.Single(
             catalog,
             item => item.GetProperty("modulo").GetString() == Permissions.Modulos.AdministracionUsuarios);

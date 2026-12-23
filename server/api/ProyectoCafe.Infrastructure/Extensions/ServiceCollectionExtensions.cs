@@ -2,8 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ProyectoCafe.Application.Abstractions.Persistence;
+using ProyectoCafe.Application.Web.Abstractions;
 using ProyectoCafe.Infrastructure.Configuration;
 using ProyectoCafe.Infrastructure.Data;
+using ProyectoCafe.Infrastructure.Media;
 using ProyectoCafe.Infrastructure.Repositories;
 
 namespace ProyectoCafe.Infrastructure.Extensions;
@@ -54,6 +56,30 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRentabilidadRepository, RentabilidadRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<ISecurityBootstrapStore, SecurityBootstrapStore>();
+
+        services.AddScoped<IWebProductoRepository, WebProductoRepository>();
+        services.AddScoped<IWebHistoriaRepository, WebHistoriaRepository>();
+        services.AddScoped<IWebRecursoMultimediaRepository, WebRecursoMultimediaRepository>();
+        services.AddScoped<IWebPedidoRepository, WebPedidoRepository>();
+        services.AddScoped<IWebAjusteSitioRepository, WebAjusteSitioRepository>();
+
+        services.Configure<WebOrdersOptions>(
+            configuration.GetSection(WebOrdersOptions.SectionName));
+        services.Configure<MediaStorageOptions>(
+            configuration.GetSection(MediaStorageOptions.SectionName));
+
+        services.AddSingleton<IImageProcessor, MagickImageProcessor>();
+        var storageSection = configuration.GetSection(MediaStorageOptions.SectionName);
+        var blobServiceUri = storageSection[nameof(MediaStorageOptions.BlobServiceUri)];
+        var accountName = storageSection[nameof(MediaStorageOptions.AccountName)];
+        if (!string.IsNullOrWhiteSpace(blobServiceUri) || !string.IsNullOrWhiteSpace(accountName))
+        {
+            services.AddSingleton<IMediaStorage, AzureBlobMediaStorage>();
+        }
+        else
+        {
+            services.AddSingleton<IMediaStorage, UnconfiguredMediaStorage>();
+        }
 
         return services;
     }

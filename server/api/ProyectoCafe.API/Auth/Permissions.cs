@@ -42,6 +42,11 @@ public static class Permissions
         public const string VentasClientes = "Ventas.Clientes";
         public const string VentasVendedores = "Ventas.Vendedores";
         public const string VentasComisiones = "Ventas.Comisiones";
+        public const string WebProductos = "Web.Productos";
+        public const string WebHistorias = "Web.Historias";
+        public const string WebPedidos = "Web.Pedidos";
+        public const string WebMedios = "Web.Medios";
+        public const string WebAjustes = "Web.Ajustes";
 
         public static readonly string[] All = [
             AdministracionUsuarios,
@@ -66,6 +71,11 @@ public static class Permissions
             VentasClientes,
             VentasVendedores,
             VentasComisiones,
+            WebProductos,
+            WebHistorias,
+            WebPedidos,
+            WebMedios,
+            WebAjustes,
         ];
     }
 

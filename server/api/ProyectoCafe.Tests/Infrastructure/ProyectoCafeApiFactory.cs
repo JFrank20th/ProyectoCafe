@@ -70,6 +70,7 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
                 ["Auth:Cookie:CsrfHeaderName"] = "X-CSRF",
                 // Las pruebas de autenticación que necesitan el limitador lo habilitan explícitamente.
                 ["Auth:RateLimit:Enabled"] = "false",
+                ["Web:RateLimit:Enabled"] = "false",
             };
 
             if (_configureDefaultCorsOrigin)

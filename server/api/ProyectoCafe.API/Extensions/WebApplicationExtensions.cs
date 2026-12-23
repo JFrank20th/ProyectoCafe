@@ -17,6 +17,8 @@ public static class WebApplicationExtensions
         app.MapComprasCafeEndpoints();
         app.MapCostosEndpoints();
         app.MapDashboardEndpoints();
+        app.MapWebPublicEndpoints();
+        app.MapWebAdminEndpoints();
 
         // Liveness: solo confirma que el proceso responde. No consulta la BD.
         app.MapGet("/health", () => Results.Ok(new { status = "ok" }))

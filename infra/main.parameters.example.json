@@ -14,6 +14,15 @@
     "containerAppsEnvironmentName": {
       "value": "cae-proyectocafe-prod"
     },
+    "apiAppName": {
+      "value": "pc-api"
+    },
+    "portalAppName": {
+      "value": "pc-portal"
+    },
+    "webAppName": {
+      "value": "pc-web"
+    },
     "dockerHubNamespace": {
       "value": "frank12th"
     },
@@ -22,6 +31,9 @@
     },
     "portalImageName": {
       "value": "pc-portal"
+    },
+    "webImageName": {
+      "value": "pc-web"
     },
     "imageTag": {
       "value": "e5acf6c"
@@ -32,11 +44,17 @@
     "portalImage": {
       "value": ""
     },
+    "webImage": {
+      "value": ""
+    },
     "portalPublicFqdn": {
       "value": "pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io"
     },
     "apiPublicFqdn": {
       "value": "pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io"
+    },
+    "webPublicFqdn": {
+      "value": "pc-web.orangemushroom-7496c01d.centralus.azurecontainerapps.io"
     },
     "logAnalyticsSku": {
       "value": "PerGB2018"

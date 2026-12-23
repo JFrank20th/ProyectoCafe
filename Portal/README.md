@@ -11,6 +11,46 @@ Portal en Next.js (App Router) alineado a la estructura y tooling del Portal de 
 
 Usa `.env.local` (no commitear). Ver `.env.example`.
 
+## Sección Web (contenido público)
+
+El Portal incluye la sección **Web** para administrar el contenido de `pc-web`
+sin tocar código ni base de datos. Consume los endpoints administrativos
+`/api/v1/web/*` de `pc-api` con los permisos `Web.Productos`, `Web.Historias`,
+`Web.Pedidos`, `Web.Medios` y `Web.Ajustes`. Las pantallas de lectura exigen
+`Web.*:Ver` y las acciones de edición exigen `Web.*:Editar`.
+
+- `/web/productos`: listado con estado, destacado, precio desde, stock y
+  variantes. Permite publicar, despublicar, archivar, previsualizar y eliminar.
+- `/web/productos/nuevo` y `/web/productos/[id]`: pestañas **Comercial**
+  (nombre, slug, variantes gramaje/molienda/precio/SKU/stock y lote opcional),
+  **Editorial**, **Imágenes** (subida inline, orden, alt, crédito y portada) y
+  **Publicación** (estado, destacado, orden y SEO).
+- `/web/historias`: listado con categoría, autor, estado, destacado y fecha.
+- `/web/historias/nuevo` y `/web/historias/[id]`: editor de bloques (párrafo,
+  imagen, cita, galería y datos), portada, categoría, autor, etiquetas, estado,
+  fecha, destacado, SEO y vista previa.
+- `/web/pedidos`: bandeja de pedidos públicos con filtros por estado, estado de
+  pago, rango de fechas y código; muestra cliente, estado, pago, total, venta
+  vinculada, total de la página y paginación.
+- `/web/pedidos/[id]`: detalle con ítems, datos del cliente y entrega, totales,
+  línea de tiempo, transiciones de estado permitidas, marcado de pago, nota
+  interna, imprimir/compartir y conversión manual a venta indicando el
+  `VentaId` (sin doble descuento de stock). Requiere `Web.Pedidos:Editar` para
+  las acciones de escritura.
+- `/web/ajustes`: tarifa de envío, umbral de envío gratis, habilitación de
+  recogida, contacto/WhatsApp/teléfono, redes sociales, textos legales
+  (privacidad/Habeas Data, términos y envíos) y SEO global. Requiere
+  `Web.Ajustes:Editar` para guardar.
+
+Todas las pantallas de la sección Web están traducidas en `es`, `en`, `fr` y
+`pt`, y sus rutas declaran el permiso de lectura en
+`src/lib/auth/route-access.ts` y en el layout de servidor de cada sección.
+
+Al eliminar o despublicar un producto o una historia se invoca la API de estado
+o borrado, que ejecuta la limpieza de los blobs asociados en `web-media`
+(`products/{slug}/`, `stories/{slug}/` y `og/{slug}.jpg`). Las subidas se envían
+como `multipart/form-data` a `/api/v1/web/media/upload`.
+
 ## Imagen Docker
 
 `Dockerfile` es multi-etapa y usa el contexto `Portal`:

@@ -24,8 +24,9 @@ public sealed class PermissionCatalogEndpointTests
         var byModule = catalog!
             .ToDictionary(item => item.Modulo, item => item.Acciones, StringComparer.OrdinalIgnoreCase);
 
-        // El alcance actual del proyecto expone Administración, Compras, Costos e Inventario de café terminado.
-        Assert.Equal(22, catalog!.Length);
+        // El alcance actual del proyecto expone Administración, Compras, Costos,
+        // Inventario, Ventas y la capa Web administrativa.
+        Assert.Equal(27, catalog!.Length);
         Assert.Equal(
             new[]
             {
@@ -51,6 +52,11 @@ public sealed class PermissionCatalogEndpointTests
                 "Ventas.Precios",
                 "Ventas.Vendedores",
                 "Ventas.Ventas",
+                "Web.Ajustes",
+                "Web.Historias",
+                "Web.Medios",
+                "Web.Pedidos",
+                "Web.Productos",
             },
             catalog.Select(item => item.Modulo).ToArray());
 
@@ -84,6 +90,11 @@ public sealed class PermissionCatalogEndpointTests
         Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Ventas.Vendedores"]);
         Assert.Equal(new[] { "Ver", "Editar", "Anular" }, byModule["Ventas.Comisiones"]);
         Assert.Equal(new[] { "Ver", "Crear", "Editar", "Anular", "Cancelar" }, byModule["Ventas.Ventas"]);
+        Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Web.Productos"]);
+        Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Web.Historias"]);
+        Assert.Equal(new[] { "Ver", "Editar" }, byModule["Web.Pedidos"]);
+        Assert.Equal(new[] { "Ver", "Crear", "Eliminar" }, byModule["Web.Medios"]);
+        Assert.Equal(new[] { "Ver", "Editar" }, byModule["Web.Ajustes"]);
     }
 
     private sealed record CatalogItem(string Modulo, string[] Acciones);

@@ -8,7 +8,16 @@ import {
   PERMISSION_ROUTES,
 } from '@/lib/auth/route-access';
 import { createPermissionSet } from '@/lib/auth/permissions';
-import { COMPRAS_CAFE_ROUTE, COSTOS_LOTE_ROUTE, COSTOS_ROUTE, INVENTARIO_CAFE_ROUTE } from '@/lib/routes';
+import {
+  COMPRAS_CAFE_ROUTE,
+  COSTOS_LOTE_ROUTE,
+  COSTOS_ROUTE,
+  INVENTARIO_CAFE_ROUTE,
+  WEB_AJUSTES_ROUTE,
+  WEB_HISTORIAS_ROUTE,
+  WEB_PEDIDOS_ROUTE,
+  WEB_PRODUCTOS_ROUTE,
+} from '@/lib/routes';
 
 test('public routes do not require a session', () => {
   assert.deepEqual(getRouteAccess('/login'), { access: 'public' });
@@ -175,6 +184,57 @@ test('cost lot detail allows lot or profitability read permission', () => {
   assert.equal(canAccessRoute(['perm:Costos.Lotes:Ver'], detailPath), true);
   assert.equal(canAccessRoute(['perm:Costos.Rentabilidad:Ver'], detailPath), true);
   assert.equal(canAccessRoute(['perm:Ventas.Comisiones:Ver'], detailPath), false);
+});
+
+test('web routes require their read permission including nested forms', () => {
+  const productos = getRouteAccess(WEB_PRODUCTOS_ROUTE);
+  const historias = getRouteAccess(WEB_HISTORIAS_ROUTE);
+  const pedidos = getRouteAccess(WEB_PEDIDOS_ROUTE);
+  const ajustes = getRouteAccess(WEB_AJUSTES_ROUTE);
+
+  assert.equal(productos.access, 'protected');
+  assert.equal(
+    productos.access === 'protected' ? productos.permission : null,
+    'perm:Web.Productos:Ver',
+  );
+  assert.equal(historias.access, 'protected');
+  assert.equal(
+    historias.access === 'protected' ? historias.permission : null,
+    'perm:Web.Historias:Ver',
+  );
+  assert.equal(pedidos.access, 'protected');
+  assert.equal(
+    pedidos.access === 'protected' ? pedidos.permission : null,
+    'perm:Web.Pedidos:Ver',
+  );
+  assert.equal(ajustes.access, 'protected');
+  assert.equal(
+    ajustes.access === 'protected' ? ajustes.permission : null,
+    'perm:Web.Ajustes:Ver',
+  );
+
+  assert.deepEqual(getRouteAccess('/web/productos/nuevo'), productos);
+  assert.deepEqual(getRouteAccess('/web/productos/42'), productos);
+  assert.deepEqual(getRouteAccess('/web/historias/nuevo'), historias);
+  assert.deepEqual(getRouteAccess('/web/historias/7'), historias);
+  assert.deepEqual(getRouteAccess('/web/pedidos/12'), pedidos);
+  assert.deepEqual(getRouteAccess('/web/pedidos/12/'), pedidos);
+  assert.deepEqual(getRouteAccess('/web/ajustes/'), ajustes);
+  assert.deepEqual(getRouteAccess('/web/productosx'), { access: 'protected' });
+  assert.deepEqual(getRouteAccess('/web/pedidosx'), { access: 'protected' });
+
+  assert.equal(canAccessRoute(['perm:Web.Productos:Ver'], '/web/productos/nuevo'), true);
+  assert.equal(canAccessRoute(['PERM:WEB.HISTORIAS:VER'], '/web/historias/7'), true);
+  assert.equal(canAccessRoute(['perm:Web.Pedidos:Ver'], '/web/pedidos/12'), true);
+  assert.equal(canAccessRoute(['PERM:WEB.AJUSTES:VER'], '/web/ajustes'), true);
+  assert.equal(canAccessRoute(['perm:Web.Historias:Ver'], '/web/productos'), false);
+  assert.equal(canAccessRoute(['perm:Web.Productos:Ver'], '/web/historias'), false);
+  assert.equal(canAccessRoute(['perm:Web.Productos:Ver'], '/web/pedidos'), false);
+  assert.equal(canAccessRoute(['perm:Web.Pedidos:Ver'], '/web/ajustes'), false);
+  assert.equal(canAccessRoute(['perm:Web.Ajustes:Ver'], '/web/pedidos/12'), false);
+  assert.equal(canAccessRoute(['perm:Web.Pedidos:Editar'], '/web/pedidos'), false);
+  assert.equal(canAccessRoute(['perm:Web.Ajustes:Editar'], '/web/ajustes'), false);
+  assert.equal(canAccessRoute(['perm:Web.Medios:Ver'], '/web/productos'), false);
 });
 
 test('hasRoutePermission is case-insensitive and denies missing permissions', () => {

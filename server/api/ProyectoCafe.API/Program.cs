@@ -3,6 +3,7 @@ using NLog.Web;
 using ProyectoCafe.API.Extensions;
 using ProyectoCafe.API.Auth;
 using ProyectoCafe.API.Configuration;
+using ProyectoCafe.API.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -37,6 +38,12 @@ if (!forwardedHeadersFromEnvironment)
 }
 
 app.UseExceptionHandler();
+app.UseWebRequestBodyLimits();
+
+// Rate limiting público después de forwarded headers (IP real del cliente) y
+// antes de la caché de salida. La caché es en memoria y por réplica.
+app.UseRateLimiter();
+app.UseOutputCache();
 
 app.UseCors(CorsPolicyNames.Portal);
 

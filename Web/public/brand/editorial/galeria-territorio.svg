@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-label="Amanecer sobre las montañas cafeteras">
+  <defs>
+    <linearGradient id="s" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F6E7D1"/>
+      <stop offset="0.5" stop-color="#D98B36"/>
+      <stop offset="1" stop-color="#533C2F"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="900" fill="url(#s)"/>
+  <circle cx="860" cy="330" r="120" fill="#FBF8F1" opacity="0.8"/>
+  <path d="M0 600 L200 420 L390 560 L620 350 L820 550 L1010 430 L1200 580 L1200 900 L0 900 Z" fill="#333C24"/>
+  <path d="M0 740 C240 650 430 730 660 650 C870 580 1030 680 1200 620 L1200 900 L0 900 Z" fill="#2E3111"/>
+  <path d="M0 850 C300 790 620 870 900 800 C1030 770 1130 790 1200 780 L1200 900 L0 900 Z" fill="#1B2110"/>
+</svg>

@@ -143,16 +143,48 @@ jobs:
       - name: Build
         run: npm run build
 
+  web:
+    name: Web (Next.js)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run type-check
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
   ci-success:
     name: CI required
     if: always()
-    needs: [backend, frontend]
+    needs: [backend, frontend, web]
     runs-on: ubuntu-latest
     steps:
       - name: Verify all required jobs passed
         run: |
-          if [ "${{ needs.backend.result }}" != "success" ] || [ "${{ needs.frontend.result }}" != "success" ]; then
-            echo "Una validación obligatoria falló (backend=${{ needs.backend.result }}, frontend=${{ needs.frontend.result }})."
+          if [ "${{ needs.backend.result }}" != "success" ] || [ "${{ needs.frontend.result }}" != "success" ] || [ "${{ needs.web.result }}" != "success" ]; then
+            echo "Una validación obligatoria falló (backend=${{ needs.backend.result }}, frontend=${{ needs.frontend.result }}, web=${{ needs.web.result }})."
             exit 1
           fi
           echo "Todas las validaciones obligatorias pasaron."
@@ -184,12 +216,16 @@ jobs:
       SQL_SKIP_FIREWALL_CHECK: ${{ vars.SQL_SKIP_FIREWALL_CHECK }}
       API_APP_NAME: ${{ vars.API_APP_NAME }}
       PORTAL_APP_NAME: ${{ vars.PORTAL_APP_NAME }}
+      WEB_APP_NAME: ${{ vars.WEB_APP_NAME }}
       API_IMAGE_NAME: ${{ vars.API_IMAGE_NAME }}
       PORTAL_IMAGE_NAME: ${{ vars.PORTAL_IMAGE_NAME }}
+      WEB_IMAGE_NAME: ${{ vars.WEB_IMAGE_NAME }}
       API_CONTAINER_NAME: ${{ vars.API_CONTAINER_NAME }}
       PORTAL_CONTAINER_NAME: ${{ vars.PORTAL_CONTAINER_NAME }}
+      WEB_CONTAINER_NAME: ${{ vars.WEB_CONTAINER_NAME }}
       API_BASE_URL: ${{ vars.API_BASE_URL }}
       PORTAL_BASE_URL: ${{ vars.PORTAL_BASE_URL }}
+      WEB_BASE_URL: ${{ vars.WEB_BASE_URL }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -235,11 +271,15 @@ jobs:
 
           API_REPOSITORY="${API_IMAGE_NAME:-pc-api}"
           PORTAL_REPOSITORY="${PORTAL_IMAGE_NAME:-pc-portal}"
+          WEB_REPOSITORY="${WEB_IMAGE_NAME:-pc-web}"
+          WEB_APP_NAME="${WEB_APP_NAME:-pc-web}"
           API_IMAGE="index.docker.io/${DOCKERHUB_USERNAME}/${API_REPOSITORY}:${IMAGE_TAG}"
           PORTAL_IMAGE="index.docker.io/${DOCKERHUB_USERNAME}/${PORTAL_REPOSITORY}:${IMAGE_TAG}"
+          WEB_IMAGE="index.docker.io/${DOCKERHUB_USERNAME}/${WEB_REPOSITORY}:${IMAGE_TAG}"
           # latest es solo una referencia adicional; los deploys usan IMAGE_TAG (SHA completo).
           API_IMAGE_LATEST="index.docker.io/${DOCKERHUB_USERNAME}/${API_REPOSITORY}:latest"
           PORTAL_IMAGE_LATEST="index.docker.io/${DOCKERHUB_USERNAME}/${PORTAL_REPOSITORY}:latest"
+          WEB_IMAGE_LATEST="index.docker.io/${DOCKERHUB_USERNAME}/${WEB_REPOSITORY}:latest"
 
           API_PREVIOUS_IMAGE="$(az containerapp show \
             --name "$API_APP_NAME" \
@@ -251,17 +291,28 @@ jobs:
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --query 'properties.template.containers[0].image' \
             -o tsv)"
+          # pc-web puede no existir todavía en el primer despliegue.
+          WEB_PREVIOUS_IMAGE="$(az containerapp show \
+            --name "$WEB_APP_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query 'properties.template.containers[0].image' \
+            -o tsv 2>/dev/null || true)"
 
           {
             echo "IMAGE_TAG=$IMAGE_TAG"
             echo "API_REPOSITORY=$API_REPOSITORY"
             echo "PORTAL_REPOSITORY=$PORTAL_REPOSITORY"
+            echo "WEB_REPOSITORY=$WEB_REPOSITORY"
+            echo "WEB_APP_NAME=$WEB_APP_NAME"
             echo "API_IMAGE=$API_IMAGE"
             echo "PORTAL_IMAGE=$PORTAL_IMAGE"
+            echo "WEB_IMAGE=$WEB_IMAGE"
             echo "API_IMAGE_LATEST=$API_IMAGE_LATEST"
             echo "PORTAL_IMAGE_LATEST=$PORTAL_IMAGE_LATEST"
+            echo "WEB_IMAGE_LATEST=$WEB_IMAGE_LATEST"
             echo "API_PREVIOUS_IMAGE=$API_PREVIOUS_IMAGE"
             echo "PORTAL_PREVIOUS_IMAGE=$PORTAL_PREVIOUS_IMAGE"
+            echo "WEB_PREVIOUS_IMAGE=$WEB_PREVIOUS_IMAGE"
           } >> "$GITHUB_ENV"
 
       - name: Login to Docker Hub
@@ -302,6 +353,19 @@ jobs:
             Portal
           docker push "$PORTAL_IMAGE"
           docker push "$PORTAL_IMAGE_LATEST"
+
+      - name: Build and push pc-web image
+        run: |
+          set -euo pipefail
+          # El despliegue usa el tag SHA; latest es solo una referencia adicional.
+          docker build \
+            --platform linux/amd64 \
+            --file Web/Dockerfile \
+            --tag "$WEB_IMAGE" \
+            --tag "$WEB_IMAGE_LATEST" \
+            Web
+          docker push "$WEB_IMAGE"
+          docker push "$WEB_IMAGE_LATEST"
 
       - name: Read Azure SQL connection string from pc-api secret
         id: sql
@@ -399,6 +463,31 @@ jobs:
             --path /login \
             --url "${PORTAL_BASE_URL:-}"
 
+      - name: Deploy pc-web image
+        run: |
+          set -euo pipefail
+          container_args=()
+          if [ -n "${WEB_CONTAINER_NAME:-}" ]; then
+            container_args+=(--container-name "$WEB_CONTAINER_NAME")
+          fi
+          az containerapp update \
+            --name "$WEB_APP_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --image "$WEB_IMAGE" \
+            "${container_args[@]}" \
+            --output none
+
+      - name: Wait for pc-web revision and smoke test /api/health
+        run: |
+          set -euo pipefail
+          bash scripts/aca-verify-revision.sh \
+            --app "$WEB_APP_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --image "$WEB_IMAGE" \
+            --label Web \
+            --path /api/health \
+            --url "${WEB_BASE_URL:-}"
+
       - name: Deployment summary
         if: success()
         run: |
@@ -411,12 +500,14 @@ jobs:
             echo "- Registry: Docker Hub (\`$DOCKERHUB_USERNAME\`)"
             echo "- API: \`$API_IMAGE\`"
             echo "- Portal: \`$PORTAL_IMAGE\`"
+            echo "- Web: \`$WEB_IMAGE\`"
             echo "- Migraciones: \`tools/sqlserver-migrate-current.sql\` aplicado antes de actualizar la API (cadena leída del secreto de Container App \`${API_DB_SECRET_NAME:-db-connection-string}\`)."
             echo ""
             echo "### Rollback de imágenes"
             echo '```bash'
             echo "az containerapp update --name \"$API_APP_NAME\" --resource-group \"$AZURE_RESOURCE_GROUP\" --image \"$API_PREVIOUS_IMAGE\""
             echo "az containerapp update --name \"$PORTAL_APP_NAME\" --resource-group \"$AZURE_RESOURCE_GROUP\" --image \"$PORTAL_PREVIOUS_IMAGE\""
+            echo "az containerapp update --name \"$WEB_APP_NAME\" --resource-group \"$AZURE_RESOURCE_GROUP\" --image \"$WEB_PREVIOUS_IMAGE\""
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 

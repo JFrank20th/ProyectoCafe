@@ -48,9 +48,15 @@ param secrets array = []
 @description('Probes de startup, liveness y readiness.')
 param probes array = []
 
+@description('Asigna identidad administrada de sistema (solo pc-api la usa para Storage).')
+param systemAssignedIdentity bool = false
+
 resource app 'Microsoft.App/containerApps@2024-03-01' = {
   name: name
   location: location
+  identity: {
+    type: systemAssignedIdentity ? 'SystemAssigned' : 'None'
+  }
   properties: {
     managedEnvironmentId: managedEnvironmentId
     configuration: {

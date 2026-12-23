@@ -4108,3 +4108,425 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    IF SCHEMA_ID(N'Web') IS NULL EXEC(N'CREATE SCHEMA [Web];');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE TABLE [Web].[AjustesSitio] (
+        [AjusteSitioId] int NOT NULL,
+        [TarifaEnvio] decimal(18,2) NOT NULL,
+        [UmbralEnvioGratis] decimal(18,2) NOT NULL,
+        [HabilitarRecogida] bit NOT NULL DEFAULT CAST(1 AS bit),
+        [ContactoEmail] nvarchar(150) NULL,
+        [WhatsApp] nvarchar(30) NULL,
+        [Telefono] nvarchar(30) NULL,
+        [InstagramUrl] nvarchar(300) NULL,
+        [FacebookUrl] nvarchar(300) NULL,
+        [TikTokUrl] nvarchar(300) NULL,
+        [TextoLegalPrivacidad] nvarchar(max) NULL,
+        [TextoLegalTerminos] nvarchar(max) NULL,
+        [TextoLegalEnvios] nvarchar(max) NULL,
+        [SeoTituloGlobal] nvarchar(200) NULL,
+        [SeoDescripcionGlobal] nvarchar(400) NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ActualizadoEn] datetime2(7) NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_AjustesSitio] PRIMARY KEY ([AjusteSitioId]),
+        CONSTRAINT [CK_Web_AjustesSitio_FilaUnica] CHECK ([AjusteSitioId] = 1),
+        CONSTRAINT [CK_Web_AjustesSitio_Valores] CHECK ([TarifaEnvio] >= 0 AND [UmbralEnvioGratis] >= 0)
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE TABLE [Web].[PedidosPublicos] (
+        [PedidoPublicoId] int NOT NULL IDENTITY,
+        [CodigoPublico] nvarchar(32) NOT NULL,
+        [TokenConsultaHash] nvarchar(64) NOT NULL,
+        [TokenConsultaExpiraEn] datetime2(7) NOT NULL,
+        [Estado] int NOT NULL DEFAULT 1,
+        [EstadoPago] int NOT NULL DEFAULT 1,
+        [ClienteNombre] nvarchar(150) NOT NULL,
+        [ClienteEmail] nvarchar(150) NOT NULL,
+        [ClienteTelefono] nvarchar(30) NOT NULL,
+        [ClienteDocumento] nvarchar(30) NULL,
+        [MetodoEntrega] int NOT NULL,
+        [DireccionEntrega] nvarchar(250) NULL,
+        [Ciudad] nvarchar(100) NULL,
+        [Departamento] nvarchar(100) NULL,
+        [CodigoPostal] nvarchar(20) NULL,
+        [MetodoPago] int NOT NULL,
+        [Moneda] nvarchar(3) NOT NULL DEFAULT N'COP',
+        [Subtotal] decimal(18,2) NOT NULL,
+        [Envio] decimal(18,2) NOT NULL,
+        [Total] decimal(18,2) NOT NULL,
+        [IdempotencyKey] nvarchar(128) NULL,
+        [Notas] nvarchar(500) NULL,
+        [AceptaHabeasData] bit NOT NULL,
+        [UtmSource] nvarchar(100) NULL,
+        [UtmMedium] nvarchar(100) NULL,
+        [UtmCampaign] nvarchar(100) NULL,
+        [VentaId] int NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ActualizadoEn] datetime2(7) NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_PedidosPublicos] PRIMARY KEY ([PedidoPublicoId]),
+        CONSTRAINT [CK_Web_PedidosPublicos_Estado] CHECK ([Estado] IN (1, 2, 3, 4, 5, 6)),
+        CONSTRAINT [CK_Web_PedidosPublicos_EstadoPago] CHECK ([EstadoPago] IN (1, 2, 3, 4)),
+        CONSTRAINT [CK_Web_PedidosPublicos_MetodoEntrega] CHECK ([MetodoEntrega] IN (1, 2)),
+        CONSTRAINT [CK_Web_PedidosPublicos_MetodoPago] CHECK ([MetodoPago] IN (1, 2, 3)),
+        CONSTRAINT [CK_Web_PedidosPublicos_Totales] CHECK ([Subtotal] >= 0 AND [Envio] >= 0 AND [Total] >= 0 AND [Total] = [Subtotal] + [Envio]),
+        CONSTRAINT [FK_PedidosPublicos_Ventas_VentaId] FOREIGN KEY ([VentaId]) REFERENCES [Ventas].[Ventas] ([VentaId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE TABLE [Web].[ProductosPublicos] (
+        [ProductoPublicoId] int NOT NULL IDENTITY,
+        [Slug] nvarchar(120) NOT NULL,
+        [Nombre] nvarchar(150) NOT NULL,
+        [TituloEditorial] nvarchar(200) NULL,
+        [Resumen] nvarchar(1000) NULL,
+        [Historia] nvarchar(max) NULL,
+        [NotasCata] nvarchar(1000) NULL,
+        [AlturaMsnm] int NULL,
+        [VariedadTexto] nvarchar(200) NULL,
+        [Proceso] int NOT NULL,
+        [Cosecha] nvarchar(100) NULL,
+        [Tueste] nvarchar(100) NULL,
+        [Finca] nvarchar(200) NULL,
+        [Region] nvarchar(200) NULL,
+        [ProductorPublico] nvarchar(200) NULL,
+        [LoteCafeId] int NULL,
+        [Estado] int NOT NULL DEFAULT 1,
+        [Destacado] bit NOT NULL DEFAULT CAST(0 AS bit),
+        [Orden] int NOT NULL DEFAULT 0,
+        [SeoTitle] nvarchar(200) NULL,
+        [SeoDescription] nvarchar(400) NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ActualizadoEn] datetime2(7) NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_ProductosPublicos] PRIMARY KEY ([ProductoPublicoId]),
+        CONSTRAINT [CK_Web_ProductosPublicos_Altura] CHECK ([AlturaMsnm] IS NULL OR ([AlturaMsnm] >= 0 AND [AlturaMsnm] <= 9000)),
+        CONSTRAINT [CK_Web_ProductosPublicos_Estado] CHECK ([Estado] IN (1, 2, 3)),
+        CONSTRAINT [CK_Web_ProductosPublicos_Proceso] CHECK ([Proceso] IN (1, 2, 3)),
+        CONSTRAINT [FK_ProductosPublicos_LotesCafeTerminado_LoteCafeId] FOREIGN KEY ([LoteCafeId]) REFERENCES [Inventario].[LotesCafeTerminado] ([LoteCafeId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE TABLE [Web].[RecursosMultimedia] (
+        [RecursoMultimediaId] int NOT NULL IDENTITY,
+        [BlobName] nvarchar(400) NOT NULL,
+        [Url] nvarchar(600) NOT NULL,
+        [Ancho] int NULL,
+        [Alto] int NULL,
+        [Mime] nvarchar(100) NOT NULL,
+        [Alt] nvarchar(300) NULL,
+        [Credito] nvarchar(200) NULL,
+        [BlurHash] nvarchar(100) NULL,
+        [PuntoFocal] nvarchar(40) NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        CONSTRAINT [PK_RecursosMultimedia] PRIMARY KEY ([RecursoMultimediaId])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE TABLE [Web].[PedidosPublicosEventos] (
+        [PedidoPublicoEventoId] int NOT NULL IDENTITY,
+        [PedidoPublicoId] int NOT NULL,
+        [TipoEvento] int NOT NULL,
+        [EstadoAnterior] int NULL,
+        [EstadoNuevo] int NULL,
+        [EstadoPagoAnterior] int NULL,
+        [EstadoPagoNuevo] int NULL,
+        [UsuarioId] int NULL,
+        [VentaId] int NULL,
+        [FechaEvento] datetime2(7) NOT NULL,
+        [Nota] nvarchar(1000) NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        CONSTRAINT [PK_PedidosPublicosEventos] PRIMARY KEY ([PedidoPublicoEventoId]),
+        CONSTRAINT [FK_PedidosPublicosEventos_PedidosPublicos_PedidoPublicoId] FOREIGN KEY ([PedidoPublicoId]) REFERENCES [Web].[PedidosPublicos] ([PedidoPublicoId]) ON DELETE CASCADE,
+        CONSTRAINT [FK_PedidosPublicosEventos_Usuarios_UsuarioId] FOREIGN KEY ([UsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_PedidosPublicosEventos_Ventas_VentaId] FOREIGN KEY ([VentaId]) REFERENCES [Ventas].[Ventas] ([VentaId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE TABLE [Web].[ProductosPublicoVariantes] (
+        [ProductoPublicoVarianteId] int NOT NULL IDENTITY,
+        [ProductoPublicoId] int NOT NULL,
+        [PresentacionGramos] int NOT NULL,
+        [Molienda] int NOT NULL,
+        [Precio] decimal(18,2) NOT NULL,
+        [SKU] nvarchar(60) NOT NULL,
+        [Activo] bit NOT NULL DEFAULT CAST(1 AS bit),
+        [StockPublico] int NOT NULL DEFAULT 0,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ActualizadoEn] datetime2(7) NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_ProductosPublicoVariantes] PRIMARY KEY ([ProductoPublicoVarianteId]),
+        CONSTRAINT [CK_Web_ProductosPublicoVariantes_Molienda] CHECK ([Molienda] IN (1, 2, 3, 4, 5, 6, 7)),
+        CONSTRAINT [CK_Web_ProductosPublicoVariantes_Precio] CHECK ([Precio] > 0),
+        CONSTRAINT [CK_Web_ProductosPublicoVariantes_Presentacion] CHECK ([PresentacionGramos] IN (250, 340, 500, 1000)),
+        CONSTRAINT [CK_Web_ProductosPublicoVariantes_Stock] CHECK ([StockPublico] >= 0),
+        CONSTRAINT [FK_ProductosPublicoVariantes_ProductosPublicos_ProductoPublicoId] FOREIGN KEY ([ProductoPublicoId]) REFERENCES [Web].[ProductosPublicos] ([ProductoPublicoId]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE TABLE [Web].[ArticulosHistoria] (
+        [ArticuloHistoriaId] int NOT NULL IDENTITY,
+        [Slug] nvarchar(120) NOT NULL,
+        [Titulo] nvarchar(200) NOT NULL,
+        [Extracto] nvarchar(1000) NULL,
+        [Contenido] nvarchar(max) NOT NULL,
+        [ImagenPortadaId] int NULL,
+        [Categoria] nvarchar(80) NULL,
+        [Tags] nvarchar(2000) NOT NULL,
+        [Autor] nvarchar(120) NULL,
+        [Estado] int NOT NULL DEFAULT 1,
+        [Destacado] bit NOT NULL DEFAULT CAST(0 AS bit),
+        [PublicadoEn] datetime2(7) NULL,
+        [SeoTitle] nvarchar(200) NULL,
+        [SeoDescription] nvarchar(400) NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [ActualizadoEn] datetime2(7) NULL,
+        [RowVersion] rowversion NOT NULL,
+        CONSTRAINT [PK_ArticulosHistoria] PRIMARY KEY ([ArticuloHistoriaId]),
+        CONSTRAINT [CK_Web_ArticulosHistoria_Estado] CHECK ([Estado] IN (1, 2, 3)),
+        CONSTRAINT [FK_ArticulosHistoria_RecursosMultimedia_ImagenPortadaId] FOREIGN KEY ([ImagenPortadaId]) REFERENCES [Web].[RecursosMultimedia] ([RecursoMultimediaId]) ON DELETE SET NULL
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE TABLE [Web].[PedidosPublicosItems] (
+        [PedidoPublicoItemId] int NOT NULL IDENTITY,
+        [PedidoPublicoId] int NOT NULL,
+        [ProductoPublicoVarianteId] int NULL,
+        [NombreProducto] nvarchar(150) NOT NULL,
+        [SlugProducto] nvarchar(120) NOT NULL,
+        [PresentacionGramos] int NOT NULL,
+        [Molienda] int NOT NULL,
+        [PrecioUnitario] decimal(18,2) NOT NULL,
+        [Cantidad] int NOT NULL,
+        [Subtotal] decimal(18,2) NOT NULL,
+        [LoteCafeId] int NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        CONSTRAINT [PK_PedidosPublicosItems] PRIMARY KEY ([PedidoPublicoItemId]),
+        CONSTRAINT [CK_Web_PedidosPublicosItems_Cantidad] CHECK ([Cantidad] > 0),
+        CONSTRAINT [CK_Web_PedidosPublicosItems_Montos] CHECK ([PrecioUnitario] >= 0 AND [Subtotal] >= 0),
+        CONSTRAINT [FK_PedidosPublicosItems_PedidosPublicos_PedidoPublicoId] FOREIGN KEY ([PedidoPublicoId]) REFERENCES [Web].[PedidosPublicos] ([PedidoPublicoId]) ON DELETE CASCADE,
+        CONSTRAINT [FK_PedidosPublicosItems_ProductosPublicoVariantes_ProductoPublicoVarianteId] FOREIGN KEY ([ProductoPublicoVarianteId]) REFERENCES [Web].[ProductosPublicoVariantes] ([ProductoPublicoVarianteId]) ON DELETE SET NULL
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Web_ArticulosHistoria_EstadoPublicadoEn] ON [Web].[ArticulosHistoria] ([Estado], [PublicadoEn]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Web_ArticulosHistoria_ImagenPortadaId] ON [Web].[ArticulosHistoria] ([ImagenPortadaId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Web_ArticulosHistoria_Slug] ON [Web].[ArticulosHistoria] ([Slug]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Web_PedidosPublicos_CreadoEn] ON [Web].[PedidosPublicos] ([CreadoEn]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Web_PedidosPublicos_Estado] ON [Web].[PedidosPublicos] ([Estado]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Web_PedidosPublicos_TokenConsultaHash] ON [Web].[PedidosPublicos] ([TokenConsultaHash]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Web_PedidosPublicos_VentaId] ON [Web].[PedidosPublicos] ([VentaId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Web_PedidosPublicos_CodigoPublico] ON [Web].[PedidosPublicos] ([CodigoPublico]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [UQ_Web_PedidosPublicos_IdempotencyKey] ON [Web].[PedidosPublicos] ([IdempotencyKey]) WHERE [IdempotencyKey] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE INDEX [IX_PedidosPublicosEventos_UsuarioId] ON [Web].[PedidosPublicosEventos] ([UsuarioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE INDEX [IX_PedidosPublicosEventos_VentaId] ON [Web].[PedidosPublicosEventos] ([VentaId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Web_PedidosPublicosEventos_PedidoFecha] ON [Web].[PedidosPublicosEventos] ([PedidoPublicoId], [FechaEvento]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Web_PedidosPublicosItems_LoteCafeId] ON [Web].[PedidosPublicosItems] ([LoteCafeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Web_PedidosPublicosItems_PedidoPublicoId] ON [Web].[PedidosPublicosItems] ([PedidoPublicoId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Web_PedidosPublicosItems_ProductoPublicoVarianteId] ON [Web].[PedidosPublicosItems] ([ProductoPublicoVarianteId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Web_ProductosPublicos_EstadoOrden] ON [Web].[ProductosPublicos] ([Estado], [Orden]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE INDEX [IX_Web_ProductosPublicos_LoteCafeId] ON [Web].[ProductosPublicos] ([LoteCafeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Web_ProductosPublicos_Slug] ON [Web].[ProductosPublicos] ([Slug]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Web_ProductosPublicoVariantes_ProductoGramajeMolienda] ON [Web].[ProductosPublicoVariantes] ([ProductoPublicoId], [PresentacionGramos], [Molienda]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_Web_RecursosMultimedia_BlobName] ON [Web].[RecursosMultimedia] ([BlobName]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261222202607_AddWebSchema'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261222202607_AddWebSchema', N'10.0.15');
+END;
+
+COMMIT;
+GO
+

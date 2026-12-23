@@ -15,6 +15,10 @@ import {
   DASHBOARD_ROUTE,
   HOME_ROUTE,
   INVENTARIO_CAFE_ROUTE,
+  WEB_AJUSTES_ROUTE,
+  WEB_HISTORIAS_ROUTE,
+  WEB_PEDIDOS_ROUTE,
+  WEB_PRODUCTOS_ROUTE,
 } from '@/lib/routes';
 
 test('dashboard is visible for authenticated users without permissions', () => {
@@ -192,7 +196,7 @@ test('home route points to the dashboard', () => {
 test('navigation sections keep the expected order with ventas right after dashboard', () => {
   assert.deepEqual(
     NAV.map((section) => section.labelKey),
-    ['main', 'ventas', 'inventario', 'compras', 'costos', 'administration'],
+    ['main', 'ventas', 'inventario', 'compras', 'costos', 'web', 'administration'],
   );
 
   const sectionLabelKeys = NAV.flatMap((section) =>
@@ -208,6 +212,85 @@ test('navigation sections keep the expected order with ventas right after dashbo
   assert.ok(
     sectionLabelKeys.indexOf('ventasCafe') < sectionLabelKeys.indexOf('comprasCafe'),
   );
+});
+
+test('web section exposes products, stories, orders and settings according to their permissions', () => {
+  const web = NAV.find((section) => section.labelKey === 'web');
+  assert.ok(web);
+
+  assert.deepEqual(filterVisibleNavItems([], [], web.items), []);
+
+  const onlyProducts = filterVisibleNavItems([], ['perm:Web.Productos:Ver'], web.items);
+  assert.deepEqual(
+    onlyProducts.map((item) => ({ labelKey: item.labelKey, href: item.href })),
+    [{ labelKey: 'productosWeb', href: WEB_PRODUCTOS_ROUTE }],
+  );
+
+  const onlyStories = filterVisibleNavItems([], ['PERM:WEB.HISTORIAS:VER'], web.items);
+  assert.deepEqual(
+    onlyStories.map((item) => ({ labelKey: item.labelKey, href: item.href })),
+    [{ labelKey: 'historiasWeb', href: WEB_HISTORIAS_ROUTE }],
+  );
+
+  const onlyOrders = filterVisibleNavItems([], ['perm:Web.Pedidos:Ver'], web.items);
+  assert.deepEqual(
+    onlyOrders.map((item) => ({ labelKey: item.labelKey, href: item.href })),
+    [{ labelKey: 'pedidosWeb', href: WEB_PEDIDOS_ROUTE }],
+  );
+
+  const onlySettings = filterVisibleNavItems([], ['perm:Web.Ajustes:Ver'], web.items);
+  assert.deepEqual(
+    onlySettings.map((item) => ({ labelKey: item.labelKey, href: item.href })),
+    [{ labelKey: 'ajustesWeb', href: WEB_AJUSTES_ROUTE }],
+  );
+
+  assert.deepEqual(
+    filterVisibleNavItems([], ['perm:Web.Medios:Ver'], web.items),
+    [],
+  );
+
+  assert.deepEqual(
+    filterVisibleNavItems([], ['perm:Web.Pedidos:Editar', 'perm:Web.Ajustes:Editar'], web.items),
+    [],
+  );
+});
+
+test('findBreadcrumbMatch resuelve rutas web y sus subrutas', () => {
+  assert.deepEqual(findBreadcrumbMatch('/web/productos'), {
+    sectionLabelKey: 'web',
+    itemLabelKey: 'productosWeb',
+    trailLabelKeys: [],
+  });
+
+  assert.deepEqual(findBreadcrumbMatch('/web/productos/12'), {
+    sectionLabelKey: 'web',
+    itemLabelKey: 'productosWeb',
+    trailLabelKeys: [],
+  });
+
+  assert.deepEqual(findBreadcrumbMatch('/web/historias/nuevo'), {
+    sectionLabelKey: 'web',
+    itemLabelKey: 'historiasWeb',
+    trailLabelKeys: [],
+  });
+
+  assert.deepEqual(findBreadcrumbMatch('/web/pedidos'), {
+    sectionLabelKey: 'web',
+    itemLabelKey: 'pedidosWeb',
+    trailLabelKeys: [],
+  });
+
+  assert.deepEqual(findBreadcrumbMatch('/web/pedidos/42'), {
+    sectionLabelKey: 'web',
+    itemLabelKey: 'pedidosWeb',
+    trailLabelKeys: [],
+  });
+
+  assert.deepEqual(findBreadcrumbMatch('/web/ajustes'), {
+    sectionLabelKey: 'web',
+    itemLabelKey: 'ajustesWeb',
+    trailLabelKeys: [],
+  });
 });
 
 test('findBreadcrumbMatch resuelve rutas, subrutas y rutas anidadas', () => {

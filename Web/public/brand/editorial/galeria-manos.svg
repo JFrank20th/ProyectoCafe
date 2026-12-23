@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-label="Manos recogiendo cerezas de café">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#DACCB1"/>
+      <stop offset="1" stop-color="#CC8B3F"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="900" fill="url(#bg)"/>
+  <path d="M0 650 C240 560 470 650 700 580 C900 520 1050 590 1200 540 L1200 900 L0 900 Z" fill="#333C24"/>
+  <g fill="none" stroke="#533C2F" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M300 900 C310 730 340 620 420 540 C460 500 520 490 540 530 C558 566 510 600 470 620"/>
+    <path d="M470 620 C430 650 400 690 400 740 C400 780 440 800 480 770 C520 740 540 680 560 640"/>
+    <path d="M720 900 C710 760 680 670 620 610 C580 570 620 520 670 550 C720 580 740 640 760 690"/>
+    <path d="M760 690 C790 670 840 680 850 720 C858 754 810 780 770 790"/>
+  </g>
+  <g>
+    <circle cx="480" cy="560" r="24" fill="#D98B36"/><circle cx="540" cy="590" r="22" fill="#B45E2C"/>
+    <circle cx="610" cy="650" r="24" fill="#D98B36"/><circle cx="670" cy="620" r="22" fill="#CC8B3F"/>
+    <circle cx="710" cy="690" r="22" fill="#D98B36"/><circle cx="560" cy="670" r="20" fill="#B45E2C"/>
+  </g>
+  <g fill="none" stroke="#E9E6DC" stroke-width="3" opacity="0.5">
+    <path d="M240 800 C420 740 650 810 900 730"/>
+  </g>
+</svg>

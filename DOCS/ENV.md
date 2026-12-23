@@ -4,30 +4,42 @@
 
 ```mermaid
 flowchart LR
-    B[Navegador] -->|HTTPS 443| P[pc-portal<br/>Next.js :3000]
-    P -->|HTTPS 443| A[pc-api<br/>.NET :8080]
+    B[Navegador público] -->|HTTPS 443| W[pc-web<br/>Next.js :3000]
+    W -->|Server Components/BFF<br/>HTTPS 443| A[pc-api<br/>.NET :8080]
+    B2[Administrador] -->|HTTPS 443| P[pc-portal<br/>Next.js :3000]
+    P -->|HTTPS 443| A
     A -->|TDS 1433| S[(Azure SQL<br/>coffee.dev<br/>free + auto-pause)]
+    A -->|identidad administrada<br/>Storage Blob Data Contributor<br/>solo web-media| ST[(storagecoffedev<br/>StorageV2 / LRS / Hot<br/>solo web-media)]
+    B -.->|HTTPS lectura anónima<br/>web-media (sin listado)| ST
     A -->|logs| LA[Log Analytics<br/>tope 0.1 GB/día]
-    DH[Docker Hub público<br/>frank12th/pc-api<br/>frank12th/pc-portal] -->|pull| P
+    DH[Docker Hub público<br/>frank12th/pc-api<br/>frank12th/pc-portal<br/>frank12th/pc-web] -->|pull| P
     DH -->|pull| A
+    DH -->|pull| W
 ```
 
 | Contenedor | Imagen actual | Puerto interno | Compose local | Ingress ACA | Probes |
 | --- | --- | --- | --- | --- | --- |
 | `pc-api` | Docker Hub `frank12th/pc-api:<tag>` (`e5acf6c`) | `8080` | `localhost:5000` → `8080` | Externo `443` → `8080` | TCP `8080` (revisión actual); HTTP `GET /health` y `GET /health/ready` disponibles |
 | `pc-portal` | Docker Hub `frank12th/pc-portal:<tag>` (`e5acf6c`) | `3000` | `localhost:3010` → `3000` | Externo `443` → `3000` | TCP `3000` |
-| Azure SQL | `databasesqlcoffee` / `coffee.dev` | `1433` | No aplica | No expuesto | Auto-pausa 60 s; la API lo valida en `/health/ready` |
+| `pc-web` | Docker Hub `frank12th/pc-web:<tag>` (tag inmutable = commit; se publica desde Fase 1) | `3000` | `localhost:3020` → `3000` | Externo `443` → `3000` | Startup TCP `3000`; liveness/readiness HTTP `GET /api/health` en `3000` |
+| Azure SQL | `databasesqlcoffee` / `coffee.dev` | `1433` | No aplica | No expuesto | Auto-pausa a verificar en el entorno (mín. documentado 15 min; la API lo valida en `/health/ready`) |
 
 En el entorno productivo actual no hay ACR ni Key Vault. Las imágenes se
 descargan de Docker Hub público, los secretos son secretos propios de Container
-Apps y `storagecoffedev` fue eliminada. El procedimiento de despliegue y el
+Apps y `storagecoffedev` se recreó en la Fase 2 como única excepción
+autorizada de costo (`StorageV2` / `Standard_LRS` / `Hot`, solo contenedor
+`web-media`, sin claves compartidas ni connection string; escritura exclusiva
+de `pc-api` mediante identidad administrada de sistema con rol `Storage Blob
+Data Contributor` acotado al contenedor). El procedimiento de despliegue y el
 inventario de recursos están en
 [`DESPLIEGUE-AZURE.md`](DESPLIEGUE-AZURE.md#despliegue-actual-con-docker-hub-entorno-0).
 
-En Azure Container Apps las dos apps usan ingress externo: el navegador llama
-directamente a la API para enviar cookies y CSRF, y el Portal necesita ser
-alcanzable por el usuario. El contenedor de la API no publica puertos fuera del
-ingress de la plataforma. La plantilla Bicep que crea esta topología está en
+En Azure Container Apps las tres apps usan ingress externo: el navegador del
+Portal llama directamente a la API para enviar cookies y CSRF (CORS solo con
+`pc-portal`), mientras que el navegador público de `pc-web` solo habla con su
+propio origen y el servidor/BFF de Next llama a `pc-api` (`PC_WEB_API_URL`). El
+contenedor de la API no publica puertos fuera del ingress de la plataforma. La
+plantilla Bicep que crea esta topología está en
 [`../infra/README.md`](../infra/README.md).
 
 ## API
@@ -105,7 +117,11 @@ dominio personalizado sustituye los FQDN y el dominio de cookie.
 | `Auth__Cookie__Secure` | `true` |
 | `Auth__Cookie__SameSite` | `Lax` (`None` solo si Portal y API están en sitios distintos). |
 | `Auth__Cookie__Domain` | `orangemushroom-7496c01d.centralus.azurecontainerapps.io` (dominio común de las dos apps). |
-| `Cors__AllowedOrigins__0` | `https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (origen exacto del Portal). |
+| `Cors__AllowedOrigins__0` | `https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (origen exacto del Portal; **nunca** `pc-web`). |
+| `Storage__BlobServiceUri` | `https://storagecoffedev.blob.core.windows.net` (endpoint de datos; se autentica con la identidad administrada de sistema de `pc-api`). |
+| `Storage__AccountName` | `storagecoffedev` (alternativa a `BlobServiceUri` para construir el endpoint). |
+| `Storage__ContainerName` | `web-media` (lectura pública anónima sin listado). |
+| `Storage__PublicBaseUrl` | `https://storagecoffedev.blob.core.windows.net/web-media` (URL pública base de variantes). |
 
 `ASPNETCORE_ENVIRONMENT=Production` y `ASPNETCORE_URLS=http://+:8080` vienen
 horneados en la imagen Docker; `Logging__LogLevel__Default` no está definido en
@@ -123,9 +139,23 @@ la app y toma `Information` de `appsettings.json`.
 | `PROYECTOCAFE_SESSION_TIMEOUT_MS` | Opcional. Timeout en milisegundos de la validación de sesión del Portal contra `/api/v1/auth/me`; por defecto `5000`. Útil en entornos locales con latencia alta hacia Azure SQL. |
 | `NEXT_TELEMETRY_DISABLED` | `1` (viene en la imagen Docker; no hace falta definirla en la app). |
 
+`pc-web` (patrón runtime-config: la misma imagen sirve en local, QA y
+producción; no se usan `NEXT_PUBLIC_*` para valores por entorno):
+
+| Variable | Valor actual / origen |
+| --- | --- |
+| `PC_WEB_API_URL` | `https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (URL de `pc-api` usada **solo** por el servidor: Server Components/ISR y route handlers BFF). El navegador nunca la recibe ni llama directamente a la API. |
+| `PC_WEB_PUBLIC_ORIGIN` | `https://pc-web.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (origen público para URLs absolutas/Open Graph/SEO). |
+| `APP_NAME` | `Grieta Café` (por defecto en `Web/src/lib/runtime-config.ts`). En Compose es `${PC_WEB_APP_NAME:-Grieta Café}`. |
+| `NEXT_TELEMETRY_DISABLED` | `1` (viene en la imagen Docker; no hace falta definirla en la app). |
+
+`pc-web` no tiene secretos propios ni usa `Cors__AllowedOrigins`. Su origen no
+se agrega a `pc-api`: la allowlist global de CORS sigue siendo exclusiva de
+`pc-portal`.
+
 `Cors__AllowedOrigins__0`, `Auth__Cookie__SameSite`, `Auth__Cookie__Domain` y las
 URLs del Portal deben ser coherentes con los dominios de las apps. Si se aplica la
-plantilla Bicep sin `portalPublicFqdn`, `apiPublicFqdn` y `cookieDomain`,
+plantilla Bicep sin `portalPublicFqdn`, `apiPublicFqdn`, `webPublicFqdn` y `cookieDomain`,
 las apps recuperan los FQDN por defecto y la cookie vuelve a ser host-only. El
 ejemplo `infra/main.parameters.example.json` ya incluye los valores del entorno
 actual para esos parámetros.
@@ -140,6 +170,12 @@ repositorio ni se inyectan en texto plano por variables.
 | --- | --- | --- |
 | `db-connection-string` | `Database__ConnectionString` | Cadena de Azure SQL (`databasesqlcoffee` / `coffee.dev`). |
 | `jwt-signing-key` | `Auth__Jwt__SigningKey` | Clave HS256 de al menos 32 bytes. |
+
+No existe `storage-connection-string` ni secreto de Storage en `pc-api`:
+`AllowSharedKeyAccess` está en `false`, no se usan claves de cuenta y el acceso
+a `web-media` es exclusivamente por identidad administrada de sistema
+(`Storage Blob Data Contributor` con alcance al contenedor). No crear Key Vault
+ni secretos adicionales para Storage.
 
 Para actualizar o rotar un secreto sin exponerlo en logs:
 
@@ -174,6 +210,14 @@ ejecuta el smoke test.
 La API es la **única autoridad CORS** del sistema. El Portal (Next.js) no debe emitir
 cabeceras `Access-Control-*`; hacerlo duplicaría o contradiría la respuesta de la API y
 la autenticación por cookies dejaría de funcionar.
+
+`pc-web` tampoco emite cabeceras CORS: su navegador solo habla con su propio
+origen y las interacciones de cliente pasan por route handlers BFF de Next que
+reenvían la petición desde el servidor a `pc-api` sin reenviar cookies de
+administración (`pc_at`/`pc_csrf`). Por eso `pc-web` **nunca** se agrega a
+`Cors__AllowedOrigins` de `pc-api`; la allowlist global sigue contenida solo con
+`pc-portal` y cualquier prueba debe confirmar que un origen `pc-web` no recibe
+`Access-Control-Allow-Origin` en endpoints administrativos.
 
 - La política usa una allowlist de orígenes exactos (`esquema://host:puerto`). No se
   admite `*`: `Access-Control-Allow-Origin: *` es incompatible con
@@ -294,9 +338,12 @@ Probes recomendados en Azure Container Apps:
 | --- | --- | --- | --- |
 | `pc-api` | `8080` | HTTP `GET /health` en `8080` | HTTP `GET /health/ready` en `8080` |
 | `pc-portal` | `3000` | TCP en `3000` | TCP en `3000` |
+| `pc-web` | `3000` | HTTP `GET /api/health` en `3000` (startup TCP `3000`) | HTTP `GET /api/health` en `3000` |
 
-La API usa `ASPNETCORE_URLS=http://+:8080`. El Portal escucha en `3000`. La
-plantilla [`infra/main.bicep`](../infra/main.bicep) declara los tres probes
+La API usa `ASPNETCORE_URLS=http://+:8080`. El Portal y `pc-web` escuchan en
+`3000`. `pc-web` expone `GET /api/health` propio (`200 {"status":"ok"}`,
+dinámico, `no-store`) que no depende de `pc-api`. La plantilla
+[`infra/main.bicep`](../infra/main.bicep) declara los tres probes
 (`Startup`, `Liveness` y `Readiness`) con esos puertos. Mantén la readiness de la
 API separada de la liveness para que un fallo temporal de SQL no reinicie el
 contenedor.
@@ -365,8 +412,14 @@ versión de `pc-api`.
 
 En el entorno actual, `coffee.dev` tiene aplicadas las migraciones hasta
 `20261202041126_AddVentasVendedoresComisionesYSnapshotCosto`, alineadas con el
-commit `e5acf6c` y la imagen desplegada `frank12th/pc-api:e5acf6c`. Si despliegas
-una imagen nueva con cambios de esquema, aplica primero este procedimiento.
+commit `e5acf6c` y la imagen desplegada `frank12th/pc-api:e5acf6c`. La Fase 2
+agrega la migración `20261222202607_AddWebSchema` (esquema `Web`) a
+`tools/sqlserver-migrate-current.sql`; debe aplicarse con el procedimiento
+idempotente antes de desplegar la imagen nueva de `pc-api` (por ejemplo en la
+Fase 7 o en el job `deploy`). El script fue verificado localmente aplicándolo
+dos veces seguidas sobre una base vacía: crea 8 tablas `Web` y no duplica
+historial. Si despliegas una imagen nueva con cambios de esquema, aplica
+primero este procedimiento.
 
 En el entorno actual el job `deploy` de `.github/workflows/ci.yml` lee la cadena
 desde el secreto propio `db-connection-string` de la Container App `pc-api`
@@ -506,3 +559,112 @@ El Portal incluye `src/middleware.ts` (runtime Node.js de Next.js 15) que valida
 - Si la API no responde o devuelve un error, la sesión se considera inválida (fail closed) y se limpia la cookie.
 
 El guard del cliente (`AppShell`/`SessionGuard`) se mantiene como capa adicional. La API sigue siendo la autoridad final: revalida sesión, permisos, CSRF y estado del usuario en cada operación.
+
+## Web pública (`pc-web`)
+
+Aplicación Next.js 15 independiente en `Web/` (App Router, Tailwind, sin MUI y
+sin dependencias de `Portal/`), desplegada como Container App `pc-web` en
+`cae-proyectocafe-prod` con imagen pública
+`frank12th/pc-web:<tag>` (Docker Hub, sin ACR) y `minReplicas=0`,
+`maxReplicas=1`, `0.5 CPU / 1 Gi`, ingress externo `443 → 3000`.
+
+Variables de runtime:
+
+- `PC_WEB_API_URL` — URL base de `pc-api` leída solo en el servidor (Server
+  Components/ISR y route handlers BFF). En Compose local: `http://api:8080`; en
+  Azure: `https://pc-api.<defaultDomain>`. El navegador nunca la usa.
+- `PC_WEB_PUBLIC_ORIGIN` — origen público de `pc-web` para URLs absolutas, Open
+  Graph y metadatos (en local `http://localhost:3020`; en Azure
+  `https://pc-web.<defaultDomain>`). Sin barra final.
+- `APP_NAME` — nombre visible de la marca; por defecto `Grieta Café`. Se inyecta
+  en `window.__RUNTIME_ENV__` desde `Web/src/app/layout.tsx` y se lee con
+  `Web/src/lib/runtime-config.ts`; no se usan `NEXT_PUBLIC_*` para valores que
+  cambian por entorno.
+- `NEXT_TELEMETRY_DISABLED=1` viene en la imagen Docker.
+
+Archivo local de ejemplo: `Web/.env.example`. En Docker Compose (`compose.yaml`)
+el servicio `web` construye `./Web`, publica `3020:3000`, usa
+`PC_WEB_API_URL=http://api:8080`, `PC_WEB_PUBLIC_ORIGIN=http://localhost:3020` y
+`APP_NAME=Grieta Café`, y su healthcheck consulta
+`http://127.0.0.1:3000/api/health`.
+
+**BFF/CORS y aislamiento de sesión admin:**
+
+- `pc-web` no emite CORS. El navegador público solo llama a su propio origen;
+  las lecturas van por Server Components/ISR y las interacciones de cliente
+  (`POST /orders`, consulta de pedido) por route handlers BFF de Next.
+- `pc-web` nunca se agrega a `Cors__AllowedOrigins` de `pc-api` (la allowlist
+  sigue solo con `pc-portal`) y no comparte cookies `pc_at`/`pc_csrf`. El BFF no
+  reenvía la cabecera `Cookie` del navegador ni cookies de administración.
+- En un futuro dominio personalizado, el dominio público debe quedar aislado del
+  dominio registrable del Portal/API de administración.
+
+**Política de costos §3.3:** `minReplicas=0` obligatorio, `maxReplicas=1` en el
+MVP, sin plan dedicado/workload profiles. La concesión gratuita de Container
+Apps es compartida por suscripción; Log Analytics mantiene cuota `0.1 GB/día` y
+retención 30 días; la única excepción de costo es `storagecoffedev` (creada en
+Fase 2, límites en `DOCS/PLAN-PC-WEB.md` §3.3). Presupuesto mensual y estado de
+alertas: [`DOCS/WEB/ALERTAS-COSTOS-PENDIENTES.md`](WEB/ALERTAS-COSTOS-PENDIENTES.md).
+Verificación/rollback y comandos de despliegue:
+[`DESPLIEGUE-AZURE.md`](DESPLIEGUE-AZURE.md#web-pública-pc-web).
+
+### Backend Web (`pc-api`)
+
+La capa Web vive en el esquema `Web` y no escribe en las tablas operativas
+(`Inventario`, `Ventas`, `Compras`, `Costos`) en el MVP.
+
+- **Endpoints públicos anónimos** (fuera del catálogo de permisos, con rate
+  limiting y sin CORS adicional): `GET /api/public/v1/site`,
+  `GET /api/public/v1/products`, `GET /api/public/v1/products/{slug}`,
+  `GET /api/public/v1/stories`, `GET /api/public/v1/stories/{slug}`,
+  `POST /api/public/v1/orders` (cabecera `Idempotency-Key`, honeypot, límite de
+  body 64 KB) y `GET /api/public/v1/orders/{code}` (cabecera `X-Order-Token`,
+  `Cache-Control: no-store` y `Referrer-Policy: no-referrer`).
+- **Endpoints administrativos** con cookie `pc_at`, CSRF y permisos
+  `Web.Productos`, `Web.Historias`, `Web.Pedidos`, `Web.Medios` y
+  `Web.Ajustes`: `/api/v1/web/products`, `/api/v1/web/stories`,
+  `/api/v1/web/media/upload`, `/api/v1/web/orders` (estado, pago, nota interna,
+  convertir en venta con `VentaId`) y `/api/v1/web/settings`.
+- **Caché y rate limiting:** Output Caching nativo en memoria por réplica
+  (política `PublicContent`, 90 s, variación por query, tags `products`,
+  `stories`, `site`; invalidación por tag al publicar/editar/archivar). Sin
+  Redis ni caché distribuida. Rate limiting nativo tras `UseForwardedHeaders`:
+  `public-orders` (5/min y 20/hora por IP), `public-read` (120/min por IP) y
+  `public-order-query` (10/min y 60/hora por IP). Configuración en
+  `appsettings.json` (`Web:RateLimit`) y `Web:Orders:TokenLifetimeHours=720`
+  para la expiración del token de consulta (se guarda solo su hash SHA-256).
+- **Seguridad de pedidos:** recálculo de precios/totales en servidor, stock
+  público reservado/descontado en transacción con bloqueo `UPDLOCK`/`ROWLOCK`
+  y liberado una sola vez al cancelar, `Idempotency-Key` único con replay sin
+  reentrega del token, honeypot, límite de body y logs sin PII ni token. El
+  código público es aleatorio no secuencial.
+- **Almacenamiento de medios:** `MediaService` valida MIME real, tamaño ≤ 8 MB
+  y dimensiones/píxeles máximos (protección contra decompression bombs),
+  elimina EXIF/XMP/IPTC, recodifica variantes 480/960/1600/2400 en WebP/AVIF
+  (máximo 8 variantes) + JPEG OG 1200×630 y blurhash, no guarda originales y
+  borra blobs/registros al reemplazar, despublicar o eliminar. Convención:
+  `products/{slug}/{hash}-{ancho}.{ext}`, `stories/{slug}/{hash}-{ancho}.{ext}`,
+  `og/{slug}.jpg`. `Cache-Control: public, max-age=31536000, immutable`.
+- **Licencia de procesamiento de imágenes:** ImageSharp 3.2+/4.x exige una
+  clave de licencia Six Labors en tiempo de compilación y no hay clave
+  aprobada para el proyecto. Se usa la alternativa permisiva **Magick.NET
+  Q8 AnyCPU 15.1.2 (Apache-2.0)**, compatible con el flujo descrito; si el
+  negocio decide licenciar ImageSharp, se puede sustituir la implementación de
+  `IImageProcessor` sin cambiar endpoints ni datos.
+- **Storage:** `storagecoffedev` se administra con
+  `scripts/setup-storage-web.ps1` (idempotente): `StorageV2`/`Standard_LRS`/
+  `Hot`, `AllowSharedKeyAccess=false`, `allowBlobPublicAccess=true` solo para
+  `web-media` (`publicAccess=Blob`, sin listado), sin versionado/snapshots/soft
+  delete, lifecycle para `tmp/` (1 día), `orphans/` y `obsolete/` (7 días), e
+  identidad `SystemAssigned` de `pc-api` con `Storage Blob Data Contributor`
+  acotado al contenedor. Requiere `Microsoft.Authorization/roleAssignments/write`
+  (Owner o User Access Administrator) para el rol. `infra/main.bicep` declara la
+  identidad de `pc-api` y las variables `Storage__*`; la cuenta y el rol se
+  crean con el script. No habilitar Defender for Storage, diagnostic settings,
+  static website, CDN/Front Door, private endpoints, alertas de Azure Monitor
+  sin aprobación, ni claves/connection strings.
+- **Seed y pruebas:** `scripts/seed-web-demo.sql` inserta contenido de
+  demostración idempotente (ajustes, producto con variante e historia). La
+  migración `AddWebSchema` y el script SQL idempotente se validaron dos veces
+  sobre base vacía; las pruebas cubren reglas, idempotencia, stock/sobreventa,
+  tokens, caché, rate limiting, CORS, permisos, medios y ausencia de PII en logs.

@@ -8,12 +8,13 @@ El entorno productivo actual está en la suscripción
 | Elemento | Estado actual |
 | --- | --- |
 | Resource groups | `rg-proyectocafe-prod` (apps, environment y logs) y `AzureSql` (SQL Server/base). |
-| Container Apps | `pc-api` y `pc-portal` en `cae-proyectocafe-prod`, ingress externo, `minReplicas=0`, CPU `0.5` y memoria `1Gi`. |
-| Imágenes | Docker Hub **público**, sin ACR: `frank12th/pc-api:e5acf6c` y `frank12th/pc-portal:e5acf6c` (tag inmutable = commit actual). |
-| URLs | API: `https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io` · Portal: `https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io`. |
-| Secretos | Secretos propios de Container App en `pc-api`: `db-connection-string` y `jwt-signing-key` (no hay Key Vault). |
+| Container Apps | `pc-api` y `pc-portal` en `cae-proyectocafe-prod`, ingress externo, `minReplicas=0`, CPU `0.5` y memoria `1Gi`. `pc-web` queda definida en `infra/main.bicep` y en el pipeline (Fase 1) con `minReplicas=0`/`maxReplicas=1`; su despliegue efectivo requiere aplicar la plantilla y publicar la imagen. |
+| Imágenes | Docker Hub **público**, sin ACR: `frank12th/pc-api:e5acf6c` y `frank12th/pc-portal:e5acf6c` (tag inmutable = commit actual) y `frank12th/pc-web:<sha>` cuando se despliegue `pc-web`. |
+| URLs | API: `https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io` · Portal: `https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io` · Web (objetivo): `https://pc-web.orangemushroom-7496c01d.centralus.azurecontainerapps.io`. |
+| Secretos | Secretos propios de Container App en `pc-api`: `db-connection-string` y `jwt-signing-key` (no hay Key Vault). `pc-api` tiene identidad administrada de sistema con `Storage Blob Data Contributor` acotado al contenedor `web-media`; no usa clave de Storage ni `storage-connection-string`. |
+| Storage | `storagecoffedev` (`StorageV2`, `Standard_LRS`, `Hot`, `AllowSharedKeyAccess=false`, sin versionado/soft delete/snapshots); contenedor `web-media` con `publicAccess=Blob` (sin listado); lifecycle `tmp/` 1 día, `orphans/` y `obsolete/` 7 días; sin Defender for Storage, diagnostic settings, static website, CDN/Front Door ni private endpoints. |
 | Base de datos | Azure SQL `databasesqlcoffee` / `coffee.dev` (oferta gratuita con `useFreeLimit=true`, `AutoPause` y auto-pausa a los 60 s), firewall `AllowAllWindowsAzureIps` + reglas de IP de desarrollo. |
-| Costos/limpieza | `storagecoffedev` eliminada; `log-proyectocafe-prod` con cuota diaria `0.1 GB`; sin ACR, Key Vault ni Storage adicional. |
+| Costos/limpieza | `storagecoffedev` recreada en Fase 2 como única excepción aprobada (`StorageV2`/`Standard_LRS`/`Hot`, contenedor `web-media` público sin listado, sin claves compartidas); `log-proyectocafe-prod` con cuota diaria `0.1 GB`; sin ACR, Key Vault ni Storage adicional. Historial de Cost Management muestra un cargo de ACR de $2.86 USD del 1–22/12/2026 correspondiente al ACR retirado antes de la Fase 2; no hay recursos de pago nuevos. |
 | Estado validado | Revisiones `pc-api--e5acf6c` y `pc-portal--e5acf6c` Healthy; login, cookies, CORS, CSRF, módulos y pantallas protegidas validados con `scripts/smoke-azure.ps1` (código `0`). |
 
 > **Alcance de este documento:** las secciones iniciales describen el entorno
@@ -30,11 +31,12 @@ El entorno productivo actual está en la suscripción
 | Portal | `https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (Container App `pc-portal`, puerto `3000`). |
 | API | `https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (Container App `pc-api`, puerto `8080`). |
 | Certificados | Gestionados por Container Apps; en este entorno se usan los FQDN por defecto `*.orangemushroom-7496c01d.centralus.azurecontainerapps.io`. |
-| CORS API | `Cors__AllowedOrigins__0=https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (origen exacto, sin barra final). |
+| CORS API | `Cors__AllowedOrigins__0=https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (origen exacto, sin barra final). `pc-web` nunca se agrega a esta allowlist. |
 | Cookies | `SameSite=Lax`, `Secure=true`, `Domain=orangemushroom-7496c01d.centralus.azurecontainerapps.io`. |
 | Secretos | Secretos de Container App `db-connection-string` y `jwt-signing-key` en `pc-api` (sin Key Vault). |
 | Azure SQL | `databasesqlcoffee` / `coffee.dev`, oferta gratuita con auto-pausa; firewall `AllowAllWindowsAzureIps` más IPs de desarrollo. |
-| Imágenes | `index.docker.io/frank12th/pc-api:e5acf6c` y `index.docker.io/frank12th/pc-portal:e5acf6c`. |
+| Imágenes | `index.docker.io/frank12th/pc-api:e5acf6c` y `index.docker.io/frank12th/pc-portal:e5acf6c`; `index.docker.io/frank12th/pc-web:<sha>` para la web pública. |
+| Web pública | `pc-web` (Container App en `cae-proyectocafe-prod`, puerto `3000`, `minReplicas=0`, `maxReplicas=1`, `0.5 CPU/1Gi`, `GET /api/health`). Sin secretos ni cookies admin; BFF del mismo origen. |
 | Verificación | `pwsh -File scripts/smoke-azure.ps1 -ApiBaseUrl ... -PortalBaseUrl ... -ExpectedCookieSameSite Lax -ExpectedCookieDomain orangemushroom-7496c01d.centralus.azurecontainerapps.io`. |
 
 Los valores concretos de otro entorno se pasan por variables; no se versionan
@@ -44,18 +46,22 @@ secretos.
 
 ```mermaid
 flowchart LR
-    B[Navegador] -->|HTTPS 443| P[pc-portal<br/>Next.js :3000]
-    P -->|HTTPS 443| A[pc-api<br/>.NET :8080]
+    B[Navegador público] -->|HTTPS 443| W[pc-web<br/>Next.js :3000]
+    W -->|Server Components/BFF<br/>HTTPS 443| A[pc-api<br/>.NET :8080]
+    B2[Administrador] -->|HTTPS 443| P[pc-portal<br/>Next.js :3000]
+    P -->|HTTPS 443| A
     A -->|TDS 1433| S[(Azure SQL<br/>coffee.dev<br/>free + auto-pause)]
     A -->|logs| LA[Log Analytics<br/>tope 0.1 GB/día]
-    DH[Docker Hub público<br/>frank12th/pc-api<br/>frank12th/pc-portal] -->|pull| P
+    DH[Docker Hub público<br/>frank12th/pc-api<br/>frank12th/pc-portal<br/>frank12th/pc-web] -->|pull| P
     DH -->|pull| A
+    DH -->|pull| W
 ```
 
 | Contenedor | Imagen actual | Puerto interno | Ingress ACA | Probes | Configuración |
 | --- | --- | --- | --- | --- | --- |
 | `pc-api` | Docker Hub `frank12th/pc-api:e5acf6c` | `8080` | Externo `443` → `8080` | TCP `8080` (revisión actual); HTTP `GET /health` y `GET /health/ready` disponibles | Secretos de Container App, CORS y cookies por variables de entorno. |
 | `pc-portal` | Docker Hub `frank12th/pc-portal:e5acf6c` | `3000` | Externo `443` → `3000` | TCP `3000` | `PROYECTOCAFE_API_URL`, `PROYECTOCAFE_API_URL_INTERNAL`, `PROYECTOCAFE_AUTH_COOKIE_NAME` y `APP_NAME`. |
+| `pc-web` | Docker Hub `frank12th/pc-web:<sha>` | `3000` | Externo `443` → `3000` | Startup TCP `3000`; liveness/readiness HTTP `GET /api/health` | `PC_WEB_API_URL`, `PC_WEB_PUBLIC_ORIGIN`, `APP_NAME`; sin secretos ni CORS. |
 | Azure SQL | `databasesqlcoffee` / `coffee.dev` | `1433` | No expuesto | La API lo valida en readiness | Oferta gratuita con auto-pausa; no lo crea la plantilla. |
 
 La API se publica con ingress externo porque el navegador la llama directamente
@@ -76,9 +82,11 @@ $Tag = (git rev-parse HEAD)
 
 docker build -t "frank12th/pc-api:$Tag" -f server/api/Dockerfile server/api
 docker build -t "frank12th/pc-portal:$Tag" -f Portal/Dockerfile Portal
+docker build -t "frank12th/pc-web:$Tag" -f Web/Dockerfile Web
 
 docker push "frank12th/pc-api:$Tag"
 docker push "frank12th/pc-portal:$Tag"
+docker push "frank12th/pc-web:$Tag"
 ```
 
 La imagen de la API debe corresponder al esquema de `coffee.dev`; una imagen
@@ -99,13 +107,22 @@ az containerapp update -n pc-api -g $Rg `
 az containerapp update -n pc-portal -g $Rg `
   --image "index.docker.io/frank12th/pc-portal:$Tag" `
   --revision-suffix $Tag
+
+az containerapp update -n pc-web -g $Rg `
+  --image "index.docker.io/frank12th/pc-web:$Tag" `
+  --revision-suffix $Tag
 ```
+
+`pc-web` se actualiza después de `pc-api`/`pc-portal`; si aún no existe la
+Container App, aplícala primero con `infra/main.bicep` (o crea solo esa app con
+el `what-if` revisado). No agregues `pc-web` a `Cors__AllowedOrigins` de
+`pc-api`.
 
 Verifica que cada revisión quede `Provisioned/Succeeded`, `Running`, `Healthy`
 y con tráfico `100`:
 
 ```powershell
-foreach ($app in 'pc-api','pc-portal') {
+foreach ($app in 'pc-api','pc-portal','pc-web') {
   az containerapp revision list -n $app -g $Rg `
     --query "[?properties.active].{name:name, provision:properties.provisioningState, running:properties.runningState, health:properties.healthState, traffic:properties.trafficWeight, image:properties.template.containers[0].image}" `
     -o table
@@ -117,10 +134,12 @@ foreach ($app in 'pc-api','pc-portal') {
 ```powershell
 $ApiUrl    = 'https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io'
 $PortalUrl = 'https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io'
+$WebUrl    = 'https://pc-web.orangemushroom-7496c01d.centralus.azurecontainerapps.io'
 
 (Invoke-WebRequest "$ApiUrl/health" -UseBasicParsing).StatusCode
 (Invoke-WebRequest "$ApiUrl/health/ready" -UseBasicParsing -TimeoutSec 120).StatusCode
 (Invoke-WebRequest "$PortalUrl/login" -UseBasicParsing).StatusCode
+(Invoke-WebRequest "$WebUrl/api/health" -UseBasicParsing -TimeoutSec 120).StatusCode
 ```
 
 Para el smoke funcional completo, define las credenciales en variables de entorno
@@ -148,8 +167,9 @@ precalienta `/health/ready` o usa un `-TimeoutSec` amplio (p. ej. `120`).
 
 ## Flujo de CI/CD actual (Docker Hub)
 
-`.github/workflows/ci.yml` conserva los jobs `backend`, `frontend` y `ci-success`
-sin cambios. El job `deploy` se ejecuta después de `CI required`, en `push` a
+`.github/workflows/ci.yml` conserva los jobs `backend`, `frontend` y agrega el
+job `web` (`lint`, `type-check`, `test` y `build` en `Web/`), todos requeridos por
+`ci-success`. El job `deploy` se ejecuta después de `CI required`, en `push` a
 `main`/`Development` o manualmente con `deploy=true` desde esas ramas, usando el
 environment `production` y OIDC para Azure:
 
@@ -159,24 +179,39 @@ environment `production` y OIDC para Azure:
    el secreto `DOCKERHUB_TOKEN` se inyecta únicamente en el paso de login a
    Docker Hub. No requiere `ACR_NAME` ni `KEY_VAULT_NAME`.
 2. Resuelve imágenes Docker Hub con tag inmutable de commit:
-   `index.docker.io/${DOCKERHUB_USERNAME}/${API_IMAGE_NAME:-pc-api}:${GITHUB_SHA}`
-   y el equivalente del Portal. Publica también `:latest` solo como referencia;
-   el despliegue usa siempre el SHA completo (`IMAGE_TAG`). Guarda las imágenes
-   previas para el rollback.
+   `index.docker.io/${DOCKERHUB_USERNAME}/${API_IMAGE_NAME:-pc-api}:${GITHUB_SHA}`,
+   el equivalente del Portal y el de `pc-web`
+   (`${WEB_IMAGE_NAME:-pc-web}`, app `${WEB_APP_NAME:-pc-web}`). Publica también
+   `:latest` solo como referencia; el despliegue usa siempre el SHA completo
+   (`IMAGE_TAG`). Guarda las imágenes previas de las tres apps para el rollback
+   (la de `pc-web` puede estar vacía en el primer despliegue).
 3. Inicia sesión en Docker Hub con `docker login --password-stdin` (el token no
-   se imprime) y construye/publica ambas imágenes para `linux/amd64` con
-   `docker build`/`docker push`.
+   se imprime) y construye/publica las tres imágenes para `linux/amd64` con
+   `docker build`/`docker push` (`server/api`, `Portal` y `Web`).
 4. Lee la cadena de Azure SQL desde el secreto propio de Container App
    `db-connection-string` de `pc-api` (`API_DB_SECRET_NAME` permite otro nombre),
    la enmascara con `::add-mask::` y `printf` antes de escribirla en
    `GITHUB_OUTPUT`, y la pasa a `azure/sql-action` para aplicar
    `tools/sqlserver-migrate-current.sql` antes de actualizar la API. No se usa
    Key Vault ni se imprime la cadena.
-5. Actualiza `pc-api` y `pc-portal` con `az containerapp update --image` usando
-   los tags inmutables, espera revisión Healthy y ejecuta el smoke test con
-   `scripts/aca-verify-revision.sh` (`/health` y `/login`).
-6. Publica el resumen con imágenes y comando de rollback y ejecuta
-   `docker logout` y `az logout`.
+5. Actualiza `pc-api`, `pc-portal` y `pc-web` (en ese orden) con
+   `az containerapp update --image` usando los tags inmutables, espera revisión
+   Healthy y ejecuta el smoke test con `scripts/aca-verify-revision.sh`
+   (`/health`, `/login` y `/api/health`).
+6. Publica el resumen con imágenes y comandos de rollback de las tres apps y
+   ejecuta `docker logout` y `az logout`.
+
+Impacto fuera de Azure: el job `web` y el build/push de `pc-web` incrementan
+minutos de GitHub Actions (posible costo en repo privado) y pulls/push a Docker
+Hub (límites de cuentas gratuitas/anónimas). No se crea ACR ni otro servicio de
+pago; revisar
+[`infra/README.md`](../infra/README.md#cicd-seguridad-permisos-pendientes-y-recomendaciones).
+
+Variables opcionales del environment `production` para la web pública:
+`WEB_APP_NAME` y `WEB_IMAGE_NAME` (por defecto `pc-web`),
+`WEB_CONTAINER_NAME` y `WEB_BASE_URL` (si se omite, el smoke usa el FQDN del
+ingress). El service principal OIDC necesita permiso para actualizar `pc-web`
+(incluido en `Container Apps Contributor`).
 
 **Pendientes de permisos/configuración (no se modifican desde el repo):**
 configurar `DOCKERHUB_USERNAME` y `DOCKERHUB_TOKEN` en el environment
@@ -189,10 +224,10 @@ alguno, documéntalo y asígnalo con el mínimo privilegio.
 
 ## Infraestructura como código actual
 
-[`infra/main.bicep`](../infra/main.bicep) está alineado con la topología
+`infra/main.bicep` está alineado con la topología
 actual y **no crea ACR, Key Vault ni Azure SQL**. Crea/actualiza el workspace de
 Log Analytics (cuota diaria `0.1 GB` por defecto), el Container Apps Environment
-y las apps `pc-api`/`pc-portal` con:
+y las apps `pc-api`/`pc-portal`/`pc-web` con:
 
 - Imágenes públicas de Docker Hub con `imageTag` inmutable **obligatorio** (el
   ejemplo usa `e5acf6c` para la imagen actual; no usar `latest`).
@@ -201,12 +236,30 @@ y las apps `pc-api`/`pc-portal` con:
   (`minLength` 1 y 32) `databaseConnectionString` y `jwtSigningKey` en tiempo de
   despliegue. Desplegar la plantilla sobrescribe los secretos con los valores
   entregados: no usar el ejemplo con campos vacíos ni valores de prueba.
-- `minReplicas: 0`, API `maxReplicas: 2`, Portal `maxReplicas: 3`, CPU `0.5`,
-  memoria `1Gi`, `ephemeralStorage: 2Gi`.
-- Probes TCP en `8080`/`3000` alineados con las revisiones actuales.
+- `minReplicas: 0`, API `maxReplicas: 2`, Portal `maxReplicas: 3`, `pc-web`
+  `maxReplicas: 1` (MVP), CPU `0.5`, memoria `1Gi`, `ephemeralStorage: 2Gi`.
+- Probes TCP en `8080`/`3000` alineados con las revisiones actuales y, en
+  `pc-web`, startup TCP `3000` con liveness/readiness HTTP `GET /api/health`.
+- Variables de `pc-web` `PC_WEB_API_URL`, `PC_WEB_PUBLIC_ORIGIN` y `APP_NAME`
+  (`Grieta Café`), sin secretos y sin agregar su origen a CORS de `pc-api`.
+- `pc-api` declara identidad administrada de sistema (`identity.type=SystemAssigned`)
+  para Storage y variables `Storage__BlobServiceUri`, `Storage__AccountName`,
+  `Storage__ContainerName` y `Storage__PublicBaseUrl`; `pc-portal` y `pc-web`
+  mantienen `identity.type=None`. La asignación RBAC de Storage no está en la
+  plantilla (requiere la cuenta creada y permisos de role assignment).
 - Nombres `log-proyectocafe-prod` y `cae-proyectocafe-prod` por defecto en la
   plantilla y en el ejemplo.
-- Sin identidades administradas ni asignaciones de rol ACR/Key Vault.
+- Sin identidades administradas adicionales ni asignaciones de rol ACR/Key Vault.
+
+La única excepción autorizada de costo es `storagecoffedev` (Fase 2, creada y
+controlada fuera de esta plantilla con `scripts/setup-storage-web.ps1`):
+`StorageV2`/`Standard_LRS`/`Hot`, contenedor `web-media` de lectura pública sin
+listado, escritura solo por identidad administrada de `pc-api` con
+`Storage Blob Data Contributor` acotado al contenedor, lifecycle/limpieza de
+huérfanos, límites de variantes y prohibición de static website, CDN/Front
+Door, Defender for Storage, diagnostic settings, private endpoints y claves de
+cuenta. Detalle en
+[`infra/README.md`](../infra/README.md#excepción-autorizada-de-storage-33).
 
 `infra/main.parameters.example.json` incluye los valores actuales del entorno
 salvo los parámetros `@secure()`, que deben completarse en un archivo local no
@@ -215,6 +268,139 @@ versionado. Validación local sin desplegar:
 ```powershell
 az bicep build --file infra/main.bicep --stdout > $null
 ```
+
+## Web pública (`pc-web`)
+
+### Imagen y variables
+
+- Imagen: `index.docker.io/frank12th/pc-web:<sha>` en Docker Hub público (sin
+  ACR), multi-etapa `node:22-slim`, salida `standalone`, usuario no root, puerto
+  interno `3000`.
+- Variables de runtime (misma imagen en local, QA y prod; no `NEXT_PUBLIC_*`):
+  - `PC_WEB_API_URL=https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io`
+  - `PC_WEB_PUBLIC_ORIGIN=https://pc-web.orangemushroom-7496c01d.centralus.azurecontainerapps.io`
+  - `APP_NAME=Grieta Café`
+- Container App: `pc-web` en `cae-proyectocafe-prod`, ingress externo
+  `443 → 3000`, `minReplicas=0`, `maxReplicas=1`, `0.5 CPU / 1Gi`. Probes:
+  startup TCP `3000`, liveness/readiness HTTP `GET /api/health` en `3000`.
+
+### BFF, CORS y aislamiento de sesión
+
+- `pc-web` no emite cabeceras CORS y **nunca** se agrega a
+  `Cors__AllowedOrigins` de `pc-api` (la allowlist global permanece solo con
+  `pc-portal`).
+- El navegador público solo habla con su propio origen: lecturas en Server
+  Components/ISR y llamadas de cliente por route handlers BFF de Next que
+  reenvían desde el servidor a `PC_WEB_API_URL`.
+- El BFF no reenvía cookies de administración (`pc_at`/`pc_csrf`) ni la
+  cabecera `Cookie` del navegador público. El dominio público no comparte
+  cookies con el Portal/API; si se usa dominio propio, debe quedar aislado del
+  dominio registrable de administración.
+- Verificación rápida de aislamiento tras desplegar `pc-api`/`pc-web`: un
+  preflight con `Origin: https://pc-web...` contra un endpoint administrativo de
+  `pc-api` no debe devolver `Access-Control-Allow-Origin`; el HTML/JS de
+  `pc-web` no debe exponer `PC_WEB_API_URL` ni cookies admin.
+
+### Política de costos §3.3
+
+- `minReplicas=0` obligatorio y `maxReplicas=1` en el MVP; prohibido plan
+  dedicado/workload profiles. La concesión gratuita de Container Apps es
+  compartida por suscripción (`180 000 vCPU-s`, `360 000 GiB-s`, 2 M
+  solicitudes/mes); revisar Cost Management en cada fase.
+- Log Analytics `log-proyectocafe-prod`: retención 30 días, cuota `0.1 GB/día`,
+  sin Application Insights, diagnostic settings ni logs por request.
+- Única excepción autorizada: `storagecoffedev` desde Fase 2 con
+  `StorageV2`/`Standard_LRS`/`Hot`, sin versionado/snapshots/replicación,
+  lifecycle/limpieza, identidad administrada y RBAC acotado a `web-media`, sin
+  CDN/Front Door, Defender, diagnostic settings ni private endpoints.
+- Presupuesto mensual del resource group y estado de alertas:
+  [`DOCS/WEB/ALERTAS-COSTOS-PENDIENTES.md`](WEB/ALERTAS-COSTOS-PENDIENTES.md).
+- Costos no Azure: minutos de GitHub Actions (repo privado) y límites de pull de
+  Docker Hub; no crear ACR como reacción.
+
+### Verificación y rollback
+
+```powershell
+$Sub = 'fe111718-3dfb-477b-a126-3f492091bf75'
+$Rg  = 'rg-proyectocafe-prod'
+$WebUrl = 'https://pc-web.orangemushroom-7496c01d.centralus.azurecontainerapps.io'
+
+# Revisión Healthy y con tráfico
+az containerapp revision list --subscription $Sub -n pc-web -g $Rg `
+  --query "[?properties.active].{name:name,provision:properties.provisioningState,running:properties.runningState,health:properties.healthState,traffic:properties.trafficWeight,image:properties.template.containers[0].image}" -o table
+
+# Health propio (no depende de pc-api)
+(Invoke-WebRequest "$WebUrl/api/health" -UseBasicParsing -TimeoutSec 120).StatusCode
+
+# Escala 0/1 y CORS de pc-api sin el origen de pc-web
+az containerapp show --subscription $Sub -n pc-web -g $Rg `
+  --query "{min:properties.template.scale.minReplicas,max:properties.template.scale.maxReplicas}" -o json
+az containerapp show --subscription $Sub -n pc-api -g $Rg `
+  --query "properties.template.containers[0].env[?starts_with(name,'Cors__AllowedOrigins')].value" -o tsv
+```
+
+### Backend Web, esquema `Web` y `storagecoffedev` (Fase 2)
+
+1. **Storage e identidad (idempotente):**
+
+   ```powershell
+   pwsh -File scripts/setup-storage-web.ps1 `
+     -SubscriptionId fe111718-3dfb-477b-a126-3f492091bf75 `
+     -ResourceGroup rg-proyectocafe-prod
+   ```
+
+   Crea/actualiza `storagecoffedev` con la configuración mínima, el contenedor
+   `web-media`, la política de lifecycle, la identidad de sistema de `pc-api` y
+   el rol `Storage Blob Data Contributor` con alcance al contenedor. Requiere
+   `Microsoft.Storage/storageAccounts/write`, `Microsoft.App/containerApps/write`
+   y `Microsoft.Authorization/roleAssignments/write` (Owner o User Access
+   Administrator) sobre el recurso group. Si el tenant no permite asignar el rol,
+   el fallback SAS de contenedor con permisos mínimos y rotación requiere
+   aprobación explícita; nunca usar la clave completa ni una connection string.
+
+2. **Base de datos:** antes de desplegar una imagen de `pc-api` con la capa Web,
+   aplicar `tools/sqlserver-migrate-current.sql` (idempotente; incluye
+   `20261222202607_AddWebSchema`). Opcionalmente cargar contenido de prueba con
+   `scripts/seed-web-demo.sql` (también idempotente). La oferta gratuita de
+   Azure SQL (`coffee.dev`, `GP_S_Gen5_2` serverless, `useFreeLimit=true`,
+   `freeLimitExhaustionBehavior=AutoPause`, `autoPauseDelay=60`, `32 GB`) se
+   verificó en modo lectura; no crear servidores, bases ni copias adicionales.
+
+3. **Configuración de `pc-api`:** aplicar `infra/main.bicep` (o actualizar las
+   variables de entorno de la app) para que reciba `Storage__BlobServiceUri`,
+   `Storage__AccountName`, `Storage__ContainerName`, `Storage__PublicBaseUrl` y
+   conserve la identidad asignada. La escritura usa `DefaultAzureCredential` con
+   la identidad administrada; no agregar secretos de Storage.
+
+4. **Verificación de costos:** revisar `az resource list -g rg-proyectocafe-prod`
+   (deben aparecer solo Log Analytics, environment, `pc-api`, `pc-portal` y
+   `storagecoffedev`; `pc-web` cuando se despliegue) y Cost Management. El
+   almacenamiento actual está en tier `Hot` y no deben existir Defender for
+   Storage, diagnostic settings, static website, private endpoints ni alertas
+   de Azure Monitor creadas sin aprobación; las reglas de alerta de capacidad,
+   transacciones y egress están documentadas en
+   [`DOCS/WEB/ALERTAS-COSTOS-PENDIENTES.md`](WEB/ALERTAS-COSTOS-PENDIENTES.md).
+
+5. **Medios y licencia:** el procesamiento usa Magick.NET (Apache-2.0) porque
+   ImageSharp 3.2+/4.x exige una clave de licencia Six Labors no disponible; las
+   variantes WebP/AVIF (480/960/1600/2400), JPEG OG 1200×630, blurhash y borrado
+   de originales/obsoletos están cubiertos por pruebas. Antes de escalar a más
+   réplicas, considerar que Output Caching y rate limiting son en memoria por
+   réplica (sin Redis, según §3.3).
+
+Rollback por imagen (guardar la anterior antes de actualizar):
+
+```powershell
+$WebPrevious = az containerapp show --subscription $Sub -n pc-web -g $Rg `
+  --query "properties.template.containers[0].image" -o tsv
+az containerapp update --subscription $Sub -n pc-web -g $Rg --image "<imagen-anterior-guardada>"
+```
+
+El resumen del job de deploy imprime la imagen previa de `pc-web`. Para el
+primer despliegue no hay imagen anterior: el rollback es devolver la
+configuración anterior de la plantilla o eliminar solo la Container App
+`pc-web` si se requiere retirar la publicación. No uses `--mode Complete` ni
+recrees ACR/Key Vault.
 
 > Las secciones que siguen documentan la topología histórica con ACR y Key
 > Vault. Se conservan como referencia para trazabilidad de la migración; no
@@ -1113,11 +1299,14 @@ $ApiImagePrevious = az containerapp show -n $ApiApp -g $Rg `
     --query "properties.template.containers[0].image" -o tsv
 $PortalImagePrevious = az containerapp show -n $PortalApp -g $Rg `
     --query "properties.template.containers[0].image" -o tsv
+$WebImagePrevious = az containerapp show -n pc-web -g $Rg `
+    --query "properties.template.containers[0].image" -o tsv 2>$null
 $ApiRevisionPrevious = az containerapp revision list -n $ApiApp -g $Rg `
     --query "[?properties.active].name | [0]" -o tsv
 
 Write-Host "API:    $ApiImagePrevious ($ApiRevisionPrevious)"
 Write-Host "Portal: $PortalImagePrevious"
+Write-Host "Web:    $WebImagePrevious"
 ```
 
 El resumen del job de CI también imprime las imágenes anteriores. Guárdalas en el
@@ -1133,11 +1322,13 @@ anterior con `az containerapp update`:
 $Rg = 'rg-proyectocafe-prod'
 $ApiImagePrevious    = az containerapp show -n pc-api -g $Rg --query "properties.template.containers[0].image" -o tsv
 $PortalImagePrevious = az containerapp show -n pc-portal -g $Rg --query "properties.template.containers[0].image" -o tsv
-Write-Host "API anterior: $ApiImagePrevious"; Write-Host "Portal anterior: $PortalImagePrevious"
+$WebImagePrevious    = az containerapp show -n pc-web -g $Rg --query "properties.template.containers[0].image" -o tsv 2>$null
+Write-Host "API anterior: $ApiImagePrevious"; Write-Host "Portal anterior: $PortalImagePrevious"; Write-Host "Web anterior: $WebImagePrevious"
 
 # Ejemplo de rollback a v1:
 # az containerapp update -n pc-api -g $Rg --image index.docker.io/frank12th/pc-api:v1
 # az containerapp update -n pc-portal -g $Rg --image index.docker.io/frank12th/pc-portal:v1
+# az containerapp update -n pc-web -g $Rg --image index.docker.io/frank12th/pc-web:<sha-anterior>
 ```
 
 La plantilla usa `activeRevisionsMode: Single`; al actualizar la imagen se crea
@@ -1146,6 +1337,9 @@ una revisión nueva que sustituye a la anterior:
 ```powershell
 az containerapp update -n $ApiApp -g $Rg --image $ApiImagePrevious
 az containerapp update -n $PortalApp -g $Rg --image $PortalImagePrevious
+if ($WebImagePrevious) {
+  az containerapp update -n pc-web -g $Rg --image $WebImagePrevious
+}
 ```
 
 Espera a que la revisión esté `Provisioned`/`Running`/`Healthy` y repite el smoke

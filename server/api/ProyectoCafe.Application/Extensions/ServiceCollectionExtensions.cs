@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ProyectoCafe.Application.Services;
+using ProyectoCafe.Application.Web.Abstractions;
+using ProyectoCafe.Application.Web.Services;
 
 namespace ProyectoCafe.Application.Extensions;
 
@@ -33,6 +35,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<CostoLoteCalculadora>();
         services.AddScoped<RentabilidadService>();
 
+        services.AddScoped<PublicCatalogService>();
+        services.AddScoped<PublicStoriesService>();
+        services.AddScoped<PublicOrdersService>();
+        services.AddScoped<MediaService>();
+
+        services.TryAddSingleton<IContentCacheInvalidator, NoOpContentCacheInvalidator>();
         services.TryAddSingleton(TimeProvider.System);
 
         return services;

@@ -8,6 +8,10 @@ import {
   DASHBOARD_ROUTE,
   INVENTARIO_CAFE_ROUTE,
   VENTAS_ROUTE,
+  WEB_AJUSTES_ROUTE,
+  WEB_HISTORIAS_ROUTE,
+  WEB_PEDIDOS_ROUTE,
+  WEB_PRODUCTOS_ROUTE,
   normalizePathname,
 } from '@/lib/routes';
 
@@ -84,6 +88,31 @@ export const NAV: NavSection[] = [
           'perm:Ventas.Vendedores:Ver',
           'perm:Ventas.Comisiones:Ver',
         ],
+      },
+    ],
+  },
+  {
+    labelKey: 'web',
+    items: [
+      {
+        labelKey: 'productosWeb',
+        href: WEB_PRODUCTOS_ROUTE,
+        permissions: ['perm:Web.Productos:Ver'],
+      },
+      {
+        labelKey: 'historiasWeb',
+        href: WEB_HISTORIAS_ROUTE,
+        permissions: ['perm:Web.Historias:Ver'],
+      },
+      {
+        labelKey: 'pedidosWeb',
+        href: WEB_PEDIDOS_ROUTE,
+        permissions: ['perm:Web.Pedidos:Ver'],
+      },
+      {
+        labelKey: 'ajustesWeb',
+        href: WEB_AJUSTES_ROUTE,
+        permissions: ['perm:Web.Ajustes:Ver'],
       },
     ],
   },

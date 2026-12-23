@@ -167,6 +167,28 @@ test('apiFetch returns readable messages for validation problems and server erro
   );
 });
 
+test('apiFetch does not force JSON content type on FormData uploads', async () => {
+  installBrowser();
+  respondWith(JSON.stringify({ hash: 'abc' }), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  });
+
+  const form = new FormData();
+  form.append('file', new Blob(['image-bytes'], { type: 'image/png' }), 'foto.png');
+  form.append('contexto', 'products');
+
+  const result = await apiFetch<{ hash: string }>('/api/v1/web/media/upload', {
+    method: 'POST',
+    body: form,
+  });
+
+  assert.deepEqual(result, { hash: 'abc' });
+  const headers = new Headers(calls[0].init.headers);
+  assert.equal(headers.get('Content-Type'), null);
+  assert.equal(headers.get('X-CSRF'), 'csrf-token');
+});
+
 test('apiFetch returns plain text when the response is not JSON', async () => {
   installBrowser();
   respondWith('ok', { status: 200, headers: { 'content-type': 'text/plain' } });

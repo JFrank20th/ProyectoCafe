@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ProyectoCafe.Domain.Entities;
+using ProyectoCafe.Domain.Entities.Web;
+using ProyectoCafe.Infrastructure.Configuration.Web;
 
 namespace ProyectoCafe.Infrastructure.Data;
 
@@ -72,6 +74,15 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
         Set<CostoLoteMateriaPrimaDetalle>();
 
     public DbSet<AjusteCostoVenta> AjustesCostoVenta => Set<AjusteCostoVenta>();
+
+    public DbSet<ProductoPublico> ProductosPublicos => Set<ProductoPublico>();
+    public DbSet<ProductoPublicoVariante> ProductosPublicoVariantes => Set<ProductoPublicoVariante>();
+    public DbSet<ArticuloHistoria> ArticulosHistoria => Set<ArticuloHistoria>();
+    public DbSet<RecursoMultimedia> RecursosMultimedia => Set<RecursoMultimedia>();
+    public DbSet<PedidoPublico> PedidosPublicos => Set<PedidoPublico>();
+    public DbSet<PedidoPublicoItem> PedidosPublicosItems => Set<PedidoPublicoItem>();
+    public DbSet<PedidoPublicoEvento> PedidosPublicosEventos => Set<PedidoPublicoEvento>();
+    public DbSet<AjusteSitio> AjustesSitio => Set<AjusteSitio>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -2310,5 +2321,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
             entity.HasIndex(x => x.VentaDetalleId)
                 .HasDatabaseName("IX_Costos_AjustesCostoVenta_VentaDetalleId");
         });
+
+        modelBuilder.ConfigureWebModel();
     }
 }

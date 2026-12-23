@@ -1,0 +1,110 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+
+    /* Tokens de marca GRIETA (espejo de src/brand/tokens.ts). */
+    --brand-ocre: #CC8B3F;
+    --brand-arena: #D1C4A1;
+    --brand-oliva: #333C24;
+    --brand-cafe: #533C2F;
+    --brand-hueso: #E9E6DC;
+    --brand-ambar: #D98B36;
+    --brand-ink: #2E3111;
+    --brand-crema: #DACCB1;
+    --brand-paper: #FBF8F1;
+
+    /* Variables semánticas en HSL para utilidades Tailwind. */
+    --background: 46.2 22.8% 88.8%; /* Hueso #E9E6DC */
+    --foreground: 65.6 48.5% 12.9%; /* Tinta #2E3111 */
+
+    --card: 42 55.6% 96.5%; /* Paper #FBF8F1 */
+    --card-foreground: 65.6 48.5% 12.9%;
+
+    --primary: 82.5 25% 18.8%; /* Oliva #333C24 */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 21.7 27.7% 25.5%; /* Café #533C2F */
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 40 40.5% 92.7%; /* Hueso claro #F4EFE5 */
+    --muted-foreground: 26.7 14.6% 36.3%; /* Café grisáceo #6A5B4F */
+
+    --accent: 35.7 67.3% 89.2%; /* Ocre suave #F6E7D1 */
+    --accent-foreground: 21.7 27.7% 25.5%;
+
+    --border: 43.8 34.3% 72.5%; /* Arena #D1C4A1 */
+    --input: 43.8 34.3% 72.5%;
+    --ring: 82.5 25% 18.8%;
+
+    --radius: 0.5rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    @apply bg-background text-foreground;
+    font-family: var(--font-brand-body), 'Montserrat', 'Helvetica Neue', Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: var(--brand-ambar);
+    color: var(--brand-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand-oliva);
+    outline-offset: 3px;
+  }
+}
+
+@layer utilities {
+  .scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Lenis: solo activo en desktop cuando el cliente lo inicializa. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-stopped {
+  overflow: clip;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

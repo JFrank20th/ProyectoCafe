@@ -115,6 +115,11 @@ public sealed class AuthorizationEndpointTests
                 Permissions.Modulos.VentasPrecios,
                 Permissions.Modulos.VentasVendedores,
                 Permissions.Modulos.VentasVentas,
+                Permissions.Modulos.WebAjustes,
+                Permissions.Modulos.WebHistorias,
+                Permissions.Modulos.WebMedios,
+                Permissions.Modulos.WebPedidos,
+                Permissions.Modulos.WebProductos,
             ],
             modules);
     }
