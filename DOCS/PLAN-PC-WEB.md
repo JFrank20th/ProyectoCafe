@@ -412,13 +412,20 @@ Estimación indicativa con **1 desarrollador senior full-time**. MVP funcional �
 
 **Objetivo:** salida a producción verificada, con runbook y rollback.
 
-- [ ] Aplicar migración en Azure SQL y desplegar en orden `pc-api` → `pc-portal` → `pc-web` (o validar el pipeline completo).
-- [ ] Verificar FQDN de Azure, CORS (allowlist de `pc-api` solo con `pc-portal`), certificado gestionado, probes y revisión Healthy de las tres apps.
-- [ ] Ejecutar smoke test E2E en producción (home, historia, tienda, pedido, health checks) y confirmar que un navegador en `pc-web` no recibe CORS administrativo ni envía cookies `pc_at`/`pc_csrf` al dominio público.
-- [ ] Revisar en Cost Management: consumo de Container Apps contra la concesión gratuita compartida, cuota de Log Analytics (`0.1 GB/día` y franquicia de cuenta de facturación), operaciones/egress de `storagecoffedev`, límites de Azure SQL (vCore-s, 32 GB) y ausencia de secretos/PII en logs. Confirmar inventario (`az resource list`) sin recursos de pago no aprobados.
-- [ ] Documentar runbook, rollback por imagen y procedimiento de backup verificado sin costo (si se usa copia de base o export, confirmar antes que no genere un recurso facturable; no crear Azure SQL adicional sin aprobación).
+- [x] Aplicar migración en Azure SQL y desplegar en orden `pc-api` → `pc-portal` → `pc-web` (o validar el pipeline completo).
+  - CORR-06 (23/12/2026): run `51247694563` de `Development` @ `0b9b19f…` en `success`; migración idempotente `tools/sqlserver-migrate-current.sql` sobre `coffee.dev` antes de `pc-api`, orden `pc-api` (04:49:57 UTC) → `pc-portal` (04:50:54) → `pc-web` (04:51:32), imágenes `<SHA>` publicadas/desplegadas y revisiones Healthy con tráfico `100`.
+- [x] Verificar FQDN de Azure, CORS (allowlist de `pc-api` solo con `pc-portal`), certificado gestionado, probes y revisión Healthy de las tres apps.
+  - CORR-06: FQDN de las tres apps, certificado gestionado vigente hasta `2027-03-16`, probes configurados, health checks `200`, `pc-web` `minReplicas=0`/`maxReplicas=1`/`0.5 CPU`/`1Gi`, allowlist CORS solo `pc-portal` y preflight desde `pc-web`/origen no permitido sin `Access-Control-Allow-Origin`.
+- [x] Ejecutar smoke test E2E en producción (home, historia, tienda, pedido, health checks) y confirmar que un navegador en `pc-web` no recibe CORS administrativo ni envía cookies `pc_at`/`pc_csrf` al dominio público.
+  - CORR-05 ejecutó el smoke real con contenido QA `SMOKE-FASE7` y pedido `GRT-BEC789672E2CCEB1` cancelado con stock liberado y contenido retirado; CORR-06 lo confirmó con logs KQL, páginas/health `200`, `Referrer-Policy: no-referrer`, navegador limpio sin cookies admin/CORS/llamadas directas a `pc-api` y cookie host-only aislada del Portal. Observación residual no bloqueante: caché pública de catálogo mostró stock 10 tras crear el pedido mientras Portal/API administrativa mostró 9.
+- [x] Revisar en Cost Management: consumo de Container Apps contra la concesión gratuita compartida, cuota de Log Analytics (`0.1 GB/día` y franquicia de cuenta de facturación), operaciones/egress de `storagecoffedev`, límites de Azure SQL (vCore-s, 32 GB) y ausencia de secretos/PII en logs. Confirmar inventario (`az resource list`) sin recursos de pago no aprobados.
+  - CORR-06: Cost Management suscripción USD 40.115010 (histórico bases eliminadas + ACR retirado), RG prod USD 2.857011, RG `AzureSql` USD 37.257999; `coffee.dev`/Log Analytics/Container Apps USD 0; presupuesto de suscripción con avisos 60/80/100 activos; inventario de 9 recursos esperados sin prohibidos; Log Analytics `PerGB2018`/30 d/`0.1 GB/día`/`RespectQuota` (`Usage` 30 d 22.1584 MB, 24 h 2.5487 MB); KQL 7 d sin secretos/PII; Storage mínimo y Azure SQL dentro de oferta gratuita.
+- [x] Documentar runbook, rollback por imagen y procedimiento de backup verificado sin costo (si se usa copia de base o export, confirmar antes que no genere un recurso facturable; no crear Azure SQL adicional sin aprobación).
+  - CORR-06: [`DOCS/WEB/RUNBOOK-PRODUCCION.md`](WEB/RUNBOOK-PRODUCCION.md) y [`DOCS/WEB/VERIFICACION-FASE-7-PENDIENTE.md`](WEB/VERIFICACION-FASE-7-PENDIENTE.md) actualizados con evidencia final, rollback por imágenes previas y backup sin costo documentado.
 - [ ] Opcional (cuando negocio lo decida): dominio personalizado + certificado gestionado (gratuito en ACA) + DNS fuera de Azure o ya existente (si se usa Azure DNS, requiere aprobación por costo) + actualización de `PC_WEB_API_URL`/`PC_WEB_PUBLIC_ORIGIN` y cookies; verificar que el dominio público quede aislado del dominio de administración.
-- [ ] Actualizar checklist de Fase 7 a `- [x]`.
+  - No ejecutado por decisión del negocio (CORR-06); se mantiene pendiente opcional.
+- [x] Actualizar checklist de Fase 7 a `- [x]`.
+  - Cerrado en CORR-06 (23/12/2026) tras confirmar todas las verificaciones obligatorias y el despliegue del pipeline.
 
 ### Fase 8 — Post-MVP / escala (backlog priorizado)
 

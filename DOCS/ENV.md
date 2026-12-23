@@ -122,7 +122,7 @@ dominio personalizado sustituye los FQDN y el dominio de cookie.
 | `Auth__Jwt__SigningKey` | `secretRef` a `jwt-signing-key` (clave HS256 de 64 caracteres). |
 | `Auth__Cookie__Secure` | `true` |
 | `Auth__Cookie__SameSite` | `Lax` (`None` solo si Portal y API están en sitios distintos). |
-| `Auth__Cookie__Domain` | **Ausente/vacío (cookies host-only).** La plantilla Bicep ya no define esta variable. En producción el valor compartido `orangemushroom-7496c01d.centralus.azurecontainerapps.io` se retira en CORR-04 (después del despliegue del Portal con BFF). |
+| `Auth__Cookie__Domain` | **Ausente/vacío (cookies host-only).** La plantilla Bicep ya no define esta variable. En producción el valor compartido `orangemushroom-7496c01d.centralus.azurecontainerapps.io` se retiró en CORR-04 (23/12/2026) con `az containerapp update --remove-env-vars Auth__Cookie__Domain` tras desplegar el Portal con BFF; revisión `pc-api--0000009` Healthy con la imagen `<SHA>` del pipeline. |
 | `Cors__AllowedOrigins__0` | `https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (origen exacto del Portal; **nunca** `pc-web`). |
 | `Storage__BlobServiceUri` | `https://storagecoffedev.blob.core.windows.net` (endpoint de datos; se autentica con la identidad administrada de sistema de `pc-api`). |
 | `Storage__AccountName` | `storagecoffedev` (alternativa a `BlobServiceUri` para construir el endpoint). |

@@ -9,13 +9,13 @@ El entorno productivo actual está en la suscripción
 | --- | --- |
 | Resource groups | `rg-proyectocafe-prod` (apps, environment y logs) y `AzureSql` (SQL Server/base). |
 | Container Apps | `pc-api` y `pc-portal` en `cae-proyectocafe-prod`, ingress externo, `minReplicas=0`, CPU `0.5` y memoria `1Gi`. `pc-web` queda definida en `infra/main.bicep` y en el pipeline (Fase 1) con `minReplicas=0`/`maxReplicas=1`; su despliegue efectivo requiere aplicar la plantilla y publicar la imagen. |
-| Imágenes | Docker Hub **público**, sin ACR: `frank12th/pc-api:e5acf6c` y `frank12th/pc-portal:e5acf6c` (tag inmutable = commit actual) y `frank12th/pc-web:<sha>` cuando se despliegue `pc-web`. |
-| URLs | API: `https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io` · Portal: `https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io` · Web (objetivo): `https://pc-web.orangemushroom-7496c01d.centralus.azurecontainerapps.io`. |
+| Imágenes | Docker Hub **público**, sin ACR: `frank12th/pc-api:0b9b19fe08fb301e7a1a624385026e352389702b`, `frank12th/pc-portal:0b9b19fe08fb301e7a1a624385026e352389702b` y `frank12th/pc-web:0b9b19fe08fb301e7a1a624385026e352389702b` (tag inmutable = SHA desplegado por el run `51247694563` de `Development`, 23/12/2026; `:latest` solo referencia). |
+| URLs | API: `https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io` · Portal: `https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io` · Web: `https://pc-web.orangemushroom-7496c01d.centralus.azurecontainerapps.io`. |
 | Secretos | Secretos propios de Container App en `pc-api`: `db-connection-string` y `jwt-signing-key` (no hay Key Vault). `pc-api` tiene identidad administrada de sistema con `Storage Blob Data Contributor` acotado al contenedor `web-media`; no usa clave de Storage ni `storage-connection-string`. |
 | Storage | `storagecoffedev` (`StorageV2`, `Standard_LRS`, `Hot`, `AllowSharedKeyAccess=false`, sin versionado/soft delete/snapshots); contenedor `web-media` con `publicAccess=Blob` (sin listado); lifecycle `tmp/` 1 día, `orphans/` y `obsolete/` 7 días; sin Defender for Storage, diagnostic settings, static website, CDN/Front Door ni private endpoints. |
 | Base de datos | Azure SQL `databasesqlcoffee` / `coffee.dev` (oferta gratuita con `useFreeLimit=true`, `AutoPause` y auto-pausa a los 60 s), firewall `AllowAllWindowsAzureIps` + reglas de IP de desarrollo. |
 | Costos/limpieza | `storagecoffedev` recreada en Fase 2 como única excepción aprobada (`StorageV2`/`Standard_LRS`/`Hot`, contenedor `web-media` público sin listado, sin claves compartidas); `log-proyectocafe-prod` con cuota diaria `0.1 GB`; sin ACR, Key Vault ni Storage adicional. Historial de Cost Management muestra un cargo de ACR de $2.86 USD del 1–22/12/2026 correspondiente al ACR retirado antes de la Fase 2; no hay recursos de pago nuevos. |
-| Estado validado | Revisiones `pc-api--e5acf6c` y `pc-portal--e5acf6c` Healthy; login, cookies, CORS, CSRF, módulos y pantallas protegidas validados con `scripts/smoke-azure.ps1` (código `0`). |
+| Estado validado | CORR-04 (23/12/2026): run `51247694563` (`Development` @ `0b9b19f…`) en `success`; revisiones activas `pc-api--0000009` (misma imagen tras retirar `Auth__Cookie__Domain`), `pc-portal--0000008` y `pc-web--0000003` Healthy tráfico `100`; health checks `200`; BFF same-origin operativo; CORS solo `pc-portal`; cookies host-only sin `Domain`. Pendiente prueba interactiva con credenciales reales y smoke E2E de contenido (CORR-05). |
 
 > **Alcance de este documento:** las secciones iniciales describen el entorno
 > actual, el despliegue manual con Docker Hub y el flujo CI/CD ya migrado a
@@ -32,10 +32,10 @@ El entorno productivo actual está en la suscripción
 | API | `https://pc-api.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (Container App `pc-api`, puerto `8080`). |
 | Certificados | Gestionados por Container Apps; en este entorno se usan los FQDN por defecto `*.orangemushroom-7496c01d.centralus.azurecontainerapps.io`. |
 | CORS API | `Cors__AllowedOrigins__0=https://pc-portal.orangemushroom-7496c01d.centralus.azurecontainerapps.io` (origen exacto, sin barra final). `pc-web` nunca se agrega a esta allowlist. |
-| Cookies | **Decisión CORR-02 (Vía A):** `SameSite=Lax`, `Secure=true`, **sin `Auth__Cookie__Domain`** (host-only del host que responde, `pc-portal` mediante su BFF same-origin). La plantilla Bicep ya eliminó el parámetro `cookieDomain` y la variable de entorno. En producción, el valor compartido `orangemushroom-7496c01d.centralus.azurecontainerapps.io` se retira en CORR-04 mediante `az containerapp update --remove-env-vars Auth__Cookie__Domain` sin cambiar la imagen. |
+| Cookies | **Decisión CORR-02 (Vía A), activada en CORR-04:** `SameSite=Lax`, `Secure=true`, **sin `Auth__Cookie__Domain`** (host-only del host que responde, `pc-portal` mediante su BFF same-origin). La plantilla Bicep ya eliminó el parámetro `cookieDomain` y la variable de entorno. En producción el valor compartido `orangemushroom-7496c01d.centralus.azurecontainerapps.io` se retiró el 23/12/2026 con `az containerapp update --remove-env-vars Auth__Cookie__Domain` sin cambiar la imagen (`pc-api--0000009` Healthy, imagen `<SHA>`). |
 | Secretos | Secretos de Container App `db-connection-string` y `jwt-signing-key` en `pc-api` (sin Key Vault). |
 | Azure SQL | `databasesqlcoffee` / `coffee.dev`, oferta gratuita con auto-pausa; firewall `AllowAllWindowsAzureIps` más IPs de desarrollo. |
-| Imágenes | `index.docker.io/frank12th/pc-api:e5acf6c` y `index.docker.io/frank12th/pc-portal:e5acf6c`; `index.docker.io/frank12th/pc-web:<sha>` para la web pública. |
+| Imágenes | `index.docker.io/frank12th/pc-api:0b9b19fe08fb301e7a1a624385026e352389702b`, `index.docker.io/frank12th/pc-portal:0b9b19fe08fb301e7a1a624385026e352389702b` y `index.docker.io/frank12th/pc-web:0b9b19fe08fb301e7a1a624385026e352389702b` (desplegadas por pipeline en CORR-04). |
 | Web pública | `pc-web` (Container App en `cae-proyectocafe-prod`, puerto `3000`, `minReplicas=0`, `maxReplicas=1`, `0.5 CPU/1Gi`, `GET /api/health`). Sin secretos ni cookies admin; BFF del mismo origen. |
 | Verificación | `pwsh -File scripts/smoke-azure.ps1 -ApiBaseUrl ... -PortalBaseUrl ... -ExpectedCookieSameSite Lax` (sin `-ExpectedCookieDomain`; comprobar en DevTools/`Set-Cookie` que **no** hay atributo `Domain` y que `pc-web` no recibe `pc_at`/`pc_csrf`). |
 
@@ -67,8 +67,10 @@ secretos.
   `cookieDomain`/`Auth__Cookie__Domain`. `AuthOptionsValidator` y las pruebas de
   API siguen aceptando el caso vacío como cookie host-only.
 
-**Activación en producción (se ejecuta en CORR-04, no en CORR-02):** una vez
-desplegado por el pipeline el commit con el BFF y verificado `pc-portal` Healthy:
+**Activación en producción (ejecutada en CORR-04 el 23/12/2026):** desplegado
+por pipeline el commit con el BFF (`0b9b19f…`, run `51247694563` `success`) y
+verificado `pc-portal--0000008` Healthy, se ejecutó la actualización puntual
+autorizada sin cambiar la imagen:
 
 ```powershell
 $Rg = 'rg-proyectocafe-prod'
@@ -84,13 +86,13 @@ az containerapp revision list -n pc-api -g $Rg `
   --query "[?properties.active].{name:name,image:properties.template.containers[0].image,health:properties.healthState,traffic:properties.trafficWeight}" -o table
 ```
 
-Si en CORR-04 se elige aplicar `infra/main.bicep` en lugar de la actualización
-puntual, ejecutar primero `az deployment group what-if` y confirmar que no crea
-recursos de pago ni cambia nada ajeno; aplicar solo el cambio aprobado. Después:
-ejecutar `scripts/smoke-azure.ps1` sin `-ExpectedCookieDomain`, verificar en
-DevTools que `pc_at`/`pc_csrf` están en el host de `pc-portal` sin `Domain`, que
-las llamadas del Portal van a `/api/backend/...`, y que `pc-web` no recibe
-`pc_at`/`pc_csrf` ni CORS administrativo. Rollback de configuración solo con
+Resultado: `pc-api--0000009` Healthy, tráfico `100`, imagen
+`index.docker.io/frank12th/pc-api:0b9b19fe08fb301e7a1a624385026e352389702b`;
+`Auth__Cookie__Domain` ausente, `Auth__Cookie__Secure=true`,
+`Auth__Cookie__SameSite=Lax`, `Cors__AllowedOrigins__0` solo `pc-portal`.
+`Set-Cookie` de `pc_at`/`pc_csrf` sin `Domain` en API directa y en el BFF;
+navegador perfil limpio sin cookies admin en `pc-web` (pendiente prueba
+interactiva con credenciales reales). Rollback de configuración solo con
 aprobación: volver a fijar `Auth__Cookie__Domain` únicamente si se restaura la
 imagen anterior del Portal sin BFF; el orden recomendado es restaurar la imagen
 anterior de `pc-portal` antes de tocar `pc-api`.
@@ -966,7 +968,7 @@ Configuración objetivo en la API:
 ```text
 Auth__Cookie__SameSite=Lax
 Auth__Cookie__Secure=true
-# Auth__Cookie__Domain ausente/vacío (retirar con --remove-env-vars en CORR-04)
+# Auth__Cookie__Domain ausente/vacío (retirado en producción en CORR-04)
 ```
 
 ### Verificación en el navegador (obligatoria)

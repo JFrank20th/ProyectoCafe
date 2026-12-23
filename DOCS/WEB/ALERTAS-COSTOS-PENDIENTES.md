@@ -1,8 +1,8 @@
 # Alertas de presupuesto y consumo — estado y comandos pendientes
 
-- **Fecha de verificación:** 22 de diciembre de 2026
+- **Fecha de verificación:** 22 de diciembre de 2026 (actualización CORR-03: 23/12/2026, ~04:40 UTC)
 - **Suscripción:** `Azure subscription 1` (`fe111718-3dfb-477b-a126-3f492091bf75`)
-- **Resource group:** `rg-proyectocafe-prod`
+- **Resource group:** `rg-proyectocafe-prod` (y RG `AzureSql`)
 - **Política:** costo Azure $0 estricto (`DOCS/PLAN-PC-WEB.md` §3.3). Las
   alertas de presupuesto **no bloquean ni limitan el gasto**: solo notifican.
 
@@ -51,6 +51,43 @@ $body = @{
 } | ConvertTo-Json -Depth 8
 $body | az rest --method put --url $url --body '@-' -o json
 ```
+
+### 1.1 Presupuesto de ámbito suscripción (CORR-03) — CONFIGURADO
+
+Creado el **23/12/2026 (~04:39 UTC)** con autorización explícita del owner en
+sesión, porque el presupuesto de RG no cubría el RG `AzureSql` ni el resto de
+la suscripción. `PUT` sobre `Microsoft.Consumption/budgets` a nivel
+suscripción (recurso de gestión sin cargo; sin Action Groups, sin alertas de
+Azure Monitor, sin diagnostic settings):
+
+| Campo | Valor |
+| --- | --- |
+| Nombre | `presupuesto-proyectocafe-sub` |
+| Ámbito | `/subscriptions/fe111718-3dfb-477b-a126-3f492091bf75` (cubre `rg-proyectocafe-prod`, RG `AzureSql` y toda la suscripción) |
+| Importe | `5.00 USD` al mes (acordado con el owner) |
+| Periodicidad | `Monthly` |
+| Vigencia | `2026-12-01` a `2031-12-31` |
+| Notificaciones | `Actual` 60 %, 80 % y 100 % (operador `GreaterThanOrEqualTo`) |
+| Destinatario | `joya1028@gmail.com` |
+| Grupos/acciones | `contactGroups: []`, `contactRoles: []`; sin Action Groups |
+
+Verificación (solo lectura):
+
+```powershell
+az rest --method get `
+  --url "https://management.azure.com/subscriptions/fe111718-3dfb-477b-a126-3f492091bf75/providers/Microsoft.Consumption/budgets/presupuesto-proyectocafe-sub?api-version=2023-05-01" `
+  -o json
+```
+
+Resultado del `GET` de verificación (23/12/2026 ~04:40 UTC): ámbito de
+suscripción correcto, importe `5.0`, notificaciones `actual_60`, `actual_80`,
+`actual_100` habilitadas a `joya1028@gmail.com`, `contactGroups: []`.
+`currentSpend` devolvió `0.0 USD` al crearse (evaluación asíncrona de
+Consumption); Cost Management MonthToDate de la suscripción suma
+**USD 40.115010** (histórico del mes: ACR retirado USD 2.856998 + bases
+eliminadas en RG `AzureSql` USD 37.257999 + Storage mínimo), por lo que los
+avisos pueden dispararse hasta el siguiente ciclo mensual. No se modificó
+`presupuesto-proyectocafe-prod`.
 
 ## 2. Log Analytics — configuración verificada, alertas pendientes
 
@@ -158,9 +195,17 @@ foreach ($app in 'pc-api','pc-portal','pc-web') {
 }
 ```
 
-También revisar **Cost Management → Análisis de costos** (suscripción y
-`rg-proyectocafe-prod`) y confirmar que el consumo de Container Apps, Log
-Analytics y Azure SQL se mantiene dentro de las concesiones gratuitas.
+También revisar **Cost Management → Análisis de costos** (suscripción,
+`rg-proyectocafe-prod` y RG `AzureSql`) y confirmar que el consumo de Container
+Apps, Log Analytics y Azure SQL se mantiene dentro de las concesiones gratuitas.
+
+**CORR-03 (23/12/2026, ActualCost MonthToDate):** suscripción USD 40.115010
+(RG prod USD 2.857011 por ACR retirado + Storage USD 0.0000124; RG `AzureSql`
+USD 37.257999 por `proyectcoffee.dev` USD 36.411174, su backup USD 0.846825 y
+residual Storage USD 0.000000436; `coffee.dev`, Log Analytics y Container Apps
+USD 0.00 / sin filas). El gasto del RG `AzureSql` es histórico de bases
+eliminadas (18 y 21/12/2026). El presupuesto de suscripción
+`presupuesto-proyectocafe-sub` cubre desde ahora todos esos ámbitos.
 
 ## 4. Storage `storagecoffedev` — estado y alertas pendientes (Fase 2)
 
@@ -203,13 +248,23 @@ Analytics y Azure SQL se mantiene dentro de las concesiones gratuitas.
   `maxSizeBytes=34359738368` (32 GiB); estado actual `Paused`. No crear copias
   ni escalar tiers.
 
+**Métricas verificadas en CORR-03 (23/12/2026, `--interval PT24H`, ventana
+2026-12-23T03:34Z–04:34Z):** `UsedCapacity` 374 bytes, `Transactions` 4,
+`Egress` 4 292 bytes, `Ingress` 4 007 bytes. Configuración sin cambios:
+`StorageV2`, `Standard_LRS`, `Hot`, TLS 1.2, HTTPS only,
+`allowSharedKeyAccess=false`, contenedor único `web-media` público `blob`,
+lifecycle activo, sin versionado/soft delete/static website/CORS/diagnostic
+settings/Defender (Microsoft.Security no registrado).
+
 **Pendiente / bloqueado por política $0:** reglas de alerta de métricas de
 Storage (`UsedCapacity`, `Transactions`, `Egress`/`Ingress`) mediante
 `Microsoft.Insights/metricAlerts`, porque las alertas de Azure Monitor pueden
 generar cargos fuera de la concesión gratuita y requieren aprobación explícita.
-El presupuesto `presupuesto-proyectocafe-prod` (60/80/100 %) ya cubre el aviso
-por correo. Si se aprueba el gasto o se confirma que las alertas quedan dentro
-de una franquicia aplicable, los comandos de referencia son:
+El presupuesto `presupuesto-proyectocafe-prod` (60/80/100 %) cubre el RG prod y
+el nuevo presupuesto `presupuesto-proyectocafe-sub` (Actual 60/80/100 %) cubre
+toda la suscripción, incluido `storagecoffedev` y RG `AzureSql`. Si se aprueba
+el gasto o se confirma que las alertas quedan dentro de una franquicia
+aplicable, los comandos de referencia son:
 
 ```powershell
 $sub = 'fe111718-3dfb-477b-a126-3f492091bf75'
@@ -271,3 +326,27 @@ az monitor metrics alert create `
   y `Log Analytics 0.0 USD`; `storagecoffedev` sin cargo facturable al corte.
 - Inventario sin recursos de pago nuevos; `pc-web` aún no desplegada (Fase 7).
 - Detalle y comandos reproducibles en `DOCS/WEB/QA-FASE-6.md`.
+
+## 6. Actualización CORR-03 (23 de diciembre de 2026, solo lectura salvo presupuesto)
+
+- **Presupuesto de suscripción:** creado y verificado
+  `presupuesto-proyectocafe-sub` (USD 5.00/mes, avisos Actual 60/80/100 % a
+  `joya1028@gmail.com`, sin Action Groups); cubre RG `AzureSql` y toda la
+  suscripción. Ver §1.1.
+- **Log Analytics:** `PerGB2018`, retención 30 días, cuota diaria `0.1 GB`,
+  `dataIngestionStatus=RespectQuota`, mismo `customerId` en el environment.
+  KQL por REST directo autenticado: `Usage` 30 d = 53 filas / 21.0476 MB;
+  24 h = 1.4379 MB (~0.00144 GB, muy por debajo de 0.1 GB/día). Sin
+  Application Insights, diagnostic settings, Action Groups ni alertas de Azure
+  Monitor. Búsqueda de secretos/PII en `ContainerAppConsoleLogs_CL` 7 d:
+  sin secretos/PII (patrón amplio con falsos positivos de `CancellationToken`,
+  stack traces, fallos de autorización y texto SQL de columnas EF Core).
+- **Logs en vivo (`--tail 200`):** `pc-api` 89 líneas (1 texto SQL con nombres
+  de columnas, sin valores; 3 fallos de autorización sin secretos),
+  `pc-portal`/`pc-web` 17 líneas cada una sin coincidencias. Secretos de
+  `pc-api`: solo `db-connection-string` y `jwt-signing-key` con `secretRef`.
+- **Alertas aún pendientes por política $0:** reglas de búsqueda de Log
+  Analytics (60/80 % de cuota) y alertas de métricas de Storage; no se crearon.
+- **Nota operativa:** en Windows, `az rest --body` con JSON que contiene `|`
+  puede devolver falsamente `tables: []`; usar REST directo autenticado
+  (`Invoke-WebRequest` con token) o archivo de body para KQL.
