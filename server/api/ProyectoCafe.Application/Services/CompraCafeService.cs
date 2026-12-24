@@ -747,6 +747,25 @@ public sealed class CompraCafeService(
         return errors.Count == 0;
     }
 
+    private static decimal CalcularPesoFinalKg(CompraCafe compra)
+    {
+        if (!compra.RequiereSecadoAplicado)
+        {
+            return compra.PesoInicialKg;
+        }
+
+        var secadosCompletos = compra.Secados
+            .Where(secado => secado.Completo)
+            .ToArray();
+        var pesoFinalSecado = secadosCompletos.Sum(secado => secado.PesoFinalKg);
+        var secadoCompleto = secadosCompletos.Any(secado => secado.PesoFinalKg > 0m);
+
+        return CosteoReglas.CalcularPesoBaseCompra(
+            compra.PesoInicialKg,
+            pesoFinalSecado,
+            secadoCompleto);
+    }
+
     private static CompraCafeResumenDto MapResumen(CompraCafe compra) =>
         new()
         {
@@ -765,6 +784,7 @@ public sealed class CompraCafeService(
             VariedadNombreAplicado = compra.VariedadNombreAplicado,
             RequiereSecadoAplicado = compra.RequiereSecadoAplicado,
             PesoInicialKg = compra.PesoInicialKg,
+            PesoFinalKg = CalcularPesoFinalKg(compra),
             PrecioCargaAplicado = compra.PrecioCargaAplicado,
             PesoCargaKgAplicado = compra.PesoCargaKgAplicado,
             PorcentajePrecioCargaAplicado = compra.PorcentajePrecioCargaAplicado,
@@ -868,6 +888,7 @@ public sealed class CompraCafeService(
             VariedadNombreAplicado = compra.VariedadNombreAplicado,
             RequiereSecadoAplicado = compra.RequiereSecadoAplicado,
             PesoInicialKg = compra.PesoInicialKg,
+            PesoFinalKg = CalcularPesoFinalKg(compra),
             PrecioCargaAplicado = compra.PrecioCargaAplicado,
             PesoCargaKgAplicado = compra.PesoCargaKgAplicado,
             PorcentajePrecioCargaAplicado = compra.PorcentajePrecioCargaAplicado,

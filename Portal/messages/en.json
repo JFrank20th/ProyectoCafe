@@ -20,7 +20,10 @@
     "open": "Open",
     "userMenu": "User menu",
     "logout": "Sign out",
-    "noneOption": "None"
+    "noneOption": "None",
+    "sortBy": "Sort by",
+    "sortAscending": "Ascending order",
+    "sortDescending": "Descending order"
   },
   "auth": {
     "title": "Grieta",
@@ -1261,6 +1264,10 @@
     "pendingDryingKg": "kg pending drying",
     "pendingDryingKgHint": "Weight that has not yet entered drying.",
     "rawMaterialNote": "The available balance is current; consumption and dried kg correspond to the selected period.",
+    "receivedByProcessTitle": "Kilograms received by process type",
+    "receivedByProcessEmpty": "There are no purchases registered in the period.",
+    "totalDryKg": "Total dry kilograms",
+    "totalDryKgHint": "Sum of kilograms received as dry and kilograms from completed drying in the period.",
     "purchasesByTypeTitle": "Purchases by coffee type",
     "purchasesByTypeSubtitle": "Amount, kg and number of purchases by type recorded in each purchase.",
     "noPurchasesByType": "No purchases by type in the period.",

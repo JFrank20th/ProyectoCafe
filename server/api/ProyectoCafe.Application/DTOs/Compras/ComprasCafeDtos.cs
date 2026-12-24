@@ -213,6 +213,12 @@ public sealed class CompraCafeResumenDto
     public string? VariedadNombreAplicado { get; set; }
     public required bool RequiereSecadoAplicado { get; set; }
     public required decimal PesoInicialKg { get; set; }
+    /// <summary>
+    /// Peso final del café seco: peso inicial si el proceso no requiere secado
+    /// o el secado aún no está completo; peso final registrado cuando el secado
+    /// está completo.
+    /// </summary>
+    public required decimal PesoFinalKg { get; set; }
     public required decimal PrecioCargaAplicado { get; set; }
     public required decimal PesoCargaKgAplicado { get; set; }
     public required decimal PorcentajePrecioCargaAplicado { get; set; }
@@ -240,6 +246,7 @@ public sealed class CompraCafeDetalleDto
     public string? VariedadNombreAplicado { get; set; }
     public required bool RequiereSecadoAplicado { get; set; }
     public required decimal PesoInicialKg { get; set; }
+    public required decimal PesoFinalKg { get; set; }
     public required decimal PrecioCargaAplicado { get; set; }
     public required decimal PesoCargaKgAplicado { get; set; }
     public required decimal PorcentajePrecioCargaAplicado { get; set; }

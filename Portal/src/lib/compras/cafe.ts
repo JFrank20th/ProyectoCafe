@@ -157,6 +157,8 @@ export type CompraCafeResumen = {
   variedadNombreAplicado?: string | null;
   requiereSecadoAplicado: boolean;
   pesoInicialKg: number;
+  /** Peso final del café seco: inicial si no requiere secado o sigue pendiente; final registrado si el secado está completo. */
+  pesoFinalKg: number;
   precioCargaAplicado: number;
   pesoCargaKgAplicado: number;
   porcentajePrecioCargaAplicado: number;

@@ -50,6 +50,7 @@ public sealed class CompraCafeRepository(ProyectoCafeDbContext db) : ICompraCafe
         }
 
         return await query
+            .Include(x => x.Secados)
             .OrderBy(x => x.FechaCompra)
             .ThenBy(x => x.NumeroCompra)
             .ToListAsync(ct);

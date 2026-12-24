@@ -9,13 +9,13 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
 import { IconCalendarEvent, IconCircleCheck } from '@tabler/icons-react';
 
+import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -97,12 +97,7 @@ export function ExpiringLotsTable({ vencidos, porVencer }: ExpiringLotsTableProp
         </Stack>
       ) : (
         <>
-          <TableContainer
-            tabIndex={0}
-            role="region"
-            aria-label={t('expiringTableAria')}
-            sx={{ overflowX: 'auto', minWidth: 0 }}
-          >
+          <ResponsiveTable summaryColumns={[0, 2, 4]}>
             <Table size="small" aria-label={t('expiringTableAria')} sx={{ minWidth: 520 }}>
               <TableHead>
                 <TableRow>
@@ -176,7 +171,7 @@ export function ExpiringLotsTable({ vencidos, porVencer }: ExpiringLotsTableProp
                 })}
               </TableBody>
             </Table>
-          </TableContainer>
+          </ResponsiveTable>
 
           {total > rows.length ? (
             <Typography variant="caption" color="text.secondary" sx={{ mt: 1 }}>

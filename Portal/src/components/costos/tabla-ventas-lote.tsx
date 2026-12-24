@@ -7,11 +7,11 @@ import CardHeader from '@mui/material/CardHeader';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
+import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -57,7 +57,7 @@ export function TablaVentasLote({ ventas, mostrarMargen }: TablaVentasLoteProps)
         {ventas.length === 0 ? (
           <Alert severity="info">{t('noSales')}</Alert>
         ) : (
-          <TableContainer>
+          <ResponsiveTable summaryColumns={[0, 2, 10]}>
             <Table size="small" sx={{ minWidth: 1180 }}>
               <TableHead>
                 <TableRow>
@@ -139,7 +139,7 @@ export function TablaVentasLote({ ventas, mostrarMargen }: TablaVentasLoteProps)
                 </TableRow>
               </TableBody>
             </Table>
-          </TableContainer>
+          </ResponsiveTable>
         )}
       </CardContent>
     </Card>

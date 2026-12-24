@@ -12,11 +12,11 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
+import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -175,7 +175,7 @@ export function ProductPreviewDialog({ open, product, onClose }: ProductPreviewD
               <Typography variant="subtitle2" sx={{ mb: 1 }}>
                 {tw('variantsTitle')}
               </Typography>
-              <TableContainer>
+              <ResponsiveTable summaryColumns={[0, 1]}>
                 <Table size="small">
                   <TableHead>
                     <TableRow>
@@ -198,7 +198,7 @@ export function ProductPreviewDialog({ open, product, onClose }: ProductPreviewD
                     ))}
                   </TableBody>
                 </Table>
-              </TableContainer>
+              </ResponsiveTable>
             </Box>
 
             {product.seoTitle || product.seoDescription ? (

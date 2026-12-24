@@ -23,13 +23,13 @@ import Tab from '@mui/material/Tab';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
+import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -349,7 +349,7 @@ export function ComisionesPanel({
           ) : items.length === 0 ? (
             <Alert severity="info">{emptyMessage}</Alert>
           ) : (
-            <TableContainer>
+            <ResponsiveTable summaryColumns={[0, 1, 6]}>
               <Table size="small" sx={{ minWidth: 1250 }}>
                 <TableHead>
                   <TableRow>
@@ -432,7 +432,7 @@ export function ComisionesPanel({
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </ResponsiveTable>
           )}
         </Stack>
       </CardContent>

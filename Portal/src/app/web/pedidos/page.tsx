@@ -16,12 +16,12 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
+import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -282,7 +282,7 @@ export default function WebPedidosPage() {
             </Alert>
           ) : (
             <>
-              <TableContainer>
+              <ResponsiveTable summaryColumns={[0, 2, 3]}>
                 <Table size="small" sx={{ minWidth: 980 }}>
                   <TableHead>
                     <TableRow>
@@ -353,7 +353,7 @@ export default function WebPedidosPage() {
                     ))}
                   </TableBody>
                 </Table>
-              </TableContainer>
+              </ResponsiveTable>
               <Stack
                 direction={{ xs: 'column', sm: 'row' }}
                 justifyContent="space-between"

@@ -20,7 +20,10 @@
     "open": "Ouvrir",
     "userMenu": "Menu utilisateur",
     "logout": "Se déconnecter",
-    "noneOption": "Aucun"
+    "noneOption": "Aucun",
+    "sortBy": "Trier par",
+    "sortAscending": "Ordre croissant",
+    "sortDescending": "Ordre décroissant"
   },
   "auth": {
     "title": "Grieta",
@@ -1261,6 +1264,10 @@
     "pendingDryingKg": "kg en attente de séchage",
     "pendingDryingKgHint": "Poids qui n'est pas encore entré en séchage.",
     "rawMaterialNote": "Le solde disponible est actuel ; les consommations et kg séchés correspondent à la période sélectionnée.",
+    "receivedByProcessTitle": "Kilogrammes reçus par type de procédé",
+    "receivedByProcessEmpty": "Aucun achat enregistré sur la période.",
+    "totalDryKg": "Total des kilogrammes secs",
+    "totalDryKgHint": "Somme des kg reçus comme secs et des kg issus des séchages terminés sur la période.",
     "purchasesByTypeTitle": "Achats par type de café",
     "purchasesByTypeSubtitle": "Montant, kg et nombre d'achats par type enregistré dans chaque achat.",
     "noPurchasesByType": "Aucun achat par type sur la période.",

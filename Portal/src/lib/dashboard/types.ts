@@ -117,6 +117,11 @@ export type CompraTipoDashboard = {
   total: number;
 };
 
+export type ProcesoKgDashboard = {
+  proceso: string;
+  kg: number;
+};
+
 export type TopCaficultorDashboard = {
   caficultorId: number;
   nombre: string;
@@ -175,6 +180,14 @@ export type ComprasDashboard = {
   kgPendientesSecado: number;
   /** Peso que entró a secado dentro del período. */
   kgSecadosPeriodo: number;
+  /** Kilogramos recibidos en el período agrupados por tipo de proceso. */
+  kgRecibidosPorProceso: ProcesoKgDashboard[];
+  /** Kilogramos recibidos de procesos que no requieren secado. */
+  kgSecosRecibidos: number;
+  /** Kilogramos finales de secados completados para compras del período. */
+  kgSecadosCompletos: number;
+  /** Suma consolidada de kg secos recibidos y kg de secados completos. */
+  totalKgSecos: number;
   comprasPorTipo: CompraTipoDashboard[];
   topCaficultores: TopCaficultorDashboard[];
   secado: SecadoDashboard;

@@ -20,7 +20,10 @@
     "open": "Abrir",
     "userMenu": "Menú de usuario",
     "logout": "Cerrar sesión",
-    "noneOption": "Ninguno"
+    "noneOption": "Ninguno",
+    "sortBy": "Ordenar por",
+    "sortAscending": "Orden ascendente",
+    "sortDescending": "Orden descendente"
   },
   "auth": {
     "title": "Grieta",
@@ -1261,6 +1264,10 @@
     "pendingDryingKg": "kg pendientes de secado",
     "pendingDryingKgHint": "Peso que aún no ha ingresado a secado.",
     "rawMaterialNote": "El saldo disponible es actual; los consumos y kg secados corresponden al período seleccionado.",
+    "receivedByProcessTitle": "Kilogramos recibidos por tipo de proceso",
+    "receivedByProcessEmpty": "No hay compras registradas en el período.",
+    "totalDryKg": "Total de kilogramos secos",
+    "totalDryKgHint": "Suma de los kg recibidos como secos y los kg de secados completos del período.",
     "purchasesByTypeTitle": "Compras por tipo de café",
     "purchasesByTypeSubtitle": "Monto, kg y cantidad de compras por tipo registrado en cada compra.",
     "noPurchasesByType": "No hay compras por tipo en el período.",

@@ -387,6 +387,16 @@ public sealed class ComprasCafeEndpointTests
             $"/api/v1/compras/compras?tipoCompraCafeId={tipoSeco}");
         var seco = Assert.Single(byTipo);
         Assert.Equal(compraSecoB, seco.CompraCafeId);
+        Assert.Equal(250m, seco.PesoInicialKg);
+        Assert.Equal(250m, seco.PesoFinalKg);
+
+        var lavadoCompletado = Assert.Single(byFecha, x => x.CompraCafeId == compraLavadoA);
+        Assert.Equal(250m, lavadoCompletado.PesoInicialKg);
+        Assert.Equal(200m, lavadoCompletado.PesoFinalKg);
+
+        var lavadoPendiente = Assert.Single(byFecha, x => x.CompraCafeId == compraLavadoA2);
+        Assert.Equal(250m, lavadoPendiente.PesoInicialKg);
+        Assert.Equal(250m, lavadoPendiente.PesoFinalKg);
 
         var byEstado = await GetFromJsonAsync<CompraCafeResumenDto[]>(
             client,
@@ -487,6 +497,8 @@ public sealed class ComprasCafeEndpointTests
         var detail = await response.Content.ReadFromJsonAsync<CompraCafeDetalleDto>();
         Assert.NotNull(detail);
         Assert.Equal(EstadoCompraCafe.SecadoCompletado, detail!.Estado);
+        Assert.Equal(250m, detail.PesoInicialKg);
+        Assert.Equal(200m, detail.PesoFinalKg);
         var secado = Assert.Single(detail.Secados);
         Assert.True(secado.Completo);
         Assert.Equal(200m, secado.PesoFinalKg);

@@ -6,6 +6,7 @@ import Link from 'next/link';
 
 import { IconSearch } from '@tabler/icons-react';
 
+import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -76,7 +77,6 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Tab from '@mui/material/Tab';
@@ -1091,7 +1091,7 @@ export default function InventarioCafePage() {
               {items.length === 0 ? ti('noLots') : ti('noFilteredLots')}
             </Alert>
           ) : (
-            <TableContainer>
+            <ResponsiveTable summaryColumns={[0, 3]}>
               <Table size="small" sx={{ minWidth: 860 }}>
                 <TableHead>
                   <TableRow>
@@ -1194,7 +1194,7 @@ export default function InventarioCafePage() {
                   })}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </ResponsiveTable>
           )}
         </CardContent>
       </Card>
@@ -1333,7 +1333,7 @@ export default function InventarioCafePage() {
               {(selectedLote.consumos ?? []).length === 0 ? (
                 <Alert severity="info">{ti('noConsumptions')}</Alert>
               ) : (
-                <TableContainer>
+                <ResponsiveTable summaryColumns={[0, 1]}>
                   <Table size="small" sx={{ minWidth: 820 }}>
                     <TableHead>
                       <TableRow>
@@ -1367,7 +1367,7 @@ export default function InventarioCafePage() {
                       ))}
                     </TableBody>
                   </Table>
-                </TableContainer>
+                </ResponsiveTable>
               )}
             </CardContent>
           </Card>
@@ -1425,7 +1425,7 @@ export default function InventarioCafePage() {
                     <Alert severity="warning">{ti('inactiveCatalogWarning')}</Alert>
                   ) : null}
 
-                  <TableContainer>
+                  <ResponsiveTable summaryColumns={[0, 1]}>
                     <Table size="small" sx={{ minWidth: 780 }}>
                       <TableHead>
                         <TableRow>
@@ -1512,7 +1512,7 @@ export default function InventarioCafePage() {
                         ))}
                       </TableBody>
                     </Table>
-                  </TableContainer>
+                  </ResponsiveTable>
                 </Stack>
               )}
             </CardContent>
@@ -1535,7 +1535,7 @@ export default function InventarioCafePage() {
               ) : movimientos.length === 0 ? (
                 <Alert severity="info">{ti('noMovimientos')}</Alert>
               ) : (
-                <TableContainer>
+                <ResponsiveTable summaryColumns={[1, 3]}>
                   <Table size="small" sx={{ minWidth: 1080 }}>
                     <TableHead>
                       <TableRow>
@@ -1618,7 +1618,7 @@ export default function InventarioCafePage() {
                       ))}
                     </TableBody>
                   </Table>
-                </TableContainer>
+                </ResponsiveTable>
               )}
             </CardContent>
           </Card>

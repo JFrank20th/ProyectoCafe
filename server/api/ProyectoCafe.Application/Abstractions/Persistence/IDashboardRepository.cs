@@ -88,6 +88,8 @@ public sealed record DashboardClientesQuery(
 
 public sealed record DashboardCompraTipoRow(string Tipo, int Compras, decimal Kg, decimal Total);
 
+public sealed record DashboardProcesoKgRow(string Proceso, decimal Kg);
+
 public sealed record DashboardTopCaficultorRow(
     int CaficultorId,
     string Nombre,
@@ -156,6 +158,15 @@ public sealed class DashboardComprasData
 
     /// <summary>Peso que entró a secado dentro del período (EntradaSecado).</summary>
     public required decimal KgSecadosPeriodo { get; init; }
+
+    /// <summary>Kilogramos recibidos en el período agrupados por tipo de proceso.</summary>
+    public required IReadOnlyList<DashboardProcesoKgRow> KgRecibidosPorProceso { get; init; }
+
+    /// <summary>Kilogramos recibidos de procesos que no requieren secado.</summary>
+    public required decimal KgSecosRecibidos { get; init; }
+
+    /// <summary>Kilogramos finales de secados completos de compras del período.</summary>
+    public required decimal KgSecadosCompletos { get; init; }
 
     public required IReadOnlyList<DashboardSecadoItemRow> SecadoItems { get; init; }
 

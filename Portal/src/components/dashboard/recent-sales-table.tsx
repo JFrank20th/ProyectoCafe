@@ -9,13 +9,13 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
 import { IconReceipt } from '@tabler/icons-react';
 
+import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -91,12 +91,7 @@ export function RecentSalesTable({ rows }: RecentSalesTableProps) {
           <Typography variant="body2">{t('noRecentSales')}</Typography>
         </Stack>
       ) : (
-        <TableContainer
-          tabIndex={0}
-          role="region"
-          aria-label={t('recentSalesTableAria')}
-          sx={{ overflowX: 'auto', minWidth: 0 }}
-        >
+        <ResponsiveTable summaryColumns={[0, 2, 4]}>
           <Table size="small" aria-label={t('recentSalesTableAria')} sx={{ minWidth: 720 }}>
             <TableHead>
               <TableRow>
@@ -133,7 +128,7 @@ export function RecentSalesTable({ rows }: RecentSalesTableProps) {
               ))}
             </TableBody>
           </Table>
-        </TableContainer>
+        </ResponsiveTable>
       )}
     </SectionCard>
   );

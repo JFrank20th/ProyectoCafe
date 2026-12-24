@@ -1,5 +1,6 @@
 'use client';
 
+import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -21,7 +22,6 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
@@ -109,7 +109,7 @@ export function CatalogoCafePanel({
         ) : items.length === 0 ? (
           <Alert severity="info">{emptyMessage}</Alert>
         ) : (
-          <TableContainer>
+          <ResponsiveTable summaryColumns={isPresentacion ? [1, 3] : [1, 2]}>
             <Table size="small" sx={{ minWidth: isPresentacion ? 720 : 620 }}>
               <TableHead>
                 <TableRow>
@@ -178,7 +178,7 @@ export function CatalogoCafePanel({
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </ResponsiveTable>
         )}
       </CardContent>
     </Card>

@@ -46,6 +46,10 @@ public sealed class DashboardComprasEndpointTests
         Assert.Equal(0, dto.ComprasPendientesSecado);
         Assert.Equal(0m, dto.KgPendientesSecado);
         Assert.Equal(0m, dto.KgSecadosPeriodo);
+        Assert.Empty(dto.KgRecibidosPorProceso);
+        Assert.Equal(0m, dto.KgSecosRecibidos);
+        Assert.Equal(0m, dto.KgSecadosCompletos);
+        Assert.Equal(0m, dto.TotalKgSecos);
         Assert.Empty(dto.ComprasPorTipo);
         Assert.Empty(dto.TopCaficultores);
         Assert.Equal(0, dto.Secado.Pendientes);
@@ -263,6 +267,73 @@ public sealed class DashboardComprasEndpointTests
     }
 
     [Fact]
+    public async Task ComprasDashboard_KgRecibidosPorProcesoYTotalSecos_RespetanPeriodoYSinDuplicar()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-compras-procesos@test.local");
+
+        var caficultor = await SeedCaficultorAsync(factory, "Caficultor Procesos");
+        var lavado = await SeedTipoCompraAsync(factory, "Lavado", requiereSecado: true);
+        var oreado = await SeedTipoCompraAsync(factory, "Oreado", requiereSecado: true);
+        var seco = await SeedTipoCompraAsync(factory, "Seco", requiereSecado: false);
+
+        // Lavado pendiente: suma a recibidos, no a secos.
+        await SeedCompraAsync(
+            factory, 100, new DateTime(2026, 11, 5), caficultor, "Caficultor Procesos",
+            lavado, "Lavado", 100m, 1000m, requiereSecado: true,
+            EstadoCompraCafe.Registrada);
+        // Lavado con secado completo: suma a recibidos y sus kg finales a secos.
+        await SeedCompraAsync(
+            factory, 101, new DateTime(2026, 11, 8), caficultor, "Caficultor Procesos",
+            lavado, "Lavado", 200m, 2000m, requiereSecado: true,
+            EstadoCompraCafe.SecadoCompletado, pesoFinalSecado: 160m, completoSecado: true);
+        // Lavado con secado parcial: no suma a secos completos.
+        await SeedCompraAsync(
+            factory, 102, new DateTime(2026, 11, 9), caficultor, "Caficultor Procesos",
+            lavado, "Lavado", 70m, 700m, requiereSecado: true,
+            EstadoCompraCafe.Registrada, pesoFinalSecado: 60m, completoSecado: false);
+        await SeedCompraAsync(
+            factory, 103, new DateTime(2026, 11, 10), caficultor, "Caficultor Procesos",
+            oreado, "Oreado", 50m, 500m, requiereSecado: true,
+            EstadoCompraCafe.Registrada);
+        // Seco recibido: suma a recibidos y al total seco.
+        await SeedCompraAsync(
+            factory, 104, new DateTime(2026, 11, 12), caficultor, "Caficultor Procesos",
+            seco, "Seco", 30m, 300m, requiereSecado: false,
+            EstadoCompraCafe.Registrada);
+        // Fuera del período: no debe afectar ningún indicador.
+        await SeedCompraAsync(
+            factory, 105, new DateTime(2026, 10, 20), caficultor, "Caficultor Procesos",
+            seco, "Seco", 500m, 5000m, requiereSecado: false,
+            EstadoCompraCafe.Registrada);
+        await SeedCompraAsync(
+            factory, 106, new DateTime(2026, 10, 21), caficultor, "Caficultor Procesos",
+            lavado, "Lavado", 80m, 800m, requiereSecado: true,
+            EstadoCompraCafe.SecadoCompletado, pesoFinalSecado: 65m, completoSecado: true);
+
+        var dto = await GetComprasAsync(client);
+
+        var porProceso = dto.KgRecibidosPorProceso.ToDictionary(x => x.Proceso, x => x.Kg);
+        Assert.Equal(370m, porProceso["Lavado"]);
+        Assert.Equal(50m, porProceso["Oreado"]);
+        Assert.Equal(30m, porProceso["Seco"]);
+        Assert.Equal(3, dto.KgRecibidosPorProceso.Count);
+
+        Assert.Equal(30m, dto.KgSecosRecibidos);
+        Assert.Equal(160m, dto.KgSecadosCompletos);
+        Assert.Equal(190m, dto.TotalKgSecos);
+
+        var noviembre = await GetComprasAsync(
+            client,
+            "?periodo=personalizado&desde=2026-11-08&hasta=2026-11-12");
+        var parcial = noviembre.KgRecibidosPorProceso.ToDictionary(x => x.Proceso, x => x.Kg);
+        Assert.Equal(270m, parcial["Lavado"]);
+        Assert.Equal(50m, parcial["Oreado"]);
+        Assert.Equal(30m, parcial["Seco"]);
+        Assert.Equal(190m, noviembre.TotalKgSecos);
+    }
+
+    [Fact]
     public async Task ComprasDashboard_SinSesion_DevuelveUnauthorized()
     {
         await using var factory = CreateFactory();
@@ -425,7 +496,8 @@ public sealed class DashboardComprasEndpointTests
         decimal total,
         bool requiereSecado,
         EstadoCompraCafe estado,
-        decimal? pesoFinalSecado = null)
+        decimal? pesoFinalSecado = null,
+        bool? completoSecado = null)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
@@ -464,8 +536,9 @@ public sealed class DashboardComprasEndpointTests
                 FechaRecoleccion = fecha.Date.AddDays(-10),
                 FechaPesajeFinal = fecha.Date.AddDays(-1),
                 PesoFinalKg = pesoFinal.Value,
-                Completo = !pesoFinalSecado.HasValue &&
-                           estado == EstadoCompraCafe.SecadoCompletado,
+                Completo = completoSecado ??
+                           (!pesoFinalSecado.HasValue &&
+                            estado == EstadoCompraCafe.SecadoCompletado),
                 ReduccionKg = Math.Round(reduccion, 3, MidpointRounding.AwayFromZero),
                 ReduccionPorcentaje = pesoKg > 0m
                     ? Math.Round(

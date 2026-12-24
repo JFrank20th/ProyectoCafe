@@ -10,7 +10,6 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Tooltip from '@mui/material/Tooltip';
@@ -18,6 +17,7 @@ import Typography from '@mui/material/Typography';
 
 import { IconCoffee, IconDroplet, IconTruckDelivery, IconUsers } from '@tabler/icons-react';
 
+import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -44,22 +44,27 @@ type StatBlockProps = {
   value: string;
   fullValue: string;
   hint?: string;
+  highlighted?: boolean;
 };
 
-function StatBlock({ label, value, fullValue, hint }: StatBlockProps) {
+function StatBlock({ label, value, fullValue, hint, highlighted = false }: StatBlockProps) {
   return (
     <Box
       sx={{
         minWidth: 0,
-        border: 1,
-        borderColor: 'divider',
+        border: highlighted ? 2 : 1,
+        borderColor: highlighted ? 'accent.main' : 'divider',
         borderRadius: 1,
         px: 1.5,
         py: 1.25,
         bgcolor: 'background.default',
       }}
     >
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+      <Typography
+        variant="caption"
+        color={highlighted ? 'text.primary' : 'text.secondary'}
+        sx={{ display: 'block', fontWeight: highlighted ? 600 : 400 }}
+      >
         {label}
       </Typography>
       <Tooltip title={fullValue} arrow>
@@ -68,7 +73,7 @@ function StatBlock({ label, value, fullValue, hint }: StatBlockProps) {
           aria-label={`${label}: ${fullValue}`}
           sx={{
             fontFamily: 'var(--font-brand-display)',
-            fontSize: '1.2rem',
+            fontSize: highlighted ? '1.5rem' : '1.2rem',
             fontWeight: 600,
             lineHeight: 1.2,
             mt: 0.25,
@@ -171,6 +176,59 @@ export function PurchasesSummaryCard({ data }: PurchasesSummaryCardProps) {
               label={t('farmersWithPurchases')}
               value={formatInteger(locale, data.caficultoresConComprasPeriodo)}
               fullValue={formatInteger(locale, data.caficultoresConComprasPeriodo)}
+            />
+          </Box>
+
+          <Box
+            sx={{
+              borderTop: 1,
+              borderColor: 'divider',
+              pt: 2,
+              minWidth: 0,
+            }}
+          >
+            <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 1 }}>
+              <Box aria-hidden="true" sx={(theme) => ({ ...accentForegroundSx(theme), display: 'flex' })}>
+                <IconCoffee size={18} />
+              </Box>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                {t('receivedByProcessTitle')}
+              </Typography>
+            </Stack>
+
+            {data.kgRecibidosPorProceso.length === 0 ? (
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1.25 }}>
+                {t('receivedByProcessEmpty')}
+              </Typography>
+            ) : (
+              <Box
+                sx={{
+                  display: 'grid',
+                  gap: 1.25,
+                  gridTemplateColumns: {
+                    xs: 'minmax(0, 1fr)',
+                    sm: 'repeat(3, minmax(0, 1fr))',
+                  },
+                  mb: 1.25,
+                }}
+              >
+                {data.kgRecibidosPorProceso.map((row) => (
+                  <StatBlock
+                    key={row.proceso}
+                    label={row.proceso}
+                    value={formatKg(locale, row.kg)}
+                    fullValue={formatKg(locale, row.kg)}
+                  />
+                ))}
+              </Box>
+            )}
+
+            <StatBlock
+              label={t('totalDryKg')}
+              value={formatKg(locale, data.totalKgSecos)}
+              fullValue={formatKg(locale, data.totalKgSecos)}
+              hint={t('totalDryKgHint')}
+              highlighted
             />
           </Box>
 
@@ -383,12 +441,7 @@ export function PurchasesSummaryCard({ data }: PurchasesSummaryCardProps) {
               {t('noTopFarmers')}
             </Typography>
           ) : (
-            <TableContainer
-              tabIndex={0}
-              role="region"
-              aria-label={t('topFarmersTitle')}
-              sx={{ overflowX: 'auto', minWidth: 0 }}
-            >
+            <ResponsiveTable summaryColumns={[0, 3]}>
               <Table size="small" aria-label={t('topFarmersTitle')} sx={{ minWidth: 340 }}>
                 <TableHead>
                   <TableRow>
@@ -421,7 +474,7 @@ export function PurchasesSummaryCard({ data }: PurchasesSummaryCardProps) {
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </ResponsiveTable>
           )}
         </Box>
       </Box>

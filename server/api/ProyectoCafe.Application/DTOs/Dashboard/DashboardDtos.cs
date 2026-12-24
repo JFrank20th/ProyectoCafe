@@ -150,6 +150,13 @@ public sealed class CompraTipoDashboardDto
     public decimal Total { get; set; }
 }
 
+public sealed class ProcesoKgDashboardDto
+{
+    public required string Proceso { get; set; }
+
+    public decimal Kg { get; set; }
+}
+
 public sealed class TopCaficultorDashboardDto
 {
     public int CaficultorId { get; set; }
@@ -245,6 +252,18 @@ public sealed class ComprasDashboardDto
 
     /// <summary>Peso que entró a secado dentro del período.</summary>
     public decimal KgSecadosPeriodo { get; set; }
+
+    /// <summary>Kilogramos recibidos en el período agrupados por tipo de proceso.</summary>
+    public List<ProcesoKgDashboardDto> KgRecibidosPorProceso { get; set; } = new();
+
+    /// <summary>Kilogramos recibidos de procesos que no requieren secado.</summary>
+    public decimal KgSecosRecibidos { get; set; }
+
+    /// <summary>Kilogramos finales de secados completados para compras del período.</summary>
+    public decimal KgSecadosCompletos { get; set; }
+
+    /// <summary>Suma consolidada de kg secos recibidos y kg de secados completos.</summary>
+    public decimal TotalKgSecos { get; set; }
 
     public List<CompraTipoDashboardDto> ComprasPorTipo { get; set; } = new();
 

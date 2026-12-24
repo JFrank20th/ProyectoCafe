@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -36,7 +37,6 @@ import Tabs from '@mui/material/Tabs';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
@@ -438,7 +438,7 @@ export function VentaDetalleDialog({
                 <Typography variant="subtitle1" fontWeight={600} gutterBottom>
                   {ts('productsTitle')}
                 </Typography>
-                <TableContainer>
+                <ResponsiveTable summaryColumns={[0, 1, 4]}>
                   <Table size="small" sx={{ minWidth: 720, ...tableHeadSx }}>
                     <TableHead>
                       <TableRow>
@@ -487,7 +487,7 @@ export function VentaDetalleDialog({
                       ))}
                     </TableBody>
                   </Table>
-                </TableContainer>
+                </ResponsiveTable>
               </CardContent>
             </Card>
 
@@ -672,7 +672,7 @@ export function VentaDetalleDialog({
                 ) : movimientos.length === 0 ? (
                   <Alert severity="info">{ts('noAssociatedMovements')}</Alert>
                 ) : (
-                  <TableContainer>
+                  <ResponsiveTable summaryColumns={[0, 2]}>
                     <Table size="small" sx={{ minWidth: 640, ...tableHeadSx }}>
                       <TableHead>
                         <TableRow>
@@ -697,7 +697,7 @@ export function VentaDetalleDialog({
                         ))}
                       </TableBody>
                     </Table>
-                  </TableContainer>
+                  </ResponsiveTable>
                 )}
               </CardContent>
             </Card>

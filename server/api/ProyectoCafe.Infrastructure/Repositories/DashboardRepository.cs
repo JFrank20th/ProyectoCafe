@@ -416,6 +416,78 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 movimiento.TipoMovimiento == TipoMovimientoInventarioCompraCafe.EntradaSecado)
             .SumAsync(movimiento => (decimal?)movimiento.PesoKg, ct) ?? 0m;
 
+        // Kilogramos recibidos por tipo de proceso: se parte del catálogo vigente
+        // y se completa con los nombres históricos congelados en las compras del
+        // período para no perder tipos inactivos o renombrados.
+        var procesosCatalogo = await db.Set<TipoCompraCafe>()
+            .AsNoTracking()
+            .Where(tipo => tipo.Estado != EstadoCatalogoCafe.Eliminado)
+            .Select(tipo => tipo.Nombre)
+            .ToListAsync(ct);
+
+        var kgRecibidosProcesoRaw = await comprasPeriodo
+            .GroupBy(compra => compra.TipoCompraNombreAplicado)
+            .Select(group => new
+            {
+                Proceso = group.Key,
+                Kg = group.Sum(compra => compra.PesoInicialKg),
+            })
+            .ToListAsync(ct);
+
+        var kgPorProceso = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+        var nombresProceso = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var nombre in procesosCatalogo)
+        {
+            var limpio = nombre.Trim();
+            if (limpio.Length == 0 || nombresProceso.ContainsKey(limpio))
+            {
+                continue;
+            }
+
+            nombresProceso[limpio] = limpio;
+            kgPorProceso[limpio] = 0m;
+        }
+
+        foreach (var row in kgRecibidosProcesoRaw)
+        {
+            var limpio = row.Proceso.Trim();
+            if (limpio.Length == 0)
+            {
+                limpio = "Sin tipo";
+            }
+
+            nombresProceso.TryAdd(limpio, limpio);
+            kgPorProceso[limpio] = kgPorProceso.TryGetValue(limpio, out var acumulado)
+                ? acumulado + row.Kg
+                : row.Kg;
+        }
+
+        var kgRecibidosPorProcesoRows = nombresProceso.Values
+            .OrderBy(nombre => nombre, StringComparer.OrdinalIgnoreCase)
+            .Select(nombre => new DashboardProcesoKgRow(nombre, kgPorProceso[nombre]))
+            .ToArray();
+
+        // Secos recibidos: compras del período que no requieren secado. Un
+        // proceso seco nunca tiene registro de secado, así que no se solapa con
+        // los secados completos.
+        var kgSecosRecibidos = await comprasPeriodo
+            .Where(compra => !compra.RequiereSecadoAplicado)
+            .SumAsync(compra => (decimal?)compra.PesoInicialKg, ct) ?? 0m;
+
+        // Secados completos: se suman los kg finales de la fila única de secado
+        // marcada como completa, filtrada por la fecha de compra del período.
+        // No se une con movimientos para evitar duplicar cantidades.
+        var kgSecadosCompletos = await db.Set<SecadoCompraCafe>()
+            .AsNoTracking()
+            .Where(secado =>
+                secado.Completo &&
+                secado.CompraCafe != null &&
+                secado.CompraCafe.RequiereSecadoAplicado &&
+                secado.CompraCafe.FechaCompra >= desde &&
+                secado.CompraCafe.FechaCompra < hastaExclusivo)
+            .SumAsync(secado => (decimal?)secado.PesoFinalKg, ct) ?? 0m;
+
         var serie = await comprasPeriodo
             .GroupBy(compra => compra.FechaCompra.Date)
             .Select(group => new
@@ -485,6 +557,9 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
             KgMateriaPrimaDisponible = kgMateriaPrimaDisponible,
             KgMateriaPrimaConsumidaPeriodo = kgMateriaPrimaConsumidaPeriodo,
             KgSecadosPeriodo = kgSecadosPeriodo,
+            KgRecibidosPorProceso = kgRecibidosPorProcesoRows,
+            KgSecosRecibidos = kgSecosRecibidos,
+            KgSecadosCompletos = kgSecadosCompletos,
             SecadoItems = secadoItemRows,
             Serie = serieRows,
             ComprasRecientes = compraRecienteRows,

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import Link from 'next/link';
 
+import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -37,7 +38,6 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
@@ -271,7 +271,7 @@ export default function RevisionAccesosPage() {
                       count: sortedNewPermissions.length,
                     })}
                   </Alert>
-                  <TableContainer>
+                  <ResponsiveTable summaryColumns={[0, 1]}>
                     <Table size="small">
                       <TableHead>
                         <TableRow>
@@ -307,7 +307,7 @@ export default function RevisionAccesosPage() {
                         ))}
                       </TableBody>
                     </Table>
-                  </TableContainer>
+                  </ResponsiveTable>
                 </Stack>
               )}
             </CardContent>
@@ -328,7 +328,7 @@ export default function RevisionAccesosPage() {
                     {ta('reviewUsersWithoutRoleEmpty')}
                   </Typography>
                 ) : (
-                  <TableContainer>
+                  <ResponsiveTable summaryColumns={[0, 2]}>
                     <Table size="small">
                       <TableHead>
                         <TableRow>
@@ -355,7 +355,7 @@ export default function RevisionAccesosPage() {
                         ))}
                       </TableBody>
                     </Table>
-                  </TableContainer>
+                  </ResponsiveTable>
                 )}
               </CardContent>
             </Card>
@@ -368,7 +368,7 @@ export default function RevisionAccesosPage() {
                     {ta('reviewRolesWithoutUsersEmpty')}
                   </Typography>
                 ) : (
-                  <TableContainer>
+                  <ResponsiveTable summaryColumns={[0]}>
                     <Table size="small">
                       <TableHead>
                         <TableRow>
@@ -397,7 +397,7 @@ export default function RevisionAccesosPage() {
                         ))}
                       </TableBody>
                     </Table>
-                  </TableContainer>
+                  </ResponsiveTable>
                 )}
               </CardContent>
             </Card>
@@ -411,7 +411,7 @@ export default function RevisionAccesosPage() {
                   {ta('reviewRecentChangesEmpty')}
                 </Typography>
               ) : (
-                <TableContainer>
+                <ResponsiveTable summaryColumns={[0, 2]}>
                   <Table size="small">
                     <TableHead>
                       <TableRow>
@@ -442,7 +442,7 @@ export default function RevisionAccesosPage() {
                       ))}
                     </TableBody>
                   </Table>
-                </TableContainer>
+                </ResponsiveTable>
               )}
             </CardContent>
           </Card>

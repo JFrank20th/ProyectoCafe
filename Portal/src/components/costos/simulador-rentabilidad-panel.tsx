@@ -17,7 +17,6 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
@@ -30,6 +29,7 @@ import {
   IconRefresh,
 } from '@tabler/icons-react';
 
+import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SectionCard } from '@/components/dashboard/section-card';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
@@ -517,7 +517,7 @@ export function SimuladorRentabilidadPanel({
                   ) : undefined
                 }
               >
-                <TableContainer>
+                <ResponsiveTable summaryColumns={[0, 11]}>
                   <Table
                     size="small"
                     sx={{ minWidth: 1280 }}
@@ -640,7 +640,7 @@ export function SimuladorRentabilidadPanel({
                   </TableRow>
                     </TableBody>
                   </Table>
-                </TableContainer>
+                </ResponsiveTable>
               </SectionCard>
             </AccordionDetails>
           </Accordion>

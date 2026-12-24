@@ -20,7 +20,6 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
@@ -52,6 +51,7 @@ import type {
   MediaVariantDto,
 } from '@/lib/web/types';
 
+import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import {
@@ -340,7 +340,7 @@ export default function WebHistoriasPage() {
               {stories.length === 0 ? tw('noStories') : tw('noFilteredStories')}
             </Alert>
           ) : (
-            <TableContainer>
+            <ResponsiveTable summaryColumns={[0, 3]}>
               <Table size="small" sx={{ minWidth: 980 }}>
                 <TableHead>
                   <TableRow>
@@ -453,7 +453,7 @@ export default function WebHistoriasPage() {
                   })}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </ResponsiveTable>
           )}
         </CardContent>
       </Card>

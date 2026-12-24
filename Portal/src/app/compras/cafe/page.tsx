@@ -21,7 +21,6 @@ import Tab from '@mui/material/Tab';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Tabs from '@mui/material/Tabs';
@@ -43,6 +42,7 @@ import {
   type CompraCafeResumen,
 } from '@/lib/compras/cafe';
 
+import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { CaficultoresPanel } from '@/components/compras/caficultores-panel';
@@ -218,6 +218,7 @@ export default function ComprasCafePage() {
       tipo: (item) => item.tipoCompraNombreAplicado,
       variedad: (item) => item.variedadNombreAplicado,
       pesoInicial: (item) => item.pesoInicialKg,
+      pesoFinal: (item) => item.pesoFinalKg,
       valorBase: (item) => item.valorBase,
       incentivos: (item) => item.valorIncentivos,
       total: (item) => item.totalPagar,
@@ -512,8 +513,8 @@ export default function ComprasCafePage() {
                   {items.length === 0 ? tco('noCompras') : tco('noFilteredCompras')}
                 </Alert>
               ) : (
-                <TableContainer>
-                  <Table size="small" sx={{ minWidth: 1300 }}>
+                <ResponsiveTable summaryColumns={[0, 2, 10]}>
+                  <Table size="small" sx={{ minWidth: 1440 }}>
                     <TableHead>
                       <TableRow>
                         <SortableTableCell {...compraSortProps('numero')}>{tco('tableNumero')}</SortableTableCell>
@@ -522,6 +523,7 @@ export default function ComprasCafePage() {
                         <SortableTableCell {...compraSortProps('tipo')}>{tco('tableTipo')}</SortableTableCell>
                         <SortableTableCell {...compraSortProps('variedad')}>{tco('tableVariedad')}</SortableTableCell>
                         <SortableTableCell align="right" {...compraSortProps('pesoInicial')}>{tco('tablePesoInicial')}</SortableTableCell>
+                        <SortableTableCell align="right" {...compraSortProps('pesoFinal')}>{tco('pesoFinalKg')}</SortableTableCell>
                         <SortableTableCell align="right" {...compraSortProps('valorBase')}>{tco('tableValorBase')}</SortableTableCell>
                         <SortableTableCell align="right" {...compraSortProps('incentivos')}>{tco('tableIncentivos')}</SortableTableCell>
                         <SortableTableCell align="right" {...compraSortProps('total')}>{tco('tableTotal')}</SortableTableCell>
@@ -577,6 +579,9 @@ export default function ComprasCafePage() {
                               {formatKg(locale, item.pesoInicialKg)}
                             </TableCell>
                             <TableCell align="right">
+                              {formatKg(locale, item.pesoFinalKg)}
+                            </TableCell>
+                            <TableCell align="right">
                               {formatCop(locale, item.valorBase)}
                             </TableCell>
                             <TableCell align="right">
@@ -611,7 +616,7 @@ export default function ComprasCafePage() {
                       })}
                     </TableBody>
                   </Table>
-                </TableContainer>
+                </ResponsiveTable>
               )}
             </CardContent>
           </Card>

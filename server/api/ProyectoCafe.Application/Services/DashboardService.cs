@@ -395,6 +395,16 @@ public sealed class DashboardService(
             ComprasPendientesSecado = data.ComprasPendientesSecado,
             KgPendientesSecado = Round3(data.KgPendientesSecado),
             KgSecadosPeriodo = Round3(data.KgSecadosPeriodo),
+            KgRecibidosPorProceso = data.KgRecibidosPorProceso
+                .Select(row => new ProcesoKgDashboardDto
+                {
+                    Proceso = row.Proceso,
+                    Kg = Round3(row.Kg),
+                })
+                .ToList(),
+            KgSecosRecibidos = Round3(data.KgSecosRecibidos),
+            KgSecadosCompletos = Round3(data.KgSecadosCompletos),
+            TotalKgSecos = Round3(data.KgSecosRecibidos + data.KgSecadosCompletos),
             ComprasPorTipo = data.ComprasPorTipo
                 .Select(row => new CompraTipoDashboardDto
                 {
