@@ -16,6 +16,8 @@ import Typography from '@mui/material/Typography';
 
 import { IconArrowsExchange } from '@tabler/icons-react';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { formatDate, formatInteger } from '@/lib/dashboard/format';
 import type { MovimientoRecienteDashboard } from '@/lib/dashboard/types';
@@ -36,6 +38,15 @@ export function RecentMovementsTable({ rows }: RecentMovementsTableProps) {
   const t = useTranslations('dashboard');
   const ti = useTranslations('inventory');
   const locale = useLocale();
+
+  const { sortedRows, sortProps: rowSortProps } = useTableSort(rows, {
+    fecha: (row) => row.fecha,
+    lote: (row) => row.lote,
+    presentacion: (row) => `${row.presentacion} ${row.tipoCafe ?? ''}`,
+    tipo: (row) => row.tipoMovimiento,
+    paquetes: (row) => row.paquetes,
+    referencia: (row) => row.referencia,
+  });
 
   return (
     <SectionCard
@@ -86,18 +97,18 @@ export function RecentMovementsTable({ rows }: RecentMovementsTableProps) {
           <Table size="small" aria-label={t('recentMovementsTableAria')} sx={{ minWidth: 680 }}>
             <TableHead>
               <TableRow>
-                <TableCell scope="col">{t('dateColumn')}</TableCell>
-                <TableCell scope="col">{t('lotCodeColumn')}</TableCell>
-                <TableCell scope="col">{t('presentationColumn')}</TableCell>
-                <TableCell scope="col">{t('movementTypeColumn')}</TableCell>
-                <TableCell scope="col" align="right">
+                <SortableTableCell scope="col" {...rowSortProps('fecha')}>{t('dateColumn')}</SortableTableCell>
+                <SortableTableCell scope="col" {...rowSortProps('lote')}>{t('lotCodeColumn')}</SortableTableCell>
+                <SortableTableCell scope="col" {...rowSortProps('presentacion')}>{t('presentationColumn')}</SortableTableCell>
+                <SortableTableCell scope="col" {...rowSortProps('tipo')}>{t('movementTypeColumn')}</SortableTableCell>
+                <SortableTableCell scope="col" align="right" {...rowSortProps('paquetes')}>
                   {t('movementPackagesColumn')}
-                </TableCell>
-                <TableCell scope="col">{t('referenceColumn')}</TableCell>
+                </SortableTableCell>
+                <SortableTableCell scope="col" {...rowSortProps('referencia')}>{t('referenceColumn')}</SortableTableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {rows.map((row, index) => {
+              {sortedRows.map((row, index) => {
                 const tipo = row.tipoMovimiento as TipoMovimientoLoteCafe;
                 const esEntrada = tipo === 1 || tipo === 3;
                 const packagesText = `${esEntrada ? '+' : '−'}${formatInteger(

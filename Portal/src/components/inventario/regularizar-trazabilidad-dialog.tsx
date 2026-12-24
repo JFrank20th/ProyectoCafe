@@ -27,6 +27,8 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import type { InventarioCompraCafeResumen } from '@/lib/compras/cafe';
@@ -85,6 +87,32 @@ export function RegularizarTrazabilidadDialog({
   const resolution = useMemo(
     () => resolveConsumoLineas(lineas, inventarioCompras),
     [lineas, inventarioCompras],
+  );
+
+  const { sortedRows: sortedLineas, sortProps: lineaSortProps } = useTableSort(
+    lineas,
+    {
+      compra: (linea) => {
+        const compra = activeCompras.find(
+          (item) => item.compraCafeId === Number(linea.compraCafeId),
+        );
+        return compra
+          ? `#${compra.numeroCompra} ${compra.caficultorNombreAplicado} ${compra.variedadNombreAplicado ?? ''} ${compra.tipoCompraNombreAplicado}`
+          : null;
+      },
+      disponible: (linea) =>
+        activeCompras.find((item) => item.compraCafeId === Number(linea.compraCafeId))
+          ?.pesoDisponibleKg,
+      tipoCafe: (linea) => {
+        const compra = activeCompras.find(
+          (item) => item.compraCafeId === Number(linea.compraCafeId),
+        );
+        return compra
+          ? `${compra.variedadNombreAplicado ?? ti('notSpecified')} / ${compra.tipoCompraNombreAplicado}`
+          : null;
+      },
+      consumoKg: (linea) => (linea.pesoKg === '' ? null : Number(linea.pesoKg)),
+    },
   );
 
   useEffect(() => {
@@ -204,15 +232,15 @@ export function RegularizarTrazabilidadDialog({
                 <Table size="small" sx={{ minWidth: 780 }}>
                   <TableHead>
                     <TableRow>
-                      <TableCell>{ti('purchaseLabel')}</TableCell>
-                      <TableCell align="right">{ti('availableKg')}</TableCell>
-                      <TableCell>{tf('coffeeType')}</TableCell>
-                      <TableCell align="right">{ti('consumeKg')}</TableCell>
+                      <SortableTableCell {...lineaSortProps('compra')}>{ti('purchaseLabel')}</SortableTableCell>
+                      <SortableTableCell align="right" {...lineaSortProps('disponible')}>{ti('availableKg')}</SortableTableCell>
+                      <SortableTableCell {...lineaSortProps('tipoCafe')}>{tf('coffeeType')}</SortableTableCell>
+                      <SortableTableCell align="right" {...lineaSortProps('consumoKg')}>{ti('consumeKg')}</SortableTableCell>
                       <TableCell align="right">{tf('actions')}</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {lineas.map((linea) => {
+                    {sortedLineas.map((linea) => {
                       const lineErrors = submitted
                         ? resolution.errors[linea.id]
                         : undefined;

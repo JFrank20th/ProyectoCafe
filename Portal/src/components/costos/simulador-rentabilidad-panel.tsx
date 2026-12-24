@@ -31,6 +31,8 @@ import {
 } from '@tabler/icons-react';
 
 import { SectionCard } from '@/components/dashboard/section-card';
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { invalidateApiCache } from '@/lib/api/client';
 import { getResumenRentabilidad, simularRentabilidad } from '@/lib/costos/api';
@@ -160,6 +162,22 @@ export function SimuladorRentabilidadPanel({
     () => buildSimulacionComparativo(simulacion),
     [simulacion],
   );
+
+  const { sortedRows: sortedComparativoFilas, sortProps: comparativoSortProps } =
+    useTableSort(comparativo.filas, {
+      codigo: (fila) => fila.codigoLote,
+      ingresosActual: (fila) => fila.actual.ingresos,
+      ingresosSimulado: (fila) => fila.simulado.ingresos,
+      costoActual: (fila) => fila.actual.costoVendido,
+      costoSimulado: (fila) => fila.simulado.costoVendido,
+      comisionActual: (fila) => fila.actual.comision,
+      comisionSimulado: (fila) => fila.simulado.comision,
+      utilidadActual: (fila) => fila.actual.utilidadNeta,
+      utilidadSimulado: (fila) => fila.simulado.utilidadNeta,
+      margenActual: (fila) => fila.actual.margenNeto,
+      margenSimulado: (fila) => fila.simulado.margenNeto,
+      delta: (fila) => fila.delta.utilidadNeta,
+    });
 
   const lotesOrdenados = useMemo(
     () =>
@@ -508,7 +526,7 @@ export function SimuladorRentabilidadPanel({
                   >
                     <TableHead>
                       <TableRow>
-                        <TableCell rowSpan={2}>{tf('lotCode')}</TableCell>
+                        <SortableTableCell rowSpan={2} {...comparativoSortProps('codigo')}>{tf('lotCode')}</SortableTableCell>
                         <TableCell colSpan={2} align="center">
                           {t('simuladorRevenue')}
                         </TableCell>
@@ -524,25 +542,25 @@ export function SimuladorRentabilidadPanel({
                         <TableCell colSpan={2} align="center">
                           {t('simuladorNetMargin')}
                         </TableCell>
-                        <TableCell rowSpan={2} align="right">
+                        <SortableTableCell rowSpan={2} align="right" {...comparativoSortProps('delta')}>
                           {t('simuladorDeltaProfit')}
-                        </TableCell>
+                        </SortableTableCell>
                       </TableRow>
                       <TableRow>
-                        <TableCell align="right">{t('simuladorActual')}</TableCell>
-                        <TableCell align="right">{t('simuladorSimulado')}</TableCell>
-                        <TableCell align="right">{t('simuladorActual')}</TableCell>
-                        <TableCell align="right">{t('simuladorSimulado')}</TableCell>
-                        <TableCell align="right">{t('simuladorActual')}</TableCell>
-                        <TableCell align="right">{t('simuladorSimulado')}</TableCell>
-                        <TableCell align="right">{t('simuladorActual')}</TableCell>
-                        <TableCell align="right">{t('simuladorSimulado')}</TableCell>
-                        <TableCell align="right">{t('simuladorActual')}</TableCell>
-                        <TableCell align="right">{t('simuladorSimulado')}</TableCell>
+                        <SortableTableCell align="right" {...comparativoSortProps('ingresosActual')}>{t('simuladorActual')}</SortableTableCell>
+                        <SortableTableCell align="right" {...comparativoSortProps('ingresosSimulado')}>{t('simuladorSimulado')}</SortableTableCell>
+                        <SortableTableCell align="right" {...comparativoSortProps('costoActual')}>{t('simuladorActual')}</SortableTableCell>
+                        <SortableTableCell align="right" {...comparativoSortProps('costoSimulado')}>{t('simuladorSimulado')}</SortableTableCell>
+                        <SortableTableCell align="right" {...comparativoSortProps('comisionActual')}>{t('simuladorActual')}</SortableTableCell>
+                        <SortableTableCell align="right" {...comparativoSortProps('comisionSimulado')}>{t('simuladorSimulado')}</SortableTableCell>
+                        <SortableTableCell align="right" {...comparativoSortProps('utilidadActual')}>{t('simuladorActual')}</SortableTableCell>
+                        <SortableTableCell align="right" {...comparativoSortProps('utilidadSimulado')}>{t('simuladorSimulado')}</SortableTableCell>
+                        <SortableTableCell align="right" {...comparativoSortProps('margenActual')}>{t('simuladorActual')}</SortableTableCell>
+                        <SortableTableCell align="right" {...comparativoSortProps('margenSimulado')}>{t('simuladorSimulado')}</SortableTableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                  {comparativo.filas.map((fila) => (
+                  {sortedComparativoFilas.map((fila) => (
                     <TableRow key={fila.key} hover>
                       <TableCell>
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>

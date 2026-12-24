@@ -290,6 +290,35 @@ public sealed class DashboardInventarioEndpointTests
     }
 
     [Fact]
+    public async Task InventarioDashboard_RangoPersonalizadoYTodoElHistorial_FiltranProduccion()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateInventarioClientAsync(
+            factory,
+            "dashboard-inventario-filtro@test.local");
+
+        await SeedLoteAsync(factory, "LOTE-2025", new DateTime(2025, 5, 10), null);
+        await SeedLoteAsync(factory, "LOTE-NOV-10", new DateTime(2026, 11, 10), null);
+        await SeedLoteAsync(factory, "LOTE-NOV-20", new DateTime(2026, 11, 20), null);
+
+        var personalizado = await client.GetFromJsonAsync<InventarioDashboardDto>(
+            "/api/v1/dashboard/inventario?periodo=personalizado&desde=2026-11-01&hasta=2026-11-15");
+        Assert.NotNull(personalizado);
+        Assert.Equal("personalizado", personalizado!.Periodo.Codigo);
+        Assert.Equal(1, personalizado.LotesProducidosPeriodo);
+        Assert.Equal(15, personalizado.SerieLotesProducidos.Count);
+
+        var todo = await client.GetFromJsonAsync<InventarioDashboardDto>(
+            "/api/v1/dashboard/inventario?periodo=todo");
+        Assert.NotNull(todo);
+        Assert.Equal("todo", todo!.Periodo.Codigo);
+        Assert.Equal(3, todo.LotesProducidosPeriodo);
+        Assert.Equal(3, todo.SerieLotesProducidos.Count);
+        Assert.Equal(new DateOnly(2025, 5, 10), todo.SerieLotesProducidos[0].Fecha);
+        Assert.Equal(new DateOnly(2026, 11, 10), todo.SerieLotesProducidos[1].Fecha);
+    }
+
+    [Fact]
     public async Task InventarioDashboard_PeriodoInvalido_DevuelveValidationProblem()
     {
         await using var factory = CreateFactory();
@@ -424,6 +453,45 @@ public sealed class DashboardInventarioEndpointTests
         Assert.Equal(
             HttpStatusCode.Unauthorized,
             (await anonimo.GetAsync("/api/v1/dashboard/inventario/movimientos")).StatusCode);
+    }
+
+    [Fact]
+    public async Task MovimientosDashboard_RangoPersonalizadoYTodoElHistorial_FiltranLista()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateMovimientosClientAsync(
+            factory,
+            "dashboard-movimientos-filtro@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+        var loteId = await SeedLoteAsync(factory, "LOTE-MOV-FILTRO", new DateTime(2026, 11, 1), null);
+        var existenciaId = await SeedExistenciaEntityAsync(
+            factory, loteId, catalogs.Presentacion250Id, catalogs.TipoGranoId, 20, 250);
+
+        await SeedMovimientoAsync(
+            factory, existenciaId, TipoMovimientoLoteCafe.Ingreso,
+            1, 1m, new DateTime(2025, 5, 10), "HISTORICO");
+        await SeedMovimientoAsync(
+            factory, existenciaId, TipoMovimientoLoteCafe.Ingreso,
+            2, 2m, new DateTime(2026, 11, 10), "RANGO");
+        await SeedMovimientoAsync(
+            factory, existenciaId, TipoMovimientoLoteCafe.Salida,
+            3, 3m, new DateTime(2026, 11, 20), "FUERA");
+
+        var personalizado = await client.GetFromJsonAsync<MovimientosDashboardDto>(
+            "/api/v1/dashboard/inventario/movimientos?periodo=personalizado&desde=2026-11-01&hasta=2026-11-15");
+        Assert.NotNull(personalizado);
+        Assert.Equal("personalizado", personalizado!.Periodo.Codigo);
+        Assert.Equal(2m, personalizado.IngresosKg);
+        Assert.Equal("RANGO", Assert.Single(personalizado.MovimientosRecientes).Referencia);
+
+        var todo = await client.GetFromJsonAsync<MovimientosDashboardDto>(
+            "/api/v1/dashboard/inventario/movimientos?periodo=todo");
+        Assert.NotNull(todo);
+        Assert.Equal("todo", todo!.Periodo.Codigo);
+        Assert.Equal(3m, todo.IngresosKg);
+        Assert.Equal(3m, todo.SalidasKg);
+        Assert.Equal(3, todo.MovimientosRecientes.Count);
+        Assert.Contains(todo.MovimientosRecientes, row => row.Referencia == "HISTORICO");
     }
 
     [Fact]

@@ -28,6 +28,8 @@ import Inventory2Icon from '@mui/icons-material/Inventory2';
 import TimelineIcon from '@mui/icons-material/Timeline';
 import WaterDropIcon from '@mui/icons-material/WaterDrop';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import {
@@ -159,8 +161,17 @@ export function InventarioCompraDetalleDialog({
     [detalle],
   );
 
+  const { sortedRows: sortedMovimientos, sortProps: movimientoSortProps } =
+    useTableSort(detalle?.movimientos ?? [], {
+      tipo: (movimiento) => movimiento.tipoMovimiento,
+      fecha: (movimiento) => movimiento.fechaMovimiento,
+      kg: (movimiento) => movimiento.pesoKg,
+      referencia: (movimiento) => movimiento.referencia,
+      usuario: (movimiento) => movimiento.usuarioId,
+    });
+
   function usuarioLabel(usuarioId?: number | null): string {
-    return usuarioId ? tco('detailUserReference', { id: usuarioId }) : '—';
+    return usuarioId ? tco('detailUserReference', { id: usuarioId }) : '-';
   }
 
   return (
@@ -392,19 +403,19 @@ export function InventarioCompraDetalleDialog({
                             <Table size="small" sx={{ minWidth: 720 }}>
                               <TableHead>
                                 <TableRow>
-                                  <TableCell>{tco('detailMovementType')}</TableCell>
-                                  <TableCell>{tco('detailMovementDate')}</TableCell>
-                                  <TableCell align="right">
+                                  <SortableTableCell {...movimientoSortProps('tipo')}>{tco('detailMovementType')}</SortableTableCell>
+                                  <SortableTableCell {...movimientoSortProps('fecha')}>{tco('detailMovementDate')}</SortableTableCell>
+                                  <SortableTableCell align="right" {...movimientoSortProps('kg')}>
                                     {tco('detailMovementKg')}
-                                  </TableCell>
-                                  <TableCell>
+                                  </SortableTableCell>
+                                  <SortableTableCell {...movimientoSortProps('referencia')}>
                                     {tco('detailMovementReference')}
-                                  </TableCell>
-                                  <TableCell>{tco('detailMovementUser')}</TableCell>
+                                  </SortableTableCell>
+                                  <SortableTableCell {...movimientoSortProps('usuario')}>{tco('detailMovementUser')}</SortableTableCell>
                                 </TableRow>
                               </TableHead>
                               <TableBody>
-                                {detalle.movimientos.map((movimiento) => (
+                                {sortedMovimientos.map((movimiento) => (
                                   <TableRow
                                     key={movimiento.movimientoInventarioCompraCafeId}
                                     hover

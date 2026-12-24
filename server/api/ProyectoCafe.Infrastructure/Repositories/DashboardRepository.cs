@@ -14,14 +14,12 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
         DashboardVentasQuery query,
         CancellationToken ct)
     {
-        var desde = query.Desde.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var hastaExclusivo = query.Hasta.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var comparativoDesde = query.ComparativoDesde.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var comparativoHastaExclusivo = query.ComparativoHasta
-            .AddDays(1)
-            .ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var hoyExclusivo = query.Hoy.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var corteMayor30 = query.Hoy.AddDays(-30).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var desde = InicioDia(query.Desde);
+        var hastaExclusivo = FinExclusivo(query.Hasta);
+        var comparativoDesde = InicioDia(query.ComparativoDesde);
+        var comparativoHastaExclusivo = FinExclusivo(query.ComparativoHasta);
+        var hoyExclusivo = FinExclusivo(query.Hoy);
+        var corteMayor30 = InicioDia(query.Hoy.AddDays(-30));
 
         var ventasRegistradas = db.Set<Venta>()
             .AsNoTracking()
@@ -269,12 +267,10 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
         DashboardComprasQuery query,
         CancellationToken ct)
     {
-        var desde = query.Desde.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var hastaExclusivo = query.Hasta.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var comparativoDesde = query.ComparativoDesde.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var comparativoHastaExclusivo = query.ComparativoHasta
-            .AddDays(1)
-            .ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var desde = InicioDia(query.Desde);
+        var hastaExclusivo = FinExclusivo(query.Hasta);
+        var comparativoDesde = InicioDia(query.ComparativoDesde);
+        var comparativoHastaExclusivo = FinExclusivo(query.ComparativoHasta);
 
         // Las compras son un hecho inmutable: ambos estados cuentan.
         var compras = db.Set<CompraCafe>().AsNoTracking();
@@ -584,8 +580,8 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
         DashboardMovimientosQuery query,
         CancellationToken ct)
     {
-        var desde = query.Desde.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var hastaExclusivo = query.Hasta.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var desde = InicioDia(query.Desde);
+        var hastaExclusivo = FinExclusivo(query.Hasta);
 
         var movimientos = db.Set<MovimientoLoteCafe>()
             .AsNoTracking()
@@ -651,8 +647,8 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
         DashboardClientesQuery query,
         CancellationToken ct)
     {
-        var desde = query.Desde.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var hastaExclusivo = query.Hasta.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var desde = InicioDia(query.Desde);
+        var hastaExclusivo = FinExclusivo(query.Hasta);
 
         var activos = await db.Set<Cliente>()
             .AsNoTracking()
@@ -670,4 +666,12 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
             NuevosPeriodo = nuevos,
         };
     }
+
+    private static DateTime InicioDia(DateOnly fecha) =>
+        fecha.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+
+    private static DateTime FinExclusivo(DateOnly fecha) =>
+        fecha == DateOnly.MaxValue
+            ? DateTime.MaxValue
+            : fecha.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 }

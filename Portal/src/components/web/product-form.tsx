@@ -29,6 +29,8 @@ import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/AuthProvider';
@@ -255,6 +257,23 @@ export function ProductForm({ productId }: ProductFormProps) {
     };
   }, [values]);
 
+  const variantRows = useMemo(
+    () => values.variantes.map((variant, index) => ({ variant, index })),
+    [values.variantes],
+  );
+
+  const { sortedRows: sortedVariantRows, sortProps: variantSortProps } = useTableSort(
+    variantRows,
+    {
+      gramaje: (row) => row.variant.presentacionGramos,
+      molienda: (row) => row.variant.molienda,
+      precio: (row) => Number(String(row.variant.precio).replace(',', '.')),
+      sku: (row) => row.variant.sku,
+      stock: (row) => Number(row.variant.stockPublico),
+      activo: (row) => row.variant.activo,
+    },
+  );
+
   async function save() {
     if (saving) return;
     setSaveError(null);
@@ -478,17 +497,17 @@ export function ProductForm({ productId }: ProductFormProps) {
                   <Table size="small" sx={{ minWidth: 860 }}>
                     <TableHead>
                       <TableRow>
-                        <TableCell>{tw('gramaje')}</TableCell>
-                        <TableCell>{tw('molienda')}</TableCell>
-                        <TableCell>{tw('precio')}</TableCell>
-                        <TableCell>{tw('sku')}</TableCell>
-                        <TableCell>{tw('stock')}</TableCell>
-                        <TableCell>{tw('activo')}</TableCell>
+                        <SortableTableCell {...variantSortProps('gramaje')}>{tw('gramaje')}</SortableTableCell>
+                        <SortableTableCell {...variantSortProps('molienda')}>{tw('molienda')}</SortableTableCell>
+                        <SortableTableCell {...variantSortProps('precio')}>{tw('precio')}</SortableTableCell>
+                        <SortableTableCell {...variantSortProps('sku')}>{tw('sku')}</SortableTableCell>
+                        <SortableTableCell {...variantSortProps('stock')}>{tw('stock')}</SortableTableCell>
+                        <SortableTableCell {...variantSortProps('activo')}>{tw('activo')}</SortableTableCell>
                         <TableCell align="right">{tf('actions')}</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {values.variantes.map((variant, index) => (
+                      {sortedVariantRows.map(({ variant, index }) => (
                         <TableRow key={variant.key}>
                           <TableCell>
                             <TextField

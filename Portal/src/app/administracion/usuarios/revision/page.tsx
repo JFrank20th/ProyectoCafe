@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 
 import Link from 'next/link';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { apiFetch, invalidateApiCache } from '@/lib/api/client';
@@ -76,6 +78,38 @@ export default function RevisionAccesosPage() {
     () =>
       groupNewPermissionsByModule(review.permisosNuevos).flatMap((group) => group.permisos),
     [review.permisosNuevos],
+  );
+
+  const { sortedRows: sortedPermissionRows, sortProps: permissionSortProps } =
+    useTableSort(sortedNewPermissions, {
+      modulo: (permission) => permission.modulo,
+      accion: (permission) => permission.accion,
+      detectadoEn: (permission) => permission.detectadoEn,
+    });
+
+  const { sortedRows: sortedUsersWithoutRole, sortProps: userWithoutRoleSortProps } =
+    useTableSort(review.usuariosSinRol, {
+      email: (user) => user.email,
+      name: (user) => user.name,
+      estado: (user) => user.estado,
+    });
+
+  const { sortedRows: sortedRolesWithoutUsers, sortProps: roleWithoutUsersSortProps } =
+    useTableSort(review.rolesSinUsuarios, {
+      nombre: (role) => role.nombre,
+      esPredefinido: (role) => role.esPredefinido,
+    });
+
+  const { sortedRows: sortedChanges, sortProps: changeSortProps } = useTableSort(
+    review.cambiosRecientes,
+    {
+      fecha: (change) => change.creadoEn,
+      actor: (change) => formatReviewActor(change),
+      accion: (change) => change.accion,
+      entidad: (change) =>
+        change.entidadId ? `${change.entidad} #${change.entidadId}` : change.entidad,
+      resumen: (change) => change.resumen,
+    },
   );
 
   async function loadReview(forceReload = false) {
@@ -241,13 +275,13 @@ export default function RevisionAccesosPage() {
                     <Table size="small">
                       <TableHead>
                         <TableRow>
-                          <TableCell>{ta('moduleColumn')}</TableCell>
-                          <TableCell>{ta('reviewPermissionColumn')}</TableCell>
-                          <TableCell>{ta('reviewDetectedAtColumn')}</TableCell>
+                          <SortableTableCell {...permissionSortProps('modulo')}>{ta('moduleColumn')}</SortableTableCell>
+                          <SortableTableCell {...permissionSortProps('accion')}>{ta('reviewPermissionColumn')}</SortableTableCell>
+                          <SortableTableCell {...permissionSortProps('detectadoEn')}>{ta('reviewDetectedAtColumn')}</SortableTableCell>
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {sortedNewPermissions.map((permission) => (
+                        {sortedPermissionRows.map((permission) => (
                           <TableRow
                             key={`${permission.modulo}:${permission.accion}`}
                             hover
@@ -298,13 +332,13 @@ export default function RevisionAccesosPage() {
                     <Table size="small">
                       <TableHead>
                         <TableRow>
-                          <TableCell>{tf('email')}</TableCell>
-                          <TableCell>{tf('name')}</TableCell>
-                          <TableCell>{tf('status')}</TableCell>
+                          <SortableTableCell {...userWithoutRoleSortProps('email')}>{tf('email')}</SortableTableCell>
+                          <SortableTableCell {...userWithoutRoleSortProps('name')}>{tf('name')}</SortableTableCell>
+                          <SortableTableCell {...userWithoutRoleSortProps('estado')}>{tf('status')}</SortableTableCell>
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {review.usuariosSinRol.map((user) => (
+                        {sortedUsersWithoutRole.map((user) => (
                           <TableRow key={user.usuarioId} hover>
                             <TableCell>{user.email}</TableCell>
                             <TableCell>{user.name}</TableCell>
@@ -338,12 +372,12 @@ export default function RevisionAccesosPage() {
                     <Table size="small">
                       <TableHead>
                         <TableRow>
-                          <TableCell>{tf('name')}</TableCell>
-                          <TableCell>{ta('reviewPredefinedColumn')}</TableCell>
+                          <SortableTableCell {...roleWithoutUsersSortProps('nombre')}>{tf('name')}</SortableTableCell>
+                          <SortableTableCell {...roleWithoutUsersSortProps('esPredefinido')}>{ta('reviewPredefinedColumn')}</SortableTableCell>
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {review.rolesSinUsuarios.map((role) => (
+                        {sortedRolesWithoutUsers.map((role) => (
                           <TableRow key={role.rolId} hover>
                             <TableCell>{role.nombre}</TableCell>
                             <TableCell>
@@ -381,15 +415,15 @@ export default function RevisionAccesosPage() {
                   <Table size="small">
                     <TableHead>
                       <TableRow>
-                        <TableCell>{ta('reviewDateColumn')}</TableCell>
-                        <TableCell>{ta('reviewActorColumn')}</TableCell>
-                        <TableCell>{ta('reviewActionColumn')}</TableCell>
-                        <TableCell>{ta('reviewEntityColumn')}</TableCell>
-                        <TableCell>{ta('reviewSummaryColumn')}</TableCell>
+                        <SortableTableCell {...changeSortProps('fecha')}>{ta('reviewDateColumn')}</SortableTableCell>
+                        <SortableTableCell {...changeSortProps('actor')}>{ta('reviewActorColumn')}</SortableTableCell>
+                        <SortableTableCell {...changeSortProps('accion')}>{ta('reviewActionColumn')}</SortableTableCell>
+                        <SortableTableCell {...changeSortProps('entidad')}>{ta('reviewEntityColumn')}</SortableTableCell>
+                        <SortableTableCell {...changeSortProps('resumen')}>{ta('reviewSummaryColumn')}</SortableTableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {review.cambiosRecientes.map((change, index) => (
+                      {sortedChanges.map((change, index) => (
                         <TableRow key={`${change.creadoEn}-${index}`} hover>
                           <TableCell>{formatDateTime(locale, change.creadoEn)}</TableCell>
                           <TableCell>

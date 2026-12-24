@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch, invalidateApiCache } from '@/lib/api/client';
 import { type Cliente } from '@/lib/ventas/clientes';
@@ -135,6 +137,22 @@ export function VentasHistorialPanel({
   }, [canView]);
 
   const filteredItems = items;
+
+  const { sortedRows: sortedItems, sortProps: ventaSortProps } = useTableSort(
+    filteredItems,
+    {
+      numero: (venta) => venta.numeroVenta,
+      fecha: (venta) => venta.fechaVenta,
+      cliente: (venta) => venta.clienteNombre,
+      productos: (venta) => venta.detalles.length,
+      total: (venta) => venta.total,
+      pagado: (venta) => venta.montoPagado,
+      saldo: (venta) => venta.saldoPendiente,
+      estado: (venta) => venta.estado,
+      estadoPago: (venta) => venta.estadoPago,
+      estadoEntrega: (venta) => venta.estadoEntrega,
+    },
+  );
 
   function estadoLabel(estado: number) {
     if (estado === 1) return ts('statusRegistered');
@@ -306,21 +324,21 @@ export function VentasHistorialPanel({
               <Table size="small" sx={{ minWidth: 1180 }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell>{ts('saleNumberLabel')}</TableCell>
-                    <TableCell>{tf('date')}</TableCell>
-                    <TableCell>{ts('clientLabel')}</TableCell>
-                    <TableCell align="right">{ts('productsCountLabel')}</TableCell>
-                    <TableCell align="right">{ts('totalLabel')}</TableCell>
-                    <TableCell align="right">{ts('paidLabel')}</TableCell>
-                    <TableCell align="right">{ts('balanceLabel')}</TableCell>
-                    <TableCell>{tf('status')}</TableCell>
-                    <TableCell>{ts('paymentStatusLabel')}</TableCell>
-                    <TableCell>{ts('deliveryStatusLabel')}</TableCell>
+                    <SortableTableCell {...ventaSortProps('numero')}>{ts('saleNumberLabel')}</SortableTableCell>
+                    <SortableTableCell {...ventaSortProps('fecha')}>{tf('date')}</SortableTableCell>
+                    <SortableTableCell {...ventaSortProps('cliente')}>{ts('clientLabel')}</SortableTableCell>
+                    <SortableTableCell align="right" {...ventaSortProps('productos')}>{ts('productsCountLabel')}</SortableTableCell>
+                    <SortableTableCell align="right" {...ventaSortProps('total')}>{ts('totalLabel')}</SortableTableCell>
+                    <SortableTableCell align="right" {...ventaSortProps('pagado')}>{ts('paidLabel')}</SortableTableCell>
+                    <SortableTableCell align="right" {...ventaSortProps('saldo')}>{ts('balanceLabel')}</SortableTableCell>
+                    <SortableTableCell {...ventaSortProps('estado')}>{tf('status')}</SortableTableCell>
+                    <SortableTableCell {...ventaSortProps('estadoPago')}>{ts('paymentStatusLabel')}</SortableTableCell>
+                    <SortableTableCell {...ventaSortProps('estadoEntrega')}>{ts('deliveryStatusLabel')}</SortableTableCell>
                     <TableCell align="right">{tf('actions')}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {filteredItems.map((venta) => (
+                  {sortedItems.map((venta) => (
                     <TableRow key={venta.ventaId} hover>
                       <TableCell>{venta.numeroVenta}</TableCell>
                       <TableCell>{new Date(venta.fechaVenta).toLocaleString(locale)}</TableCell>

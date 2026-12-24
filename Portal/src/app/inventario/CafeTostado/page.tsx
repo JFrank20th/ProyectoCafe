@@ -6,6 +6,8 @@ import Link from 'next/link';
 
 import { IconSearch } from '@tabler/icons-react';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch, invalidateApiCache } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/AuthProvider';
@@ -227,6 +229,70 @@ export default function InventarioCafePage() {
     () => items.find((lote) => lote.loteCafeId === selectedLoteId) ?? null,
     [items, selectedLoteId],
   );
+
+  const { sortedRows: sortedLotes, sortProps: loteSortProps } = useTableSort(
+    filteredLotes,
+    {
+      codigo: (lote) => lote.codigoLote,
+      fechaProduccion: (lote) => lote.fechaProduccion,
+      fechaVencimiento: (lote) => lote.fechaVencimiento,
+      estado: (lote) => lote.estado,
+      atributos: (lote) => {
+        const variedades = (lote.variedades ?? [])
+          .map((variedad) => variedad.nombre)
+          .filter(Boolean);
+        const tipos = (lote.tiposCompra ?? [])
+          .map((tipo) => tipo.nombre)
+          .filter(Boolean);
+        return [
+          variedades.length > 0 ? variedades.join(', ') : lote.variedadCafeNombre,
+          lote.tipoTuesteCafeNombre,
+          tipos.length > 0 ? tipos.join(', ') : lote.tipoCompraCafeNombre,
+        ]
+          .filter(Boolean)
+          .join(' / ');
+      },
+      paquetes: (lote) => lote.totalPaquetes,
+      pesoNeto: (lote) => lote.totalPesoNetoKg,
+    },
+  );
+
+  const consumosLote = selectedLote?.consumos ?? [];
+  const { sortedRows: sortedConsumos, sortProps: consumoSortProps } = useTableSort(
+    consumosLote,
+    {
+      compra: (consumo) => consumo.numeroCompra,
+      caficultor: (consumo) => consumo.caficultorNombreAplicado,
+      variedad: (consumo) => consumo.variedadNombreAplicado,
+      tipoCompra: (consumo) => consumo.tipoCompraNombreAplicado,
+      consumidoKg: (consumo) => consumo.pesoKg,
+      fecha: (consumo) => consumo.fechaMovimiento,
+    },
+  );
+
+  const { sortedRows: sortedExistencias, sortProps: existenciaSortProps } =
+    useTableSort(existencias, {
+      presentacion: (existencia) => existencia.presentacionNombre,
+      tipoCafe: (existencia) => existencia.tipoCafeNombre,
+      paquetes: (existencia) => existencia.cantidadPaquetes,
+      pesoUnitario: (existencia) => existencia.pesoUnitarioGramos,
+      pesoNeto: (existencia) => existencia.pesoNetoKg,
+      actualizadoEn: (existencia) => existencia.actualizadoEn,
+    });
+
+  const { sortedRows: sortedMovimientos, sortProps: movimientoSortProps } =
+    useTableSort(movimientos, {
+      fecha: (movimiento) => movimiento.fechaMovimiento,
+      tipo: (movimiento) => movimiento.tipoMovimiento,
+      origen: (movimiento) => movimiento.origenMovimiento,
+      presentacion: (movimiento) => movimiento.presentacionNombre,
+      tipoCafe: (movimiento) => movimiento.tipoCafeNombre,
+      cantidad: (movimiento) => movimiento.cantidadPaquetes,
+      pesoNeto: (movimiento) => movimiento.pesoNetoKg,
+      usuario: (movimiento) => movimiento.usuarioId,
+      observacion: (movimiento) =>
+        `${movimiento.observacion ?? ''} ${movimiento.referencia ?? ''}`.trim(),
+    });
 
   const hasInactiveCatalogs = useMemo(
     () =>
@@ -1029,18 +1095,18 @@ export default function InventarioCafePage() {
               <Table size="small" sx={{ minWidth: 860 }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell>{tf('lotCode')}</TableCell>
-                    <TableCell>{tf('productionDate')}</TableCell>
-                    <TableCell>{tf('expirationDate')}</TableCell>
-                    <TableCell>{tf('status')}</TableCell>
-                    <TableCell>{ti('lotAttributes')}</TableCell>
-                    <TableCell align="right">{tf('packages')}</TableCell>
-                    <TableCell align="right">{tf('netWeight')}</TableCell>
+                    <SortableTableCell {...loteSortProps('codigo')}>{tf('lotCode')}</SortableTableCell>
+                    <SortableTableCell {...loteSortProps('fechaProduccion')}>{tf('productionDate')}</SortableTableCell>
+                    <SortableTableCell {...loteSortProps('fechaVencimiento')}>{tf('expirationDate')}</SortableTableCell>
+                    <SortableTableCell {...loteSortProps('estado')}>{tf('status')}</SortableTableCell>
+                    <SortableTableCell {...loteSortProps('atributos')}>{ti('lotAttributes')}</SortableTableCell>
+                    <SortableTableCell align="right" {...loteSortProps('paquetes')}>{tf('packages')}</SortableTableCell>
+                    <SortableTableCell align="right" {...loteSortProps('pesoNeto')}>{tf('netWeight')}</SortableTableCell>
                     <TableCell align="right">{tf('actions')}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {filteredLotes.map((lote) => {
+                  {sortedLotes.map((lote) => {
                     const selected = lote.loteCafeId === selectedLoteId;
                     const variedades = lote.variedades
                       ?.map((variedad) => variedad.nombre)
@@ -1271,16 +1337,16 @@ export default function InventarioCafePage() {
                   <Table size="small" sx={{ minWidth: 820 }}>
                     <TableHead>
                       <TableRow>
-                        <TableCell>{ti('purchaseLabel')}</TableCell>
-                        <TableCell>{tco('caficultor')}</TableCell>
-                        <TableCell>{ti('variedadLabel')}</TableCell>
-                        <TableCell>{ti('tipoCompraLabel')}</TableCell>
-                        <TableCell align="right">{ti('consumedKg')}</TableCell>
-                        <TableCell>{tf('date')}</TableCell>
+                        <SortableTableCell {...consumoSortProps('compra')}>{ti('purchaseLabel')}</SortableTableCell>
+                        <SortableTableCell {...consumoSortProps('caficultor')}>{tco('caficultor')}</SortableTableCell>
+                        <SortableTableCell {...consumoSortProps('variedad')}>{ti('variedadLabel')}</SortableTableCell>
+                        <SortableTableCell {...consumoSortProps('tipoCompra')}>{ti('tipoCompraLabel')}</SortableTableCell>
+                        <SortableTableCell align="right" {...consumoSortProps('consumidoKg')}>{ti('consumedKg')}</SortableTableCell>
+                        <SortableTableCell {...consumoSortProps('fecha')}>{tf('date')}</SortableTableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {(selectedLote.consumos ?? []).map((consumo) => (
+                      {sortedConsumos.map((consumo) => (
                         <TableRow
                           key={consumo.movimientoInventarioCompraCafeId}
                           hover
@@ -1363,16 +1429,16 @@ export default function InventarioCafePage() {
                     <Table size="small" sx={{ minWidth: 780 }}>
                       <TableHead>
                         <TableRow>
-                          <TableCell>{tf('presentation')}</TableCell>
-                          <TableCell>{tf('coffeeType')}</TableCell>
-                          <TableCell align="right">{tf('packages')}</TableCell>
-                          <TableCell align="right">{tf('unitWeight')}</TableCell>
-                          <TableCell align="right">{tf('netWeight')}</TableCell>
-                          <TableCell>{tf('updatedAt')}</TableCell>
+                          <SortableTableCell {...existenciaSortProps('presentacion')}>{tf('presentation')}</SortableTableCell>
+                          <SortableTableCell {...existenciaSortProps('tipoCafe')}>{tf('coffeeType')}</SortableTableCell>
+                          <SortableTableCell align="right" {...existenciaSortProps('paquetes')}>{tf('packages')}</SortableTableCell>
+                          <SortableTableCell align="right" {...existenciaSortProps('pesoUnitario')}>{tf('unitWeight')}</SortableTableCell>
+                          <SortableTableCell align="right" {...existenciaSortProps('pesoNeto')}>{tf('netWeight')}</SortableTableCell>
+                          <SortableTableCell {...existenciaSortProps('actualizadoEn')}>{tf('updatedAt')}</SortableTableCell>
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {existencias.map((existencia) => (
+                        {sortedExistencias.map((existencia) => (
                           <TableRow key={existencia.loteCafeExistenciaId} hover>
                             <TableCell>
                               <Stack spacing={0.25}>
@@ -1473,19 +1539,19 @@ export default function InventarioCafePage() {
                   <Table size="small" sx={{ minWidth: 1080 }}>
                     <TableHead>
                       <TableRow>
-                        <TableCell>{tf('date')}</TableCell>
-                        <TableCell>{tf('movementType')}</TableCell>
-                        <TableCell>{ti('movementOriginLabel')}</TableCell>
-                        <TableCell>{tf('presentation')}</TableCell>
-                        <TableCell>{tf('coffeeType')}</TableCell>
-                        <TableCell align="right">{tf('quantity')}</TableCell>
-                        <TableCell align="right">{tf('netWeight')}</TableCell>
-                        <TableCell>{tf('user')}</TableCell>
-                        <TableCell>{tf('observation')}</TableCell>
+                        <SortableTableCell {...movimientoSortProps('fecha')}>{tf('date')}</SortableTableCell>
+                        <SortableTableCell {...movimientoSortProps('tipo')}>{tf('movementType')}</SortableTableCell>
+                        <SortableTableCell {...movimientoSortProps('origen')}>{ti('movementOriginLabel')}</SortableTableCell>
+                        <SortableTableCell {...movimientoSortProps('presentacion')}>{tf('presentation')}</SortableTableCell>
+                        <SortableTableCell {...movimientoSortProps('tipoCafe')}>{tf('coffeeType')}</SortableTableCell>
+                        <SortableTableCell align="right" {...movimientoSortProps('cantidad')}>{tf('quantity')}</SortableTableCell>
+                        <SortableTableCell align="right" {...movimientoSortProps('pesoNeto')}>{tf('netWeight')}</SortableTableCell>
+                        <SortableTableCell {...movimientoSortProps('usuario')}>{tf('user')}</SortableTableCell>
+                        <SortableTableCell {...movimientoSortProps('observacion')}>{tf('observation')}</SortableTableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {movimientos.map((movimiento) => (
+                      {sortedMovimientos.map((movimiento) => (
                         <TableRow key={movimiento.movimientoLoteCafeId} hover>
                           <TableCell>
                             {formatDateTime(locale, movimiento.fechaMovimiento)}

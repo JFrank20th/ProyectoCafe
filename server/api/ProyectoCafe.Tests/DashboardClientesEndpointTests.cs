@@ -57,6 +57,36 @@ public sealed class DashboardClientesEndpointTests
     }
 
     [Fact]
+    public async Task ClientesDashboard_RangoPersonalizadoYTodoElHistorial_FiltranNuevos()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-clientes-filtro@test.local");
+
+        await SeedClienteAsync(
+            factory, "Antiguo", EstadoCatalogoCafe.Activo, new DateTime(2026, 9, 1));
+        await SeedClienteAsync(
+            factory, "En rango", EstadoCatalogoCafe.Activo, new DateTime(2026, 11, 10));
+        await SeedClienteAsync(
+            factory, "Reciente", EstadoCatalogoCafe.Activo, new DateTime(2026, 11, 25));
+
+        var personalizado = await client.GetFromJsonAsync<ClientesDashboardDto>(
+            "/api/v1/dashboard/clientes?periodo=personalizado&desde=2026-11-05&hasta=2026-11-15");
+        Assert.NotNull(personalizado);
+        Assert.Equal("personalizado", personalizado!.Periodo.Codigo);
+        Assert.Equal(new DateOnly(2026, 11, 5), personalizado.Periodo.Desde);
+        Assert.Equal(new DateOnly(2026, 11, 15), personalizado.Periodo.Hasta);
+        Assert.Equal(3, personalizado.Activos);
+        Assert.Equal(1, personalizado.NuevosPeriodo);
+
+        var todo = await client.GetFromJsonAsync<ClientesDashboardDto>(
+            "/api/v1/dashboard/clientes?periodo=todo");
+        Assert.NotNull(todo);
+        Assert.Equal("todo", todo!.Periodo.Codigo);
+        Assert.Equal(3, todo.Activos);
+        Assert.Equal(3, todo.NuevosPeriodo);
+    }
+
+    [Fact]
     public async Task ClientesDashboard_NoExponeMontosNiDatosDeVentas()
     {
         await using var factory = CreateFactory();
@@ -120,7 +150,7 @@ public sealed class DashboardClientesEndpointTests
         await using var factory = CreateFactory();
         using var client = await CreateClientAsync(factory, "dashboard-clientes-periodo@test.local");
 
-        var response = await client.GetAsync("/api/v1/dashboard/clientes?periodo=todo");
+        var response = await client.GetAsync("/api/v1/dashboard/clientes?periodo=siempre");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();

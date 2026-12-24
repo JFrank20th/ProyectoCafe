@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import {
@@ -184,6 +186,15 @@ export function InventarioDisponiblePanel({
     loteCodigoById,
   ]);
 
+  const { sortedRows: sortedExistencias, sortProps: existenciaSortProps } =
+    useTableSort(filteredExistencias, {
+      lote: (existencia) => existencia.loteCodigo,
+      presentacion: (existencia) => existencia.presentacionNombre,
+      tipoCafe: (existencia) => existencia.tipoCafeNombre,
+      paquetes: (existencia) => existencia.cantidadPaquetes,
+      pesoNeto: (existencia) => existencia.pesoNetoKg,
+    });
+
   function clearFilters() {
     setLoteFiltro('all');
     setPresentacionFiltro('all');
@@ -308,15 +319,15 @@ export function InventarioDisponiblePanel({
               <Table size="small" sx={{ minWidth: 720 }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell>{tf('lotCode')}</TableCell>
-                    <TableCell>{tf('presentation')}</TableCell>
-                    <TableCell>{tf('coffeeType')}</TableCell>
-                    <TableCell align="right">{tf('packages')}</TableCell>
-                    <TableCell align="right">{tf('netWeight')}</TableCell>
+                    <SortableTableCell {...existenciaSortProps('lote')}>{tf('lotCode')}</SortableTableCell>
+                    <SortableTableCell {...existenciaSortProps('presentacion')}>{tf('presentation')}</SortableTableCell>
+                    <SortableTableCell {...existenciaSortProps('tipoCafe')}>{tf('coffeeType')}</SortableTableCell>
+                    <SortableTableCell align="right" {...existenciaSortProps('paquetes')}>{tf('packages')}</SortableTableCell>
+                    <SortableTableCell align="right" {...existenciaSortProps('pesoNeto')}>{tf('netWeight')}</SortableTableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {filteredExistencias.map((existencia) => (
+                  {sortedExistencias.map((existencia) => (
                     <TableRow key={existencia.loteCafeExistenciaId} hover>
                       <TableCell>{existencia.loteCodigo}</TableCell>
                       <TableCell>

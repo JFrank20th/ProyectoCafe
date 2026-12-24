@@ -17,6 +17,8 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import {
   deleteReglaComision,
@@ -82,6 +84,18 @@ export function ReglasComisionPanel({
     void loadReglas();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canView]);
+
+  const { sortedRows: sortedItems, sortProps: reglaSortProps } = useTableSort(
+    items,
+    {
+      nombre: (item) => item.nombre,
+      modalidad: (item) => item.modalidad,
+      valor: (item) => item.valor,
+      vigenteDesde: (item) => item.vigenteDesde,
+      vigenteHasta: (item) => item.vigenteHasta,
+      estado: (item) => item.estado,
+    },
+  );
 
   function openCreate() {
     setEditingItem(null);
@@ -162,19 +176,19 @@ export function ReglasComisionPanel({
               <Table size="small" sx={{ minWidth: 900 }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell>{t('ruleName')}</TableCell>
-                    <TableCell>{t('ruleModality')}</TableCell>
-                    <TableCell align="right">{t('ruleValue')}</TableCell>
-                    <TableCell>{t('ruleFrom')}</TableCell>
-                    <TableCell>{t('ruleTo')}</TableCell>
-                    <TableCell>{tf('status')}</TableCell>
+                    <SortableTableCell {...reglaSortProps('nombre')}>{t('ruleName')}</SortableTableCell>
+                    <SortableTableCell {...reglaSortProps('modalidad')}>{t('ruleModality')}</SortableTableCell>
+                    <SortableTableCell align="right" {...reglaSortProps('valor')}>{t('ruleValue')}</SortableTableCell>
+                    <SortableTableCell {...reglaSortProps('vigenteDesde')}>{t('ruleFrom')}</SortableTableCell>
+                    <SortableTableCell {...reglaSortProps('vigenteHasta')}>{t('ruleTo')}</SortableTableCell>
+                    <SortableTableCell {...reglaSortProps('estado')}>{tf('status')}</SortableTableCell>
                     {canManage ? (
                       <TableCell align="right">{tf('actions')}</TableCell>
                     ) : null}
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {items.map((item) => (
+                  {sortedItems.map((item) => (
                     <TableRow key={item.reglaComisionId} hover>
                       <TableCell>
                         <Stack spacing={0.25}>

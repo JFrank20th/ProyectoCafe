@@ -26,6 +26,8 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { AlertasLote } from '@/components/costos/alertas-lote';
 import { CostoLoteDialog } from '@/components/costos/dialogo-costo-lote';
 import { ResumenCostosLote } from '@/components/costos/resumen-costos-lote';
@@ -196,6 +198,18 @@ export default function CostosLotePage() {
         (costo) => costo.tipoCosteo === 3 || costo.claseCostoLote === 3,
       ),
     [ledger],
+  );
+
+  const { sortedRows: sortedAjustes, sortProps: ajusteSortProps } = useTableSort(
+    ajustes,
+    {
+      fecha: (ajuste) => ajuste.fechaCosto,
+      concepto: (ajuste) => nombreConceptoRegistro(ajuste),
+      monto: (ajuste) => ajuste.monto,
+      motivo: (ajuste) => ajuste.observacion,
+      usuario: (ajuste) => ajuste.usuarioId,
+      estado: (ajuste) => ajuste.estadoCosto,
+    },
   );
 
   const kgMateriaPrima = costeo?.kgMateriaPrima ?? lote?.pesoMateriaPrimaKg ?? null;
@@ -572,16 +586,16 @@ export default function CostosLotePage() {
                 <Table size="small" sx={{ minWidth: 760 }}>
                   <TableHead>
                     <TableRow>
-                      <TableCell>{tf('date')}</TableCell>
-                      <TableCell>{t('costConcept')}</TableCell>
-                      <TableCell align="right">{t('adjustmentAmount')}</TableCell>
-                      <TableCell>{t('adjustmentMotive')}</TableCell>
-                      <TableCell>{t('adjustmentUser')}</TableCell>
-                      <TableCell>{tf('status')}</TableCell>
+                      <SortableTableCell {...ajusteSortProps('fecha')}>{tf('date')}</SortableTableCell>
+                      <SortableTableCell {...ajusteSortProps('concepto')}>{t('costConcept')}</SortableTableCell>
+                      <SortableTableCell align="right" {...ajusteSortProps('monto')}>{t('adjustmentAmount')}</SortableTableCell>
+                      <SortableTableCell {...ajusteSortProps('motivo')}>{t('adjustmentMotive')}</SortableTableCell>
+                      <SortableTableCell {...ajusteSortProps('usuario')}>{t('adjustmentUser')}</SortableTableCell>
+                      <SortableTableCell {...ajusteSortProps('estado')}>{tf('status')}</SortableTableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {ajustes.map((ajuste) => (
+                    {sortedAjustes.map((ajuste) => (
                       <TableRow key={ajuste.costoLoteId} hover>
                         <TableCell>{formatCostDate(locale, ajuste.fechaCosto)}</TableCell>
                         <TableCell>{nombreConceptoRegistro(ajuste)}</TableCell>

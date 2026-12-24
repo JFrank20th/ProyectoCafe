@@ -24,7 +24,7 @@ import { legendClasses } from '@mui/x-charts/ChartsLegend';
 
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { buildSalesTrendDataset } from '@/lib/dashboard/chart-data';
-import { formatCop, formatCopCompact, formatDate } from '@/lib/dashboard/format';
+import { formatCop, formatDate } from '@/lib/dashboard/format';
 import type {
   DashboardPeriodo,
   SerieComprasDashboard,
@@ -256,9 +256,9 @@ export function SalesTrendChart({
                   ]}
                   yAxis={[
                     {
-                      width: 58,
+                      width: 120,
                       tickLabelStyle: { fontSize: 11 },
-                      valueFormatter: (value: number) => formatCopCompact(locale, value),
+                      valueFormatter: (value: number) => formatCop(locale, value),
                     },
                   ]}
                   margin={{ left: 0, right: 12, top: 4, bottom: 0 }}

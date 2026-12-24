@@ -30,6 +30,8 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import {
@@ -727,6 +729,37 @@ export function VentaFormDialog({
     return presentaciones.filter((presentacion) => ids.has(presentacion.presentacionCafeId));
   }, [existencias, presentaciones, blockedLoteIds]);
 
+  const { sortedRows: sortedLineas, sortProps: lineaSortProps } = useTableSort(
+    lineas,
+    {
+      presentacion: (linea) =>
+        presentaciones.find(
+          (item) => String(item.presentacionCafeId) === linea.presentacionCafeId,
+        )?.nombre,
+      tipoCafe: (linea) =>
+        tiposCafe.find((item) => String(item.tipoCafeId) === linea.tipoCafeId)?.nombre,
+      lote: (linea) =>
+        linea.loteCafeId ? (lotesById.get(Number(linea.loteCafeId)) ?? null) : null,
+      cantidad: (linea) => (linea.cantidad.trim() === '' ? null : Number(linea.cantidad)),
+      precio: (linea) =>
+        activePrecios.find((item) => String(item.precioVentaId) === linea.precioVentaId)
+          ?.nombre,
+      precioUnitario: (linea) =>
+        activePrecios.find((item) => String(item.precioVentaId) === linea.precioVentaId)
+          ?.precio,
+      subtotal: (linea) => {
+        const precio = activePrecios.find(
+          (item) => String(item.precioVentaId) === linea.precioVentaId,
+        );
+        const cantidad = Number(linea.cantidad.trim());
+        return precio && Number.isFinite(cantidad) ? cantidad * precio.precio : null;
+      },
+      costo: (linea) => previews[linea.id]?.data?.costoProduccionTotal,
+      utilidad: (linea) => previews[linea.id]?.data?.utilidad,
+      margen: (linea) => previews[linea.id]?.data?.margenPorcentaje,
+    },
+  );
+
   function tiposForPresentacion(presentacionId: string) {
     const ids = new Set(
       existencias
@@ -857,21 +890,21 @@ export function VentaFormDialog({
                 <Table size="small" sx={{ minWidth: 1180 }}>
                   <TableHead>
                     <TableRow>
-                      <TableCell>{tf('presentation')}</TableCell>
-                      <TableCell>{tf('coffeeType')}</TableCell>
-                      <TableCell>{tf('lotCode')}</TableCell>
-                      <TableCell>{ts('quantityLabel')}</TableCell>
-                      <TableCell>{ts('priceLabel')}</TableCell>
-                      <TableCell align="right">{ts('unitPriceLabel')}</TableCell>
-                      <TableCell align="right">{ts('subtotalLabel')}</TableCell>
-                      <TableCell align="right">{ts('lineCostLabel')}</TableCell>
-                      <TableCell align="right">{ts('lineProfitLabel')}</TableCell>
-                      <TableCell align="right">{ts('lineMarginLabel')}</TableCell>
+                      <SortableTableCell {...lineaSortProps('presentacion')}>{tf('presentation')}</SortableTableCell>
+                      <SortableTableCell {...lineaSortProps('tipoCafe')}>{tf('coffeeType')}</SortableTableCell>
+                      <SortableTableCell {...lineaSortProps('lote')}>{tf('lotCode')}</SortableTableCell>
+                      <SortableTableCell {...lineaSortProps('cantidad')}>{ts('quantityLabel')}</SortableTableCell>
+                      <SortableTableCell {...lineaSortProps('precio')}>{ts('priceLabel')}</SortableTableCell>
+                      <SortableTableCell align="right" {...lineaSortProps('precioUnitario')}>{ts('unitPriceLabel')}</SortableTableCell>
+                      <SortableTableCell align="right" {...lineaSortProps('subtotal')}>{ts('subtotalLabel')}</SortableTableCell>
+                      <SortableTableCell align="right" {...lineaSortProps('costo')}>{ts('lineCostLabel')}</SortableTableCell>
+                      <SortableTableCell align="right" {...lineaSortProps('utilidad')}>{ts('lineProfitLabel')}</SortableTableCell>
+                      <SortableTableCell align="right" {...lineaSortProps('margen')}>{ts('lineMarginLabel')}</SortableTableCell>
                       <TableCell align="right">{tf('actions')}</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {lineas.map((linea) => {
+                    {sortedLineas.map((linea) => {
                       const errors = submitted ? lineErrors[linea.id] : undefined;
                       const selectedPrecio = activePrecios.find(
                         (precio) => String(precio.precioVentaId) === linea.precioVentaId,

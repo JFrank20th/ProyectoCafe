@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import { type PresentacionCafe } from '@/lib/inventario/cafe';
@@ -117,6 +119,17 @@ export function PreciosVentaPanel({
     void loadPrecios();
   }
 
+  const { sortedRows: sortedItems, sortProps: precioSortProps } = useTableSort(
+    items,
+    {
+      nombre: (item) => item.nombre,
+      presentacion: (item) => item.presentacionNombre,
+      precio: (item) => item.precio,
+      estado: (item) => item.estado,
+      actualizadoEn: (item) => item.actualizadoEn,
+    },
+  );
+
   if (!canView) {
     return <Alert severity="info">{ts('preciosNoPermission')}</Alert>;
   }
@@ -152,16 +165,16 @@ export function PreciosVentaPanel({
               <Table size="small" sx={{ minWidth: 720 }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell>{tf('name')}</TableCell>
-                    <TableCell>{tf('presentation')}</TableCell>
-                    <TableCell align="right">{ts('priceLabel')}</TableCell>
-                    <TableCell>{tf('status')}</TableCell>
-                    <TableCell>{tf('updatedAt')}</TableCell>
+                    <SortableTableCell {...precioSortProps('nombre')}>{tf('name')}</SortableTableCell>
+                    <SortableTableCell {...precioSortProps('presentacion')}>{tf('presentation')}</SortableTableCell>
+                    <SortableTableCell align="right" {...precioSortProps('precio')}>{ts('priceLabel')}</SortableTableCell>
+                    <SortableTableCell {...precioSortProps('estado')}>{tf('status')}</SortableTableCell>
+                    <SortableTableCell {...precioSortProps('actualizadoEn')}>{tf('updatedAt')}</SortableTableCell>
                     {canEdit ? <TableCell align="right">{tf('actions')}</TableCell> : null}
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {items.map((item) => (
+                  {sortedItems.map((item) => (
                     <TableRow key={item.precioVentaId} hover>
                       <TableCell>
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>

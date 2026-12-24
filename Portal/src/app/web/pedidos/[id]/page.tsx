@@ -28,6 +28,8 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { invalidateApiCache } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/AuthProvider';
@@ -176,6 +178,17 @@ export default function WebPedidoDetallePage() {
   const sortedEvents = useMemo(
     () => sortOrderEvents(detail?.eventos ?? []),
     [detail?.eventos],
+  );
+
+  const { sortedRows: sortedItems, sortProps: itemSortProps } = useTableSort(
+    detail?.items ?? [],
+    {
+      producto: (item) => item.nombreProducto,
+      variante: (item) => `${item.presentacionGramos} ${item.molienda}`,
+      precioUnitario: (item) => item.precioUnitario,
+      cantidad: (item) => item.cantidad,
+      subtotal: (item) => item.subtotal,
+    },
   );
 
   async function runAction(actionKey: string, task: () => Promise<void>, successKey: string) {
@@ -425,15 +438,15 @@ export default function WebPedidoDetallePage() {
                 <Table size="small" sx={{ minWidth: 620 }}>
                   <TableHead>
                     <TableRow>
-                      <TableCell>{tw('itemProduct')}</TableCell>
-                      <TableCell>{tw('itemVariant')}</TableCell>
-                      <TableCell align="right">{tw('itemUnitPrice')}</TableCell>
-                      <TableCell align="right">{tw('itemQuantity')}</TableCell>
-                      <TableCell align="right">{tw('itemSubtotal')}</TableCell>
+                      <SortableTableCell {...itemSortProps('producto')}>{tw('itemProduct')}</SortableTableCell>
+                      <SortableTableCell {...itemSortProps('variante')}>{tw('itemVariant')}</SortableTableCell>
+                      <SortableTableCell align="right" {...itemSortProps('precioUnitario')}>{tw('itemUnitPrice')}</SortableTableCell>
+                      <SortableTableCell align="right" {...itemSortProps('cantidad')}>{tw('itemQuantity')}</SortableTableCell>
+                      <SortableTableCell align="right" {...itemSortProps('subtotal')}>{tw('itemSubtotal')}</SortableTableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {detail.items.map((item) => (
+                    {sortedItems.map((item) => (
                       <TableRow key={item.pedidoPublicoItemId}>
                         <TableCell>
                           <Typography variant="body2" sx={{ fontWeight: 600 }}>

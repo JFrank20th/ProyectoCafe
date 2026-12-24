@@ -18,12 +18,13 @@ import Typography from '@mui/material/Typography';
 
 import { IconCoffee, IconDroplet, IconTruckDelivery, IconUsers } from '@tabler/icons-react';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { accentForegroundSx } from '@/theme/berry/soft-accent';
 import { buildDryingProgress } from '@/lib/dashboard/chart-data';
 import {
   formatCop,
-  formatCopCompact,
   formatDate,
   formatInteger,
   formatKg,
@@ -97,6 +98,14 @@ export function PurchasesSummaryCard({ data }: PurchasesSummaryCardProps) {
   )} / ${formatInteger(locale, drying.total)}`;
   const pendingItems = data.secado.items;
 
+  const { sortedRows: sortedTopCaficultores, sortProps: farmerSortProps } =
+    useTableSort(data.topCaficultores, {
+      caficultor: (row) => row.nombre,
+      compras: (row) => row.compras,
+      kg: (row) => row.kg,
+      total: (row) => row.total,
+    });
+
   return (
     <SectionCard
       title={t('purchasesSummaryTitle')}
@@ -139,7 +148,7 @@ export function PurchasesSummaryCard({ data }: PurchasesSummaryCardProps) {
           >
             <StatBlock
               label={t('totalPurchased')}
-              value={formatCopCompact(locale, data.totalComprado.actual)}
+              value={formatCop(locale, data.totalComprado.actual)}
               fullValue={formatCop(locale, data.totalComprado.actual)}
             />
             <StatBlock
@@ -383,20 +392,20 @@ export function PurchasesSummaryCard({ data }: PurchasesSummaryCardProps) {
               <Table size="small" aria-label={t('topFarmersTitle')} sx={{ minWidth: 340 }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell scope="col">{t('farmerColumn')}</TableCell>
-                    <TableCell scope="col" align="right">
+                    <SortableTableCell scope="col" {...farmerSortProps('caficultor')}>{t('farmerColumn')}</SortableTableCell>
+                    <SortableTableCell scope="col" align="right" {...farmerSortProps('compras')}>
                       {t('purchasesColumn')}
-                    </TableCell>
-                    <TableCell scope="col" align="right">
+                    </SortableTableCell>
+                    <SortableTableCell scope="col" align="right" {...farmerSortProps('kg')}>
                       {t('kgColumn')}
-                    </TableCell>
-                    <TableCell scope="col" align="right">
+                    </SortableTableCell>
+                    <SortableTableCell scope="col" align="right" {...farmerSortProps('total')}>
                       {t('totalColumn')}
-                    </TableCell>
+                    </SortableTableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {data.topCaficultores.map((row) => (
+                  {sortedTopCaficultores.map((row) => (
                     <TableRow key={row.caficultorId} hover>
                       <TableCell sx={{ maxWidth: 160, overflowWrap: 'anywhere' }}>
                         {row.nombre}

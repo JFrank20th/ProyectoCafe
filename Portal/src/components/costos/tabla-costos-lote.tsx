@@ -14,6 +14,8 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { formatCop, formatCostDate } from '@/lib/costos/format';
 import {
@@ -132,6 +134,15 @@ export function TablaCostosLote({
     }));
   });
 
+  const { sortedRows: sortedFilas, sortProps: filaSortProps } = useTableSort(
+    filasVisibles,
+    {
+      concepto: (fila) => fila.conceptoNombre,
+      tipo: (fila) => fila.claseCostoLote,
+      monto: (fila) => fila.vigente,
+    },
+  );
+
   const total =
     costoTotal ??
     filas.reduce((sum, fila) => sum + fila.vigente, 0);
@@ -144,14 +155,14 @@ export function TablaCostosLote({
           <Table size="small" sx={{ minWidth: 720 }}>
             <TableHead>
               <TableRow>
-                <TableCell>{t('costConcept')}</TableCell>
-                <TableCell>{t('type')}</TableCell>
-                <TableCell align="right">{t('currentAmount')}</TableCell>
+                <SortableTableCell {...filaSortProps('concepto')}>{t('costConcept')}</SortableTableCell>
+                <SortableTableCell {...filaSortProps('tipo')}>{t('type')}</SortableTableCell>
+                <SortableTableCell align="right" {...filaSortProps('monto')}>{t('currentAmount')}</SortableTableCell>
                 <TableCell align="right">{tf('actions')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {filasVisibles.map((fila) => {
+              {sortedFilas.map((fila) => {
                 const { editables, annullables } = actionsFor(fila.registros);
                 const canShowEdit = canEdit && editables.length === 1;
                 const canShowAnnull = canAnnull && annullables.length === 1;

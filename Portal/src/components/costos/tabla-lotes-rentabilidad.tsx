@@ -1,7 +1,5 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-
 import Link from 'next/link';
 
 import Box from '@mui/material/Box';
@@ -13,9 +11,10 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import TableSortLabel from '@mui/material/TableSortLabel';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { formatCop, formatKg, formatNumber, formatPercent } from '@/lib/costos/format';
 import { estadoCosteoColor, estadoCosteoKey } from '@/lib/costos/lote';
@@ -49,12 +48,6 @@ export type TablaLotesRentabilidadProps = {
   initialSortDirection?: SortDirection;
 };
 
-function compareNullableNumber(a: number | null | undefined, b: number | null | undefined): number {
-  const valueA = a ?? Number.NEGATIVE_INFINITY;
-  const valueB = b ?? Number.NEGATIVE_INFINITY;
-  return valueA - valueB;
-}
-
 export function TablaLotesRentabilidad({
   rows,
   canOpenCostSheet,
@@ -66,93 +59,43 @@ export function TablaLotesRentabilidad({
   const tf = useTranslations('fields');
   const locale = useLocale();
 
-  const [sortKey, setSortKey] = useState<SortKey>(initialSortKey);
-  const [sortDirection, setSortDirection] = useState<SortDirection>(initialSortDirection);
-
-  const sorted = useMemo(() => {
-    const copy = [...rows];
-    copy.sort((a, b) => {
-      let result = 0;
-      switch (sortKey) {
-        case 'codigo':
-          result = a.codigoLote.localeCompare(b.codigoLote);
-          break;
-        case 'fecha':
-          result = a.fechaProduccion.localeCompare(b.fechaProduccion);
-          break;
-        case 'kg':
-          result = a.kgProducidos - b.kgProducidos;
-          break;
-        case 'costoKg':
-          result = a.costoPorKg - b.costoPorKg;
-          break;
-        case 'vendidas':
-          result = a.unidadesVendidas - b.unidadesVendidas;
-          break;
-        case 'disponibles':
-          result = a.unidadesDisponibles - b.unidadesDisponibles;
-          break;
-        case 'ingresos':
-          result = a.ingresos - b.ingresos;
-          break;
-        case 'utilidad':
-          result = a.utilidadNeta - b.utilidadNeta;
-          break;
-        case 'margen':
-          result = compareNullableNumber(a.margenNeto, b.margenNeto);
-          break;
-        case 'estado':
-          result = a.estadoCosteo - b.estadoCosteo;
-          break;
-        case 'variedad':
-          result = (a.variedad ?? '').localeCompare(b.variedad ?? '');
-          break;
-        default:
-          result = 0;
-      }
-
-      return sortDirection === 'asc' ? result : -result;
-    });
-    return copy;
-  }, [rows, sortDirection, sortKey]);
-
-  function requestSort(key: SortKey) {
-    if (sortKey === key) {
-      setSortDirection((current) => (current === 'asc' ? 'desc' : 'asc'));
-      return;
-    }
-    setSortKey(key);
-    setSortDirection(key === 'codigo' || key === 'fecha' || key === 'variedad' ? 'asc' : 'desc');
-  }
-
-  function sortLabel(key: SortKey, label: string) {
-    return (
-      <TableSortLabel
-        active={sortKey === key}
-        direction={sortKey === key ? sortDirection : 'asc'}
-        onClick={() => requestSort(key)}
-      >
-        {label}
-      </TableSortLabel>
-    );
-  }
+  const { sortedRows: sorted, sortProps } = useTableSort(
+    rows,
+    {
+      codigo: (row) => row.codigoLote,
+      fecha: (row) => row.fechaProduccion,
+      kg: (row) => row.kgProducidos,
+      costoKg: (row) => row.costoPorKg,
+      vendidas: (row) => row.unidadesVendidas,
+      disponibles: (row) => row.unidadesDisponibles,
+      ingresos: (row) => row.ingresos,
+      utilidad: (row) => row.utilidadNeta,
+      margen: (row) => row.margenNeto,
+      estado: (row) => row.estadoCosteo,
+      variedad: (row) => row.variedad,
+    },
+    { key: initialSortKey, direction: initialSortDirection },
+    locale,
+  );
 
   return (
     <TableContainer>
       <Table size="small" sx={{ minWidth: showVariety ? 1120 : 980 }}>
         <TableHead>
           <TableRow>
-            <TableCell>{sortLabel('codigo', tf('lotCode'))}</TableCell>
-            <TableCell>{sortLabel('fecha', tf('productionDate'))}</TableCell>
-            {showVariety ? <TableCell>{sortLabel('variedad', t('variety'))}</TableCell> : null}
-            <TableCell align="right">{sortLabel('kg', t('kgProducidos'))}</TableCell>
-            <TableCell align="right">{sortLabel('costoKg', t('costPerKg'))}</TableCell>
-            <TableCell align="right">{sortLabel('vendidas', t('sold'))}</TableCell>
-            <TableCell align="right">{sortLabel('disponibles', t('available'))}</TableCell>
-            <TableCell align="right">{sortLabel('ingresos', t('revenue'))}</TableCell>
-            <TableCell align="right">{sortLabel('utilidad', t('netProfit'))}</TableCell>
-            <TableCell align="right">{sortLabel('margen', t('netMargin'))}</TableCell>
-            <TableCell>{sortLabel('estado', t('costingState'))}</TableCell>
+            <SortableTableCell {...sortProps('codigo')}>{tf('lotCode')}</SortableTableCell>
+            <SortableTableCell {...sortProps('fecha')}>{tf('productionDate')}</SortableTableCell>
+            {showVariety ? (
+              <SortableTableCell {...sortProps('variedad')}>{t('variety')}</SortableTableCell>
+            ) : null}
+            <SortableTableCell align="right" {...sortProps('kg')}>{t('kgProducidos')}</SortableTableCell>
+            <SortableTableCell align="right" {...sortProps('costoKg')}>{t('costPerKg')}</SortableTableCell>
+            <SortableTableCell align="right" {...sortProps('vendidas')}>{t('sold')}</SortableTableCell>
+            <SortableTableCell align="right" {...sortProps('disponibles')}>{t('available')}</SortableTableCell>
+            <SortableTableCell align="right" {...sortProps('ingresos')}>{t('revenue')}</SortableTableCell>
+            <SortableTableCell align="right" {...sortProps('utilidad')}>{t('netProfit')}</SortableTableCell>
+            <SortableTableCell align="right" {...sortProps('margen')}>{t('netMargin')}</SortableTableCell>
+            <SortableTableCell {...sortProps('estado')}>{t('costingState')}</SortableTableCell>
             <TableCell align="right">{tf('actions')}</TableCell>
           </TableRow>
         </TableHead>

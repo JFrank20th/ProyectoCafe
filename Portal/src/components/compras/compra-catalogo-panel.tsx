@@ -17,6 +17,8 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import {
@@ -127,6 +129,18 @@ export function CompraCatalogoPanel({
   const emptyMessage = isTipo ? tco('noTiposCompra') : tco('noVariedades');
   const hasActions = canEdit || canDelete;
 
+  const { sortedRows: sortedItems, sortProps: catalogoSortProps } = useTableSort(
+    items,
+    {
+      codigo: (item) => item.codigo,
+      nombre: (item) => item.nombre,
+      requiereSecado: (item) => item.requiereSecado,
+      porcentaje: (item) => item.porcentajePrecioCarga,
+      estado: (item) => item.estado,
+      actualizadoEn: (item) => item.actualizadoEn,
+    },
+  );
+
   function openCreate() {
     if (!canCreate) return;
 
@@ -215,23 +229,25 @@ export function CompraCatalogoPanel({
               <Table size="small" sx={{ minWidth: isTipo ? 1100 : 860 }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell>{tf('code')}</TableCell>
-                    <TableCell>{tf('name')}</TableCell>
-                    {isTipo ? <TableCell>{tco('requiresDrying')}</TableCell> : null}
+                    <SortableTableCell {...catalogoSortProps('codigo')}>{tf('code')}</SortableTableCell>
+                    <SortableTableCell {...catalogoSortProps('nombre')}>{tf('name')}</SortableTableCell>
                     {isTipo ? (
-                      <TableCell align="right">
-                        {tco('porcentajePrecioCarga')}
-                      </TableCell>
+                      <SortableTableCell {...catalogoSortProps('requiereSecado')}>{tco('requiresDrying')}</SortableTableCell>
                     ) : null}
-                    <TableCell>{tf('status')}</TableCell>
-                    <TableCell>{tf('updatedAt')}</TableCell>
+                    {isTipo ? (
+                      <SortableTableCell align="right" {...catalogoSortProps('porcentaje')}>
+                        {tco('porcentajePrecioCarga')}
+                      </SortableTableCell>
+                    ) : null}
+                    <SortableTableCell {...catalogoSortProps('estado')}>{tf('status')}</SortableTableCell>
+                    <SortableTableCell {...catalogoSortProps('actualizadoEn')}>{tf('updatedAt')}</SortableTableCell>
                     {hasActions ? (
                       <TableCell align="right">{tf('actions')}</TableCell>
                     ) : null}
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {items.map((item) => (
+                  {sortedItems.map((item) => (
                     <TableRow key={item.id} hover>
                       <TableCell>
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>

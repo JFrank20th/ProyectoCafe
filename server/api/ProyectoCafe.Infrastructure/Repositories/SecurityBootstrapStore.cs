@@ -237,7 +237,15 @@ public sealed class SecurityBootstrapStore(
             }
 
             var existing = await _db.Usuarios
-                .FirstOrDefaultAsync(u => u.EmailNormalizado == email && u.Estado != UsuarioEstado.Eliminado, ct);
+                .FirstOrDefaultAsync(u => u.EmailNormalizado == email, ct);
+
+            // La baja lógica es intencional: si la cuenta ya existe como
+            // Eliminado, se respeta y no se inserta, reactiva ni modifica,
+            // aunque su correo siga configurado en las semillas.
+            if (existing is not null && existing.Estado == UsuarioEstado.Eliminado)
+            {
+                continue;
+            }
 
             if (existing is null)
             {

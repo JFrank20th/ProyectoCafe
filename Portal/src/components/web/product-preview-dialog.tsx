@@ -17,6 +17,8 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import {
   estadoContenidoColor,
@@ -81,6 +83,17 @@ export function ProductPreviewDialog({ open, product, onClose }: ProductPreviewD
   const tw = useTranslations('web');
   const tc = useTranslations('common');
   const locale = useLocale();
+
+  const { sortedRows: sortedVariantes, sortProps: varianteSortProps } = useTableSort(
+    product?.variantes ?? [],
+    {
+      gramaje: (variant) => variant.presentacionGramos,
+      molienda: (variant) => tw(moliendaKey(variant.molienda)),
+      precio: (variant) => variant.precio,
+      sku: (variant) => variant.sku,
+      stock: (variant) => variant.stockPublico,
+    },
+  );
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
@@ -166,15 +179,15 @@ export function ProductPreviewDialog({ open, product, onClose }: ProductPreviewD
                 <Table size="small">
                   <TableHead>
                     <TableRow>
-                      <TableCell>{tw('gramaje')}</TableCell>
-                      <TableCell>{tw('molienda')}</TableCell>
-                      <TableCell align="right">{tw('precio')}</TableCell>
-                      <TableCell>{tw('sku')}</TableCell>
-                      <TableCell align="right">{tw('stock')}</TableCell>
+                      <SortableTableCell {...varianteSortProps('gramaje')}>{tw('gramaje')}</SortableTableCell>
+                      <SortableTableCell {...varianteSortProps('molienda')}>{tw('molienda')}</SortableTableCell>
+                      <SortableTableCell align="right" {...varianteSortProps('precio')}>{tw('precio')}</SortableTableCell>
+                      <SortableTableCell {...varianteSortProps('sku')}>{tw('sku')}</SortableTableCell>
+                      <SortableTableCell align="right" {...varianteSortProps('stock')}>{tw('stock')}</SortableTableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {product.variantes.map((variant, index) => (
+                    {sortedVariantes.map((variant, index) => (
                       <TableRow key={`${variant.sku}-${index}`} sx={{ opacity: variant.activo ? 1 : 0.5 }}>
                         <TableCell>{variant.presentacionGramos} g</TableCell>
                         <TableCell>{tw(moliendaKey(variant.molienda))}</TableCell>

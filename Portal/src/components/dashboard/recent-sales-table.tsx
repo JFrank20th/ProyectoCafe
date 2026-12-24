@@ -16,6 +16,8 @@ import Typography from '@mui/material/Typography';
 
 import { IconReceipt } from '@tabler/icons-react';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { formatCop, formatDate } from '@/lib/dashboard/format';
 import { VENTAS_ROUTE } from '@/lib/routes';
@@ -51,6 +53,15 @@ function deliveryLabelKey(estado: number): string {
 export function RecentSalesTable({ rows }: RecentSalesTableProps) {
   const t = useTranslations('dashboard');
   const locale = useLocale();
+
+  const { sortedRows, sortProps: rowSortProps } = useTableSort(rows, {
+    numero: (row) => row.numero,
+    fecha: (row) => row.fecha,
+    cliente: (row) => row.cliente,
+    total: (row) => row.total,
+    estadoPago: (row) => row.estadoPago,
+    estadoEntrega: (row) => row.estadoEntrega,
+  });
 
   return (
     <SectionCard
@@ -89,18 +100,18 @@ export function RecentSalesTable({ rows }: RecentSalesTableProps) {
           <Table size="small" aria-label={t('recentSalesTableAria')} sx={{ minWidth: 720 }}>
             <TableHead>
               <TableRow>
-                <TableCell scope="col">{t('saleNumberColumn')}</TableCell>
-                <TableCell scope="col">{t('dateColumn')}</TableCell>
-                <TableCell scope="col">{t('clientColumn')}</TableCell>
-                <TableCell scope="col" align="right">
+                <SortableTableCell scope="col" {...rowSortProps('numero')}>{t('saleNumberColumn')}</SortableTableCell>
+                <SortableTableCell scope="col" {...rowSortProps('fecha')}>{t('dateColumn')}</SortableTableCell>
+                <SortableTableCell scope="col" {...rowSortProps('cliente')}>{t('clientColumn')}</SortableTableCell>
+                <SortableTableCell scope="col" align="right" {...rowSortProps('total')}>
                   {t('totalColumn')}
-                </TableCell>
-                <TableCell scope="col">{t('paymentStatusColumn')}</TableCell>
-                <TableCell scope="col">{t('deliveryStatusColumn')}</TableCell>
+                </SortableTableCell>
+                <SortableTableCell scope="col" {...rowSortProps('estadoPago')}>{t('paymentStatusColumn')}</SortableTableCell>
+                <SortableTableCell scope="col" {...rowSortProps('estadoEntrega')}>{t('deliveryStatusColumn')}</SortableTableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {rows.map((row) => (
+              {sortedRows.map((row) => (
                 <TableRow key={row.ventaId} hover>
                   <TableCell>#{row.numero}</TableCell>
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(locale, row.fecha)}</TableCell>

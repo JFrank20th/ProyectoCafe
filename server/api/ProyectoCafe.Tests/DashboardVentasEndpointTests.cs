@@ -353,6 +353,84 @@ public sealed class DashboardVentasEndpointTests
     }
 
     [Fact]
+    public async Task VentasDashboard_RangoPersonalizado_FiltraYComparaPeriodoAnterior()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-ventas-personalizado@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+
+        await SeedVentaAsync(
+            factory, null, new DateTime(2026, 10, 30, 9, 0, 0, DateTimeKind.Utc), 400m,
+            presentacionCafeId: catalogs.Presentacion250Id, tipoCafeId: catalogs.TipoGranoId);
+        await SeedVentaAsync(
+            factory, null, new DateTime(2026, 11, 10, 9, 0, 0, DateTimeKind.Utc), 100m,
+            presentacionCafeId: catalogs.Presentacion250Id, tipoCafeId: catalogs.TipoGranoId);
+        await SeedVentaAsync(
+            factory, null, new DateTime(2026, 11, 20, 9, 0, 0, DateTimeKind.Utc), 200m,
+            presentacionCafeId: catalogs.Presentacion250Id, tipoCafeId: catalogs.TipoGranoId);
+        await SeedVentaAsync(
+            factory, null, new DateTime(2026, 11, 21, 9, 0, 0, DateTimeKind.Utc), 800m,
+            presentacionCafeId: catalogs.Presentacion250Id, tipoCafeId: catalogs.TipoGranoId);
+
+        var dto = await GetVentasAsync(
+            client,
+            "?periodo=personalizado&desde=2026-11-10&hasta=2026-11-20");
+
+        Assert.Equal("personalizado", dto.Periodo.Codigo);
+        Assert.Equal(new DateOnly(2026, 11, 10), dto.Periodo.Desde);
+        Assert.Equal(new DateOnly(2026, 11, 20), dto.Periodo.Hasta);
+        Assert.Equal(new DateOnly(2026, 10, 30), dto.Periodo.ComparativoDesde);
+        Assert.Equal(new DateOnly(2026, 11, 9), dto.Periodo.ComparativoHasta);
+        Assert.Equal(300m, dto.MontoVendido.Actual);
+        Assert.Equal(2m, dto.CantidadVentas.Actual);
+        Assert.Equal(400m, dto.MontoVendido.Anterior);
+        Assert.Equal(11, dto.Serie.Count);
+        Assert.Equal(new DateOnly(2026, 11, 10), dto.Serie[0].Fecha);
+        Assert.Equal(new DateOnly(2026, 11, 20), dto.Serie[^1].Fecha);
+    }
+
+    [Fact]
+    public async Task VentasDashboard_TodoElHistorial_IncluyeTodosLosRegistrosSinComparativo()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-ventas-todo@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+
+        await SeedVentaAsync(
+            factory, null, new DateTime(2024, 1, 15, 9, 0, 0, DateTimeKind.Utc), 100m,
+            presentacionCafeId: catalogs.Presentacion250Id, tipoCafeId: catalogs.TipoGranoId);
+        await SeedVentaAsync(
+            factory, null, new DateTime(2026, 11, 20, 9, 0, 0, DateTimeKind.Utc), 200m,
+            presentacionCafeId: catalogs.Presentacion250Id, tipoCafeId: catalogs.TipoGranoId);
+
+        var dto = await GetVentasAsync(client, "?periodo=todo");
+
+        Assert.Equal("todo", dto.Periodo.Codigo);
+        Assert.Equal(300m, dto.MontoVendido.Actual);
+        Assert.Equal(2m, dto.CantidadVentas.Actual);
+        Assert.Equal(0m, dto.MontoVendido.Anterior);
+        Assert.Null(dto.MontoVendido.VariacionPorcentaje);
+        Assert.Equal(2, dto.Serie.Count);
+        Assert.Equal(new DateOnly(2024, 1, 15), dto.Serie[0].Fecha);
+        Assert.Equal(new DateOnly(2026, 11, 20), dto.Serie[1].Fecha);
+    }
+
+    [Fact]
+    public async Task VentasDashboard_RangoPersonalizadoInvertido_DevuelveValidationProblem()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-ventas-rango@test.local");
+
+        var response = await client.GetAsync(
+            "/api/v1/dashboard/ventas?periodo=personalizado&desde=2026-11-30&hasta=2026-11-01");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.NotNull(problem);
+        Assert.True(problem!.Errors.ContainsKey("desde"));
+    }
+
+    [Fact]
     public async Task VentasDashboard_SinSesion_DevuelveUnauthorized()
     {
         await using var factory = CreateFactory();

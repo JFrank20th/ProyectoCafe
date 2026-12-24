@@ -28,6 +28,8 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import {
@@ -196,6 +198,52 @@ export function CreateLoteDialog({
     () => resolveIngresoLineas(catalogsReady ? lineas : [], presentaciones, tiposCafe),
     [catalogsReady, lineas, presentaciones, tiposCafe],
   );
+
+  const { sortedRows: sortedConsumoLineas, sortProps: consumoSortProps } = useTableSort(
+    consumoLineas,
+    {
+      compra: (linea) => {
+        const compra = activeCompras.find(
+          (item) => item.compraCafeId === Number(linea.compraCafeId),
+        );
+        return compra
+          ? `#${compra.numeroCompra} ${compra.caficultorNombreAplicado} ${compra.variedadNombreAplicado ?? ''} ${compra.tipoCompraNombreAplicado}`
+          : null;
+      },
+      fechaCompra: (linea) =>
+        activeCompras.find((item) => item.compraCafeId === Number(linea.compraCafeId))
+          ?.fechaCompra,
+      disponible: (linea) =>
+        activeCompras.find((item) => item.compraCafeId === Number(linea.compraCafeId))
+          ?.pesoDisponibleKg,
+      tipoCafe: (linea) => {
+        const compra = activeCompras.find(
+          (item) => item.compraCafeId === Number(linea.compraCafeId),
+        );
+        return compra
+          ? `${compra.variedadNombreAplicado ?? ti('notSpecified')} / ${compra.tipoCompraNombreAplicado}`
+          : null;
+      },
+      consumoKg: (linea) => (linea.pesoKg === '' ? null : Number(linea.pesoKg)),
+    },
+  );
+
+  const { sortedRows: sortedLineas, sortProps: lineaSortProps } = useTableSort(lineas, {
+    presentacion: (linea) =>
+      activePresentaciones.find(
+        (item) => item.presentacionCafeId === Number(linea.presentacionCafeId),
+      )?.nombre,
+    tipoCafe: (linea) =>
+      activeTiposCafe.find((item) => item.tipoCafeId === Number(linea.tipoCafeId))
+        ?.nombre,
+    cantidad: (linea) => (linea.cantidad === '' ? null : Number(linea.cantidad)),
+    pesoUnitario: (linea) =>
+      activePresentaciones.find(
+        (item) => item.presentacionCafeId === Number(linea.presentacionCafeId),
+      )?.pesoUnitarioGramos,
+    pesoNeto: (linea) =>
+      lineResolution.lines.find((line) => line.id === linea.id)?.pesoNetoKg,
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -522,16 +570,16 @@ export function CreateLoteDialog({
                     <Table size="small" sx={{ minWidth: 1000 }}>
                       <TableHead>
                         <TableRow>
-                          <TableCell>{ti('purchaseLabel')}</TableCell>
-                          <TableCell>{ti('purchaseDate')}</TableCell>
-                          <TableCell align="right">{ti('availableKg')}</TableCell>
-                          <TableCell>{tf('coffeeType')}</TableCell>
-                          <TableCell align="right">{ti('consumeKg')}</TableCell>
+                          <SortableTableCell {...consumoSortProps('compra')}>{ti('purchaseLabel')}</SortableTableCell>
+                          <SortableTableCell {...consumoSortProps('fechaCompra')}>{ti('purchaseDate')}</SortableTableCell>
+                          <SortableTableCell align="right" {...consumoSortProps('disponible')}>{ti('availableKg')}</SortableTableCell>
+                          <SortableTableCell {...consumoSortProps('tipoCafe')}>{tf('coffeeType')}</SortableTableCell>
+                          <SortableTableCell align="right" {...consumoSortProps('consumoKg')}>{ti('consumeKg')}</SortableTableCell>
                           <TableCell align="right">{tf('actions')}</TableCell>
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {consumoLineas.map((linea) => {
+                        {sortedConsumoLineas.map((linea) => {
                           const lineErrors = submitted
                             ? consumoResolution.errors[linea.id]
                             : undefined;
@@ -686,16 +734,16 @@ export function CreateLoteDialog({
                     <Table size="small" sx={{ minWidth: 920 }}>
                       <TableHead>
                         <TableRow>
-                          <TableCell>{tf('presentation')}</TableCell>
-                          <TableCell>{tf('coffeeType')}</TableCell>
-                          <TableCell>{tf('quantity')}</TableCell>
-                          <TableCell align="right">{tf('unitWeight')}</TableCell>
-                          <TableCell align="right">{tf('netWeight')}</TableCell>
+                          <SortableTableCell {...lineaSortProps('presentacion')}>{tf('presentation')}</SortableTableCell>
+                          <SortableTableCell {...lineaSortProps('tipoCafe')}>{tf('coffeeType')}</SortableTableCell>
+                          <SortableTableCell {...lineaSortProps('cantidad')}>{tf('quantity')}</SortableTableCell>
+                          <SortableTableCell align="right" {...lineaSortProps('pesoUnitario')}>{tf('unitWeight')}</SortableTableCell>
+                          <SortableTableCell align="right" {...lineaSortProps('pesoNeto')}>{tf('netWeight')}</SortableTableCell>
                           <TableCell align="right">{tf('actions')}</TableCell>
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {lineas.map((linea) => {
+                        {sortedLineas.map((linea) => {
                           const lineErrors = submitted
                             ? lineResolution.errors[linea.id]
                             : undefined;

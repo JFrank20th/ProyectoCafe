@@ -9,6 +9,17 @@
 
 export type DashboardPeriod = '7d' | '30d' | '90d' | 'mes';
 
+/**
+ * Filtro seleccionado en el Panel de Control.
+ * - `preset`: atajos de período resueltos por la API.
+ * - `custom`: rango inclusivo con fechas `YYYY-MM-DD`.
+ * - `all`: todo el historial, sin restricciones de fecha.
+ */
+export type DashboardFilter =
+  | { mode: 'preset'; period: DashboardPeriod }
+  | { mode: 'custom'; desde: string; hasta: string }
+  | { mode: 'all' };
+
 export type DashboardPeriodo = {
   codigo: string;
   /** Fecha inclusiva en formato `YYYY-MM-DD`. */

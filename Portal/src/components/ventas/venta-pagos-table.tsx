@@ -10,6 +10,8 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 
 export type VentaPagoRow = {
@@ -31,6 +33,13 @@ export function VentaPagosTable({ pagos, onRemove }: VentaPagosTableProps) {
   const ts = useTranslations('sales');
   const locale = useLocale();
 
+  const { sortedRows: sortedPagos, sortProps: pagoSortProps } = useTableSort(pagos, {
+    fecha: (pago) => pago.fechaPago,
+    metodo: (pago) => pago.metodoPago,
+    referencia: (pago) => pago.referencia,
+    monto: (pago) => pago.monto,
+  });
+
   if (pagos.length === 0) {
     return <Alert severity="info">{ts('noPaymentsRegistered')}</Alert>;
   }
@@ -40,15 +49,15 @@ export function VentaPagosTable({ pagos, onRemove }: VentaPagosTableProps) {
       <Table size="small" sx={{ minWidth: onRemove ? 680 : 640 }}>
         <TableHead>
           <TableRow>
-            <TableCell>{tf('date')}</TableCell>
-            <TableCell>{ts('paymentMethodLabel')}</TableCell>
-            <TableCell>{tf('reference')}</TableCell>
-            <TableCell align="right">{ts('amountLabel')}</TableCell>
+            <SortableTableCell {...pagoSortProps('fecha')}>{tf('date')}</SortableTableCell>
+            <SortableTableCell {...pagoSortProps('metodo')}>{ts('paymentMethodLabel')}</SortableTableCell>
+            <SortableTableCell {...pagoSortProps('referencia')}>{tf('reference')}</SortableTableCell>
+            <SortableTableCell align="right" {...pagoSortProps('monto')}>{ts('amountLabel')}</SortableTableCell>
             {onRemove ? <TableCell align="right">{tf('actions')}</TableCell> : null}
           </TableRow>
         </TableHead>
         <TableBody>
-          {pagos.map((pago) => (
+          {sortedPagos.map((pago) => (
             <TableRow key={pago.id} hover>
               <TableCell>{new Date(pago.fechaPago).toLocaleString(locale)}</TableCell>
               <TableCell>{pago.metodoPago}</TableCell>

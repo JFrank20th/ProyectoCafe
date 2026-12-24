@@ -16,6 +16,8 @@ import Typography from '@mui/material/Typography';
 
 import { IconCalendarEvent, IconCircleCheck } from '@tabler/icons-react';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { formatDate, formatInteger } from '@/lib/dashboard/format';
 import type { LoteVencimientoDashboard } from '@/lib/dashboard/types';
@@ -43,6 +45,14 @@ export function ExpiringLotsTable({ vencidos, porVencer }: ExpiringLotsTableProp
 
   const rows = [...vencidos, ...porVencer].slice(0, MAX_EXPIRING_ROWS);
   const total = vencidos.length + porVencer.length;
+
+  const { sortedRows: sortedRows, sortProps: rowSortProps } = useTableSort(rows, {
+    codigo: (row) => row.codigo,
+    vencimiento: (row) => row.fechaVencimiento,
+    dias: (row) => row.dias,
+    paquetes: (row) => row.paquetes,
+    estado: (row) => row.estado,
+  });
 
   return (
     <SectionCard
@@ -96,17 +106,17 @@ export function ExpiringLotsTable({ vencidos, porVencer }: ExpiringLotsTableProp
             <Table size="small" aria-label={t('expiringTableAria')} sx={{ minWidth: 520 }}>
               <TableHead>
                 <TableRow>
-                  <TableCell scope="col">{t('lotCodeColumn')}</TableCell>
-                  <TableCell scope="col">{t('expirationDateColumn')}</TableCell>
-                  <TableCell scope="col">{t('daysRemainingColumn')}</TableCell>
-                  <TableCell scope="col" align="right">
+                  <SortableTableCell scope="col" {...rowSortProps('codigo')}>{t('lotCodeColumn')}</SortableTableCell>
+                  <SortableTableCell scope="col" {...rowSortProps('vencimiento')}>{t('expirationDateColumn')}</SortableTableCell>
+                  <SortableTableCell scope="col" {...rowSortProps('dias')}>{t('daysRemainingColumn')}</SortableTableCell>
+                  <SortableTableCell scope="col" align="right" {...rowSortProps('paquetes')}>
                     {t('packages')}
-                  </TableCell>
-                  <TableCell scope="col">{t('stateColumn')}</TableCell>
+                  </SortableTableCell>
+                  <SortableTableCell scope="col" {...rowSortProps('estado')}>{t('stateColumn')}</SortableTableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {rows.map((row) => {
+                {sortedRows.map((row) => {
                   const daysText =
                     row.dias < 0
                       ? Math.abs(row.dias) === 1

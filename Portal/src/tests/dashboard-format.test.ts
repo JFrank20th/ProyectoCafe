@@ -18,6 +18,7 @@ function normalized(value: string) {
 
 test('formatCop muestra el valor completo en COP sin decimales', () => {
   assert.equal(normalized(formatCop('es-CO', 1234567.89)), '$ 1.234.568');
+  assert.equal(normalized(formatCop('es-CO', 4_900_000)), '$ 4.900.000');
   assert.equal(normalized(formatCop('es-CO', 0)), '$ 0');
 });
 
@@ -38,6 +39,7 @@ test('formatKg conserva hasta tres decimales y elimina ceros innecesarios', () =
 
 test('formatInteger agrupa miles sin decimales', () => {
   assert.equal(formatInteger('es-CO', 1250), '1.250');
+  assert.equal(formatInteger('es-CO', 4700), '4.700');
   assert.equal(formatInteger('es-CO', 0), '0');
 });
 

@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 
 import { PermissionMatrix } from '@/components/admin/permission-matrix';
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useTranslations } from '@/hooks/useTranslations';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { apiFetch, invalidateApiCache } from '@/lib/api/client';
@@ -116,6 +118,14 @@ export default function RolesPage() {
   const [permsBaseline, setPermsBaseline] = useState<PermissionSelection>({});
   const [discardOpen, setDiscardOpen] = useState(false);
   const [impactOpen, setImpactOpen] = useState(false);
+
+  const { sortedRows: sortedRoles, sortProps: roleSortProps } = useTableSort(items, {
+    nombre: (r) => r.nombre,
+    descripcion: (r) => r.descripcion,
+    estado: (r) => r.estado,
+    permisos: (r) => r.permisosCount ?? 0,
+    usuariosActivos: (r) => r.usuariosActivosCount ?? 0,
+  });
 
   const permsReadOnly =
     (permsTarget ? isPredefinedRole(permsTarget) : false) || !canEditPermissions;
@@ -475,16 +485,16 @@ export default function RolesPage() {
               <Table size="small">
                 <TableHead>
                   <TableRow>
-                    <TableCell>{tf('name')}</TableCell>
-                    <TableCell>{tf('description')}</TableCell>
-                    <TableCell>{tf('status')}</TableCell>
-                    <TableCell>{tf('permissions')}</TableCell>
-                    <TableCell>{ta('activeUsers')}</TableCell>
+                    <SortableTableCell {...roleSortProps('nombre')}>{tf('name')}</SortableTableCell>
+                    <SortableTableCell {...roleSortProps('descripcion')}>{tf('description')}</SortableTableCell>
+                    <SortableTableCell {...roleSortProps('estado')}>{tf('status')}</SortableTableCell>
+                    <SortableTableCell {...roleSortProps('permisos')}>{tf('permissions')}</SortableTableCell>
+                    <SortableTableCell {...roleSortProps('usuariosActivos')}>{ta('activeUsers')}</SortableTableCell>
                     <TableCell align="right">{tf('actions')}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {items.map((r) => {
+                  {sortedRoles.map((r) => {
                     const isBusy = busyRoleId === r.rolId;
                     const predefined = isPredefinedRole(r);
                     return (

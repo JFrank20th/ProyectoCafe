@@ -52,6 +52,8 @@ import type {
   MediaVariantDto,
 } from '@/lib/web/types';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import {
   StoryPreviewDialog,
   type StoryPreviewData,
@@ -151,6 +153,18 @@ export default function WebHistoriasPage() {
   const filtered = useMemo(
     () => filterAdminStories(stories, query, estado),
     [estado, query, stories],
+  );
+
+  const { sortedRows: sortedStories, sortProps: storySortProps } = useTableSort(
+    filtered,
+    {
+      historia: (story) => story.titulo,
+      categoria: (story) => story.categoria,
+      autor: (story) => story.autor,
+      estado: (story) => story.estado,
+      destacado: (story) => story.destacado,
+      fecha: (story) => story.publicadoEn,
+    },
   );
 
   async function changeState(story: AdminStoryDto, nextEstado: EstadoContenidoPublico) {
@@ -330,17 +344,17 @@ export default function WebHistoriasPage() {
               <Table size="small" sx={{ minWidth: 980 }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell>{tw('storyColumn')}</TableCell>
-                    <TableCell>{tw('categoryColumn')}</TableCell>
-                    <TableCell>{tw('authorColumn')}</TableCell>
-                    <TableCell>{tw('statusColumn')}</TableCell>
-                    <TableCell>{tw('featuredColumn')}</TableCell>
-                    <TableCell>{tw('dateColumn')}</TableCell>
+                    <SortableTableCell {...storySortProps('historia')}>{tw('storyColumn')}</SortableTableCell>
+                    <SortableTableCell {...storySortProps('categoria')}>{tw('categoryColumn')}</SortableTableCell>
+                    <SortableTableCell {...storySortProps('autor')}>{tw('authorColumn')}</SortableTableCell>
+                    <SortableTableCell {...storySortProps('estado')}>{tw('statusColumn')}</SortableTableCell>
+                    <SortableTableCell {...storySortProps('destacado')}>{tw('featuredColumn')}</SortableTableCell>
+                    <SortableTableCell {...storySortProps('fecha')}>{tw('dateColumn')}</SortableTableCell>
                     <TableCell align="right">{tw('actionsColumn')}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {filtered.map((story) => {
+                  {sortedStories.map((story) => {
                     const busy = busyId === story.articuloHistoriaId;
                     return (
                       <TableRow key={story.articuloHistoriaId} hover>

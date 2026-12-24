@@ -30,6 +30,8 @@ import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { getComisiones } from '@/lib/costos/api';
 import {
@@ -154,6 +156,21 @@ export function ComisionesPanel({
   const sellerOptions = useMemo(
     () => [...sellerNames.entries()].sort((a, b) => a[1].localeCompare(b[1])),
     [sellerNames],
+  );
+
+  const { sortedRows: sortedItems, sortProps: comisionSortProps } = useTableSort(
+    items,
+    {
+      venta: (item) => item.numeroVenta ?? item.ventaId,
+      vendedor: (item) => item.vendedorNombreAplicado || item.vendedorNombre,
+      modalidad: (item) => item.modalidadAplicada,
+      valorAplicado: (item) => item.valorAplicado,
+      baseCalculo: (item) => item.baseCalculo,
+      monto: (item) => item.monto,
+      estado: (item) => item.estadoComision,
+      fechaCalculo: (item) => item.fechaCalculo,
+      fechaPago: (item) => item.fechaPago,
+    },
   );
 
   const hasActiveFilters =
@@ -336,20 +353,20 @@ export function ComisionesPanel({
               <Table size="small" sx={{ minWidth: 1250 }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell>{t('commissionSale')}</TableCell>
-                    <TableCell>{t('commissionSeller')}</TableCell>
-                    <TableCell>{t('commissionModality')}</TableCell>
-                    <TableCell align="right">{t('commissionValueApplied')}</TableCell>
-                    <TableCell align="right">{t('commissionBase')}</TableCell>
-                    <TableCell align="right">{t('commissionAmount')}</TableCell>
-                    <TableCell>{t('commissionStatus')}</TableCell>
-                    <TableCell>{t('commissionCalculatedAt')}</TableCell>
-                    <TableCell>{t('commissionPaidAt')}</TableCell>
+                    <SortableTableCell {...comisionSortProps('venta')}>{t('commissionSale')}</SortableTableCell>
+                    <SortableTableCell {...comisionSortProps('vendedor')}>{t('commissionSeller')}</SortableTableCell>
+                    <SortableTableCell {...comisionSortProps('modalidad')}>{t('commissionModality')}</SortableTableCell>
+                    <SortableTableCell align="right" {...comisionSortProps('valorAplicado')}>{t('commissionValueApplied')}</SortableTableCell>
+                    <SortableTableCell align="right" {...comisionSortProps('baseCalculo')}>{t('commissionBase')}</SortableTableCell>
+                    <SortableTableCell align="right" {...comisionSortProps('monto')}>{t('commissionAmount')}</SortableTableCell>
+                    <SortableTableCell {...comisionSortProps('estado')}>{t('commissionStatus')}</SortableTableCell>
+                    <SortableTableCell {...comisionSortProps('fechaCalculo')}>{t('commissionCalculatedAt')}</SortableTableCell>
+                    <SortableTableCell {...comisionSortProps('fechaPago')}>{t('commissionPaidAt')}</SortableTableCell>
                     {hasActions ? <TableCell align="right">{tf('actions')}</TableCell> : null}
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {items.map((item) => (
+                  {sortedItems.map((item) => (
                     <TableRow key={item.comisionVentaId} hover>
                       <TableCell>
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>

@@ -1,5 +1,7 @@
 'use client';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import {
   estadoCatalogoColor,
@@ -78,6 +80,14 @@ export function CatalogoCafePanel({
       : ti('noTiposCafe');
   const hasActions = canEdit || canDelete;
 
+  const { sortedRows, sortProps: itemSortProps } = useTableSort(items, {
+    codigo: (item) => item.codigo,
+    nombre: (item) => item.nombre,
+    pesoUnitario: (item) => item.pesoUnitarioGramos,
+    estado: (item) => item.estado,
+    actualizadoEn: (item) => item.actualizadoEn,
+  });
+
   return (
     <Card variant="outlined">
       <CardHeader
@@ -103,18 +113,18 @@ export function CatalogoCafePanel({
             <Table size="small" sx={{ minWidth: isPresentacion ? 720 : 620 }}>
               <TableHead>
                 <TableRow>
-                  <TableCell>{tf('code')}</TableCell>
-                  <TableCell>{tf('name')}</TableCell>
+                  <SortableTableCell {...itemSortProps('codigo')}>{tf('code')}</SortableTableCell>
+                  <SortableTableCell {...itemSortProps('nombre')}>{tf('name')}</SortableTableCell>
                   {isPresentacion ? (
-                    <TableCell align="right">{tf('unitWeight')}</TableCell>
+                    <SortableTableCell align="right" {...itemSortProps('pesoUnitario')}>{tf('unitWeight')}</SortableTableCell>
                   ) : null}
-                  <TableCell>{tf('status')}</TableCell>
-                  <TableCell>{tf('updatedAt')}</TableCell>
+                  <SortableTableCell {...itemSortProps('estado')}>{tf('status')}</SortableTableCell>
+                  <SortableTableCell {...itemSortProps('actualizadoEn')}>{tf('updatedAt')}</SortableTableCell>
                   {hasActions ? <TableCell align="right">{tf('actions')}</TableCell> : null}
                 </TableRow>
               </TableHead>
               <TableBody>
-                {items.map((item) => (
+                {sortedRows.map((item) => (
                   <TableRow key={item.id} hover>
                     <TableCell>
                       <Typography variant="body2" sx={{ fontWeight: 600 }}>

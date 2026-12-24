@@ -12,6 +12,8 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { formatCop, formatCostDate, formatNumber, formatPercent } from '@/lib/costos/format';
 import {
@@ -30,6 +32,24 @@ export function TablaVentasLote({ ventas, mostrarMargen }: TablaVentasLoteProps)
   const locale = useLocale();
   const total = calcularTotalesVentas(ventas);
 
+  const { sortedRows: sortedVentas, sortProps: ventaSortProps } = useTableSort(
+    ventas,
+    {
+      venta: (venta) => venta.numeroVenta,
+      fecha: (venta) => venta.fechaVenta,
+      cliente: (venta) => venta.clienteNombre,
+      presentacion: (venta) => venta.presentacionNombre,
+      cantidad: (venta) => venta.cantidadPaquetes,
+      precio: (venta) => venta.precioUnitario,
+      costoAplicado: (venta) => venta.costoAplicadoActualizado ?? venta.costoAplicado,
+      costoAjustes: (venta) => venta.costoAjustes ?? 0,
+      costoActual: (venta) => venta.costoActual,
+      comision: (venta) => venta.comisionAsignada,
+      utilidad: (venta) => venta.utilidad,
+      margen: (venta) => venta.margen,
+    },
+  );
+
   return (
     <Card variant="outlined">
       <CardHeader title={t('salesTitle')} subheader={t('salesSubtitle')} />
@@ -41,22 +61,22 @@ export function TablaVentasLote({ ventas, mostrarMargen }: TablaVentasLoteProps)
             <Table size="small" sx={{ minWidth: 1180 }}>
               <TableHead>
                 <TableRow>
-                  <TableCell>{t('sale')}</TableCell>
-                  <TableCell>{tf('date')}</TableCell>
-                  <TableCell>{t('client')}</TableCell>
-                  <TableCell>{tf('presentation')}</TableCell>
-                  <TableCell align="right">{tf('quantity')}</TableCell>
-                  <TableCell align="right">{t('price')}</TableCell>
-                  <TableCell align="right">{t('appliedCost')}</TableCell>
-                  <TableCell align="right">{t('costAdjustments')}</TableCell>
-                  <TableCell align="right">{t('currentCost')}</TableCell>
-                  <TableCell align="right">{t('assignedCommission')}</TableCell>
-                  <TableCell align="right">{t('profit')}</TableCell>
-                  <TableCell align="right">{t('margin')}</TableCell>
+                  <SortableTableCell {...ventaSortProps('venta')}>{t('sale')}</SortableTableCell>
+                  <SortableTableCell {...ventaSortProps('fecha')}>{tf('date')}</SortableTableCell>
+                  <SortableTableCell {...ventaSortProps('cliente')}>{t('client')}</SortableTableCell>
+                  <SortableTableCell {...ventaSortProps('presentacion')}>{tf('presentation')}</SortableTableCell>
+                  <SortableTableCell align="right" {...ventaSortProps('cantidad')}>{tf('quantity')}</SortableTableCell>
+                  <SortableTableCell align="right" {...ventaSortProps('precio')}>{t('price')}</SortableTableCell>
+                  <SortableTableCell align="right" {...ventaSortProps('costoAplicado')}>{t('appliedCost')}</SortableTableCell>
+                  <SortableTableCell align="right" {...ventaSortProps('costoAjustes')}>{t('costAdjustments')}</SortableTableCell>
+                  <SortableTableCell align="right" {...ventaSortProps('costoActual')}>{t('currentCost')}</SortableTableCell>
+                  <SortableTableCell align="right" {...ventaSortProps('comision')}>{t('assignedCommission')}</SortableTableCell>
+                  <SortableTableCell align="right" {...ventaSortProps('utilidad')}>{t('profit')}</SortableTableCell>
+                  <SortableTableCell align="right" {...ventaSortProps('margen')}>{t('margin')}</SortableTableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {ventas.map((venta) => (
+                {sortedVentas.map((venta) => (
                   <TableRow key={venta.ventaDetalleId} hover>
                     <TableCell>#{venta.numeroVenta}</TableCell>
                     <TableCell>{formatCostDate(locale, venta.fechaVenta)}</TableCell>

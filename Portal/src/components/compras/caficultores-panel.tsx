@@ -25,6 +25,8 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import { type Caficultor, estadoCatalogoCompraKey } from '@/lib/compras/cafe';
@@ -115,6 +117,19 @@ export function CaficultoresPanel({
       );
     });
   }, [items, query, estadoFiltro]);
+
+  const { sortedRows: sortedItems, sortProps: caficultorSortProps } = useTableSort(
+    filteredItems,
+    {
+      tipoIdentificacion: (item) => item.tipoIdentificacion,
+      numeroIdentificacion: (item) => item.numeroIdentificacion,
+      nombre: (item) => item.nombre,
+      telefono: (item) => item.telefono,
+      vereda: (item) => item.vereda,
+      finca: (item) => item.finca,
+      estado: (item) => item.estado,
+    },
+  );
 
   function openCreate() {
     if (!canCreate) return;
@@ -233,20 +248,20 @@ export function CaficultoresPanel({
               <Table size="small" sx={{ minWidth: 980 }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell>{tco('idType')}</TableCell>
-                    <TableCell>{tco('idNumber')}</TableCell>
-                    <TableCell>{tf('name')}</TableCell>
-                    <TableCell>{tco('phone')}</TableCell>
-                    <TableCell>{tco('vereda')}</TableCell>
-                    <TableCell>{tco('finca')}</TableCell>
-                    <TableCell>{tf('status')}</TableCell>
+                    <SortableTableCell {...caficultorSortProps('tipoIdentificacion')}>{tco('idType')}</SortableTableCell>
+                    <SortableTableCell {...caficultorSortProps('numeroIdentificacion')}>{tco('idNumber')}</SortableTableCell>
+                    <SortableTableCell {...caficultorSortProps('nombre')}>{tf('name')}</SortableTableCell>
+                    <SortableTableCell {...caficultorSortProps('telefono')}>{tco('phone')}</SortableTableCell>
+                    <SortableTableCell {...caficultorSortProps('vereda')}>{tco('vereda')}</SortableTableCell>
+                    <SortableTableCell {...caficultorSortProps('finca')}>{tco('finca')}</SortableTableCell>
+                    <SortableTableCell {...caficultorSortProps('estado')}>{tf('status')}</SortableTableCell>
                     {canEdit || canDelete ? (
                       <TableCell align="right">{tf('actions')}</TableCell>
                     ) : null}
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {filteredItems.map((item) => (
+                  {sortedItems.map((item) => (
                     <TableRow key={item.caficultorId} hover>
                       <TableCell>{item.tipoIdentificacion}</TableCell>
                       <TableCell>{item.numeroIdentificacion}</TableCell>

@@ -33,7 +33,7 @@ export type KpiCardProps = {
   value: string;
   /** Unidad breve junto al valor, por ejemplo `paquetes`. */
   valueSuffix?: string;
-  /** Valor completo para accesibilidad y tooltip del valor compacto. */
+  /** Valor completo para accesibilidad y tooltip del indicador. */
   valueLabel: string;
   icon: ReactNode;
   tone?: KpiTone;

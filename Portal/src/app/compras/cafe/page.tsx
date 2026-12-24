@@ -43,6 +43,8 @@ import {
   type CompraCafeResumen,
 } from '@/lib/compras/cafe';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { CaficultoresPanel } from '@/components/compras/caficultores-panel';
 import { CompraCafeDetalleDialog } from '@/components/compras/compra-cafe-detalle-dialog';
 import { CompraCafeFormDialog } from '@/components/compras/compra-cafe-form-dialog';
@@ -205,6 +207,23 @@ export default function ComprasCafePage() {
     fechaDesde,
     fechaHasta,
   ]);
+
+  const { sortedRows: sortedCompras, sortProps: compraSortProps } = useTableSort(
+    filteredCompras,
+    {
+      numero: (item) => item.numeroCompra,
+      fecha: (item) => item.fechaCompra,
+      caficultor: (item) =>
+        `${item.caficultorNombreAplicado} ${item.caficultorIdentificacionAplicada}`,
+      tipo: (item) => item.tipoCompraNombreAplicado,
+      variedad: (item) => item.variedadNombreAplicado,
+      pesoInicial: (item) => item.pesoInicialKg,
+      valorBase: (item) => item.valorBase,
+      incentivos: (item) => item.valorIncentivos,
+      total: (item) => item.totalPagar,
+      estado: (item) => item.estado,
+    },
+  );
 
   async function onRefresh() {
     setSuccess(null);
@@ -497,21 +516,21 @@ export default function ComprasCafePage() {
                   <Table size="small" sx={{ minWidth: 1300 }}>
                     <TableHead>
                       <TableRow>
-                        <TableCell>{tco('tableNumero')}</TableCell>
-                        <TableCell>{tco('tableFecha')}</TableCell>
-                        <TableCell>{tco('tableCaficultor')}</TableCell>
-                        <TableCell>{tco('tableTipo')}</TableCell>
-                        <TableCell>{tco('tableVariedad')}</TableCell>
-                        <TableCell align="right">{tco('tablePesoInicial')}</TableCell>
-                        <TableCell align="right">{tco('tableValorBase')}</TableCell>
-                        <TableCell align="right">{tco('tableIncentivos')}</TableCell>
-                        <TableCell align="right">{tco('tableTotal')}</TableCell>
-                        <TableCell>{tf('status')}</TableCell>
+                        <SortableTableCell {...compraSortProps('numero')}>{tco('tableNumero')}</SortableTableCell>
+                        <SortableTableCell {...compraSortProps('fecha')}>{tco('tableFecha')}</SortableTableCell>
+                        <SortableTableCell {...compraSortProps('caficultor')}>{tco('tableCaficultor')}</SortableTableCell>
+                        <SortableTableCell {...compraSortProps('tipo')}>{tco('tableTipo')}</SortableTableCell>
+                        <SortableTableCell {...compraSortProps('variedad')}>{tco('tableVariedad')}</SortableTableCell>
+                        <SortableTableCell align="right" {...compraSortProps('pesoInicial')}>{tco('tablePesoInicial')}</SortableTableCell>
+                        <SortableTableCell align="right" {...compraSortProps('valorBase')}>{tco('tableValorBase')}</SortableTableCell>
+                        <SortableTableCell align="right" {...compraSortProps('incentivos')}>{tco('tableIncentivos')}</SortableTableCell>
+                        <SortableTableCell align="right" {...compraSortProps('total')}>{tco('tableTotal')}</SortableTableCell>
+                        <SortableTableCell {...compraSortProps('estado')}>{tf('status')}</SortableTableCell>
                         <TableCell align="right">{tf('actions')}</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {filteredCompras.map((item) => {
+                      {sortedCompras.map((item) => {
                         const selected = item.compraCafeId === selectedCompraId;
 
                         return (

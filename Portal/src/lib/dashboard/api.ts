@@ -3,51 +3,52 @@ import { apiFetch } from '@/lib/api/client';
 import type {
   ClientesDashboard,
   ComprasDashboard,
-  DashboardPeriod,
+  DashboardFilter,
   InventarioDashboard,
   MovimientosDashboard,
   VentasDashboard,
 } from './types';
+import { buildDashboardQueryString } from './period';
 
 export const DASHBOARD_API_BASE = '/api/v1/dashboard';
 
-function dashboardUrl(path: string, periodo: DashboardPeriod): string {
-  return `${DASHBOARD_API_BASE}${path}?periodo=${encodeURIComponent(periodo)}`;
+function dashboardUrl(path: string, filter: DashboardFilter): string {
+  return `${DASHBOARD_API_BASE}${path}?${buildDashboardQueryString(filter)}`;
 }
 
 export function fetchVentasDashboard(
-  periodo: DashboardPeriod,
+  filter: DashboardFilter,
   signal?: AbortSignal,
 ): Promise<VentasDashboard> {
-  return apiFetch<VentasDashboard>(dashboardUrl('/ventas', periodo), { signal });
+  return apiFetch<VentasDashboard>(dashboardUrl('/ventas', filter), { signal });
 }
 
 export function fetchComprasDashboard(
-  periodo: DashboardPeriod,
+  filter: DashboardFilter,
   signal?: AbortSignal,
 ): Promise<ComprasDashboard> {
-  return apiFetch<ComprasDashboard>(dashboardUrl('/compras', periodo), { signal });
+  return apiFetch<ComprasDashboard>(dashboardUrl('/compras', filter), { signal });
 }
 
 export function fetchInventarioDashboard(
-  periodo: DashboardPeriod,
+  filter: DashboardFilter,
   signal?: AbortSignal,
 ): Promise<InventarioDashboard> {
-  return apiFetch<InventarioDashboard>(dashboardUrl('/inventario', periodo), { signal });
+  return apiFetch<InventarioDashboard>(dashboardUrl('/inventario', filter), { signal });
 }
 
 export function fetchMovimientosDashboard(
-  periodo: DashboardPeriod,
+  filter: DashboardFilter,
   signal?: AbortSignal,
 ): Promise<MovimientosDashboard> {
-  return apiFetch<MovimientosDashboard>(dashboardUrl('/inventario/movimientos', periodo), {
+  return apiFetch<MovimientosDashboard>(dashboardUrl('/inventario/movimientos', filter), {
     signal,
   });
 }
 
 export function fetchClientesDashboard(
-  periodo: DashboardPeriod,
+  filter: DashboardFilter,
   signal?: AbortSignal,
 ): Promise<ClientesDashboard> {
-  return apiFetch<ClientesDashboard>(dashboardUrl('/clientes', periodo), { signal });
+  return apiFetch<ClientesDashboard>(dashboardUrl('/clientes', filter), { signal });
 }

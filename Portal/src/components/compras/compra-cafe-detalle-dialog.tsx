@@ -28,6 +28,8 @@ import Inventory2Icon from '@mui/icons-material/Inventory2';
 import TimelineIcon from '@mui/icons-material/Timeline';
 import WaterDropIcon from '@mui/icons-material/WaterDrop';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import {
@@ -156,6 +158,33 @@ export function CompraCafeDetalleDialog({
   }
 
   const eventos = detalle ? ordenarEventosCompra(detalle.eventos) : [];
+
+  const { sortedRows: sortedIncentivos, sortProps: incentivoSortProps } =
+    useTableSort(detalle?.incentivos ?? [], {
+      modalidad: (incentivo) => incentivo.modalidadAplicada,
+      valor: (incentivo) => incentivo.valorAplicado,
+      monto: (incentivo) => incentivo.montoCalculado,
+    });
+
+  const { sortedRows: sortedMovimientos, sortProps: movimientoSortProps } =
+    useTableSort(detalle?.movimientosInventario ?? [], {
+      tipo: (movimiento) => movimiento.tipoMovimiento,
+      fecha: (movimiento) => movimiento.fechaMovimiento,
+      kg: (movimiento) => movimiento.pesoKg,
+      referencia: (movimiento) => movimiento.referencia,
+      usuario: (movimiento) => movimiento.usuarioId,
+      observacion: (movimiento) => movimiento.observacion,
+    });
+
+  const { sortedRows: sortedConsumos, sortProps: consumoSortProps } = useTableSort(
+    detalle?.consumosLote ?? [],
+    {
+      lote: (consumo) => consumo.codigoLote || `#${consumo.loteCafeId}`,
+      kg: (consumo) => consumo.pesoKg,
+      mezcla: (consumo) => consumo.esMezcla,
+      fecha: (consumo) => consumo.fechaMovimiento,
+    },
+  );
 
   function eventColor(tipo: number): ChipColor {
     return tipo === 2 ? 'success' : 'info';
@@ -348,17 +377,17 @@ export function CompraCafeDetalleDialog({
                             <Table size="small" sx={{ minWidth: 440 }}>
                               <TableHead>
                                 <TableRow>
-                                  <TableCell>{tco('modalidad')}</TableCell>
-                                  <TableCell align="right">
+                                  <SortableTableCell {...incentivoSortProps('modalidad')}>{tco('modalidad')}</SortableTableCell>
+                                  <SortableTableCell align="right" {...incentivoSortProps('valor')}>
                                     {tco('detailIncentiveAppliedValue')}
-                                  </TableCell>
-                                  <TableCell align="right">
+                                  </SortableTableCell>
+                                  <SortableTableCell align="right" {...incentivoSortProps('monto')}>
                                     {tco('detailIncentiveAmount')}
-                                  </TableCell>
+                                  </SortableTableCell>
                                 </TableRow>
                               </TableHead>
                               <TableBody>
-                                {detalle.incentivos.map((incentivo) => (
+                                {sortedIncentivos.map((incentivo) => (
                                   <TableRow key={incentivo.compraCafeIncentivoId} hover>
                                     <TableCell>
                                       {tco(
@@ -505,16 +534,16 @@ export function CompraCafeDetalleDialog({
                           <Table size="small" sx={{ minWidth: 760 }}>
                             <TableHead>
                               <TableRow>
-                                <TableCell>{tco('detailMovementType')}</TableCell>
-                                <TableCell>{tco('detailMovementDate')}</TableCell>
-                                <TableCell align="right">{tco('detailMovementKg')}</TableCell>
-                                <TableCell>{tco('detailMovementReference')}</TableCell>
-                                <TableCell>{tco('detailMovementUser')}</TableCell>
-                                <TableCell>{tf('observation')}</TableCell>
+                                <SortableTableCell {...movimientoSortProps('tipo')}>{tco('detailMovementType')}</SortableTableCell>
+                                <SortableTableCell {...movimientoSortProps('fecha')}>{tco('detailMovementDate')}</SortableTableCell>
+                                <SortableTableCell align="right" {...movimientoSortProps('kg')}>{tco('detailMovementKg')}</SortableTableCell>
+                                <SortableTableCell {...movimientoSortProps('referencia')}>{tco('detailMovementReference')}</SortableTableCell>
+                                <SortableTableCell {...movimientoSortProps('usuario')}>{tco('detailMovementUser')}</SortableTableCell>
+                                <SortableTableCell {...movimientoSortProps('observacion')}>{tf('observation')}</SortableTableCell>
                               </TableRow>
                             </TableHead>
                             <TableBody>
-                              {detalle.movimientosInventario.map((movimiento) => (
+                              {sortedMovimientos.map((movimiento) => (
                                 <TableRow
                                   key={movimiento.movimientoInventarioCompraCafeId}
                                   hover
@@ -572,14 +601,14 @@ export function CompraCafeDetalleDialog({
                           <Table size="small" sx={{ minWidth: 640 }}>
                             <TableHead>
                               <TableRow>
-                                <TableCell>{tco('detailLotCode')}</TableCell>
-                                <TableCell align="right">{tco('detailMovementKg')}</TableCell>
-                                <TableCell>{tco('detailLotMix')}</TableCell>
-                                <TableCell>{tco('detailMovementDate')}</TableCell>
+                                <SortableTableCell {...consumoSortProps('lote')}>{tco('detailLotCode')}</SortableTableCell>
+                                <SortableTableCell align="right" {...consumoSortProps('kg')}>{tco('detailMovementKg')}</SortableTableCell>
+                                <SortableTableCell {...consumoSortProps('mezcla')}>{tco('detailLotMix')}</SortableTableCell>
+                                <SortableTableCell {...consumoSortProps('fecha')}>{tco('detailMovementDate')}</SortableTableCell>
                               </TableRow>
                             </TableHead>
                             <TableBody>
-                              {(detalle.consumosLote ?? []).map((consumo) => (
+                              {sortedConsumos.map((consumo) => (
                                 <TableRow
                                   key={consumo.movimientoInventarioCompraCafeId}
                                   hover

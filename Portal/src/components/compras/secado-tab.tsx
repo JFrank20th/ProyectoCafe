@@ -14,6 +14,8 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import {
   formatFecha,
@@ -43,6 +45,19 @@ export function SecadoTab({
   const secadoActual = secados[0] ?? null;
   const secadoCompleto = secadoActual?.completo ?? false;
 
+  const { sortedRows: sortedSecados, sortProps: secadoSortProps } = useTableSort(
+    secados,
+    {
+      fechaRecoleccion: (secado) => secado.fechaRecoleccion,
+      fechaPesajeFinal: (secado) => secado.fechaPesajeFinal,
+      pesoFinalKg: (secado) => secado.pesoFinalKg,
+      reduccionKg: (secado) => secado.reduccionKg,
+      reduccionPorcentaje: (secado) => secado.reduccionPorcentaje,
+      estado: (secado) => secado.completo,
+      registradoPor: (secado) => secado.registradoPorUsuarioId,
+    },
+  );
+
   function usuarioLabel(usuarioId?: number | null): string {
     return usuarioId ? tco('detailUserReference', { id: usuarioId }) : '—';
   }
@@ -61,21 +76,21 @@ export function SecadoTab({
                 <Table size="small" sx={{ minWidth: 760 }}>
                   <TableHead>
                     <TableRow>
-                      <TableCell>{tco('fechaRecoleccion')}</TableCell>
-                      <TableCell>{tco('fechaPesajeFinal')}</TableCell>
-                      <TableCell align="right">{tco('dryingKgDried')}</TableCell>
-                      <TableCell align="right">
+                      <SortableTableCell {...secadoSortProps('fechaRecoleccion')}>{tco('fechaRecoleccion')}</SortableTableCell>
+                      <SortableTableCell {...secadoSortProps('fechaPesajeFinal')}>{tco('fechaPesajeFinal')}</SortableTableCell>
+                      <SortableTableCell align="right" {...secadoSortProps('pesoFinalKg')}>{tco('dryingKgDried')}</SortableTableCell>
+                      <SortableTableCell align="right" {...secadoSortProps('reduccionKg')}>
                         {tco('dryingReductionKg')}
-                      </TableCell>
-                      <TableCell align="right">
+                      </SortableTableCell>
+                      <SortableTableCell align="right" {...secadoSortProps('reduccionPorcentaje')}>
                         {tco('dryingReductionPercentage')}
-                      </TableCell>
-                      <TableCell>{tco('dryingStatus')}</TableCell>
-                      <TableCell>{tco('detailDryingRegisteredBy')}</TableCell>
+                      </SortableTableCell>
+                      <SortableTableCell {...secadoSortProps('estado')}>{tco('dryingStatus')}</SortableTableCell>
+                      <SortableTableCell {...secadoSortProps('registradoPor')}>{tco('detailDryingRegisteredBy')}</SortableTableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {secados.map((secado) => (
+                    {sortedSecados.map((secado) => (
                       <TableRow key={secado.secadoCompraCafeId} hover>
                         <TableCell>
                           {formatFecha(locale, secado.fechaRecoleccion)}

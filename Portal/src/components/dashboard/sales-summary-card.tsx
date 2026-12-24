@@ -21,7 +21,6 @@ import {
 } from '@/lib/dashboard/chart-data';
 import {
   formatCop,
-  formatCopCompact,
   formatInteger,
   formatPercent,
 } from '@/lib/dashboard/format';
@@ -204,7 +203,7 @@ function PaymentStatusDonut({
                 {formatInteger(locale, row.cantidad)}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                {formatCopCompact(locale, row.monto)}
+                {formatCop(locale, row.monto)}
               </Typography>
             </Stack>
           </Stack>
@@ -267,19 +266,19 @@ export function SalesSummaryCard({ data }: SalesSummaryCardProps) {
           >
             <StatBlock
               label={t('billedAmount')}
-              value={formatCopCompact(locale, facturado)}
+              value={formatCop(locale, facturado)}
               fullValue={formatCop(locale, facturado)}
               hint={`${formatInteger(locale, data.cantidadVentas.actual)} ${t('salesShort')}`}
             />
             <StatBlock
               label={t('averageTicket')}
-              value={formatCopCompact(locale, ticket)}
+              value={formatCop(locale, ticket)}
               fullValue={formatCop(locale, ticket)}
               hint={t('averageTicketHint')}
             />
             <StatBlock
               label={t('collectionsPeriod')}
-              value={formatCopCompact(locale, cobros)}
+              value={formatCop(locale, cobros)}
               fullValue={formatCop(locale, cobros)}
               hint={t('collectionsPeriodHint')}
             />

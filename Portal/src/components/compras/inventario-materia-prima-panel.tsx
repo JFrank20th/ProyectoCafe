@@ -21,6 +21,8 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import {
@@ -169,6 +171,24 @@ export function InventarioMateriaPrimaPanel({
       estadoFiltro,
       soloDisponibles,
     ],
+  );
+
+  const { sortedRows: sortedItems, sortProps: inventarioSortProps } = useTableSort(
+    filtered,
+    {
+      numero: (item) => item.numeroCompra,
+      fecha: (item) => item.fechaCompra,
+      caficultor: (item) =>
+        `${item.caficultorNombreAplicado} ${item.caficultorIdentificacionAplicada}`,
+      tipo: (item) => item.tipoCompraNombreAplicado,
+      variedad: (item) => item.variedadNombreAplicado,
+      comprado: (item) => item.pesoInicialKg,
+      secado: (item) => item.pesoFinalSecadoKg,
+      consumido: (item) => item.pesoConsumidoKg,
+      ajustado: (item) => item.pesoAjustadoKg,
+      disponible: (item) => item.pesoDisponibleKg,
+      estado: (item) => item.estado,
+    },
   );
 
   function clearFilters() {
@@ -338,22 +358,22 @@ export function InventarioMateriaPrimaPanel({
               <Table size="small" sx={{ minWidth: 1500 }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell>{tco('tableNumero')}</TableCell>
-                    <TableCell>{tco('tableFecha')}</TableCell>
-                    <TableCell>{tco('tableCaficultor')}</TableCell>
-                    <TableCell>{tco('tableTipo')}</TableCell>
-                    <TableCell>{tco('tableVariedad')}</TableCell>
-                    <TableCell align="right">{tco('inventoryPurchasedKg')}</TableCell>
-                    <TableCell align="right">{tco('inventoryDriedKg')}</TableCell>
-                    <TableCell align="right">{tco('inventoryConsumedKg')}</TableCell>
-                    <TableCell align="right">{tco('inventoryAdjustedKg')}</TableCell>
-                    <TableCell align="right">{tco('inventoryAvailableKg')}</TableCell>
-                    <TableCell>{tf('status')}</TableCell>
+                    <SortableTableCell {...inventarioSortProps('numero')}>{tco('tableNumero')}</SortableTableCell>
+                    <SortableTableCell {...inventarioSortProps('fecha')}>{tco('tableFecha')}</SortableTableCell>
+                    <SortableTableCell {...inventarioSortProps('caficultor')}>{tco('tableCaficultor')}</SortableTableCell>
+                    <SortableTableCell {...inventarioSortProps('tipo')}>{tco('tableTipo')}</SortableTableCell>
+                    <SortableTableCell {...inventarioSortProps('variedad')}>{tco('tableVariedad')}</SortableTableCell>
+                    <SortableTableCell align="right" {...inventarioSortProps('comprado')}>{tco('inventoryPurchasedKg')}</SortableTableCell>
+                    <SortableTableCell align="right" {...inventarioSortProps('secado')}>{tco('inventoryDriedKg')}</SortableTableCell>
+                    <SortableTableCell align="right" {...inventarioSortProps('consumido')}>{tco('inventoryConsumedKg')}</SortableTableCell>
+                    <SortableTableCell align="right" {...inventarioSortProps('ajustado')}>{tco('inventoryAdjustedKg')}</SortableTableCell>
+                    <SortableTableCell align="right" {...inventarioSortProps('disponible')}>{tco('inventoryAvailableKg')}</SortableTableCell>
+                    <SortableTableCell {...inventarioSortProps('estado')}>{tf('status')}</SortableTableCell>
                     <TableCell align="right">{tf('actions')}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {filtered.map((item) => (
+                  {sortedItems.map((item) => (
                     <TableRow key={item.compraCafeId} hover>
                       <TableCell>
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>

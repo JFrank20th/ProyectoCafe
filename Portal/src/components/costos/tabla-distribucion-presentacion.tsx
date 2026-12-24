@@ -11,6 +11,8 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { formatCop, formatKg, formatNumber, formatPercent } from '@/lib/costos/format';
 import {
@@ -32,6 +34,25 @@ export function TablaDistribucionPresentacion({
   const locale = useLocale();
   const total = calcularTotalesDistribucion(filas);
 
+  const { sortedRows: sortedFilas, sortProps: filaSortProps } = useTableSort(
+    filas,
+    {
+      presentacion: (fila) => fila.presentacionNombre,
+      producidas: (fila) => fila.producidas,
+      vendidas: (fila) => fila.vendidas,
+      disponibles: (fila) => fila.disponibles,
+      kg: (fila) => fila.kgProducidos,
+      costoTotal: (fila) => fila.costoTotal,
+      costoUnitario: (fila) => fila.costoUnitario,
+      precioPromedio: (fila) => fila.precioPromedio,
+      ingresos: (fila) => fila.ingresos,
+      costoVendido: (fila) => fila.costoVendido,
+      comision: (fila) => fila.comisionAsignada,
+      utilidad: (fila) => fila.utilidad,
+      margen: (fila) => fila.margen,
+    },
+  );
+
   return (
     <Card variant="outlined">
       <CardHeader title={t('distributionTitle')} subheader={t('distributionSubtitle')} />
@@ -40,23 +61,23 @@ export function TablaDistribucionPresentacion({
           <Table size="small" sx={{ minWidth: 1500 }}>
             <TableHead>
               <TableRow>
-                <TableCell>{tf('presentation')}</TableCell>
-                <TableCell align="right">{t('produced')}</TableCell>
-                <TableCell align="right">{t('sold')}</TableCell>
-                <TableCell align="right">{t('available')}</TableCell>
-                <TableCell align="right">{t('kg')}</TableCell>
-                <TableCell align="right">{t('assignedCost')}</TableCell>
-                <TableCell align="right">{t('unitCost')}</TableCell>
-                <TableCell align="right">{t('averagePrice')}</TableCell>
-                <TableCell align="right">{t('revenue')}</TableCell>
-                <TableCell align="right">{t('soldCost')}</TableCell>
-                <TableCell align="right">{t('assignedCommission')}</TableCell>
-                <TableCell align="right">{t('profit')}</TableCell>
-                <TableCell align="right">{t('margin')}</TableCell>
+                <SortableTableCell {...filaSortProps('presentacion')}>{tf('presentation')}</SortableTableCell>
+                <SortableTableCell align="right" {...filaSortProps('producidas')}>{t('produced')}</SortableTableCell>
+                <SortableTableCell align="right" {...filaSortProps('vendidas')}>{t('sold')}</SortableTableCell>
+                <SortableTableCell align="right" {...filaSortProps('disponibles')}>{t('available')}</SortableTableCell>
+                <SortableTableCell align="right" {...filaSortProps('kg')}>{t('kg')}</SortableTableCell>
+                <SortableTableCell align="right" {...filaSortProps('costoTotal')}>{t('assignedCost')}</SortableTableCell>
+                <SortableTableCell align="right" {...filaSortProps('costoUnitario')}>{t('unitCost')}</SortableTableCell>
+                <SortableTableCell align="right" {...filaSortProps('precioPromedio')}>{t('averagePrice')}</SortableTableCell>
+                <SortableTableCell align="right" {...filaSortProps('ingresos')}>{t('revenue')}</SortableTableCell>
+                <SortableTableCell align="right" {...filaSortProps('costoVendido')}>{t('soldCost')}</SortableTableCell>
+                <SortableTableCell align="right" {...filaSortProps('comision')}>{t('assignedCommission')}</SortableTableCell>
+                <SortableTableCell align="right" {...filaSortProps('utilidad')}>{t('profit')}</SortableTableCell>
+                <SortableTableCell align="right" {...filaSortProps('margen')}>{t('margin')}</SortableTableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {filas.map((fila) => (
+              {sortedFilas.map((fila) => (
                 <TableRow key={fila.key} hover>
                   <TableCell>
                     <Typography variant="body2" sx={{ fontWeight: 600 }}>

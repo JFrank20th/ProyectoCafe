@@ -289,6 +289,48 @@ public sealed class DashboardComprasEndpointTests
     }
 
     [Fact]
+    public async Task ComprasDashboard_RangoPersonalizadoYTodoElHistorial_FiltranComprasYSerie()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-compras-filtro@test.local");
+
+        var caficultor = await SeedCaficultorAsync(factory, "Caficultor Filtro");
+        var tipo = await SeedTipoCompraAsync(factory, "Café filtro", requiereSecado: false);
+
+        await SeedCompraAsync(
+            factory, 60, new DateTime(2025, 5, 10), caficultor, "Caficultor Filtro",
+            tipo, "Café filtro", 10m, 100m, requiereSecado: false,
+            EstadoCompraCafe.Registrada);
+        await SeedCompraAsync(
+            factory, 61, new DateTime(2026, 11, 10), caficultor, "Caficultor Filtro",
+            tipo, "Café filtro", 20m, 200m, requiereSecado: false,
+            EstadoCompraCafe.Registrada);
+        await SeedCompraAsync(
+            factory, 62, new DateTime(2026, 11, 20), caficultor, "Caficultor Filtro",
+            tipo, "Café filtro", 30m, 300m, requiereSecado: false,
+            EstadoCompraCafe.Registrada);
+
+        var personalizado = await client.GetFromJsonAsync<ComprasDashboardDto>(
+            "/api/v1/dashboard/compras?periodo=personalizado&desde=2026-11-01&hasta=2026-11-15");
+        Assert.NotNull(personalizado);
+        Assert.Equal("personalizado", personalizado!.Periodo.Codigo);
+        Assert.Equal(200m, personalizado.TotalComprado.Actual);
+        Assert.Equal(1, personalizado.CantidadCompras.Actual);
+        Assert.Equal(15, personalizado.Serie.Count);
+
+        var todo = await client.GetFromJsonAsync<ComprasDashboardDto>(
+            "/api/v1/dashboard/compras?periodo=todo");
+        Assert.NotNull(todo);
+        Assert.Equal("todo", todo!.Periodo.Codigo);
+        Assert.Equal(600m, todo.TotalComprado.Actual);
+        Assert.Equal(3, todo.CantidadCompras.Actual);
+        Assert.Equal(3, todo.Serie.Count);
+        Assert.Equal(new DateOnly(2025, 5, 10), todo.Serie[0].Fecha);
+        Assert.Equal(new DateOnly(2026, 11, 10), todo.Serie[1].Fecha);
+        Assert.Null(todo.TotalComprado.VariacionPorcentaje);
+    }
+
+    [Fact]
     public async Task ComprasDashboard_PeriodoInvalido_DevuelveValidationProblem()
     {
         await using var factory = CreateFactory();

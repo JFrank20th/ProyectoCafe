@@ -73,10 +73,20 @@ public class ProyectoCafeSqlIntegrationFactory : WebApplicationFactory<Program>,
 
     public async Task InitializeAsync()
     {
-        using var scope = Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        // Aplica migraciones antes de arrancar el host: el bootstrap de
+        // seguridad se ejecuta al iniciar y consulta el esquema actual, por lo
+        // que la base debe estar al día antes de resolver los servicios.
+        var options = new DbContextOptionsBuilder<ProyectoCafeDbContext>()
+            .UseSqlServer(_connectionString)
+            .Options;
 
-        await db.Database.MigrateAsync();
+        await using (var migrationDb = new ProyectoCafeDbContext(options))
+        {
+            await migrationDb.Database.MigrateAsync();
+        }
+
+        using var scope = Services.CreateScope();
+        _ = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
     }
 
     public async Task<(int VariedadCafeId, int TipoTuesteCafeId, int TipoCompraCafeId)>

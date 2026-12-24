@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useTranslations } from '@/hooks/useTranslations';
 import { IconSearch } from '@tabler/icons-react';
 import { apiFetch } from '@/lib/api/client';
@@ -89,6 +91,18 @@ export function ClientesPanel({ canView, canCreate, canEdit }: ClientesPanelProp
       );
     });
   }, [items, query, estadoFiltro]);
+
+  const { sortedRows: sortedItems, sortProps: clienteSortProps } = useTableSort(
+    filteredItems,
+    {
+      tipoIdentificacion: (cliente) => cliente.tipoIdentificacion,
+      numeroIdentificacion: (cliente) => cliente.numeroIdentificacion,
+      nombre: (cliente) => cliente.nombre,
+      telefono: (cliente) => cliente.telefono,
+      email: (cliente) => cliente.email,
+      estado: (cliente) => cliente.estado,
+    },
+  );
 
   function openCreate() {
     setEditingItem(null);
@@ -204,17 +218,17 @@ export function ClientesPanel({ canView, canCreate, canEdit }: ClientesPanelProp
               <Table size="small" sx={{ minWidth: 900 }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell>{ts('idTypeLabel')}</TableCell>
-                    <TableCell>{ts('idNumberLabel')}</TableCell>
-                    <TableCell>{tf('name')}</TableCell>
-                    <TableCell>{ts('phoneLabel')}</TableCell>
-                    <TableCell>{ts('emailLabel')}</TableCell>
-                    <TableCell>{tf('status')}</TableCell>
+                    <SortableTableCell {...clienteSortProps('tipoIdentificacion')}>{ts('idTypeLabel')}</SortableTableCell>
+                    <SortableTableCell {...clienteSortProps('numeroIdentificacion')}>{ts('idNumberLabel')}</SortableTableCell>
+                    <SortableTableCell {...clienteSortProps('nombre')}>{tf('name')}</SortableTableCell>
+                    <SortableTableCell {...clienteSortProps('telefono')}>{ts('phoneLabel')}</SortableTableCell>
+                    <SortableTableCell {...clienteSortProps('email')}>{ts('emailLabel')}</SortableTableCell>
+                    <SortableTableCell {...clienteSortProps('estado')}>{tf('status')}</SortableTableCell>
                     {canEdit ? <TableCell align="right">{tf('actions')}</TableCell> : null}
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {filteredItems.map((cliente) => (
+                  {sortedItems.map((cliente) => (
                     <TableRow key={cliente.clienteId} hover>
                       <TableCell>{cliente.tipoIdentificacion}</TableCell>
                       <TableCell>{cliente.numeroIdentificacion}</TableCell>

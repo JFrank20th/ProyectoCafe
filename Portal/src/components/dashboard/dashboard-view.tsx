@@ -23,19 +23,20 @@ import { useDashboardData } from '@/hooks/useDashboardData';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { buildDashboardAlerts } from '@/lib/dashboard/alerts';
 import { buildAvailablePresentationBars } from '@/lib/dashboard/chart-data';
-import {
-  formatCop,
-  formatCopCompact,
-  formatInteger,
-  formatKg,
-} from '@/lib/dashboard/format';
+import { formatCop, formatInteger, formatKg } from '@/lib/dashboard/format';
 import {
   COMPRAS_CAFE_ROUTE,
   HOME_ROUTE,
   INVENTARIO_CAFE_ROUTE,
   VENTAS_ROUTE,
 } from '@/lib/routes';
-import { DEFAULT_DASHBOARD_PERIOD } from '@/lib/dashboard/period';
+import {
+  DEFAULT_DASHBOARD_FILTER,
+  getDefaultCustomRange,
+  isCustomRangeValid,
+  isDashboardPeriod,
+  type DashboardFilterOption,
+} from '@/lib/dashboard/period';
 import {
   DASHBOARD_TAB_DESCRIPTION_KEYS,
   DASHBOARD_TAB_LABEL_KEYS,
@@ -43,11 +44,11 @@ import {
   resolveDashboardTab,
   type DashboardTab,
 } from '@/lib/dashboard/tabs';
-import type { DashboardPeriod } from '@/lib/dashboard/types';
+import type { DashboardFilter } from '@/lib/dashboard/types';
 
 import { ClientsSummaryCard } from './clients-summary-card';
 import { DashboardAlerts } from './dashboard-alerts';
-import { DashboardHeader } from './dashboard-header';
+import { DashboardHeader, type DashboardCustomRange } from './dashboard-header';
 import { DashboardKpiSkeleton, DashboardSectionSkeleton } from './dashboard-skeletons';
 import { EmptyState } from './empty-state';
 import { ExpiringLotsTable } from './expiring-lots-table';
@@ -70,7 +71,10 @@ export function DashboardView() {
   const locale = useLocale();
   const { isLoading: authLoading } = useAuth();
 
-  const [period, setPeriod] = useState<DashboardPeriod>(DEFAULT_DASHBOARD_PERIOD);
+  const [filter, setFilter] = useState<DashboardFilter>(DEFAULT_DASHBOARD_FILTER);
+  const [customRange, setCustomRange] = useState<DashboardCustomRange>(() =>
+    getDefaultCustomRange(),
+  );
   const [activeTab, setActiveTab] = useState<DashboardTab>('resumen');
 
   const {
@@ -84,7 +88,7 @@ export function DashboardView() {
     isLoading,
     lastUpdated,
     refresh,
-  } = useDashboardData(period);
+  } = useDashboardData(filter);
 
   const periodo =
     ventas.data?.periodo ??
@@ -93,6 +97,38 @@ export function DashboardView() {
     movimientos.data?.periodo ??
     clientes.data?.periodo ??
     null;
+
+  function handleFilterOptionChange(option: DashboardFilterOption) {
+    if (isDashboardPeriod(option)) {
+      setFilter({ mode: 'preset', period: option });
+      return;
+    }
+
+    if (option === 'todo') {
+      setFilter({ mode: 'all' });
+      return;
+    }
+
+    let nextRange = customRange;
+    if (filter.mode === 'preset' && periodo) {
+      nextRange = { desde: periodo.desde, hasta: periodo.hasta };
+      setCustomRange(nextRange);
+    }
+
+    if (!isCustomRangeValid(nextRange.desde, nextRange.hasta)) {
+      nextRange = getDefaultCustomRange();
+      setCustomRange(nextRange);
+    }
+
+    setFilter({ mode: 'custom', desde: nextRange.desde, hasta: nextRange.hasta });
+  }
+
+  function handleCustomRangeChange(nextRange: DashboardCustomRange) {
+    setCustomRange(nextRange);
+    if (isCustomRangeValid(nextRange.desde, nextRange.hasta)) {
+      setFilter({ mode: 'custom', desde: nextRange.desde, hasta: nextRange.hasta });
+    }
+  }
 
   const cards: ReactNode[] = [];
 
@@ -148,7 +184,7 @@ export function DashboardView() {
             title={t('ventasTitle')}
             icon={<IconShoppingCart size={20} />}
             tone="primary"
-            value={formatCopCompact(locale, data.montoVendido.actual)}
+            value={formatCop(locale, data.montoVendido.actual)}
             valueLabel={`${t('ventasTitle')}: ${formatCop(locale, data.montoVendido.actual)}`}
             rows={[
               {
@@ -157,7 +193,7 @@ export function DashboardView() {
               },
               {
                 label: t('ticketPromedio'),
-                value: formatCopCompact(locale, data.ticketPromedio.actual),
+                value: formatCop(locale, data.ticketPromedio.actual),
               },
             ]}
             metric={data.montoVendido}
@@ -184,7 +220,7 @@ export function DashboardView() {
             title={t('carteraTitle')}
             icon={<IconCash size={20} />}
             tone="warning"
-            value={formatCopCompact(locale, data.cartera.monto)}
+            value={formatCop(locale, data.cartera.monto)}
             valueLabel={`${t('carteraTitle')}: ${formatCop(locale, data.cartera.monto)}`}
             rows={[
               {
@@ -193,7 +229,7 @@ export function DashboardView() {
               },
               {
                 label: t('amountOver30'),
-                value: formatCopCompact(locale, data.cartera.montoMayor30Dias),
+                value: formatCop(locale, data.cartera.montoMayor30Dias),
               },
             ]}
             formula={t('formulaCartera')}
@@ -246,7 +282,7 @@ export function DashboardView() {
             title={t('comprasTitle')}
             icon={<IconTruckDelivery size={20} />}
             tone="accent"
-            value={formatCopCompact(locale, data.totalComprado.actual)}
+            value={formatCop(locale, data.totalComprado.actual)}
             valueLabel={`${t('comprasTitle')}: ${formatCop(locale, data.totalComprado.actual)}`}
             rows={[
               {
@@ -457,8 +493,10 @@ export function DashboardView() {
   return (
     <Stack spacing={2.5} sx={{ width: '100%', minWidth: 0 }}>
       <DashboardHeader
-        period={period}
-        onPeriodChange={setPeriod}
+        filter={filter}
+        onFilterOptionChange={handleFilterOptionChange}
+        customRange={customRange}
+        onCustomRangeChange={handleCustomRangeChange}
         periodo={periodo}
         lastUpdated={lastUpdated}
         isRefreshing={isLoading}

@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using ProyectoCafe.Application.Abstractions.Persistence;
 using ProyectoCafe.Application.Common;
 using ProyectoCafe.Application.DTOs.Dashboard;
@@ -11,7 +12,8 @@ public sealed record DashboardPeriodo(
     DateOnly Desde,
     DateOnly Hasta,
     DateOnly ComparativoDesde,
-    DateOnly ComparativoHasta);
+    DateOnly ComparativoHasta,
+    bool EsTodo = false);
 
 /// <summary>
 /// Resuelve los códigos de período del Dashboard. Las fechas se calculan siempre
@@ -21,48 +23,141 @@ public sealed record DashboardPeriodo(
 public static class DashboardPeriodos
 {
     public const string Predeterminado = "30d";
+    public const string Personalizado = "personalizado";
+    public const string Todo = "todo";
 
     public static bool TryResolver(
         string? codigo,
         DateOnly hoy,
         [NotNullWhen(true)] out DashboardPeriodo? periodo)
     {
+        return TryResolver(codigo, null, null, hoy, out periodo, out _);
+    }
+
+    public static bool TryResolver(
+        string? codigo,
+        string? desdeTexto,
+        string? hastaTexto,
+        DateOnly hoy,
+        [NotNullWhen(true)] out DashboardPeriodo? periodo,
+        out Dictionary<string, string[]> errores)
+    {
+        errores = new Dictionary<string, string[]>();
         var normalizado = string.IsNullOrWhiteSpace(codigo)
-            ? Predeterminado
+            ? (string.IsNullOrWhiteSpace(desdeTexto) && string.IsNullOrWhiteSpace(hastaTexto)
+                ? Predeterminado
+                : Personalizado)
             : codigo.Trim().ToLowerInvariant();
 
-        DateOnly desde;
+        if (normalizado == Todo)
+        {
+            periodo = new DashboardPeriodo(
+                Todo,
+                DateOnly.MinValue,
+                DateOnly.MaxValue,
+                DateOnly.MaxValue,
+                DateOnly.MinValue,
+                EsTodo: true);
+            return true;
+        }
+
+        if (normalizado == Personalizado)
+        {
+            var tieneDesde = TryParseFecha(desdeTexto, out var desde);
+            var tieneHasta = TryParseFecha(hastaTexto, out var hasta);
+
+            if (!tieneDesde)
+            {
+                errores["desde"] = ["La fecha inicial es obligatoria y debe tener formato YYYY-MM-DD."];
+            }
+            else if (desde == DateOnly.MinValue)
+            {
+                errores["desde"] = ["La fecha inicial no es válida."];
+            }
+
+            if (!tieneHasta)
+            {
+                errores["hasta"] = ["La fecha final es obligatoria y debe tener formato YYYY-MM-DD."];
+            }
+
+            if (tieneDesde && tieneHasta && desde > hasta)
+            {
+                errores["desde"] = ["La fecha inicial no puede ser posterior a la fecha final."];
+            }
+
+            if (errores.Count > 0)
+            {
+                periodo = null;
+                return false;
+            }
+
+            var dias = hasta.DayNumber - desde.DayNumber + 1;
+            var comparativoHasta = desde.AddDays(-1);
+            var comparativoDesdeDia = (long)comparativoHasta.DayNumber - (dias - 1L);
+            var comparativoDesde = comparativoDesdeDia < DateOnly.MinValue.DayNumber
+                ? DateOnly.MinValue
+                : DateOnly.FromDayNumber((int)comparativoDesdeDia);
+
+            periodo = new DashboardPeriodo(
+                Personalizado,
+                desde,
+                hasta,
+                comparativoDesde,
+                comparativoHasta);
+            return true;
+        }
+
+        DateOnly inicio;
         switch (normalizado)
         {
             case "7d":
-                desde = hoy.AddDays(-6);
+                inicio = hoy.AddDays(-6);
                 break;
             case "30d":
-                desde = hoy.AddDays(-29);
+                inicio = hoy.AddDays(-29);
                 break;
             case "90d":
-                desde = hoy.AddDays(-89);
+                inicio = hoy.AddDays(-89);
                 break;
             case "mes":
-                desde = new DateOnly(hoy.Year, hoy.Month, 1);
+                inicio = new DateOnly(hoy.Year, hoy.Month, 1);
                 break;
             default:
+                errores["periodo"] = [
+                    "El período debe ser uno de: 7d, 30d, 90d, mes, personalizado o todo.",
+                ];
                 periodo = null;
                 return false;
         }
 
-        var dias = hoy.DayNumber - desde.DayNumber + 1;
-        var comparativoHasta = desde.AddDays(-1);
-        var comparativoDesde = comparativoHasta.AddDays(-(dias - 1));
+        var diasPeriodo = hoy.DayNumber - inicio.DayNumber + 1;
+        var comparativoHastaPeriodo = inicio.AddDays(-1);
+        var comparativoDesdePeriodo = comparativoHastaPeriodo.AddDays(-(diasPeriodo - 1));
 
         periodo = new DashboardPeriodo(
             normalizado,
-            desde,
+            inicio,
             hoy,
-            comparativoDesde,
-            comparativoHasta);
+            comparativoDesdePeriodo,
+            comparativoHastaPeriodo);
 
         return true;
+    }
+
+    private static bool TryParseFecha(string? valor, out DateOnly fecha)
+    {
+        if (string.IsNullOrWhiteSpace(valor))
+        {
+            fecha = default;
+            return false;
+        }
+
+        return DateOnly.TryParseExact(
+            valor.Trim(),
+            "yyyy-MM-dd",
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out fecha);
     }
 }
 
@@ -72,17 +167,20 @@ public sealed class DashboardService(
 {
     private const int TopLimit = 5;
     private const int RecentLimit = 8;
+    private const int MaxSerieDias = 1000;
 
     private readonly IDashboardRepository _repository = repository;
     private readonly TimeProvider _timeProvider = timeProvider;
 
     public async Task<OperationResult<VentasDashboardDto>> GetVentasAsync(
         string? periodo,
+        string? desde,
+        string? hasta,
         CancellationToken ct)
     {
-        if (!TryResolverPeriodo(periodo, out var hoy, out var rango))
+        if (!TryResolverPeriodo(periodo, desde, hasta, out var hoy, out var rango, out var errores))
         {
-            return OperationResult<VentasDashboardDto>.Validation(PeriodoInvalido());
+            return OperationResult<VentasDashboardDto>.Validation(errores);
         }
 
         var data = await _repository.GetVentasAsync(
@@ -214,15 +312,30 @@ public sealed class DashboardService(
                     Cantidad = group.Sum(row => row.Cantidad),
                 });
 
-        for (var fecha = rango.Desde; fecha <= rango.Hasta; fecha = fecha.AddDays(1))
+        if (DebeRellenarSerieDiaria(rango))
         {
-            seriePorFecha.TryGetValue(fecha, out var fila);
-            dto.Serie.Add(new SerieVentasDashboardDto
+            for (var fecha = rango.Desde; fecha <= rango.Hasta; fecha = fecha.AddDays(1))
             {
-                Fecha = fecha,
-                Monto = Round2(fila?.Monto ?? 0m),
-                Cantidad = fila?.Cantidad ?? 0,
-            });
+                seriePorFecha.TryGetValue(fecha, out var fila);
+                dto.Serie.Add(new SerieVentasDashboardDto
+                {
+                    Fecha = fecha,
+                    Monto = Round2(fila?.Monto ?? 0m),
+                    Cantidad = fila?.Cantidad ?? 0,
+                });
+            }
+        }
+        else
+        {
+            foreach (var par in seriePorFecha.OrderBy(item => item.Key))
+            {
+                dto.Serie.Add(new SerieVentasDashboardDto
+                {
+                    Fecha = par.Key,
+                    Monto = Round2(par.Value.Monto),
+                    Cantidad = par.Value.Cantidad,
+                });
+            }
         }
 
         return OperationResult<VentasDashboardDto>.Success(dto);
@@ -230,11 +343,13 @@ public sealed class DashboardService(
 
     public async Task<OperationResult<ComprasDashboardDto>> GetComprasAsync(
         string? periodo,
+        string? desde,
+        string? hasta,
         CancellationToken ct)
     {
-        if (!TryResolverPeriodo(periodo, out _, out var rango))
+        if (!TryResolverPeriodo(periodo, desde, hasta, out _, out var rango, out var errores))
         {
-            return OperationResult<ComprasDashboardDto>.Validation(PeriodoInvalido());
+            return OperationResult<ComprasDashboardDto>.Validation(errores);
         }
 
         var data = await _repository.GetComprasAsync(
@@ -351,16 +466,32 @@ public sealed class DashboardService(
                     Compras = group.Sum(row => row.Compras),
                 });
 
-        for (var fecha = rango.Desde; fecha <= rango.Hasta; fecha = fecha.AddDays(1))
+        if (DebeRellenarSerieDiaria(rango))
         {
-            seriePorFecha.TryGetValue(fecha, out var fila);
-            dto.Serie.Add(new SerieComprasDashboardDto
+            for (var fecha = rango.Desde; fecha <= rango.Hasta; fecha = fecha.AddDays(1))
             {
-                Fecha = fecha,
-                Total = Round2(fila?.Total ?? 0m),
-                Kg = Round3(fila?.Kg ?? 0m),
-                Compras = fila?.Compras ?? 0,
-            });
+                seriePorFecha.TryGetValue(fecha, out var fila);
+                dto.Serie.Add(new SerieComprasDashboardDto
+                {
+                    Fecha = fecha,
+                    Total = Round2(fila?.Total ?? 0m),
+                    Kg = Round3(fila?.Kg ?? 0m),
+                    Compras = fila?.Compras ?? 0,
+                });
+            }
+        }
+        else
+        {
+            foreach (var par in seriePorFecha.OrderBy(item => item.Key))
+            {
+                dto.Serie.Add(new SerieComprasDashboardDto
+                {
+                    Fecha = par.Key,
+                    Total = Round2(par.Value.Total),
+                    Kg = Round3(par.Value.Kg),
+                    Compras = par.Value.Compras,
+                });
+            }
         }
 
         return OperationResult<ComprasDashboardDto>.Success(dto);
@@ -368,11 +499,13 @@ public sealed class DashboardService(
 
     public async Task<OperationResult<InventarioDashboardDto>> GetInventarioAsync(
         string? periodo,
+        string? desde,
+        string? hasta,
         CancellationToken ct)
     {
-        if (!TryResolverPeriodo(periodo, out var hoy, out var rango))
+        if (!TryResolverPeriodo(periodo, desde, hasta, out var hoy, out var rango, out var errores))
         {
-            return OperationResult<InventarioDashboardDto>.Validation(PeriodoInvalido());
+            return OperationResult<InventarioDashboardDto>.Validation(errores);
         }
 
         var data = await _repository.GetInventarioAsync(
@@ -443,14 +576,28 @@ public sealed class DashboardService(
             .GroupBy(fecha => fecha)
             .ToDictionary(group => group.Key, group => group.Count());
 
-        for (var fecha = rango.Desde; fecha <= rango.Hasta; fecha = fecha.AddDays(1))
+        if (DebeRellenarSerieDiaria(rango))
         {
-            producidosPorFecha.TryGetValue(fecha, out var cantidad);
-            dto.SerieLotesProducidos.Add(new SerieLotesProducidosDashboardDto
+            for (var fecha = rango.Desde; fecha <= rango.Hasta; fecha = fecha.AddDays(1))
             {
-                Fecha = fecha,
-                Lotes = cantidad,
-            });
+                producidosPorFecha.TryGetValue(fecha, out var cantidad);
+                dto.SerieLotesProducidos.Add(new SerieLotesProducidosDashboardDto
+                {
+                    Fecha = fecha,
+                    Lotes = cantidad,
+                });
+            }
+        }
+        else
+        {
+            foreach (var par in producidosPorFecha.OrderBy(item => item.Key))
+            {
+                dto.SerieLotesProducidos.Add(new SerieLotesProducidosDashboardDto
+                {
+                    Fecha = par.Key,
+                    Lotes = par.Value,
+                });
+            }
         }
 
         dto.LotesRecientes = lotes
@@ -474,11 +621,13 @@ public sealed class DashboardService(
 
     public async Task<OperationResult<MovimientosDashboardDto>> GetMovimientosAsync(
         string? periodo,
+        string? desde,
+        string? hasta,
         CancellationToken ct)
     {
-        if (!TryResolverPeriodo(periodo, out _, out var rango))
+        if (!TryResolverPeriodo(periodo, desde, hasta, out _, out var rango, out var errores))
         {
-            return OperationResult<MovimientosDashboardDto>.Validation(PeriodoInvalido());
+            return OperationResult<MovimientosDashboardDto>.Validation(errores);
         }
 
         var data = await _repository.GetMovimientosAsync(
@@ -526,11 +675,13 @@ public sealed class DashboardService(
 
     public async Task<OperationResult<ClientesDashboardDto>> GetClientesAsync(
         string? periodo,
+        string? desde,
+        string? hasta,
         CancellationToken ct)
     {
-        if (!TryResolverPeriodo(periodo, out _, out var rango))
+        if (!TryResolverPeriodo(periodo, desde, hasta, out _, out var rango, out var errores))
         {
-            return OperationResult<ClientesDashboardDto>.Validation(PeriodoInvalido());
+            return OperationResult<ClientesDashboardDto>.Validation(errores);
         }
 
         var data = await _repository.GetClientesAsync(
@@ -567,17 +718,19 @@ public sealed class DashboardService(
 
     private bool TryResolverPeriodo(
         string? periodo,
+        string? desde,
+        string? hasta,
         out DateOnly hoy,
-        [NotNullWhen(true)] out DashboardPeriodo? rango)
+        [NotNullWhen(true)] out DashboardPeriodo? rango,
+        out Dictionary<string, string[]> errores)
     {
         hoy = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
-        return DashboardPeriodos.TryResolver(periodo, hoy, out rango);
+        return DashboardPeriodos.TryResolver(periodo, desde, hasta, hoy, out rango, out errores);
     }
 
-    private static Dictionary<string, string[]> PeriodoInvalido() => new()
-    {
-        ["periodo"] = ["El período debe ser uno de: 7d, 30d, 90d o mes."],
-    };
+    private static bool DebeRellenarSerieDiaria(DashboardPeriodo rango) =>
+        !rango.EsTodo &&
+        rango.Hasta.DayNumber - rango.Desde.DayNumber + 1 <= MaxSerieDias;
 
     private static DashboardPeriodoDto MapPeriodo(DashboardPeriodo rango) => new()
     {

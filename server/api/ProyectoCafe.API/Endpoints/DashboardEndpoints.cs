@@ -16,10 +16,12 @@ public static class DashboardEndpoints
 
         group.MapGet("/ventas", async (
             string? periodo,
+            string? desde,
+            string? hasta,
             [FromServices] DashboardService service,
             CancellationToken ct) =>
         {
-            var result = await service.GetVentasAsync(periodo, ct);
+            var result = await service.GetVentasAsync(periodo, desde, hasta, ct);
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Failure(result);
@@ -30,10 +32,12 @@ public static class DashboardEndpoints
 
         group.MapGet("/compras", async (
             string? periodo,
+            string? desde,
+            string? hasta,
             [FromServices] DashboardService service,
             CancellationToken ct) =>
         {
-            var result = await service.GetComprasAsync(periodo, ct);
+            var result = await service.GetComprasAsync(periodo, desde, hasta, ct);
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Failure(result);
@@ -44,10 +48,12 @@ public static class DashboardEndpoints
 
         group.MapGet("/inventario", async (
             string? periodo,
+            string? desde,
+            string? hasta,
             [FromServices] DashboardService service,
             CancellationToken ct) =>
         {
-            var result = await service.GetInventarioAsync(periodo, ct);
+            var result = await service.GetInventarioAsync(periodo, desde, hasta, ct);
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Failure(result);
@@ -61,10 +67,12 @@ public static class DashboardEndpoints
 
         group.MapGet("/inventario/movimientos", async (
             string? periodo,
+            string? desde,
+            string? hasta,
             [FromServices] DashboardService service,
             CancellationToken ct) =>
         {
-            var result = await service.GetMovimientosAsync(periodo, ct);
+            var result = await service.GetMovimientosAsync(periodo, desde, hasta, ct);
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Failure(result);
@@ -78,10 +86,12 @@ public static class DashboardEndpoints
 
         group.MapGet("/clientes", async (
             string? periodo,
+            string? desde,
+            string? hasta,
             [FromServices] DashboardService service,
             CancellationToken ct) =>
         {
-            var result = await service.GetClientesAsync(periodo, ct);
+            var result = await service.GetClientesAsync(periodo, desde, hasta, ct);
             return result.IsSuccess
                 ? Results.Ok(result.Value)
                 : Failure(result);

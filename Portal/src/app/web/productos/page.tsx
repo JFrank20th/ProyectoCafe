@@ -50,6 +50,8 @@ import type {
   EstadoContenidoPublico,
 } from '@/lib/web/types';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { ProductPreviewDialog } from '@/components/web/product-preview-dialog';
 
 export default function WebProductosPage() {
@@ -117,6 +119,19 @@ export default function WebProductosPage() {
   const filtered = useMemo(
     () => filterAdminProducts(products, query, estado),
     [estado, products, query],
+  );
+
+  const { sortedRows: sortedProducts, sortProps: productSortProps } = useTableSort(
+    filtered,
+    {
+      producto: (product) => product.nombre,
+      estado: (product) => product.estado,
+      destacado: (product) => product.destacado,
+      variantes: (product) =>
+        (product.variantes ?? []).filter((variant) => variant.activo).length,
+      precio: (product) => productMinPrice(product),
+      stock: (product) => productTotalStock(product),
+    },
   );
 
   async function changeState(product: AdminProductDto, nextEstado: EstadoContenidoPublico) {
@@ -275,17 +290,17 @@ export default function WebProductosPage() {
               <Table size="small" sx={{ minWidth: 980 }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell>{tw('productColumn')}</TableCell>
-                    <TableCell>{tw('statusColumn')}</TableCell>
-                    <TableCell>{tw('featuredColumn')}</TableCell>
-                    <TableCell align="right">{tw('variantsColumn')}</TableCell>
-                    <TableCell align="right">{tw('priceColumn')}</TableCell>
-                    <TableCell align="right">{tw('stockColumn')}</TableCell>
+                    <SortableTableCell {...productSortProps('producto')}>{tw('productColumn')}</SortableTableCell>
+                    <SortableTableCell {...productSortProps('estado')}>{tw('statusColumn')}</SortableTableCell>
+                    <SortableTableCell {...productSortProps('destacado')}>{tw('featuredColumn')}</SortableTableCell>
+                    <SortableTableCell align="right" {...productSortProps('variantes')}>{tw('variantsColumn')}</SortableTableCell>
+                    <SortableTableCell align="right" {...productSortProps('precio')}>{tw('priceColumn')}</SortableTableCell>
+                    <SortableTableCell align="right" {...productSortProps('stock')}>{tw('stockColumn')}</SortableTableCell>
                     <TableCell align="right">{tw('actionsColumn')}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {filtered.map((product) => {
+                  {sortedProducts.map((product) => {
                     const minPrice = productMinPrice(product);
                     const activeVariants = (product.variantes ?? []).filter((v) => v.activo).length;
                     const busy = busyId === product.productoPublicoId;

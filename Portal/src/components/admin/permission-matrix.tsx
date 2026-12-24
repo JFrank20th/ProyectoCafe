@@ -1,7 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useTranslations } from '@/hooks/useTranslations';
 import {
   applyPermissionPreset,
@@ -258,151 +260,208 @@ export function PermissionMatrix({
         <Alert severity="info">{ta('noModulesFound')}</Alert>
       ) : (
         <Stack spacing={2}>
-          {groups.map((group) => {
-            const areaCount = countByArea.get(group.area);
-            return (
-              <Card key={group.area} variant="outlined">
-                <CardHeader
-                  title={
-                    <Stack direction="row" spacing={1} alignItems="center">
-                      <Typography variant="subtitle1" component="span">
-                        {areaLabel(group.area)}
-                      </Typography>
-                      {areaCount ? (
-                        <Chip
-                          size="small"
-                          label={ta('areaPermissionsCount', {
-                            selected: areaCount.selected,
-                            total: areaCount.total,
-                          })}
-                        />
-                      ) : null}
-                    </Stack>
-                  }
-                  sx={{ pb: 0 }}
-                />
-                <CardContent sx={{ pt: 1 }}>
-                  <TableContainer>
-                    <Table size="small">
-                      <TableHead>
-                        <TableRow>
-                          <TableCell>{ta('moduleColumn')}</TableCell>
-                          <TableCell>{ta('presetLabel')}</TableCell>
-                          {BASE_ACTIONS.map((action) => (
-                            <TableCell key={action} align="center">
-                              {actionLabel(action)}
-                            </TableCell>
-                          ))}
-                          <TableCell align="center">{ta('actionOtras')}</TableCell>
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {group.modules.map((item) => {
-                          const orderedActions = orderPermissionActions(item.acciones);
-                          const currentPreset = getPermissionPreset(
-                            selected,
-                            item.modulo,
-                            orderedActions,
-                          );
-                          const availablePresets = availablePermissionPresets(orderedActions);
-                          const otherActions = orderedActions.filter(
-                            (accion) =>
-                              !BASE_ACTIONS.some(
-                                (base) => base.toLowerCase() === accion.toLowerCase(),
-                              ),
-                          );
-                          const friendlyLabel = moduleLabel(item.modulo);
-
-                          return (
-                            <TableRow key={item.modulo} hover>
-                              <TableCell>
-                                <Typography variant="body2" fontWeight={500}>
-                                  {friendlyLabel}
-                                </Typography>
-                                {friendlyLabel !== item.modulo ? (
-                                  <Typography variant="caption" color="text.secondary">
-                                    {item.modulo}
-                                  </Typography>
-                                ) : null}
-                              </TableCell>
-                              <TableCell>
-                                <Select
-                                  size="small"
-                                  value={currentPreset ?? 'custom'}
-                                  onChange={(event) => handlePresetChange(item, event)}
-                                  disabled={readOnly}
-                                  sx={{ minWidth: 132 }}
-                                  inputProps={{
-                                    'aria-label': `${ta('presetLabel')} ${friendlyLabel}`,
-                                  }}
-                                >
-                                  {currentPreset === null ? (
-                                    <MenuItem value="custom" disabled>
-                                      {ta('presetCustom')}
-                                    </MenuItem>
-                                  ) : null}
-                                  {PERMISSION_PRESET_ORDER.map((preset) => (
-                                    <MenuItem
-                                      key={preset}
-                                      value={preset}
-                                      disabled={!availablePresets.includes(preset)}
-                                    >
-                                      {ta(PERMISSION_PRESET_LABEL_KEYS[preset])}
-                                    </MenuItem>
-                                  ))}
-                                </Select>
-                              </TableCell>
-                              {BASE_ACTIONS.map((baseAction) => {
-                                const action = orderedActions.find(
-                                  (accion) =>
-                                    accion.toLowerCase() === baseAction.toLowerCase(),
-                                );
-
-                                return (
-                                  <TableCell key={baseAction} align="center">
-                                    {action ? (
-                                      renderActionControl(item, action, false)
-                                    ) : (
-                                      <Typography variant="body2" color="text.disabled">
-                                        —
-                                      </Typography>
-                                    )}
-                                  </TableCell>
-                                );
-                              })}
-                              <TableCell align="center">
-                                {otherActions.length === 0 ? (
-                                  <Typography variant="body2" color="text.disabled">
-                                    —
-                                  </Typography>
-                                ) : (
-                                  <Box
-                                    sx={{
-                                      display: 'flex',
-                                      flexWrap: 'wrap',
-                                      justifyContent: 'center',
-                                      gap: 0.5,
-                                    }}
-                                  >
-                                    {otherActions.map((action) =>
-                                      renderActionControl(item, action, true),
-                                    )}
-                                  </Box>
-                                )}
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
-                  </TableContainer>
-                </CardContent>
-              </Card>
-            );
-          })}
+          {groups.map((group) => (
+            <PermissionAreaTable
+              key={group.area}
+              group={group}
+              areaLabel={areaLabel(group.area)}
+              areaCount={countByArea.get(group.area)}
+              ta={ta}
+              moduleLabel={moduleLabel}
+              actionLabel={actionLabel}
+              selected={selected}
+              readOnly={readOnly}
+              onPresetChange={handlePresetChange}
+              renderActionControl={renderActionControl}
+            />
+          ))}
         </Stack>
       )}
     </Stack>
+  );
+}
+
+const BASE_ACTION_SORT_KEYS = ['ver', 'crear', 'editar', 'eliminar'] as const;
+
+type PermissionAreaTableProps = {
+  group: ReturnType<typeof groupPermissionsByArea>[number];
+  areaLabel: string;
+  areaCount?: { selected: number; total: number };
+  ta: (key: string, params?: Record<string, string | number>) => string;
+  moduleLabel: (modulo: string) => string;
+  actionLabel: (accion: string) => string;
+  selected: PermissionSelection;
+  readOnly: boolean;
+  onPresetChange: (item: PermissionCatalogItem, event: SelectChangeEvent) => void;
+  renderActionControl: (item: PermissionCatalogItem, accion: string, withLabel: boolean) => ReactNode;
+};
+
+function PermissionAreaTable({
+  group,
+  areaLabel,
+  areaCount,
+  ta,
+  moduleLabel,
+  actionLabel,
+  selected,
+  readOnly,
+  onPresetChange,
+  renderActionControl,
+}: PermissionAreaTableProps) {
+  const { sortedRows: sortedModules, sortProps } = useTableSort(group.modules, {
+    module: (item) => moduleLabel(item.modulo),
+    preset: (item) =>
+      getPermissionPreset(selected, item.modulo, orderPermissionActions(item.acciones)) ??
+      '',
+    ver: (item) => Boolean(selected[normalizePermissionKey(item.modulo, 'Ver')]),
+    crear: (item) => Boolean(selected[normalizePermissionKey(item.modulo, 'Crear')]),
+    editar: (item) => Boolean(selected[normalizePermissionKey(item.modulo, 'Editar')]),
+    eliminar: (item) => Boolean(selected[normalizePermissionKey(item.modulo, 'Eliminar')]),
+    otras: (item) =>
+      orderPermissionActions(item.acciones).filter(
+        (accion) =>
+          !BASE_ACTIONS.some((base) => base.toLowerCase() === accion.toLowerCase()) &&
+          Boolean(selected[normalizePermissionKey(item.modulo, accion)]),
+      ).length,
+  });
+
+  return (
+    <Card variant="outlined">
+      <CardHeader
+        title={
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Typography variant="subtitle1" component="span">
+              {areaLabel}
+            </Typography>
+            {areaCount ? (
+              <Chip
+                size="small"
+                label={ta('areaPermissionsCount', {
+                  selected: areaCount.selected,
+                  total: areaCount.total,
+                })}
+              />
+            ) : null}
+          </Stack>
+        }
+        sx={{ pb: 0 }}
+      />
+      <CardContent sx={{ pt: 1 }}>
+        <TableContainer>
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <SortableTableCell {...sortProps('module')}>{ta('moduleColumn')}</SortableTableCell>
+                <SortableTableCell {...sortProps('preset')}>{ta('presetLabel')}</SortableTableCell>
+                {BASE_ACTIONS.map((action, index) => (
+                  <SortableTableCell key={action} align="center" {...sortProps(BASE_ACTION_SORT_KEYS[index])}>
+                    {actionLabel(action)}
+                  </SortableTableCell>
+                ))}
+                <SortableTableCell align="center" {...sortProps('otras')}>{ta('actionOtras')}</SortableTableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {sortedModules.map((item) => {
+                const orderedActions = orderPermissionActions(item.acciones);
+                const currentPreset = getPermissionPreset(
+                  selected,
+                  item.modulo,
+                  orderedActions,
+                );
+                const availablePresets = availablePermissionPresets(orderedActions);
+                const otherActions = orderedActions.filter(
+                  (accion) =>
+                    !BASE_ACTIONS.some(
+                      (base) => base.toLowerCase() === accion.toLowerCase(),
+                    ),
+                );
+                const friendlyLabel = moduleLabel(item.modulo);
+
+                return (
+                  <TableRow key={item.modulo} hover>
+                    <TableCell>
+                      <Typography variant="body2" fontWeight={500}>
+                        {friendlyLabel}
+                      </Typography>
+                      {friendlyLabel !== item.modulo ? (
+                        <Typography variant="caption" color="text.secondary">
+                          {item.modulo}
+                        </Typography>
+                      ) : null}
+                    </TableCell>
+                    <TableCell>
+                      <Select
+                        size="small"
+                        value={currentPreset ?? 'custom'}
+                        onChange={(event) => onPresetChange(item, event)}
+                        disabled={readOnly}
+                        sx={{ minWidth: 132 }}
+                        inputProps={{
+                          'aria-label': `${ta('presetLabel')} ${friendlyLabel}`,
+                        }}
+                      >
+                        {currentPreset === null ? (
+                          <MenuItem value="custom" disabled>
+                            {ta('presetCustom')}
+                          </MenuItem>
+                        ) : null}
+                        {PERMISSION_PRESET_ORDER.map((preset) => (
+                          <MenuItem
+                            key={preset}
+                            value={preset}
+                            disabled={!availablePresets.includes(preset)}
+                          >
+                            {ta(PERMISSION_PRESET_LABEL_KEYS[preset])}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </TableCell>
+                    {BASE_ACTIONS.map((baseAction) => {
+                      const action = orderedActions.find(
+                        (accion) => accion.toLowerCase() === baseAction.toLowerCase(),
+                      );
+
+                      return (
+                        <TableCell key={baseAction} align="center">
+                          {action ? (
+                            renderActionControl(item, action, false)
+                          ) : (
+                            <Typography variant="body2" color="text.disabled">
+                              -
+                            </Typography>
+                          )}
+                        </TableCell>
+                      );
+                    })}
+                    <TableCell align="center">
+                      {otherActions.length === 0 ? (
+                        <Typography variant="body2" color="text.disabled">
+                          -
+                        </Typography>
+                      ) : (
+                        <Box
+                          sx={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            justifyContent: 'center',
+                            gap: 0.5,
+                          }}
+                        >
+                          {otherActions.map((action) =>
+                            renderActionControl(item, action, true),
+                          )}
+                        </Box>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </CardContent>
+    </Card>
   );
 }
 

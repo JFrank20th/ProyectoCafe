@@ -17,6 +17,8 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import {
   deleteVendedor,
@@ -160,6 +162,15 @@ export function VendedoresPanel({
     return t(reglaComisionResumenKey(regla.modalidad), { value: valor });
   }
 
+  const { sortedRows: sortedItems, sortProps: vendedorSortProps } = useTableSort(
+    items,
+    {
+      nombre: (item) => item.nombre,
+      regla: (item) => resumenRegla(item),
+      estado: (item) => item.estado,
+    },
+  );
+
   if (!canView) {
     return <Alert severity="info">{t('noVendedoresPermission')}</Alert>;
   }
@@ -205,14 +216,14 @@ export function VendedoresPanel({
               <Table size="small" sx={{ minWidth: 640 }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell>{t('sellerName')}</TableCell>
-                    <TableCell>{t('sellerRule')}</TableCell>
-                    <TableCell>{tf('status')}</TableCell>
+                    <SortableTableCell {...vendedorSortProps('nombre')}>{t('sellerName')}</SortableTableCell>
+                    <SortableTableCell {...vendedorSortProps('regla')}>{t('sellerRule')}</SortableTableCell>
+                    <SortableTableCell {...vendedorSortProps('estado')}>{tf('status')}</SortableTableCell>
                     {hasActions ? <TableCell align="right">{tf('actions')}</TableCell> : null}
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {items.map((item) => (
+                  {sortedItems.map((item) => (
                     <TableRow key={item.vendedorId} hover>
                       <TableCell>
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>

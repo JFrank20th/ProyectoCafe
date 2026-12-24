@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import { type LoteCafeResumen } from '@/lib/inventario/cafe';
@@ -99,6 +101,26 @@ export function VentaDetalleDialog({
   const [cancelSuccess, setCancelSuccess] = useState<string | null>(null);
   const [anulateError, setAnulateError] = useState<string | null>(null);
   const [anulateSuccess, setAnulateSuccess] = useState<string | null>(null);
+
+  const { sortedRows: sortedDetalles, sortProps: detalleSortProps } = useTableSort(
+    ventaActual?.detalles ?? [],
+    {
+      presentacion: (detalle) => detalle.presentacionNombre,
+      tipoCafe: (detalle) => detalle.tipoCafeNombre,
+      cantidad: (detalle) => detalle.cantidadPaquetes,
+      precioUnitario: (detalle) => detalle.precioUnitario,
+      subtotal: (detalle) => detalle.subtotal,
+    },
+  );
+
+  const { sortedRows: sortedMovimientos, sortProps: movimientoSortProps } =
+    useTableSort(movimientos, {
+      lote: (movimiento) => movimiento.loteCodigo,
+      tipo: (movimiento) => movimiento.tipoMovimiento,
+      cantidad: (movimiento) => movimiento.cantidadPaquetes,
+      fecha: (movimiento) => movimiento.fechaMovimiento,
+      referencia: (movimiento) => movimiento.referencia,
+    });
 
   useEffect(() => {
     setVentaActual(venta);
@@ -420,15 +442,15 @@ export function VentaDetalleDialog({
                   <Table size="small" sx={{ minWidth: 720, ...tableHeadSx }}>
                     <TableHead>
                       <TableRow>
-                        <TableCell>{tf('presentation')}</TableCell>
-                        <TableCell>{tf('coffeeType')}</TableCell>
-                        <TableCell align="right">{ts('quantityLabel')}</TableCell>
-                        <TableCell align="right">{ts('unitPriceLabel')}</TableCell>
-                        <TableCell align="right">{ts('subtotalLabel')}</TableCell>
+                        <SortableTableCell {...detalleSortProps('presentacion')}>{tf('presentation')}</SortableTableCell>
+                        <SortableTableCell {...detalleSortProps('tipoCafe')}>{tf('coffeeType')}</SortableTableCell>
+                        <SortableTableCell align="right" {...detalleSortProps('cantidad')}>{ts('quantityLabel')}</SortableTableCell>
+                        <SortableTableCell align="right" {...detalleSortProps('precioUnitario')}>{ts('unitPriceLabel')}</SortableTableCell>
+                        <SortableTableCell align="right" {...detalleSortProps('subtotal')}>{ts('subtotalLabel')}</SortableTableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {ventaActual.detalles.map((detalle) => (
+                      {sortedDetalles.map((detalle) => (
                         <TableRow key={detalle.ventaDetalleId} hover>
                           <TableCell>
                             <Stack spacing={0.25}>
@@ -654,15 +676,15 @@ export function VentaDetalleDialog({
                     <Table size="small" sx={{ minWidth: 640, ...tableHeadSx }}>
                       <TableHead>
                         <TableRow>
-                          <TableCell>{tf('lotCode')}</TableCell>
-                          <TableCell>{ts('movementTypeLabel')}</TableCell>
-                          <TableCell align="right">{ts('quantityLabel')}</TableCell>
-                          <TableCell>{tf('date')}</TableCell>
-                          <TableCell>{ts('referenceLabel')}</TableCell>
+                          <SortableTableCell {...movimientoSortProps('lote')}>{tf('lotCode')}</SortableTableCell>
+                          <SortableTableCell {...movimientoSortProps('tipo')}>{ts('movementTypeLabel')}</SortableTableCell>
+                          <SortableTableCell align="right" {...movimientoSortProps('cantidad')}>{ts('quantityLabel')}</SortableTableCell>
+                          <SortableTableCell {...movimientoSortProps('fecha')}>{tf('date')}</SortableTableCell>
+                          <SortableTableCell {...movimientoSortProps('referencia')}>{ts('referenceLabel')}</SortableTableCell>
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {movimientos.map((movimiento) => (
+                        {sortedMovimientos.map((movimiento) => (
                           <TableRow key={movimiento.movimientoLoteCafeId} hover>
                             <TableCell>{movimiento.loteCodigo}</TableCell>
                             <TableCell>

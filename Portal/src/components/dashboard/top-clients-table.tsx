@@ -12,6 +12,8 @@ import Typography from '@mui/material/Typography';
 
 import { IconUsers } from '@tabler/icons-react';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { buildTopClientBars } from '@/lib/dashboard/chart-data';
 import { formatCop, formatInteger, formatPercent } from '@/lib/dashboard/format';
@@ -27,6 +29,13 @@ export function TopClientsTable({ rows }: TopClientsTableProps) {
   const t = useTranslations('dashboard');
   const locale = useLocale();
   const bars = buildTopClientBars(rows);
+
+  const { sortedRows: sortedBars, sortProps: barSortProps } = useTableSort(bars, {
+    cliente: (row) => (row.clienteId === null ? t('sinCliente') : row.nombre),
+    ventas: (row) => row.ventas,
+    total: (row) => row.total,
+    participacion: (row) => row.relativePercent,
+  });
 
   return (
     <SectionCard
@@ -58,20 +67,20 @@ export function TopClientsTable({ rows }: TopClientsTableProps) {
           <Table size="small" aria-label={t('topClientsTitle')} sx={{ minWidth: 420 }}>
             <TableHead>
               <TableRow>
-                <TableCell scope="col">{t('clientColumn')}</TableCell>
-                <TableCell scope="col" align="right">
+                <SortableTableCell scope="col" {...barSortProps('cliente')}>{t('clientColumn')}</SortableTableCell>
+                <SortableTableCell scope="col" align="right" {...barSortProps('ventas')}>
                   {t('salesColumn')}
-                </TableCell>
-                <TableCell scope="col" align="right">
+                </SortableTableCell>
+                <SortableTableCell scope="col" align="right" {...barSortProps('total')}>
                   {t('totalColumn')}
-                </TableCell>
-                <TableCell scope="col" sx={{ minWidth: 150 }}>
+                </SortableTableCell>
+                <SortableTableCell scope="col" sx={{ minWidth: 150 }} {...barSortProps('participacion')}>
                   {t('shareColumn')}
-                </TableCell>
+                </SortableTableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {bars.map((row, index) => {
+              {sortedBars.map((row, index) => {
                 const name = row.clienteId === null ? t('sinCliente') : row.nombre;
                 const percentLabel = formatPercent(locale, row.relativePercent, 0);
 

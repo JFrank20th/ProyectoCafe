@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { ApiError, invalidateApiCache } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/AuthProvider';
@@ -12,13 +12,14 @@ import {
   fetchVentasDashboard,
 } from '@/lib/dashboard/api';
 import {
+  dashboardFilterKey,
   hasAnyDashboardSection,
   selectDashboardSections,
 } from '@/lib/dashboard/period';
 import type {
   ClientesDashboard,
   ComprasDashboard,
-  DashboardPeriod,
+  DashboardFilter,
   DashboardSectionSelection,
   InventarioDashboard,
   MovimientosDashboard,
@@ -71,8 +72,11 @@ function failedSection<T>(error: unknown): DashboardSectionState<T> {
   };
 }
 
-export function useDashboardData(periodo: DashboardPeriod): UseDashboardDataResult {
+export function useDashboardData(filter: DashboardFilter): UseDashboardDataResult {
   const { has } = useAuth();
+  const filterKey = dashboardFilterKey(filter);
+  const filterRef = useRef(filter);
+  filterRef.current = filter;
 
   const sections = useMemo(() => selectDashboardSections(has), [has]);
 
@@ -107,7 +111,7 @@ export function useDashboardData(periodo: DashboardPeriod): UseDashboardDataResu
 
     if (sections.ventas) {
       tasks.push(
-        fetchVentasDashboard(periodo, signal).then(
+        fetchVentasDashboard(filterRef.current, signal).then(
           (data) => {
             if (!signal.aborted) {
               setVentas({ data, loading: false, error: null, forbidden: false });
@@ -122,7 +126,7 @@ export function useDashboardData(periodo: DashboardPeriod): UseDashboardDataResu
 
     if (sections.compras) {
       tasks.push(
-        fetchComprasDashboard(periodo, signal).then(
+        fetchComprasDashboard(filterRef.current, signal).then(
           (data) => {
             if (!signal.aborted) {
               setCompras({ data, loading: false, error: null, forbidden: false });
@@ -137,7 +141,7 @@ export function useDashboardData(periodo: DashboardPeriod): UseDashboardDataResu
 
     if (sections.inventario) {
       tasks.push(
-        fetchInventarioDashboard(periodo, signal).then(
+        fetchInventarioDashboard(filterRef.current, signal).then(
           (data) => {
             if (!signal.aborted) {
               setInventario({ data, loading: false, error: null, forbidden: false });
@@ -152,7 +156,7 @@ export function useDashboardData(periodo: DashboardPeriod): UseDashboardDataResu
 
     if (sections.movimientos) {
       tasks.push(
-        fetchMovimientosDashboard(periodo, signal).then(
+        fetchMovimientosDashboard(filterRef.current, signal).then(
           (data) => {
             if (!signal.aborted) {
               setMovimientos({ data, loading: false, error: null, forbidden: false });
@@ -167,7 +171,7 @@ export function useDashboardData(periodo: DashboardPeriod): UseDashboardDataResu
 
     if (sections.clientes) {
       tasks.push(
-        fetchClientesDashboard(periodo, signal).then(
+        fetchClientesDashboard(filterRef.current, signal).then(
           (data) => {
             if (!signal.aborted) {
               setClientes({ data, loading: false, error: null, forbidden: false });
@@ -189,7 +193,7 @@ export function useDashboardData(periodo: DashboardPeriod): UseDashboardDataResu
     });
 
     return () => controller.abort();
-  }, [periodo, sections, refreshToken]);
+  }, [filterKey, sections, refreshToken]);
 
   const isLoading =
     ventas.loading ||

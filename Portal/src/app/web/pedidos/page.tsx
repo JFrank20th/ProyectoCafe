@@ -22,6 +22,8 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { invalidateApiCache } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/AuthProvider';
@@ -76,6 +78,19 @@ export default function WebPedidosPage() {
       notFound: tw('notFoundError'),
     }),
     [tw],
+  );
+
+  const { sortedRows: sortedOrders, sortProps: orderSortProps } = useTableSort(
+    result.items,
+    {
+      codigo: (order) => order.codigoPublico,
+      fecha: (order) => order.creadoEn,
+      cliente: (order) => `${order.clienteNombre} ${order.clienteEmail ?? order.clienteTelefono ?? ''}`,
+      estado: (order) => order.estado,
+      estadoPago: (order) => order.estadoPago,
+      total: (order) => order.total,
+      venta: (order) => order.ventaId,
+    },
   );
 
   useEffect(() => {
@@ -271,18 +286,18 @@ export default function WebPedidosPage() {
                 <Table size="small" sx={{ minWidth: 980 }}>
                   <TableHead>
                     <TableRow>
-                      <TableCell>{tw('orderCodeColumn')}</TableCell>
-                      <TableCell>{tw('dateColumnOrder')}</TableCell>
-                      <TableCell>{tw('customerColumn')}</TableCell>
-                      <TableCell>{tw('statusColumn')}</TableCell>
-                      <TableCell>{tw('paymentColumn')}</TableCell>
-                      <TableCell align="right">{tw('totalColumn')}</TableCell>
-                      <TableCell>{tw('saleColumn')}</TableCell>
+                      <SortableTableCell {...orderSortProps('codigo')}>{tw('orderCodeColumn')}</SortableTableCell>
+                      <SortableTableCell {...orderSortProps('fecha')}>{tw('dateColumnOrder')}</SortableTableCell>
+                      <SortableTableCell {...orderSortProps('cliente')}>{tw('customerColumn')}</SortableTableCell>
+                      <SortableTableCell {...orderSortProps('estado')}>{tw('statusColumn')}</SortableTableCell>
+                      <SortableTableCell {...orderSortProps('estadoPago')}>{tw('paymentColumn')}</SortableTableCell>
+                      <SortableTableCell align="right" {...orderSortProps('total')}>{tw('totalColumn')}</SortableTableCell>
+                      <SortableTableCell {...orderSortProps('venta')}>{tw('saleColumn')}</SortableTableCell>
                       <TableCell align="right">{tw('actionsColumn')}</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {result.items.map((order) => (
+                    {sortedOrders.map((order) => (
                       <TableRow key={order.pedidoPublicoId} hover>
                         <TableCell>
                           <Typography variant="body2" sx={{ fontWeight: 600 }}>

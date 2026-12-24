@@ -1,12 +1,13 @@
 'use client';
 
-import type { MouseEvent } from 'react';
+import type { ChangeEvent, MouseEvent } from 'react';
 
 import RefreshIcon from '@mui/icons-material/Refresh';
 
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
@@ -14,15 +15,24 @@ import Typography from '@mui/material/Typography';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { formatTime } from '@/lib/dashboard/format';
 import {
-  DASHBOARD_PERIODS,
-  DASHBOARD_PERIOD_LABEL_KEYS,
+  DASHBOARD_FILTER_LABEL_KEYS,
+  DASHBOARD_FILTER_OPTIONS,
   formatPeriodRange,
+  isCustomRangeValid,
+  type DashboardFilterOption,
 } from '@/lib/dashboard/period';
-import type { DashboardPeriod, DashboardPeriodo } from '@/lib/dashboard/types';
+import type { DashboardFilter, DashboardPeriodo } from '@/lib/dashboard/types';
+
+export type DashboardCustomRange = {
+  desde: string;
+  hasta: string;
+};
 
 export type DashboardHeaderProps = {
-  period: DashboardPeriod;
-  onPeriodChange: (period: DashboardPeriod) => void;
+  filter: DashboardFilter;
+  onFilterOptionChange: (option: DashboardFilterOption) => void;
+  customRange: DashboardCustomRange;
+  onCustomRangeChange: (range: DashboardCustomRange) => void;
   periodo: DashboardPeriodo | null;
   lastUpdated: Date | null;
   isRefreshing: boolean;
@@ -30,9 +40,17 @@ export type DashboardHeaderProps = {
   refreshDisabled?: boolean;
 };
 
+function selectedOption(filter: DashboardFilter): DashboardFilterOption {
+  if (filter.mode === 'preset') return filter.period;
+  if (filter.mode === 'all') return 'todo';
+  return 'personalizado';
+}
+
 export function DashboardHeader({
-  period,
-  onPeriodChange,
+  filter,
+  onFilterOptionChange,
+  customRange,
+  onCustomRangeChange,
   periodo,
   lastUpdated,
   isRefreshing,
@@ -42,7 +60,12 @@ export function DashboardHeader({
   const t = useTranslations('dashboard');
   const locale = useLocale();
 
-  const range = periodo ? formatPeriodRange(periodo, locale) : '';
+  const range =
+    filter.mode === 'all'
+      ? t('periodAllRange')
+      : periodo
+        ? formatPeriodRange(periodo, locale)
+        : '';
   const subtitle = range
     ? t('subtitle', { range })
     : isRefreshing
@@ -52,8 +75,17 @@ export function DashboardHeader({
     ? t('lastUpdated', { time: formatTime(locale, lastUpdated) })
     : t('neverUpdated');
 
-  function handlePeriodChange(_event: MouseEvent<HTMLElement>, value: DashboardPeriod | null) {
-    if (value) onPeriodChange(value);
+  const showCustomRange = filter.mode === 'custom';
+  const customRangeValid = isCustomRangeValid(customRange.desde, customRange.hasta);
+
+  function handleOptionChange(_event: MouseEvent<HTMLElement>, value: DashboardFilterOption | null) {
+    if (value) onFilterOptionChange(value);
+  }
+
+  function handleDateChange(field: keyof DashboardCustomRange) {
+    return (event: ChangeEvent<HTMLInputElement>) => {
+      onCustomRangeChange({ ...customRange, [field]: event.target.value });
+    };
   }
 
   return (
@@ -91,14 +123,14 @@ export function DashboardHeader({
           sx={{ minWidth: 0 }}
         >
           <ToggleButtonGroup
-            value={period}
+            value={selectedOption(filter)}
             exclusive
             size="small"
-            onChange={handlePeriodChange}
+            onChange={handleOptionChange}
             aria-label={t('periodAriaLabel')}
             sx={{ flexWrap: 'wrap', maxWidth: '100%' }}
           >
-            {DASHBOARD_PERIODS.map((option) => (
+            {DASHBOARD_FILTER_OPTIONS.map((option) => (
               <ToggleButton
                 key={option}
                 value={option}
@@ -113,10 +145,55 @@ export function DashboardHeader({
                   },
                 }}
               >
-                {t(DASHBOARD_PERIOD_LABEL_KEYS[option])}
+                {t(DASHBOARD_FILTER_LABEL_KEYS[option])}
               </ToggleButton>
             ))}
           </ToggleButtonGroup>
+
+          {showCustomRange ? (
+            <Stack spacing={1} alignItems={{ xs: 'flex-start', md: 'flex-end' }}>
+              <Stack
+                direction="row"
+                spacing={1}
+                alignItems="center"
+                useFlexGap
+                flexWrap="wrap"
+                sx={{ minWidth: 0 }}
+              >
+                <TextField
+                  type="date"
+                  size="small"
+                  label={t('dateFrom')}
+                  value={customRange.desde}
+                  onChange={handleDateChange('desde')}
+                  error={!customRangeValid}
+                  slotProps={{
+                    inputLabel: { shrink: true },
+                    htmlInput: { max: customRange.hasta || undefined },
+                  }}
+                  sx={{ width: 170 }}
+                />
+                <TextField
+                  type="date"
+                  size="small"
+                  label={t('dateTo')}
+                  value={customRange.hasta}
+                  onChange={handleDateChange('hasta')}
+                  error={!customRangeValid}
+                  slotProps={{
+                    inputLabel: { shrink: true },
+                    htmlInput: { min: customRange.desde || undefined },
+                  }}
+                  sx={{ width: 170 }}
+                />
+              </Stack>
+              {!customRangeValid ? (
+                <Typography variant="caption" color="error" role="alert">
+                  {t('customRangeInvalid')}
+                </Typography>
+              ) : null}
+            </Stack>
+          ) : null}
 
           <Stack
             direction="row"

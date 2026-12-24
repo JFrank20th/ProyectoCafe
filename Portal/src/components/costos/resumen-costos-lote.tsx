@@ -11,6 +11,8 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { formatCop } from '@/lib/costos/format';
 import type { ResumenCostosLote } from '@/lib/costos/lote';
@@ -23,6 +25,17 @@ export function ResumenCostosLote({ resumen }: ResumenCostosLoteProps) {
   const t = useTranslations('costos');
   const locale = useLocale();
 
+  const filas = [
+    { key: 'materiaPrima', label: t('rawMaterialAutomatic'), monto: resumen.materiaPrima },
+    { key: 'gastosAdicionales', label: t('additionalExpenses'), monto: resumen.gastosAdicionales },
+    { key: 'ajustes', label: t('adjustments'), monto: resumen.ajustes },
+  ];
+
+  const { sortedRows: sortedFilas, sortProps: filaSortProps } = useTableSort(filas, {
+    concepto: (fila) => fila.label,
+    monto: (fila) => fila.monto,
+  });
+
   return (
     <Card variant="outlined">
       <CardHeader title={t('costSummaryTitle')} subheader={t('costSummarySubtitle')} />
@@ -31,29 +44,17 @@ export function ResumenCostosLote({ resumen }: ResumenCostosLoteProps) {
           <Table size="small" sx={{ minWidth: 420 }}>
             <TableHead>
               <TableRow>
-                <TableCell>{t('costConcept')}</TableCell>
-                <TableCell align="right">{t('expenseValue')}</TableCell>
+                <SortableTableCell {...filaSortProps('concepto')}>{t('costConcept')}</SortableTableCell>
+                <SortableTableCell align="right" {...filaSortProps('monto')}>{t('expenseValue')}</SortableTableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              <TableRow hover>
-                <TableCell>{t('rawMaterialAutomatic')}</TableCell>
-                <TableCell align="right">
-                  {formatCop(locale, resumen.materiaPrima)}
-                </TableCell>
-              </TableRow>
-              <TableRow hover>
-                <TableCell>{t('additionalExpenses')}</TableCell>
-                <TableCell align="right">
-                  {formatCop(locale, resumen.gastosAdicionales)}
-                </TableCell>
-              </TableRow>
-              <TableRow hover>
-                <TableCell>{t('adjustments')}</TableCell>
-                <TableCell align="right">
-                  {formatCop(locale, resumen.ajustes)}
-                </TableCell>
-              </TableRow>
+              {sortedFilas.map((fila) => (
+                <TableRow key={fila.key} hover>
+                  <TableCell>{fila.label}</TableCell>
+                  <TableCell align="right">{formatCop(locale, fila.monto)}</TableCell>
+                </TableRow>
+              ))}
               <TableRow>
                 <TableCell>
                   <Typography variant="subtitle2">{t('costTotalLot')}</Typography>

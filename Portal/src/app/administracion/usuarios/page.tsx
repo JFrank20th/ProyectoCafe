@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 
 import { UserAccessWizard, type UserAccessWizardMode } from '@/components/admin/user-access-wizard';
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
 import { ADMIN_USUARIOS_REVISION_ROUTE } from '@/lib/routes';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { useAuth } from '@/lib/auth/AuthProvider';
@@ -97,6 +99,23 @@ export default function UsuariosPage() {
       4: ta('userStateDeleted'),
     } as const;
   }, [ta]);
+
+  const { sortedRows: sortedInvitations, sortProps: invitationSortProps } =
+    useTableSort(invitations, {
+      email: (invitation) => invitation.email,
+      roles: (invitation) => (invitation.roles ?? []).join(', '),
+      expiraEn: (invitation) => invitation.expiraEn,
+      estado: (invitation) => invitation.estado,
+    });
+
+  const { sortedRows: sortedUsers, sortProps: userSortProps } = useTableSort(items, {
+    email: (user) => user.email,
+    name: (user) => user.name,
+    estado: (user) => user.estado,
+    creadoEn: (user) => user.creadoEn,
+    ultimoLoginEn: (user) => user.ultimoLoginEn,
+    acceso: (user) => `${(user.roles ?? []).join(', ')} ${user.ajustesCount ?? 0}`,
+  });
 
   async function loadUsers() {
     if (!canViewUsers) return;
@@ -332,15 +351,15 @@ export default function UsuariosPage() {
               <Table size="small">
                 <TableHead>
                   <TableRow>
-                    <TableCell>{tf('email')}</TableCell>
-                    <TableCell>{tf('roles')}</TableCell>
-                    <TableCell>{ta('invitationExpiresColumn')}</TableCell>
-                    <TableCell>{tf('status')}</TableCell>
+                    <SortableTableCell {...invitationSortProps('email')}>{tf('email')}</SortableTableCell>
+                    <SortableTableCell {...invitationSortProps('roles')}>{tf('roles')}</SortableTableCell>
+                    <SortableTableCell {...invitationSortProps('expiraEn')}>{ta('invitationExpiresColumn')}</SortableTableCell>
+                    <SortableTableCell {...invitationSortProps('estado')}>{tf('status')}</SortableTableCell>
                     <TableCell align="right">{tf('actions')}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {invitations.map((invitation) => {
+                  {sortedInvitations.map((invitation) => {
                     const kind = invitationEstadoKind(invitation.estado);
                     const labelKey = invitationEstadoLabelKey(kind);
 
@@ -401,17 +420,17 @@ export default function UsuariosPage() {
               <Table size="small">
                 <TableHead>
                   <TableRow>
-                    <TableCell>{tf('email')}</TableCell>
-                    <TableCell>{tf('name')}</TableCell>
-                    <TableCell>{tf('status')}</TableCell>
-                    <TableCell>{tf('createdAt')}</TableCell>
-                    <TableCell>{tf('lastLogin')}</TableCell>
-                    <TableCell>{ta('accessColumn')}</TableCell>
+                    <SortableTableCell {...userSortProps('email')}>{tf('email')}</SortableTableCell>
+                    <SortableTableCell {...userSortProps('name')}>{tf('name')}</SortableTableCell>
+                    <SortableTableCell {...userSortProps('estado')}>{tf('status')}</SortableTableCell>
+                    <SortableTableCell {...userSortProps('creadoEn')}>{tf('createdAt')}</SortableTableCell>
+                    <SortableTableCell {...userSortProps('ultimoLoginEn')}>{tf('lastLogin')}</SortableTableCell>
+                    <SortableTableCell {...userSortProps('acceso')}>{ta('accessColumn')}</SortableTableCell>
                     <TableCell align="right">{tf('actions')}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {items.map((u) => {
+                  {sortedUsers.map((u) => {
                     const isBusy = busyId === u.usuarioId;
                     const pending = isUserPendingActivation(u.estado);
                     const isDeleted = u.estado === 4;
