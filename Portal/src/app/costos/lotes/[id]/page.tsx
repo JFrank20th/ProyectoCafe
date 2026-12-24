@@ -21,11 +21,11 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
-import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { AlertasLote } from '@/components/costos/alertas-lote';
@@ -582,7 +582,7 @@ export default function CostosLotePage() {
             {ajustes.length === 0 ? (
               <Alert severity="info">{t('noAdjustments')}</Alert>
             ) : (
-              <ResponsiveTable summaryColumns={[1, 2, 5]}>
+              <TableContainer>
                 <Table size="small" sx={{ minWidth: 760 }}>
                   <TableHead>
                     <TableRow>
@@ -621,7 +621,7 @@ export default function CostosLotePage() {
                     ))}
                   </TableBody>
                 </Table>
-              </ResponsiveTable>
+              </TableContainer>
             )}
           </AccordionDetails>
         </Accordion>

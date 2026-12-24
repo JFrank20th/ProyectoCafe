@@ -22,13 +22,13 @@ import Tab from '@mui/material/Tab';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
-import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useTranslations } from '@/hooks/useTranslations';
@@ -493,14 +493,7 @@ export function ProductForm({ productId }: ProductFormProps) {
                   </Typography>
                 </Box>
 
-                <ResponsiveTable
-                  renderSummary={(rowIndex) => {
-                    const entry = sortedVariantRows[rowIndex];
-                    if (!entry) return null;
-                    const { variant } = entry;
-                    return `${variant.presentacionGramos} g · ${tw(moliendaKey(variant.molienda))}`;
-                  }}
-                >
+                <TableContainer>
                   <Table size="small" sx={{ minWidth: 860 }}>
                     <TableHead>
                       <TableRow>
@@ -611,7 +604,7 @@ export function ProductForm({ productId }: ProductFormProps) {
                       ))}
                     </TableBody>
                   </Table>
-                </ResponsiveTable>
+                </TableContainer>
 
                 <Box>
                   <Button variant="outlined" onClick={addVariant}>

@@ -2,7 +2,6 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 
-import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useTranslations } from '@/hooks/useTranslations';
@@ -44,6 +43,7 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
@@ -347,7 +347,7 @@ function PermissionAreaTable({
         sx={{ pb: 0 }}
       />
       <CardContent sx={{ pt: 1 }}>
-        <ResponsiveTable summaryColumns={[0]}>
+        <TableContainer>
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -459,7 +459,7 @@ function PermissionAreaTable({
               })}
             </TableBody>
           </Table>
-        </ResponsiveTable>
+        </TableContainer>
       </CardContent>
     </Card>
   );

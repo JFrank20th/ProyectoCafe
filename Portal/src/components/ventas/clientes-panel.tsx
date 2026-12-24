@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useTranslations } from '@/hooks/useTranslations';
@@ -25,6 +24,7 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
@@ -214,7 +214,7 @@ export function ClientesPanel({ canView, canCreate, canEdit }: ClientesPanelProp
           ) : filteredItems.length === 0 ? (
             <Alert severity="info">{ts('noClientes')}</Alert>
           ) : (
-            <ResponsiveTable summaryColumns={[2, 5]}>
+            <TableContainer>
               <Table size="small" sx={{ minWidth: 900 }}>
                 <TableHead>
                   <TableRow>
@@ -273,7 +273,7 @@ export function ClientesPanel({ canView, canCreate, canEdit }: ClientesPanelProp
                   ))}
                 </TableBody>
               </Table>
-            </ResponsiveTable>
+            </TableContainer>
           )}
         </Stack>
       </CardContent>

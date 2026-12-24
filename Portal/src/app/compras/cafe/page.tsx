@@ -21,6 +21,7 @@ import Tab from '@mui/material/Tab';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Tabs from '@mui/material/Tabs';
@@ -42,7 +43,6 @@ import {
   type CompraCafeResumen,
 } from '@/lib/compras/cafe';
 
-import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { CaficultoresPanel } from '@/components/compras/caficultores-panel';
@@ -513,7 +513,7 @@ export default function ComprasCafePage() {
                   {items.length === 0 ? tco('noCompras') : tco('noFilteredCompras')}
                 </Alert>
               ) : (
-                <ResponsiveTable summaryColumns={[0, 2, 10]}>
+                <TableContainer>
                   <Table size="small" sx={{ minWidth: 1440 }}>
                     <TableHead>
                       <TableRow>
@@ -616,7 +616,7 @@ export default function ComprasCafePage() {
                       })}
                     </TableBody>
                   </Table>
-                </ResponsiveTable>
+                </TableContainer>
               )}
             </CardContent>
           </Card>

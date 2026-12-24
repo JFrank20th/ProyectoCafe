@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -33,6 +32,7 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 
@@ -315,7 +315,7 @@ export function InventarioDisponiblePanel({
           ) : filteredExistencias.length === 0 ? (
             <Alert severity="info">{ts('noAvailableInventory')}</Alert>
           ) : (
-            <ResponsiveTable summaryColumns={[0, 1]}>
+            <TableContainer>
               <Table size="small" sx={{ minWidth: 720 }}>
                 <TableHead>
                   <TableRow>
@@ -362,7 +362,7 @@ export function InventarioDisponiblePanel({
                   ))}
                 </TableBody>
               </Table>
-            </ResponsiveTable>
+            </TableContainer>
           )}
         </Stack>
       </CardContent>

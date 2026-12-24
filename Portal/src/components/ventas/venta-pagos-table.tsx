@@ -6,10 +6,10 @@ import Button from '@mui/material/Button';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 
-import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -45,7 +45,7 @@ export function VentaPagosTable({ pagos, onRemove }: VentaPagosTableProps) {
   }
 
   return (
-    <ResponsiveTable summaryColumns={[0, 3]}>
+    <TableContainer>
       <Table size="small" sx={{ minWidth: onRemove ? 680 : 640 }}>
         <TableHead>
           <TableRow>
@@ -86,6 +86,6 @@ export function VentaPagosTable({ pagos, onRemove }: VentaPagosTableProps) {
           ))}
         </TableBody>
       </Table>
-    </ResponsiveTable>
+    </TableContainer>
   );
 }

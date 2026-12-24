@@ -17,6 +17,7 @@ import Tab from '@mui/material/Tab';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Tabs from '@mui/material/Tabs';
@@ -27,7 +28,6 @@ import Inventory2Icon from '@mui/icons-material/Inventory2';
 import TimelineIcon from '@mui/icons-material/Timeline';
 import WaterDropIcon from '@mui/icons-material/WaterDrop';
 
-import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -399,7 +399,7 @@ export function InventarioCompraDetalleDialog({
                         {detalle.movimientos.length === 0 ? (
                           <Alert severity="info">{tco('inventoryNoMovements')}</Alert>
                         ) : (
-                          <ResponsiveTable summaryColumns={[0, 1]}>
+                          <TableContainer>
                             <Table size="small" sx={{ minWidth: 720 }}>
                               <TableHead>
                                 <TableRow>
@@ -449,7 +449,7 @@ export function InventarioCompraDetalleDialog({
                                 ))}
                               </TableBody>
                             </Table>
-                          </ResponsiveTable>
+                          </TableContainer>
                         )}
                       </CardContent>
                     </Card>

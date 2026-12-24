@@ -20,10 +20,7 @@
     "open": "Open",
     "userMenu": "User menu",
     "logout": "Sign out",
-    "noneOption": "None",
-    "sortBy": "Sort by",
-    "sortAscending": "Ascending order",
-    "sortDescending": "Descending order"
+    "noneOption": "None"
   },
   "auth": {
     "title": "Grieta",

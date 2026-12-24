@@ -23,13 +23,13 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 
-import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -886,33 +886,7 @@ export function VentaFormDialog({
             </Typography>
           ) : noInventoryAvailable ? null : (
             <Stack spacing={2}>
-              <ResponsiveTable
-                renderSummary={(rowIndex) => {
-                  const linea = sortedLineas[rowIndex];
-                  if (!linea) return null;
-                  const presentacion = presentaciones.find(
-                    (item) => String(item.presentacionCafeId) === linea.presentacionCafeId,
-                  )?.nombre;
-                  const tipoCafe = tiposCafe.find(
-                    (item) => String(item.tipoCafeId) === linea.tipoCafeId,
-                  )?.nombre;
-                  const precio = activePrecios.find(
-                    (item) => String(item.precioVentaId) === linea.precioVentaId,
-                  );
-                  const cantidad = Number(linea.cantidad.trim());
-                  const subtotal =
-                    precio && Number.isFinite(cantidad) ? cantidad * precio.precio : null;
-                  const subtotalText =
-                    subtotal === null
-                      ? '-'
-                      : new Intl.NumberFormat(locale, {
-                          style: 'currency',
-                          currency: 'COP',
-                          maximumFractionDigits: 0,
-                        }).format(subtotal);
-                  return `${presentacion ?? '-'} · ${tipoCafe ?? '-'} · ${subtotalText}`;
-                }}
-              >
+              <TableContainer>
                 <Table size="small" sx={{ minWidth: 1180 }}>
                   <TableHead>
                     <TableRow>
@@ -1250,7 +1224,7 @@ export function VentaFormDialog({
                     })}
                   </TableBody>
                 </Table>
-              </ResponsiveTable>
+              </TableContainer>
 
               <Stack direction="row" justifyContent="space-between" alignItems="center">
                 <Button

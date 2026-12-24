@@ -9,13 +9,13 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
 import { IconArrowsExchange } from '@tabler/icons-react';
 
-import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -88,7 +88,12 @@ export function RecentMovementsTable({ rows }: RecentMovementsTableProps) {
           <Typography variant="body2">{t('noRecentMovements')}</Typography>
         </Stack>
       ) : (
-        <ResponsiveTable summaryColumns={[1, 3]}>
+        <TableContainer
+          tabIndex={0}
+          role="region"
+          aria-label={t('recentMovementsTableAria')}
+          sx={{ overflowX: 'auto', minWidth: 0 }}
+        >
           <Table size="small" aria-label={t('recentMovementsTableAria')} sx={{ minWidth: 680 }}>
             <TableHead>
               <TableRow>
@@ -161,7 +166,7 @@ export function RecentMovementsTable({ rows }: RecentMovementsTableProps) {
               })}
             </TableBody>
           </Table>
-        </ResponsiveTable>
+        </TableContainer>
       )}
     </SectionCard>
   );

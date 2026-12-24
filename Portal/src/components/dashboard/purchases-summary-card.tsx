@@ -10,6 +10,7 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Tooltip from '@mui/material/Tooltip';
@@ -17,7 +18,6 @@ import Typography from '@mui/material/Typography';
 
 import { IconCoffee, IconDroplet, IconTruckDelivery, IconUsers } from '@tabler/icons-react';
 
-import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -441,7 +441,12 @@ export function PurchasesSummaryCard({ data }: PurchasesSummaryCardProps) {
               {t('noTopFarmers')}
             </Typography>
           ) : (
-            <ResponsiveTable summaryColumns={[0, 3]}>
+            <TableContainer
+              tabIndex={0}
+              role="region"
+              aria-label={t('topFarmersTitle')}
+              sx={{ overflowX: 'auto', minWidth: 0 }}
+            >
               <Table size="small" aria-label={t('topFarmersTitle')} sx={{ minWidth: 340 }}>
                 <TableHead>
                   <TableRow>
@@ -474,7 +479,7 @@ export function PurchasesSummaryCard({ data }: PurchasesSummaryCardProps) {
                   ))}
                 </TableBody>
               </Table>
-            </ResponsiveTable>
+            </TableContainer>
           )}
         </Box>
       </Box>

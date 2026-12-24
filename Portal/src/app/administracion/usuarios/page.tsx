@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from 'react';
 
 import Link from 'next/link';
 
-import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { UserAccessWizard, type UserAccessWizardMode } from '@/components/admin/user-access-wizard';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
@@ -41,6 +40,7 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
@@ -347,7 +347,7 @@ export default function UsuariosPage() {
               {ta('invitationsEmpty')}
             </Typography>
           ) : (
-            <ResponsiveTable summaryColumns={[0, 3]}>
+            <TableContainer>
               <Table size="small">
                 <TableHead>
                   <TableRow>
@@ -403,7 +403,7 @@ export default function UsuariosPage() {
                   })}
                 </TableBody>
               </Table>
-            </ResponsiveTable>
+            </TableContainer>
           )}
         </CardContent>
       </Card>
@@ -416,7 +416,7 @@ export default function UsuariosPage() {
               {tc('loading')}
             </Typography>
           ) : (
-            <ResponsiveTable summaryColumns={[0, 2]}>
+            <TableContainer>
               <Table size="small">
                 <TableHead>
                   <TableRow>
@@ -535,7 +535,7 @@ export default function UsuariosPage() {
                   })}
                 </TableBody>
               </Table>
-            </ResponsiveTable>
+            </TableContainer>
           )}
         </CardContent>
       </Card>

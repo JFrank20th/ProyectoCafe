@@ -22,12 +22,12 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
-import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -566,7 +566,7 @@ export function CreateLoteDialog({
                 <Alert severity="info">{ti('noConsumptionLines')}</Alert>
               ) : (
                 <Card variant="outlined">
-                  <ResponsiveTable summaryColumns={[1, 3]}>
+                  <TableContainer>
                     <Table size="small" sx={{ minWidth: 1000 }}>
                       <TableHead>
                         <TableRow>
@@ -614,9 +614,8 @@ export function CreateLoteDialog({
                                         key={compra.compraCafeId}
                                         value={String(compra.compraCafeId)}
                                       >
-                                        #{compra.numeroCompra} · {compra.caficultorNombreAplicado} ·{' '}
-                                        {compra.variedadNombreAplicado ?? ti('notSpecified')} ·{' '}
-                                        {compra.tipoCompraNombreAplicado}
+                                        {compra.caficultorNombreAplicado} ·{' '}
+                                        {formatFecha(locale, compra.fechaCompra)}
                                       </MenuItem>
                                     ))}
                                   </Select>
@@ -667,7 +666,7 @@ export function CreateLoteDialog({
                         })}
                       </TableBody>
                     </Table>
-                  </ResponsiveTable>
+                  </TableContainer>
                 </Card>
               )}
 
@@ -730,7 +729,7 @@ export function CreateLoteDialog({
                 <Alert severity="info">{ti('noEntryLines')}</Alert>
               ) : (
                 <Card variant="outlined">
-                  <ResponsiveTable summaryColumns={[3, 4]}>
+                  <TableContainer>
                     <Table size="small" sx={{ minWidth: 920 }}>
                       <TableHead>
                         <TableRow>
@@ -875,7 +874,7 @@ export function CreateLoteDialog({
                         })}
                       </TableBody>
                     </Table>
-                  </ResponsiveTable>
+                  </TableContainer>
                 </Card>
               )}
 

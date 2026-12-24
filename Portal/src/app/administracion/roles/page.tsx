@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 
-import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { PermissionMatrix } from '@/components/admin/permission-matrix';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
@@ -48,6 +47,7 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
@@ -481,7 +481,7 @@ export default function RolesPage() {
               {tc('loading')}
             </Typography>
           ) : (
-            <ResponsiveTable summaryColumns={[0, 2]}>
+            <TableContainer>
               <Table size="small">
                 <TableHead>
                   <TableRow>
@@ -592,7 +592,7 @@ export default function RolesPage() {
                   })}
                 </TableBody>
               </Table>
-            </ResponsiveTable>
+            </TableContainer>
           )}
         </CardContent>
       </Card>

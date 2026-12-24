@@ -16,11 +16,11 @@ import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 
-import { ResponsiveTable } from '@/components/ui/responsive-table';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
@@ -354,7 +354,7 @@ export function InventarioMateriaPrimaPanel({
                 : tco('noFilteredInventory')}
             </Alert>
           ) : (
-            <ResponsiveTable summaryColumns={[0, 2, 10]}>
+            <TableContainer>
               <Table size="small" sx={{ minWidth: 1500 }}>
                 <TableHead>
                   <TableRow>
@@ -443,7 +443,7 @@ export function InventarioMateriaPrimaPanel({
                   ))}
                 </TableBody>
               </Table>
-            </ResponsiveTable>
+            </TableContainer>
           )}
         </CardContent>
       </Card>
