@@ -23,6 +23,9 @@ namespace ProyectoCafe.Infrastructure.Migrations
         {
             migrationBuilder.Sql(
                 """
+                -- Ejecución dinámica para que el lote compile también cuando la
+                -- columna Estado ya fue retirada en una ejecución anterior.
+                EXEC(N'
                 IF EXISTS
                 (
                     SELECT 1
@@ -38,8 +41,8 @@ namespace ProyectoCafe.Infrastructure.Migrations
                            AND ISNULL(s.[Completo], 0) = 1)
                 )
                 BEGIN
-                    THROW 51200, N'No se puede retirar Compras.ComprasCafe.Estado: existen filas cuyo estado almacenado no coincide con el estado derivado de RequiereSecadoAplicado y del secado completo. Regularice los datos antes de migrar.', 1;
-                END;
+                    THROW 51200, N''No se puede retirar Compras.ComprasCafe.Estado: existen filas cuyo estado almacenado no coincide con el estado derivado de RequiereSecadoAplicado y del secado completo. Regularice los datos antes de migrar.'', 1;
+                END;');
                 """);
 
             migrationBuilder.DropIndex(

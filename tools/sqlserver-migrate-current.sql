@@ -2387,6 +2387,10 @@ BEGIN
         Estado int NOT NULL
     );
 
+    -- Se ejecuta dinámicamente porque una migración posterior retira
+    -- Compras.ComprasCafe.Estado; así el lote compila aunque la columna
+    -- ya no exista en una base de datos actualizada.
+    EXEC(N'
     INSERT INTO #SecadoConsolidado
         (CompraCafeId, KeepId, TotalFinal, PesoInicial, Estado)
     SELECT
@@ -2398,7 +2402,7 @@ BEGIN
     FROM [Compras].[SecadosCompraCafe] s
     INNER JOIN [Compras].[ComprasCafe] c
         ON c.[CompraCafeId] = s.[CompraCafeId]
-    GROUP BY s.[CompraCafeId], c.[PesoInicialKg], c.[Estado];
+    GROUP BY s.[CompraCafeId], c.[PesoInicialKg], c.[Estado];');
 
     UPDATE s
     SET
@@ -4632,6 +4636,9 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20261225183509_EliminarEstadoCompraCafe'
 )
 BEGIN
+    -- Ejecución dinámica para que el lote compile también cuando la columna
+    -- Estado ya fue retirada en una ejecución anterior del script.
+    EXEC(N'
     IF EXISTS
     (
         SELECT 1
@@ -4647,8 +4654,8 @@ BEGIN
                AND ISNULL(s.[Completo], 0) = 1)
     )
     BEGIN
-        THROW 51200, N'No se puede retirar Compras.ComprasCafe.Estado: existen filas cuyo estado almacenado no coincide con el estado derivado de RequiereSecadoAplicado y del secado completo. Regularice los datos antes de migrar.', 1;
-    END;
+        THROW 51200, N''No se puede retirar Compras.ComprasCafe.Estado: existen filas cuyo estado almacenado no coincide con el estado derivado de RequiereSecadoAplicado y del secado completo. Regularice los datos antes de migrar.'', 1;
+    END;');
 END;
 
 IF NOT EXISTS (

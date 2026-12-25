@@ -53,6 +53,10 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     Estado int NOT NULL
                 );
 
+                -- Se ejecuta dinámicamente porque una migración posterior retira
+                -- Compras.ComprasCafe.Estado; así el lote compila aunque la columna
+                -- ya no exista en una base de datos actualizada.
+                EXEC(N'
                 INSERT INTO #SecadoConsolidado
                     (CompraCafeId, KeepId, TotalFinal, PesoInicial, Estado)
                 SELECT
@@ -64,7 +68,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                 FROM [Compras].[SecadosCompraCafe] s
                 INNER JOIN [Compras].[ComprasCafe] c
                     ON c.[CompraCafeId] = s.[CompraCafeId]
-                GROUP BY s.[CompraCafeId], c.[PesoInicialKg], c.[Estado];
+                GROUP BY s.[CompraCafeId], c.[PesoInicialKg], c.[Estado];');
 
                 UPDATE s
                 SET
