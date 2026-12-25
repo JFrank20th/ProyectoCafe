@@ -33,6 +33,8 @@ public sealed class CompraCafeAjusteConcurrenciaSqlTests
     {
         var compra = await _factory.SeedCompraCafeConSaldoAsync(
             pesoInicialKg: 100m);
+        var (usuarioPositivoId, usuarioNegativoId) =
+            await SeedUsuariosAjusteAsync();
 
         using (var scope = _factory.Services.CreateScope())
         {
@@ -44,7 +46,7 @@ public sealed class CompraCafeAjusteConcurrenciaSqlTests
                     PesoDisponibleObjetivoKg = 130m,
                     Observacion = "Conteo físico inicial",
                 },
-                usuarioId: 7,
+                usuarioId: usuarioPositivoId,
                 CancellationToken.None);
 
             Assert.Equal(OperationStatus.Success, positivo.Status);
@@ -55,7 +57,7 @@ public sealed class CompraCafeAjusteConcurrenciaSqlTests
                 x => x.TipoMovimiento ==
                      TipoMovimientoInventarioCompraCafe.AjustePositivo);
             Assert.Equal(30m, ajustePositivo.PesoKg);
-            Assert.Equal(7, ajustePositivo.UsuarioId);
+            Assert.Equal(usuarioPositivoId, ajustePositivo.UsuarioId);
             Assert.Equal("Conteo físico inicial", ajustePositivo.Observacion);
             Assert.Equal(
                 $"AJUSTE-{positivo.Value.NumeroCompra}",
@@ -72,7 +74,7 @@ public sealed class CompraCafeAjusteConcurrenciaSqlTests
                     PesoDisponibleObjetivoKg = 110m,
                     Observacion = "Merma verificada",
                 },
-                usuarioId: 8,
+                usuarioId: usuarioNegativoId,
                 CancellationToken.None);
 
             Assert.Equal(OperationStatus.Success, negativo.Status);
@@ -83,7 +85,7 @@ public sealed class CompraCafeAjusteConcurrenciaSqlTests
                 x => x.TipoMovimiento ==
                      TipoMovimientoInventarioCompraCafe.AjusteNegativo);
             Assert.Equal(20m, ajusteNegativo.PesoKg);
-            Assert.Equal(8, ajusteNegativo.UsuarioId);
+            Assert.Equal(usuarioNegativoId, ajusteNegativo.UsuarioId);
         }
 
         using var verifyScope = _factory.Services.CreateScope();
@@ -603,6 +605,35 @@ public sealed class CompraCafeAjusteConcurrenciaSqlTests
                 .Select(x => x.CaficultorId)
                 .SingleAsync();
         }
+    }
+
+    private async Task<(int UsuarioPositivoId, int UsuarioNegativoId)>
+        SeedUsuariosAjusteAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var suffix = Guid.NewGuid().ToString("N")[..8].ToLowerInvariant();
+        var positivo = new Usuario
+        {
+            Email = $"ajuste-positivo-{suffix}@test.local",
+            EmailNormalizado = $"ajuste-positivo-{suffix}@test.local",
+            Nombre = "Usuario ajuste positivo",
+            PasswordHash = "test",
+            Estado = UsuarioEstado.Activo,
+            CreadoEn = DateTime.UtcNow,
+        };
+        var negativo = new Usuario
+        {
+            Email = $"ajuste-negativo-{suffix}@test.local",
+            EmailNormalizado = $"ajuste-negativo-{suffix}@test.local",
+            Nombre = "Usuario ajuste negativo",
+            PasswordHash = "test",
+            Estado = UsuarioEstado.Activo,
+            CreadoEn = DateTime.UtcNow,
+        };
+        db.Usuarios.AddRange(positivo, negativo);
+        await db.SaveChangesAsync();
+        return (positivo.UsuarioId, negativo.UsuarioId);
     }
 
     private async Task<(

@@ -86,7 +86,18 @@ public class ProyectoCafeSqlIntegrationFactory : WebApplicationFactory<Program>,
         }
 
         using var scope = Services.CreateScope();
-        _ = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var parametros = await db.ParametrosCosteo.SingleOrDefaultAsync();
+        if (parametros is not null &&
+            parametros.FechaInicioCosteo > new DateTime(2020, 1, 1))
+        {
+            // La migración inicial fija la fecha de inicio al día en que se crea
+            // la base. Los lotes de prueba usan fechas relativas al día actual,
+            // así que se habilita el costeo histórico para evitar pruebas
+            // dependientes del día de ejecución.
+            parametros.FechaInicioCosteo = new DateTime(2020, 1, 1);
+            await db.SaveChangesAsync();
+        }
     }
 
     public async Task<(int VariedadCafeId, int TipoTuesteCafeId, int TipoCompraCafeId)>
