@@ -142,12 +142,19 @@ test('un usuario solo de Compras no obtiene secciones de Ventas', () => {
   });
 });
 
-test('Compras.Inventario por sí solo no muestra el dashboard de compras', () => {
-  // El endpoint /dashboard/compras exige Compras.Compras:Ver; el inventario de
-  // materia prima se consulta dentro del módulo de Compras.
-  const sections = selectDashboardSections(hasFor(['perm:Compras.Inventario:Ver']));
+test('Compras.Inventario no da acceso de consulta ni al dashboard de compras', () => {
+  // La consulta de compras exige Compras.Compras:Ver; Compras.Inventario:Crear
+  // solo conserva operaciones de inventario/regularización.
+  for (const permission of [
+    'perm:Compras.Inventario:Ver',
+    'perm:Compras.Inventario:Crear',
+  ]) {
+    const sections = selectDashboardSections(hasFor([permission]));
+    assert.equal(sections.compras, false);
+  }
 
-  assert.equal(sections.compras, false);
+  const sections = selectDashboardSections(hasFor(['perm:Compras.Compras:Ver']));
+  assert.equal(sections.compras, true);
 });
 
 test('Inventario exige Lotes y Existencias; Movimientos exige además su permiso', () => {

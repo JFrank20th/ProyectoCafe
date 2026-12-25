@@ -114,7 +114,6 @@ test('coffee purchases route allows any purchases catalog read permission', () =
     access.access === 'protected' ? access.permissions : null,
     [
       'perm:Compras.Compras:Ver',
-      'perm:Compras.Inventario:Ver',
       'perm:Compras.Caficultores:Ver',
       'perm:Compras.Tipos:Ver',
       'perm:Compras.Variedades:Ver',
@@ -125,8 +124,8 @@ test('coffee purchases route allows any purchases catalog read permission', () =
   assert.deepEqual(getRouteAccess('/compras/cafex'), { access: 'protected' });
   assert.equal(canAccessRoute(['perm:Compras.Compras:Ver'], COMPRAS_CAFE_ROUTE), true);
   assert.equal(
-    canAccessRoute(['perm:Compras.Inventario:Ver'], COMPRAS_CAFE_ROUTE),
-    true,
+    canAccessRoute(['perm:Compras.Inventario:Crear'], COMPRAS_CAFE_ROUTE),
+    false,
   );
   assert.equal(
     canAccessRoute(['PERM:COMPRAS.CAFICULTORES:VER'], COMPRAS_CAFE_ROUTE),

@@ -36,6 +36,7 @@ import {
 import { BrandLogo } from '@/components/brand/brand-logo';
 import { HeaderBreadcrumbs } from '@/components/layout/breadcrumbs';
 import { LanguageSelector } from '@/components/layout/language-selector';
+import { getUserFirstName } from '@/lib/auth/display-name';
 import { useTranslations } from '@/hooks/useTranslations';
 import { getRuntimeConfig } from '@/lib/runtime-config';
 import { softAccentSx } from '@/theme/berry/soft-accent';
@@ -331,6 +332,7 @@ function ProfileSection({
   const theme = useTheme();
   const t = useTranslations('common');
   const borderRadius = theme.shape.borderRadius;
+  const firstName = getUserFirstName(name, email);
 
   const anchorRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -381,12 +383,12 @@ function ProfileSection({
                   maxWidth: { xs: 120, sm: 180, md: 220 },
                 }}
               >
-                {name.trim() || <IconUser stroke={1.5} size={18} />}
+                {firstName || <IconUser stroke={1.5} size={18} />}
               </Typography>
             </Avatar>
           }
           label={<IconSettings stroke={1.5} size={24} />}
-          aria-label={`${t('userMenu')}: ${name}`}
+          aria-label={`${t('userMenu')}: ${firstName || name}`}
           aria-controls={open ? 'profile-menu' : undefined}
           aria-haspopup="true"
           onClick={handleToggle}

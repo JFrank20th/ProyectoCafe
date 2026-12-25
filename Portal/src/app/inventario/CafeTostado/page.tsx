@@ -113,7 +113,7 @@ export default function InventarioCafePage() {
   const canCreateTiposCafe = has('Inventario.TiposCafe', 'Crear');
   const canEditTiposCafe = has('Inventario.TiposCafe', 'Editar');
   const canDeleteTiposCafe = has('Inventario.TiposCafe', 'Eliminar');
-  const canViewComprasInventario = has('Compras.Inventario', 'Ver');
+  const canViewComprasInventario = has('Compras.Compras', 'Ver');
   const canOpenCostSheet =
     has('Costos.Lotes', 'Ver') || has('Costos.Rentabilidad', 'Ver');
   const canCreateComprasInventario = has('Compras.Inventario', 'Crear');

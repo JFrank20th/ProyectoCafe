@@ -16,7 +16,6 @@ import {
 
 export type UseComprasCafeUnificadasOptions = {
   canViewCompras: boolean;
-  canViewInventario: boolean;
   refreshToken?: number;
 };
 
@@ -34,7 +33,6 @@ export type UseComprasCafeUnificadasResult = {
 
 export function useComprasCafeUnificadas({
   canViewCompras,
-  canViewInventario,
   refreshToken = 0,
 }: UseComprasCafeUnificadasOptions): UseComprasCafeUnificadasResult {
   const [compras, setCompras] = useState<CompraCafeResumen[]>([]);
@@ -50,7 +48,7 @@ export function useComprasCafeUnificadas({
     const requestId = ++requestIdRef.current;
     const isCurrent = () => requestIdRef.current === requestId;
 
-    if (!canViewCompras && !canViewInventario) {
+    if (!canViewCompras) {
       setCompras([]);
       setInventario([]);
       setErrors({ compras: null, inventario: null });
@@ -61,51 +59,39 @@ export function useComprasCafeUnificadas({
     setLoading(true);
     setErrors({ compras: null, inventario: null });
 
-    if (!canViewCompras) setCompras([]);
-    if (!canViewInventario) setInventario([]);
-
     let ok = true;
-    const tasks: Promise<void>[] = [];
-
-    if (canViewCompras) {
-      tasks.push(
-        apiFetch<CompraCafeResumen[]>(COMPRAS_CAFE_PATH).then(
-          (list) => {
-            if (!isCurrent()) return;
-            setCompras(Array.isArray(list) ? list : []);
-          },
-          (error: unknown) => {
-            ok = false;
-            if (!isCurrent()) return;
-            setErrors((previous) => ({ ...previous, compras: error ?? new Error('') }));
-          },
-        ),
-      );
-    }
-
-    if (canViewInventario) {
-      tasks.push(
-        apiFetch<InventarioCompraCafeResumen[]>(INVENTARIO_CAFE_PATH).then(
-          (list) => {
-            if (!isCurrent()) return;
-            setInventario(Array.isArray(list) ? list : []);
-          },
-          (error: unknown) => {
-            ok = false;
-            if (!isCurrent()) return;
-            setErrors((previous) => ({
-              ...previous,
-              inventario: error ?? new Error(''),
-            }));
-          },
-        ),
-      );
-    }
+    const tasks: Promise<void>[] = [
+      apiFetch<CompraCafeResumen[]>(COMPRAS_CAFE_PATH).then(
+        (list) => {
+          if (!isCurrent()) return;
+          setCompras(Array.isArray(list) ? list : []);
+        },
+        (error: unknown) => {
+          ok = false;
+          if (!isCurrent()) return;
+          setErrors((previous) => ({ ...previous, compras: error ?? new Error('') }));
+        },
+      ),
+      apiFetch<InventarioCompraCafeResumen[]>(INVENTARIO_CAFE_PATH).then(
+        (list) => {
+          if (!isCurrent()) return;
+          setInventario(Array.isArray(list) ? list : []);
+        },
+        (error: unknown) => {
+          ok = false;
+          if (!isCurrent()) return;
+          setErrors((previous) => ({
+            ...previous,
+            inventario: error ?? new Error(''),
+          }));
+        },
+      ),
+    ];
 
     await Promise.allSettled(tasks);
     if (isCurrent()) setLoading(false);
     return ok;
-  }, [canViewCompras, canViewInventario]);
+  }, [canViewCompras]);
 
   useEffect(() => {
     void load();

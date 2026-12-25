@@ -4530,3 +4530,99 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225163021_UnificarPermisoConsultaCompras'
+)
+BEGIN
+    INSERT INTO [Seguridad].[RolesPermisos] ([RolId], [Modulo], [Accion])
+    SELECT DISTINCT origen.[RolId], N'Compras.Compras', N'Ver'
+    FROM [Seguridad].[RolesPermisos] origen
+    WHERE origen.[Modulo] = N'Compras.Inventario'
+      AND origen.[Accion] IN (N'Ver', N'Crear')
+      AND NOT EXISTS (
+          SELECT 1
+          FROM [Seguridad].[RolesPermisos] destino
+          WHERE destino.[RolId] = origen.[RolId]
+            AND destino.[Modulo] = N'Compras.Compras'
+            AND destino.[Accion] = N'Ver');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225163021_UnificarPermisoConsultaCompras'
+)
+BEGIN
+    INSERT INTO [Seguridad].[ExcepcionesPermisosUsuario]
+        ([UsuarioId], [Modulo], [Accion], [Permitido])
+    SELECT DISTINCT origen.[UsuarioId], N'Compras.Compras', N'Ver', origen.[Permitido]
+    FROM [Seguridad].[ExcepcionesPermisosUsuario] origen
+    WHERE origen.[Modulo] = N'Compras.Inventario'
+      AND origen.[Accion] = N'Ver'
+      AND NOT EXISTS (
+          SELECT 1
+          FROM [Seguridad].[ExcepcionesPermisosUsuario] destino
+          WHERE destino.[UsuarioId] = origen.[UsuarioId]
+            AND destino.[Modulo] = N'Compras.Compras'
+            AND destino.[Accion] = N'Ver');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225163021_UnificarPermisoConsultaCompras'
+)
+BEGIN
+    INSERT INTO [Seguridad].[InvitacionesUsuariosPermisos]
+        ([InvitacionUsuarioId], [Modulo], [Accion], [Permitido])
+    SELECT DISTINCT origen.[InvitacionUsuarioId], N'Compras.Compras', N'Ver', origen.[Permitido]
+    FROM [Seguridad].[InvitacionesUsuariosPermisos] origen
+    INNER JOIN [Seguridad].[InvitacionesUsuarios] invitacion
+        ON invitacion.[InvitacionUsuarioId] = origen.[InvitacionUsuarioId]
+    WHERE origen.[Modulo] = N'Compras.Inventario'
+      AND origen.[Accion] = N'Ver'
+      AND invitacion.[UsadoEn] IS NULL
+      AND invitacion.[CanceladaEn] IS NULL
+      AND invitacion.[ExpiraEn] > SYSUTCDATETIME()
+      AND NOT EXISTS (
+          SELECT 1
+          FROM [Seguridad].[InvitacionesUsuariosPermisos] destino
+          WHERE destino.[InvitacionUsuarioId] = origen.[InvitacionUsuarioId]
+            AND destino.[Modulo] = N'Compras.Compras'
+            AND destino.[Accion] = N'Ver');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225163021_UnificarPermisoConsultaCompras'
+)
+BEGIN
+    DELETE FROM [Seguridad].[RolesPermisos]
+    WHERE [Modulo] = N'Compras.Inventario'
+      AND [Accion] = N'Ver';
+
+    DELETE FROM [Seguridad].[ExcepcionesPermisosUsuario]
+    WHERE [Modulo] = N'Compras.Inventario'
+      AND [Accion] = N'Ver';
+
+    DELETE FROM [Seguridad].[InvitacionesUsuariosPermisos]
+    WHERE [Modulo] = N'Compras.Inventario'
+      AND [Accion] = N'Ver';
+
+    DELETE FROM [Seguridad].[PermisosCatalogo]
+    WHERE [Modulo] = N'Compras.Inventario'
+      AND [Accion] = N'Ver';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225163021_UnificarPermisoConsultaCompras'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261225163021_UnificarPermisoConsultaCompras', N'10.0.15');
+END;
+
+COMMIT;
+GO
+

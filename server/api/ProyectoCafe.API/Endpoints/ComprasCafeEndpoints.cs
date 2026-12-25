@@ -397,7 +397,7 @@ public static class ComprasCafeEndpoints
             return Results.Ok(list);
         })
         .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.ComprasInventario,
+            Permissions.Modulos.ComprasCompras,
             Permissions.Actions.Ver));
 
         inventario.MapGet("/{compraCafeId:int}", async (
@@ -409,7 +409,7 @@ public static class ComprasCafeEndpoints
             return result.IsSuccess ? Results.Ok(result.Value) : Failure(result);
         })
         .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.ComprasInventario,
+            Permissions.Modulos.ComprasCompras,
             Permissions.Actions.Ver));
 
         inventario.MapGet("/{compraCafeId:int}/movimientos", async (
@@ -421,7 +421,7 @@ public static class ComprasCafeEndpoints
             return result.IsSuccess ? Results.Ok(result.Value) : Failure(result);
         })
         .RequireAuthorization(Permissions.Policy(
-            Permissions.Modulos.ComprasInventario,
+            Permissions.Modulos.ComprasCompras,
             Permissions.Actions.Ver));
     }
 

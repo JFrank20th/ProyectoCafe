@@ -30,7 +30,6 @@ public sealed class LoteCafeHistoricoEndpointTests
         (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioPresentaciones, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
         (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioTiposCafe, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
         (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioTiposTueste, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
-        (ProyectoCafe.API.Auth.Permissions.Modulos.ComprasInventario, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
         (ProyectoCafe.API.Auth.Permissions.Modulos.ComprasInventario, ProyectoCafe.API.Auth.Permissions.Actions.Crear),
         (ProyectoCafe.API.Auth.Permissions.Modulos.ComprasCompras, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
         (ProyectoCafe.API.Auth.Permissions.Modulos.VentasVentas, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
@@ -263,6 +262,53 @@ public sealed class LoteCafeHistoricoEndpointTests
 
         var despues = await GetLoteAsync(client, loteId);
         Assert.False(despues.PuedeEliminarse);
+    }
+
+    [Fact]
+    public async Task Regularizar_ExigeEditarLotesYCrearInventarioSinPermisoVerAnterior()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
+        var historico = await factory.SeedLoteCafeHistoricoAsync("LOTE-HIST-PERMISOS");
+
+        await factory.SeedUserWithPermissionsAsync(
+            "historico-solo-editar@test.local",
+            (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioLotes,
+                ProyectoCafe.API.Auth.Permissions.Actions.Editar));
+        using (var soloEditar = await factory.CreateAuthenticatedClientAsync("historico-solo-editar@test.local"))
+        {
+            var response = await PostRegularizarAsync(
+                soloEditar,
+                historico.LoteCafeId,
+                [(compra.CompraCafeId, 10m)]);
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+
+        await factory.SeedUserWithPermissionsAsync(
+            "historico-solo-crear@test.local",
+            (ProyectoCafe.API.Auth.Permissions.Modulos.ComprasInventario,
+                ProyectoCafe.API.Auth.Permissions.Actions.Crear));
+        using (var soloCrear = await factory.CreateAuthenticatedClientAsync("historico-solo-crear@test.local"))
+        {
+            var response = await PostRegularizarAsync(
+                soloCrear,
+                historico.LoteCafeId,
+                [(compra.CompraCafeId, 10m)]);
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+
+        await factory.SeedUserWithPermissionsAsync(
+            "historico-permisos-ok@test.local",
+            (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioLotes,
+                ProyectoCafe.API.Auth.Permissions.Actions.Editar),
+            (ProyectoCafe.API.Auth.Permissions.Modulos.ComprasInventario,
+                ProyectoCafe.API.Auth.Permissions.Actions.Crear));
+        using var permitido = await factory.CreateAuthenticatedClientAsync("historico-permisos-ok@test.local");
+        var allowed = await PostRegularizarAsync(
+            permitido,
+            historico.LoteCafeId,
+            [(compra.CompraCafeId, 10m)]);
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
     }
 
     [Fact]

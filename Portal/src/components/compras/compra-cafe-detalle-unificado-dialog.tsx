@@ -34,7 +34,6 @@ import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import {
   COMPRAS_CAFE_PATH,
-  INVENTARIO_CAFE_PATH,
   estadoCompraColor,
   estadoCompraKey,
   estadoInventarioColor,
@@ -52,7 +51,6 @@ import {
   tipoEventoCompraKey,
   type ChipColor,
   type CompraCafeDetalle,
-  type InventarioCompraCafeDetalle,
 } from '@/lib/compras/cafe';
 import {
   normalizarDetalleCompraUnificado,
@@ -74,7 +72,6 @@ export type CompraCafeDetalleUnificadoDialogProps = {
   open: boolean;
   compraCafeId: number | null;
   canViewCompras: boolean;
-  canViewInventario: boolean;
   canRegisterSecado: boolean;
   canDeleteCompra: boolean;
   initialTab?: CompraCafeDetalleUnificadoTab;
@@ -87,7 +84,6 @@ export function CompraCafeDetalleUnificadoDialog({
   open,
   compraCafeId,
   canViewCompras,
-  canViewInventario,
   canRegisterSecado,
   canDeleteCompra,
   initialTab = 'summary',
@@ -128,14 +124,6 @@ export function CompraCafeDetalleUnificadoDialog({
           setCompraOriginal(value);
           setDetalle(normalizarDetalleCompraUnificado(value));
         }
-      } else if (canViewInventario) {
-        const value = await apiFetch<InventarioCompraCafeDetalle>(
-          `${INVENTARIO_CAFE_PATH}/${compraCafeId}`,
-        );
-        if (requestId === requestIdRef.current) {
-          setCompraOriginal(null);
-          setDetalle(normalizarDetalleCompraUnificado(value));
-        }
       } else if (requestId === requestIdRef.current) {
         setCompraOriginal(null);
         setDetalle(null);
@@ -168,7 +156,7 @@ export function CompraCafeDetalleUnificadoDialog({
     setDeleteOpen(false);
     setActiveTab(initialTab);
 
-    if (!compraCafeId || (!canViewCompras && !canViewInventario)) {
+    if (!compraCafeId || !canViewCompras) {
       setLoading(false);
       return;
     }
@@ -184,7 +172,6 @@ export function CompraCafeDetalleUnificadoDialog({
     compraCafeId,
     initialTab,
     canViewCompras,
-    canViewInventario,
   ]);
 
   function handleSecadoRegistered(

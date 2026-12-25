@@ -58,8 +58,6 @@ import { CompraCatalogoPanel } from '@/components/compras/compra-catalogo-panel'
 
 type ComprasTab = 'compras' | 'caficultores' | 'variedades' | 'tipos';
 
-type VistaUnificada = 'compras' | 'inventario';
-
 export default function ComprasCafePage() {
   const nav = useTranslations('navigation');
   const tp = useTranslations('pages');
@@ -72,7 +70,6 @@ export default function ComprasCafePage() {
   const canViewCompras = has('Compras.Compras', 'Ver');
   const canCreateCompras = has('Compras.Compras', 'Crear');
   const canDeleteCompras = has('Compras.Compras', 'Eliminar');
-  const canViewInventario = has('Compras.Inventario', 'Ver');
   const canRegisterSecado = has('Compras.Secado', 'Crear');
   const canViewCaficultores = has('Compras.Caficultores', 'Ver');
   const canCreateCaficultores = has('Compras.Caficultores', 'Crear');
@@ -89,7 +86,6 @@ export default function ComprasCafePage() {
 
   const canAccessCompras =
     canViewCompras ||
-    canViewInventario ||
     canViewCaficultores ||
     canViewVariedades ||
     canViewTipos;
@@ -97,7 +93,6 @@ export default function ComprasCafePage() {
     canCreateCompras && canViewCaficultores && canViewTipos && canViewVariedades;
 
   const [activeTab, setActiveTab] = useState<ComprasTab | null>(null);
-  const [vista, setVista] = useState<VistaUnificada | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [createdCompra, setCreatedCompra] = useState<CompraCafeDetalle | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
@@ -111,19 +106,17 @@ export default function ComprasCafePage() {
 
   const { filas, loading, errors, reload } = useComprasCafeUnificadas({
     canViewCompras,
-    canViewInventario,
   });
 
   const availableTabs = useMemo<ComprasTab[]>(() => {
     const tabs: ComprasTab[] = [];
-    if (canViewCompras || canViewInventario) tabs.push('compras');
+    if (canViewCompras) tabs.push('compras');
     if (canViewCaficultores) tabs.push('caficultores');
     if (canViewVariedades) tabs.push('variedades');
     if (canViewTipos) tabs.push('tipos');
     return tabs;
   }, [
     canViewCompras,
-    canViewInventario,
     canViewCaficultores,
     canViewVariedades,
     canViewTipos,
@@ -133,13 +126,6 @@ export default function ComprasCafePage() {
     activeTab && availableTabs.includes(activeTab)
       ? activeTab
       : (availableTabs[0] ?? 'compras');
-
-  const vistaEfectiva: VistaUnificada = !canViewCompras
-    ? 'inventario'
-    : !canViewInventario
-      ? 'compras'
-      : (vista ?? 'compras');
-  const mostrarSelectorVista = canViewCompras && canViewInventario;
 
   const caficultorOptions = useMemo(() => {
     const map = new Map<number, string>();
@@ -177,7 +163,7 @@ export default function ComprasCafePage() {
 
   const filteredFilas = useMemo(() => filtrarFilas(filas, filtros), [filas, filtros]);
 
-  const { sortedRows: sortedCompras, sortProps: compraSortProps } = useTableSort(
+  const { sortedRows: sortedFilas, sortProps: sortProps } = useTableSort(
     filteredFilas,
     {
       numero: (item) =>
@@ -202,36 +188,14 @@ export default function ComprasCafePage() {
       valorBase: (item) => item.compra?.valorBase ?? 0,
       incentivos: (item) => item.compra?.valorIncentivos ?? 0,
       total: (item) => item.compra?.totalPagar ?? 0,
-      estado: (item) => item.compra?.estado ?? 0,
-    },
-  );
-
-  const { sortedRows: sortedInventario, sortProps: inventarioSortProps } =
-    useTableSort(filteredFilas, {
-      numero: (item) =>
-        item.inventario?.numeroCompra ?? item.compra?.numeroCompra ?? 0,
-      fecha: (item) =>
-        item.inventario?.fechaCompra ?? item.compra?.fechaCompra ?? '',
-      caficultor: (item) => {
-        const fuente = item.compra ?? item.inventario;
-        return `${fuente?.caficultorNombreAplicado ?? ''} ${fuente?.caficultorIdentificacionAplicada ?? ''}`;
-      },
-      tipo: (item) => {
-        const fuente = item.compra ?? item.inventario;
-        return fuente?.tipoCompraNombreAplicado ?? '';
-      },
-      variedad: (item) => {
-        const fuente = item.compra ?? item.inventario;
-        return fuente?.variedadNombreAplicado ?? '';
-      },
-      comprado: (item) =>
-        item.inventario?.pesoInicialKg ?? item.compra?.pesoInicialKg ?? 0,
+      estadoCompra: (item) => item.compra?.estado ?? 0,
       secado: (item) => item.inventario?.pesoFinalSecadoKg ?? 0,
       consumido: (item) => item.inventario?.pesoConsumidoKg ?? 0,
       ajustado: (item) => item.inventario?.pesoAjustadoKg ?? 0,
       disponible: (item) => item.inventario?.pesoDisponibleKg ?? 0,
-      estado: (item) => item.inventario?.estado ?? 0,
-    });
+      estadoInventario: (item) => item.inventario?.estado ?? 0,
+    },
+  );
 
   const errorCompras =
     canViewCompras && errors.compras !== null
@@ -242,7 +206,7 @@ export default function ComprasCafePage() {
         })
       : null;
   const errorInventario =
-    canViewInventario && errors.inventario !== null
+    canViewCompras && errors.inventario !== null
       ? resolveInventoryError(errors.inventario, tco('errorLoadingInventory'), {
           conflict: tco('conflictError'),
           forbidden: tco('forbiddenError'),
@@ -285,7 +249,6 @@ export default function ComprasCafePage() {
     setSuccess(null);
     setCreatedCompra(compra);
     setActiveTab('compras');
-    setVista('compras');
     setSelectedCompraId(compra.compraCafeId);
     reload();
   }
@@ -362,7 +325,7 @@ export default function ComprasCafePage() {
             variant="scrollable"
             allowScrollButtonsMobile
           >
-            {canViewCompras || canViewInventario ? (
+            {canViewCompras ? (
               <Tab value="compras" label={tco('tabComprasMateriaPrima')} />
             ) : null}
             {canViewCaficultores ? (
@@ -399,20 +362,6 @@ export default function ComprasCafePage() {
 
       {effectiveTab === 'compras' ? (
         <>
-          {mostrarSelectorVista ? (
-            <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-              <Tabs
-                value={vistaEfectiva}
-                onChange={(_event, value: VistaUnificada) => setVista(value)}
-                variant="scrollable"
-                allowScrollButtonsMobile
-              >
-                <Tab value="compras" label={tco('tabCompras')} />
-                <Tab value="inventario" label={tco('tabInventario')} />
-              </Tabs>
-            </Box>
-          ) : null}
-
           <Card variant="outlined">
             <CardHeader title={tco('filtersTitle')} />
             <CardContent sx={{ pt: 0 }}>
@@ -518,56 +467,52 @@ export default function ComprasCafePage() {
                   </Select>
                 </FormControl>
 
-                {canViewCompras ? (
-                  <FormControl size="small" sx={{ minWidth: { xs: '100%', md: 180 } }}>
-                    <InputLabel id="compras-estado-filter-label">
-                      {tco('filterEstadoCompra')}
-                    </InputLabel>
-                    <Select
-                      labelId="compras-estado-filter-label"
-                      label={tco('filterEstadoCompra')}
-                      value={filtros.estadoCompra}
-                      onChange={(event: SelectChangeEvent) =>
-                        setFiltros((previous) => ({
-                          ...previous,
-                          estadoCompra: event.target
-                            .value as FiltrosCompraUnificados['estadoCompra'],
-                        }))
-                      }
-                    >
-                      <MenuItem value="all">{tco('allStatuses')}</MenuItem>
-                      <MenuItem value="1">{tco('purchaseStateRegistered')}</MenuItem>
-                      <MenuItem value="2">{tco('purchaseStateDried')}</MenuItem>
-                    </Select>
-                  </FormControl>
-                ) : null}
+                <FormControl size="small" sx={{ minWidth: { xs: '100%', md: 180 } }}>
+                  <InputLabel id="compras-estado-filter-label">
+                    {tco('filterEstadoCompra')}
+                  </InputLabel>
+                  <Select
+                    labelId="compras-estado-filter-label"
+                    label={tco('filterEstadoCompra')}
+                    value={filtros.estadoCompra}
+                    onChange={(event: SelectChangeEvent) =>
+                      setFiltros((previous) => ({
+                        ...previous,
+                        estadoCompra: event.target
+                          .value as FiltrosCompraUnificados['estadoCompra'],
+                      }))
+                    }
+                  >
+                    <MenuItem value="all">{tco('allStatuses')}</MenuItem>
+                    <MenuItem value="1">{tco('purchaseStateRegistered')}</MenuItem>
+                    <MenuItem value="2">{tco('purchaseStateDried')}</MenuItem>
+                  </Select>
+                </FormControl>
 
-                {canViewInventario ? (
-                  <FormControl size="small" sx={{ minWidth: { xs: '100%', md: 190 } }}>
-                    <InputLabel id="inventario-estado-filter-label">
-                      {tco('filterEstadoInventario')}
-                    </InputLabel>
-                    <Select
-                      labelId="inventario-estado-filter-label"
-                      label={tco('filterEstadoInventario')}
-                      value={filtros.estadoInventario}
-                      onChange={(event: SelectChangeEvent) =>
-                        setFiltros((previous) => ({
-                          ...previous,
-                          estadoInventario: event.target
-                            .value as FiltrosCompraUnificados['estadoInventario'],
-                        }))
-                      }
-                    >
-                      <MenuItem value="all">{tco('allStatuses')}</MenuItem>
-                      {([1, 2, 3, 4, 5] as const).map((estado) => (
-                        <MenuItem key={estado} value={String(estado)}>
-                          {tco(estadoInventarioKey(estado))}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                ) : null}
+                <FormControl size="small" sx={{ minWidth: { xs: '100%', md: 190 } }}>
+                  <InputLabel id="inventario-estado-filter-label">
+                    {tco('filterEstadoInventario')}
+                  </InputLabel>
+                  <Select
+                    labelId="inventario-estado-filter-label"
+                    label={tco('filterEstadoInventario')}
+                    value={filtros.estadoInventario}
+                    onChange={(event: SelectChangeEvent) =>
+                      setFiltros((previous) => ({
+                        ...previous,
+                        estadoInventario: event.target
+                          .value as FiltrosCompraUnificados['estadoInventario'],
+                      }))
+                    }
+                  >
+                    <MenuItem value="all">{tco('allStatuses')}</MenuItem>
+                    {([1, 2, 3, 4, 5] as const).map((estado) => (
+                      <MenuItem key={estado} value={String(estado)}>
+                        {tco(estadoInventarioKey(estado))}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
 
                 <TextField
                   size="small"
@@ -598,19 +543,17 @@ export default function ComprasCafePage() {
                   slotProps={{ inputLabel: { shrink: true } }}
                 />
 
-                {canViewInventario ? (
-                  <Button
-                    variant={filtros.soloDisponibles ? 'contained' : 'outlined'}
-                    onClick={() =>
-                      setFiltros((previous) => ({
-                        ...previous,
-                        soloDisponibles: !previous.soloDisponibles,
-                      }))
-                    }
-                  >
-                    {tco('inventoryOnlyAvailable')}
-                  </Button>
-                ) : null}
+                <Button
+                  variant={filtros.soloDisponibles ? 'contained' : 'outlined'}
+                  onClick={() =>
+                    setFiltros((previous) => ({
+                      ...previous,
+                      soloDisponibles: !previous.soloDisponibles,
+                    }))
+                  }
+                >
+                  {tco('inventoryOnlyAvailable')}
+                </Button>
 
                 <Button
                   variant="text"
@@ -628,16 +571,8 @@ export default function ComprasCafePage() {
 
           <Card variant="outlined">
             <CardHeader
-              title={
-                vistaEfectiva === 'compras'
-                  ? tco('comprasTitle')
-                  : tco('inventoryTitle')
-              }
-              subheader={
-                vistaEfectiva === 'compras'
-                  ? tco('comprasCount', { count: filteredFilas.length })
-                  : tco('inventoryCount', { count: filteredFilas.length })
-              }
+              title={tco('unifiedTitle')}
+              subheader={tco('unifiedCount', { count: filteredFilas.length })}
             />
             <CardContent sx={{ pt: 0 }}>
               {loading ? (
@@ -646,59 +581,68 @@ export default function ComprasCafePage() {
                 </Typography>
               ) : filteredFilas.length === 0 ? (
                 <Alert severity="info">
-                  {vistaEfectiva === 'compras'
-                    ? filas.length === 0
-                      ? tco('noCompras')
-                      : tco('noFilteredCompras')
-                    : filas.length === 0
-                      ? tco('noInventory')
-                      : tco('noFilteredInventory')}
+                  {filas.length === 0
+                    ? tco('noComprasMateriaPrima')
+                    : tco('noFilteredComprasMateriaPrima')}
                 </Alert>
-              ) : vistaEfectiva === 'compras' ? (
+              ) : (
                 <TableContainer>
-                  <Table size="small" sx={{ minWidth: 1440 }}>
+                  <Table size="small" sx={{ minWidth: 2320 }}>
                     <TableHead>
                       <TableRow>
-                        <SortableTableCell {...compraSortProps('numero')}>
+                        <SortableTableCell {...sortProps('numero')}>
                           {tco('tableNumero')}
                         </SortableTableCell>
-                        <SortableTableCell {...compraSortProps('fecha')}>
+                        <SortableTableCell {...sortProps('fecha')}>
                           {tco('tableFecha')}
                         </SortableTableCell>
-                        <SortableTableCell {...compraSortProps('caficultor')}>
+                        <SortableTableCell {...sortProps('caficultor')}>
                           {tco('tableCaficultor')}
                         </SortableTableCell>
-                        <SortableTableCell {...compraSortProps('tipo')}>
+                        <SortableTableCell {...sortProps('tipo')}>
                           {tco('tableTipo')}
                         </SortableTableCell>
-                        <SortableTableCell {...compraSortProps('variedad')}>
+                        <SortableTableCell {...sortProps('variedad')}>
                           {tco('tableVariedad')}
                         </SortableTableCell>
-                        <SortableTableCell align="right" {...compraSortProps('pesoInicial')}>
-                          {tco('tablePesoInicial')}
+                        <SortableTableCell align="right" {...sortProps('pesoInicial')}>
+                          {tco('tablePesoInicialComprado')}
                         </SortableTableCell>
-                        <SortableTableCell align="right" {...compraSortProps('pesoFinal')}>
-                          {tco('pesoFinalKg')}
+                        <SortableTableCell align="right" {...sortProps('pesoFinal')}>
+                          {tco('tablePesoFinalCompra')}
                         </SortableTableCell>
-                        <SortableTableCell align="right" {...compraSortProps('valorBase')}>
+                        <SortableTableCell align="right" {...sortProps('valorBase')}>
                           {tco('tableValorBase')}
                         </SortableTableCell>
-                        <SortableTableCell align="right" {...compraSortProps('incentivos')}>
+                        <SortableTableCell align="right" {...sortProps('incentivos')}>
                           {tco('tableIncentivos')}
                         </SortableTableCell>
-                        <SortableTableCell align="right" {...compraSortProps('total')}>
+                        <SortableTableCell align="right" {...sortProps('total')}>
                           {tco('tableTotal')}
                         </SortableTableCell>
-                        <SortableTableCell {...compraSortProps('estado')}>
-                          {tf('status')}
+                        <SortableTableCell {...sortProps('estadoCompra')}>
+                          {tco('tableEstadoCompra')}
+                        </SortableTableCell>
+                        <SortableTableCell align="right" {...sortProps('secado')}>
+                          {tco('tableSecadoPendiente')}
+                        </SortableTableCell>
+                        <SortableTableCell align="right" {...sortProps('consumido')}>
+                          {tco('inventoryConsumedKg')}
+                        </SortableTableCell>
+                        <SortableTableCell align="right" {...sortProps('disponible')}>
+                          {tco('inventoryAvailableKg')}
+                        </SortableTableCell>
+                        <SortableTableCell {...sortProps('estadoInventario')}>
+                          {tco('tableEstadoInventario')}
                         </SortableTableCell>
                         <TableCell align="right">{tf('actions')}</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {sortedCompras.map((item) => {
+                      {sortedFilas.map((item) => {
                         const compra = item.compra;
-                        const base = compra ?? item.inventario;
+                        const inventario = item.inventario;
+                        const base = compra ?? inventario;
                         if (!base) return null;
                         const selected = item.compraCafeId === selectedCompraId;
 
@@ -775,97 +719,6 @@ export default function ComprasCafePage() {
                               )}
                             </TableCell>
                             <TableCell align="right">
-                              <Button
-                                size="small"
-                                variant={selected ? 'contained' : 'outlined'}
-                                onClick={() => {
-                                  setSelectedCompraId(item.compraCafeId);
-                                  setDetailOpen(true);
-                                }}
-                              >
-                                {tco('viewDetail')}
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              ) : (
-                <TableContainer>
-                  <Table size="small" sx={{ minWidth: 1500 }}>
-                    <TableHead>
-                      <TableRow>
-                        <SortableTableCell {...inventarioSortProps('numero')}>
-                          {tco('tableNumero')}
-                        </SortableTableCell>
-                        <SortableTableCell {...inventarioSortProps('fecha')}>
-                          {tco('tableFecha')}
-                        </SortableTableCell>
-                        <SortableTableCell {...inventarioSortProps('caficultor')}>
-                          {tco('tableCaficultor')}
-                        </SortableTableCell>
-                        <SortableTableCell {...inventarioSortProps('tipo')}>
-                          {tco('tableTipo')}
-                        </SortableTableCell>
-                        <SortableTableCell {...inventarioSortProps('variedad')}>
-                          {tco('tableVariedad')}
-                        </SortableTableCell>
-                        <SortableTableCell align="right" {...inventarioSortProps('comprado')}>
-                          {tco('inventoryPurchasedKg')}
-                        </SortableTableCell>
-                        <SortableTableCell align="right" {...inventarioSortProps('secado')}>
-                          {tco('inventoryDriedKg')}
-                        </SortableTableCell>
-                        <SortableTableCell align="right" {...inventarioSortProps('consumido')}>
-                          {tco('inventoryConsumedKg')}
-                        </SortableTableCell>
-                        <SortableTableCell align="right" {...inventarioSortProps('ajustado')}>
-                          {tco('inventoryAdjustedKg')}
-                        </SortableTableCell>
-                        <SortableTableCell align="right" {...inventarioSortProps('disponible')}>
-                          {tco('inventoryAvailableKg')}
-                        </SortableTableCell>
-                        <SortableTableCell {...inventarioSortProps('estado')}>
-                          {tf('status')}
-                        </SortableTableCell>
-                        <TableCell align="right">{tf('actions')}</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {sortedInventario.map((item) => {
-                        const inventario = item.inventario;
-                        const base = item.compra ?? inventario;
-                        if (!base) return null;
-                        const selected = item.compraCafeId === selectedCompraId;
-
-                        return (
-                          <TableRow key={item.compraCafeId} hover selected={selected}>
-                            <TableCell>
-                              <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                                #{base.numeroCompra}
-                              </Typography>
-                            </TableCell>
-                            <TableCell>{formatFecha(locale, base.fechaCompra)}</TableCell>
-                            <TableCell>
-                              <Stack spacing={0.25}>
-                                <Typography variant="body2">
-                                  {base.caficultorNombreAplicado}
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                  {base.caficultorIdentificacionAplicada}
-                                </Typography>
-                              </Stack>
-                            </TableCell>
-                            <TableCell>{base.tipoCompraNombreAplicado}</TableCell>
-                            <TableCell>
-                              {base.variedadNombreAplicado ?? tco('notSpecified')}
-                            </TableCell>
-                            <TableCell align="right">
-                              {formatKg(locale, base.pesoInicialKg)}
-                            </TableCell>
-                            <TableCell align="right">
                               {inventario ? (
                                 <Stack spacing={0.25} alignItems="flex-end">
                                   <Typography variant="body2">
@@ -889,11 +742,6 @@ export default function ComprasCafePage() {
                             <TableCell align="right">
                               {inventario
                                 ? formatKg(locale, inventario.pesoConsumidoKg)
-                                : '—'}
-                            </TableCell>
-                            <TableCell align="right">
-                              {inventario
-                                ? formatKg(locale, inventario.pesoAjustadoKg)
                                 : '—'}
                             </TableCell>
                             <TableCell align="right">
@@ -985,10 +833,9 @@ export default function ComprasCafePage() {
         open={detailOpen}
         compraCafeId={selectedCompraId}
         canViewCompras={canViewCompras}
-        canViewInventario={canViewInventario}
         canRegisterSecado={canRegisterSecado}
         canDeleteCompra={canDeleteCompras}
-        initialTab={vistaEfectiva === 'inventario' ? 'inventory' : 'summary'}
+        initialTab="summary"
         onClose={() => setDetailOpen(false)}
         onSecadoRegistered={onSecadoRegistered}
         onDeleted={onCompraDeleted}

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 
 import type {
@@ -288,4 +290,19 @@ test('no muta las listas originales del DTO', () => {
   assert.notEqual(normalizado.movimientos, dto.movimientosInventario);
   assert.notEqual(normalizado.consumosLote, dto.consumosLote);
   assert.notEqual(normalizado.liquidacion?.incentivos, dto.incentivos);
+});
+
+test('el diálogo de detalle solo carga el endpoint de compras y no depende del permiso de inventario', () => {
+  const source = readFileSync(
+    join(
+      process.cwd(),
+      'src/components/compras/compra-cafe-detalle-unificado-dialog.tsx',
+    ),
+    'utf8',
+  );
+
+  assert.match(source, /COMPRAS_CAFE_PATH/);
+  assert.doesNotMatch(source, /INVENTARIO_CAFE_PATH/);
+  assert.doesNotMatch(source, /Compras\.Inventario/);
+  assert.doesNotMatch(source, /canViewInventario/);
 });

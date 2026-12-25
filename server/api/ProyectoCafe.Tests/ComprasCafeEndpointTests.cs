@@ -27,7 +27,6 @@ public sealed class ComprasCafeEndpointTests
         (Permissions.Modulos.ComprasCompras, Permissions.Actions.Ver),
         (Permissions.Modulos.ComprasCompras, Permissions.Actions.Crear),
         (Permissions.Modulos.ComprasCompras, Permissions.Actions.Eliminar),
-        (Permissions.Modulos.ComprasInventario, Permissions.Actions.Ver),
         (Permissions.Modulos.ComprasInventario, Permissions.Actions.Crear),
         (Permissions.Modulos.ComprasSecado, Permissions.Actions.Crear),
     ];
@@ -789,6 +788,192 @@ public sealed class ComprasCafeEndpointTests
         Assert.Equal(
             TipoMovimientoInventarioCompraCafe.EntradaCompra,
             Assert.Single(movimientos).TipoMovimiento);
+    }
+
+    [Fact]
+    public async Task ConsultaConSoloComprasVer_PermiteComprasEInventarioYMovimientos()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        int compraId;
+        using (var setup = await CreateComprasClientAsync(factory, "compras-consulta-setup@test.local"))
+        {
+            var caficultorId = await CreateCaficultorAsync(setup, "460123456", "Rosa Consulta");
+            var tipoId = await CreateTipoAsync(setup, "SECO", "Caf� seco", requiereSecado: false);
+            compraId = await CreateCompraAsync(setup, caficultorId, tipoId);
+        }
+
+        await factory.SeedUserWithPermissionsAsync(
+            "compras-solo-ver@test.local",
+            (Permissions.Modulos.ComprasCompras, Permissions.Actions.Ver));
+        using var viewer = await factory.CreateAuthenticatedClientAsync("compras-solo-ver@test.local");
+
+        var compras = await viewer.GetAsync("/api/v1/compras/compras");
+        Assert.Equal(HttpStatusCode.OK, compras.StatusCode);
+
+        var detalleCompra = await viewer.GetAsync($"/api/v1/compras/compras/{compraId}");
+        Assert.Equal(HttpStatusCode.OK, detalleCompra.StatusCode);
+
+        var inventario = await viewer.GetAsync("/api/v1/compras/inventario");
+        Assert.Equal(HttpStatusCode.OK, inventario.StatusCode);
+
+        var detalleInventario = await viewer.GetAsync($"/api/v1/compras/inventario/{compraId}");
+        Assert.Equal(HttpStatusCode.OK, detalleInventario.StatusCode);
+
+        var movimientos = await viewer.GetAsync(
+            $"/api/v1/compras/inventario/{compraId}/movimientos");
+        Assert.Equal(HttpStatusCode.OK, movimientos.StatusCode);
+    }
+
+    [Fact]
+    public async Task ConsultaConSoloComprasInventarioVer_YaNoPermiteConsultar()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        int compraId;
+        using (var setup = await CreateComprasClientAsync(factory, "compras-retirada-setup@test.local"))
+        {
+            var caficultorId = await CreateCaficultorAsync(setup, "470123456", "Rosa Retirada");
+            var tipoId = await CreateTipoAsync(setup, "SECO", "Caf� seco", requiereSecado: false);
+            compraId = await CreateCompraAsync(setup, caficultorId, tipoId);
+        }
+
+        await factory.SeedUserWithPermissionsAsync(
+            "compras-inventario-ver@test.local",
+            (Permissions.Modulos.ComprasInventario, Permissions.Actions.Ver));
+        using var viewer = await factory.CreateAuthenticatedClientAsync("compras-inventario-ver@test.local");
+
+        var endpoints = new[]
+        {
+            "/api/v1/compras/compras",
+            $"/api/v1/compras/compras/{compraId}",
+            "/api/v1/compras/inventario",
+            $"/api/v1/compras/inventario/{compraId}",
+            $"/api/v1/compras/inventario/{compraId}/movimientos",
+        };
+
+        foreach (var endpoint in endpoints)
+        {
+            var response = await viewer.GetAsync(endpoint);
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task ConsultaConSoloComprasInventarioCrear_YaNoPermiteConsultar()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        var compra = await factory.SeedCompraCafeConSaldoAsync();
+
+        await factory.SeedUserWithPermissionsAsync(
+            "compras-inventario-crear@test.local",
+            (Permissions.Modulos.ComprasInventario, Permissions.Actions.Crear));
+        using var client = await factory.CreateAuthenticatedClientAsync("compras-inventario-crear@test.local");
+
+        var endpoints = new[]
+        {
+            "/api/v1/compras/compras",
+            $"/api/v1/compras/compras/{compra.CompraCafeId}",
+            "/api/v1/compras/inventario",
+            $"/api/v1/compras/inventario/{compra.CompraCafeId}",
+            $"/api/v1/compras/inventario/{compra.CompraCafeId}/movimientos",
+        };
+
+        foreach (var endpoint in endpoints)
+        {
+            var response = await client.GetAsync(endpoint);
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task CreateCompra_ConSoloPermisoCrear_SiguePermitido()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        int caficultorId;
+        int tipoId;
+        int variedadId;
+        using (var setup = await CreateComprasClientAsync(factory, "compras-crear-solo-setup@test.local"))
+        {
+            caficultorId = await CreateCaficultorAsync(setup, "480123456", "Rosa Crear");
+            tipoId = await CreateTipoAsync(setup, "SECO", "Caf� seco", requiereSecado: false);
+            variedadId = await GetOrCreateVariedadAsync(setup);
+        }
+
+        await factory.SeedUserWithPermissionsAsync(
+            "compras-solo-crear@test.local",
+            (Permissions.Modulos.ComprasCompras, Permissions.Actions.Crear));
+        using var creator = await factory.CreateAuthenticatedClientAsync("compras-solo-crear@test.local");
+
+        var response = await creator.PostAsJsonAsync("/api/v1/compras/compras", new
+        {
+            caficultorId,
+            fechaCompra = Today,
+            tipoCompraCafeId = tipoId,
+            variedadCafeId = variedadId,
+            pesoInicialKg = 250m,
+            precioCarga = 1_000_000m,
+            observacion = "Compra de prueba",
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteCompra_ConSoloPermisoEliminar_SiguePermitido()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        var compra = await factory.SeedCompraCafeConSaldoAsync();
+
+        await factory.SeedUserWithPermissionsAsync(
+            "compras-solo-eliminar@test.local",
+            (Permissions.Modulos.ComprasCompras, Permissions.Actions.Eliminar));
+        using var eliminator = await factory.CreateAuthenticatedClientAsync("compras-solo-eliminar@test.local");
+
+        var response = await eliminator.DeleteAsync(
+            $"/api/v1/compras/compras/{compra.CompraCafeId}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RegistrarSecado_ConservaSuPermisoEspecifico()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        int compraId;
+        using (var setup = await CreateComprasClientAsync(factory, "compras-secado-setup@test.local"))
+        {
+            var caficultorId = await CreateCaficultorAsync(setup, "490123456", "Rosa Secado");
+            var tipoId = await CreateTipoAsync(setup, "LAVADO", "Caf� lavado", requiereSecado: true);
+            compraId = await CreateCompraAsync(setup, caficultorId, tipoId);
+        }
+
+        await factory.SeedUserWithPermissionsAsync(
+            "compras-secado-sin-permiso@test.local",
+            (Permissions.Modulos.ComprasCompras, Permissions.Actions.Ver));
+        using var viewer = await factory.CreateAuthenticatedClientAsync(
+            "compras-secado-sin-permiso@test.local");
+        var forbidden = await viewer.PostAsJsonAsync(
+            $"/api/v1/compras/compras/{compraId}/secado",
+            new
+            {
+                fechaRecoleccion = Today.AddDays(-2),
+                pesoFinalKg = 200m,
+                completo = true,
+            });
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        await factory.SeedUserWithPermissionsAsync(
+            "compras-secado-crear@test.local",
+            (Permissions.Modulos.ComprasSecado, Permissions.Actions.Crear));
+        using var secador = await factory.CreateAuthenticatedClientAsync("compras-secado-crear@test.local");
+        var allowed = await secador.PostAsJsonAsync(
+            $"/api/v1/compras/compras/{compraId}/secado",
+            new
+            {
+                fechaRecoleccion = Today.AddDays(-2),
+                pesoFinalKg = 200m,
+                completo = true,
+            });
+        Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
     }
 
     [Fact]

@@ -107,7 +107,6 @@ test('coffee purchases are shown with any purchases read permission', () => {
 
   for (const permission of [
     'PERM:COMPRAS.COMPRAS:VER',
-    'perm:Compras.Inventario:Ver',
     'perm:Compras.Caficultores:Ver',
     'perm:Compras.Tipos:Ver',
     'perm:Compras.Variedades:Ver',
@@ -121,6 +120,10 @@ test('coffee purchases are shown with any purchases read permission', () => {
 
   assert.deepEqual(
     filterVisibleNavItems([], ['perm:Compras.Secado:Crear'], compras.items),
+    [],
+  );
+  assert.deepEqual(
+    filterVisibleNavItems([], ['perm:Compras.Inventario:Crear'], compras.items),
     [],
   );
 });

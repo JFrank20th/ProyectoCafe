@@ -69,7 +69,6 @@ export const NAV: NavSection[] = [
         href: COMPRAS_CAFE_ROUTE,
         permissions: [
           'perm:Compras.Compras:Ver',
-          'perm:Compras.Inventario:Ver',
           'perm:Compras.Caficultores:Ver',
           'perm:Compras.Tipos:Ver',
           'perm:Compras.Variedades:Ver',
