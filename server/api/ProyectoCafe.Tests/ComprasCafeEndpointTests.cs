@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using ProyectoCafe.API.Auth;
 using ProyectoCafe.Application.DTOs.Compras;
 using ProyectoCafe.Domain.Entities;
+using ProyectoCafe.Infrastructure.Data;
 using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
@@ -26,6 +28,7 @@ public sealed class ComprasCafeEndpointTests
         (Permissions.Modulos.ComprasVariedades, Permissions.Actions.Eliminar),
         (Permissions.Modulos.ComprasCompras, Permissions.Actions.Ver),
         (Permissions.Modulos.ComprasCompras, Permissions.Actions.Crear),
+        (Permissions.Modulos.ComprasCompras, Permissions.Actions.Editar),
         (Permissions.Modulos.ComprasCompras, Permissions.Actions.Eliminar),
         (Permissions.Modulos.ComprasInventario, Permissions.Actions.Crear),
         (Permissions.Modulos.ComprasSecado, Permissions.Actions.Crear),
@@ -1275,7 +1278,7 @@ public sealed class ComprasCafeEndpointTests
     }
 
     [Fact]
-    public async Task DeleteCompra_ConSecado_ReturnsValidationProblemYConservaCompra()
+    public async Task DeleteCompra_ConSecadoSinLote_EliminaEnCascada()
     {
         await using var factory = new ProyectoCafeApiFactory();
         using var client = await CreateComprasClientAsync(factory, "compras-eliminar-secado@test.local");
@@ -1297,16 +1300,81 @@ public sealed class ComprasCafeEndpointTests
         var detail = await GetFromJsonAsync<CompraCafeDetalleDto>(
             client,
             $"/api/v1/compras/compras/{compraId}");
-        Assert.False(detail.PuedeEliminarse);
-        Assert.Equal(
-            MotivoBloqueoEliminacionCompraCafe.SecadoRegistrado,
-            detail.MotivoBloqueoEliminacion);
+        Assert.True(detail.PuedeEliminarse);
+        Assert.Null(detail.MotivoBloqueoEliminacion);
 
         var delete = await client.DeleteAsync($"/api/v1/compras/compras/{compraId}");
-        await AssertValidationProblemAsync(delete, "Compra");
+        Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
 
         var persisted = await client.GetAsync($"/api/v1/compras/compras/{compraId}");
-        Assert.Equal(HttpStatusCode.OK, persisted.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, persisted.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateCompra_ConPermisoEditar_ActualizaYDevuelveNoContent()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-editar@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "960123456", "Lucía Editar");
+        var tipoId = await CreateTipoAsync(client, "SECO", "Café seco", requiereSecado: false);
+        var compraId = await CreateCompraAsync(client, caficultorId, tipoId);
+
+        var response = await client.PutAsJsonAsync(
+            $"/api/v1/compras/compras/{compraId}",
+            new
+            {
+                caficultorId,
+                fechaCompra = Today.AddDays(-1),
+                tipoCompraCafeId = tipoId,
+                variedadCafeId = await GetOrCreateVariedadAsync(client),
+                pesoInicialKg = 300m,
+                precioCarga = 500_000m,
+                incentivo = new
+                {
+                    modalidad = ModalidadIncentivoCompraCafe.ValorFijoPorKg,
+                    valor = 100m,
+                },
+                observacion = "Actualizada por endpoint",
+            });
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        var detail = await GetFromJsonAsync<CompraCafeDetalleDto>(
+            client,
+            $"/api/v1/compras/compras/{compraId}");
+        Assert.Equal(300m, detail.PesoInicialKg);
+        Assert.Equal(1_200_000m, detail.ValorBase);
+        Assert.Equal(30_000m, detail.ValorIncentivos);
+        Assert.Equal(1_230_000m, detail.TotalPagar);
+        Assert.Equal("Actualizada por endpoint", detail.Observacion);
+        Assert.Equal(300m, detail.Inventario!.PesoDisponibleKg);
+        Assert.True(detail.PuedeEditarse);
+        Assert.Contains(detail.Eventos, x => x.TipoEvento == TipoEventoCompraCafe.Edicion);
+    }
+
+    [Fact]
+    public async Task UpdateCompra_SinPermisoEditar_ReturnsForbidden()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        await factory.SeedUserWithPermissionsAsync(
+            "compras-sin-editar@test.local",
+            (Permissions.Modulos.ComprasCompras, Permissions.Actions.Ver),
+            (Permissions.Modulos.ComprasCompras, Permissions.Actions.Crear));
+        using var client = await factory.CreateAuthenticatedClientAsync("compras-sin-editar@test.local");
+
+        var response = await client.PutAsJsonAsync(
+            "/api/v1/compras/compras/1",
+            new
+            {
+                caficultorId = 1,
+                fechaCompra = Today,
+                tipoCompraCafeId = 1,
+                variedadCafeId = 1,
+                pesoInicialKg = 100m,
+                precioCarga = 1_000m,
+            });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]
@@ -1322,6 +1390,163 @@ public sealed class ComprasCafeEndpointTests
         var response = await client.DeleteAsync("/api/v1/compras/compras/1");
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AjustarInventario_ConPermisoEditar_DevuelveDetalleActualizado()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-ajuste@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "970123456", "Camila Ajuste");
+        var tipoId = await CreateTipoAsync(client, "SECO", "Café seco", requiereSecado: false);
+        var compraId = await CreateCompraAsync(client, caficultorId, tipoId, pesoInicialKg: 250m);
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/v1/compras/inventario/{compraId}/ajustes",
+            new
+            {
+                pesoDisponibleObjetivoKg = 300m,
+                observacion = "Conteo físico de inventario",
+            });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var detail = await response.Content.ReadFromJsonAsync<CompraCafeDetalleDto>();
+        Assert.NotNull(detail);
+        Assert.Equal(300m, detail!.Inventario!.PesoDisponibleKg);
+        Assert.Equal(0m, detail.Inventario.PesoConsumidoKg);
+        var ajuste = Assert.Single(
+            detail.MovimientosInventario,
+            x => x.TipoMovimiento ==
+                 TipoMovimientoInventarioCompraCafe.AjustePositivo);
+        Assert.Equal(50m, ajuste.PesoKg);
+        Assert.Equal("Conteo físico de inventario", ajuste.Observacion);
+        Assert.Equal($"AJUSTE-{detail.NumeroCompra}", ajuste.Referencia);
+        Assert.NotNull(ajuste.UsuarioId);
+
+        var segundo = await client.PostAsJsonAsync(
+            $"/api/v1/compras/inventario/{compraId}/ajustes",
+            new
+            {
+                pesoDisponibleObjetivoKg = 280m,
+                observacion = "Corrección de conteo",
+            });
+        Assert.Equal(HttpStatusCode.OK, segundo.StatusCode);
+        var updated = await segundo.Content.ReadFromJsonAsync<CompraCafeDetalleDto>();
+        Assert.Equal(280m, updated!.Inventario!.PesoDisponibleKg);
+        Assert.Contains(
+            updated.MovimientosInventario,
+            x => x.TipoMovimiento ==
+                     TipoMovimientoInventarioCompraCafe.AjusteNegativo &&
+                 x.PesoKg == 20m);
+    }
+
+    [Fact]
+    public async Task AjustarInventario_SinObservacion_ReturnsValidationProblem()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-ajuste-invalido@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "971123456", "Camila Inválida");
+        var tipoId = await CreateTipoAsync(client, "SECO", "Café seco", requiereSecado: false);
+        var compraId = await CreateCompraAsync(client, caficultorId, tipoId);
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/v1/compras/inventario/{compraId}/ajustes",
+            new
+            {
+                pesoDisponibleObjetivoKg = 300m,
+                observacion = "   ",
+            });
+
+        await AssertValidationProblemAsync(
+            response,
+            nameof(AjustarInventarioCompraCafeRequest.Observacion));
+    }
+
+    [Fact]
+    public async Task AjustarInventario_SinPermisoEditar_ReturnsForbidden()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        var compra = await factory.SeedCompraCafeConSaldoAsync();
+        await factory.SeedUserWithPermissionsAsync(
+            "compras-ajuste-sin-permiso@test.local",
+            (Permissions.Modulos.ComprasCompras, Permissions.Actions.Ver),
+            (Permissions.Modulos.ComprasInventario, Permissions.Actions.Crear));
+        using var client = await factory.CreateAuthenticatedClientAsync(
+            "compras-ajuste-sin-permiso@test.local");
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/v1/compras/inventario/{compra.CompraCafeId}/ajustes",
+            new
+            {
+                pesoDisponibleObjetivoKg = 500m,
+                observacion = "Sin permiso de edición",
+            });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AjustarInventario_ConLoteVigente_ReturnsValidationProblem()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-ajuste-lote@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(client, "972123456", "Camila Lote");
+        var tipoId = await CreateTipoAsync(client, "SECO", "Café seco", requiereSecado: false);
+        var compraId = await CreateCompraAsync(client, caficultorId, tipoId);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+            var lote = new LoteCafeTerminado
+            {
+                CodigoLote = $"LOTE-AJUSTE-{Guid.NewGuid():N}"[..20],
+                FechaProduccion = Today,
+                Estado = EstadoLoteCafe.Activo,
+                CreadoEn = DateTime.UtcNow,
+            };
+            db.LotesCafeTerminado.Add(lote);
+            await db.SaveChangesAsync();
+            db.MovimientosInventarioCompraCafe.Add(new MovimientoInventarioCompraCafe
+            {
+                CompraCafeId = compraId,
+                LoteCafeId = lote.LoteCafeId,
+                TipoMovimiento = TipoMovimientoInventarioCompraCafe.ConsumoLote,
+                PesoKg = 10m,
+                FechaMovimiento = DateTime.UtcNow,
+                CreadoEn = DateTime.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/v1/compras/inventario/{compraId}/ajustes",
+            new
+            {
+                pesoDisponibleObjetivoKg = 300m,
+                observacion = "Ajuste con lote vigente",
+            });
+
+        await AssertValidationProblemAsync(response, "Compra");
+    }
+
+    [Fact]
+    public async Task AjustarInventario_Inexistente_ReturnsNotFound()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(factory, "compras-ajuste-inexistente@test.local");
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/compras/inventario/999/ajustes",
+            new
+            {
+                pesoDisponibleObjetivoKg = 10m,
+                observacion = "Compra inexistente",
+            });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]

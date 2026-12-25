@@ -190,6 +190,213 @@ public sealed class CompraCafeService(
         }
     }
 
+    public async Task<OperationResult<CompraCafeDetalleDto>> UpdateCompraAsync(
+        int compraCafeId,
+        UpdateCompraCafeRequest request,
+        int? usuarioId,
+        CancellationToken ct) =>
+        await UpdateCompraCoreAsync(
+            compraCafeId,
+            new CreateCompraCafeRequest
+            {
+                CaficultorId = request.CaficultorId,
+                FechaCompra = request.FechaCompra,
+                TipoCompraCafeId = request.TipoCompraCafeId,
+                VariedadCafeId = request.VariedadCafeId,
+                PesoInicialKg = request.PesoInicialKg,
+                PrecioCarga = request.PrecioCarga,
+                Incentivo = request.Incentivo,
+                Observacion = request.Observacion,
+            },
+            usuarioId,
+            ct);
+
+    public async Task<OperationResult<CompraCafeDetalleDto>> UpdateCompraAsync(
+        int compraCafeId,
+        CreateCompraCafeRequest request,
+        int? usuarioId,
+        CancellationToken ct) =>
+        await UpdateCompraCoreAsync(compraCafeId, request, usuarioId, ct);
+
+    public Task<OperationResult<CompraCafeDetalleDto>> ActualizarCompraAsync(
+        int compraCafeId,
+        UpdateCompraCafeRequest request,
+        int? usuarioId,
+        CancellationToken ct) =>
+        UpdateCompraAsync(compraCafeId, request, usuarioId, ct);
+
+    public Task<OperationResult<CompraCafeDetalleDto>> ActualizarCompraAsync(
+        int compraCafeId,
+        CreateCompraCafeRequest request,
+        int? usuarioId,
+        CancellationToken ct) =>
+        UpdateCompraAsync(compraCafeId, request, usuarioId, ct);
+
+    private async Task<OperationResult<CompraCafeDetalleDto>> UpdateCompraCoreAsync(
+        int compraCafeId,
+        CreateCompraCafeRequest request,
+        int? usuarioId,
+        CancellationToken ct)
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+
+        try
+        {
+            return await _unitOfWork.ExecuteInTransactionAsync(async token =>
+            {
+                await _compras.LockCompraAsync(compraCafeId, token);
+
+                var compra = await _compras.FindAsync(compraCafeId, token);
+                if (compra is null)
+                {
+                    return OperationResult<CompraCafeDetalleDto>.NotFound();
+                }
+
+                if (!TryNormalizeCreate(request, now, out var data, out var errors))
+                {
+                    return OperationResult<CompraCafeDetalleDto>.Validation(errors);
+                }
+
+                var elegibilidad = await EvaluarElegibilidadAsync(compra, token);
+                if (!elegibilidad.PuedeEditar)
+                {
+                    return OperationResult<CompraCafeDetalleDto>.Validation(Error(
+                        "Compra",
+                        MensajeBloqueoEdicion(elegibilidad.MotivoBloqueoEdicion!.Value)));
+                }
+
+                var caficultor = await _caficultores.FindAsync(data.CaficultorId, token);
+                if (caficultor is null || caficultor.Estado != EstadoCatalogoCafe.Activo)
+                {
+                    return OperationResult<CompraCafeDetalleDto>.Validation(Error(
+                        nameof(CreateCompraCafeRequest.CaficultorId),
+                        "El caficultor no existe o no está activo."));
+                }
+
+                var tipoCompra = await _tiposCompra.FindAsync(data.TipoCompraCafeId, token);
+                if (tipoCompra is null || tipoCompra.Estado != EstadoCatalogoCafe.Activo)
+                {
+                    return OperationResult<CompraCafeDetalleDto>.Validation(Error(
+                        nameof(CreateCompraCafeRequest.TipoCompraCafeId),
+                        "El tipo de compra no existe o no está activo."));
+                }
+
+                var variedad = await _variedades.FindAsync(data.VariedadCafeId, token);
+                if (variedad is null || variedad.Estado != EstadoCatalogoCafe.Activo)
+                {
+                    return OperationResult<CompraCafeDetalleDto>.Validation(Error(
+                        nameof(CreateCompraCafeRequest.VariedadCafeId),
+                        "La variedad no existe o no está activa."));
+                }
+
+                if (tipoCompra.RequiereSecado != compra.RequiereSecadoAplicado &&
+                    compra.Secados.Count > 0)
+                {
+                    return OperationResult<CompraCafeDetalleDto>.Validation(Error(
+                        nameof(UpdateCompraCafeRequest.TipoCompraCafeId),
+                        "No se puede cambiar el tipo de compra porque modifica si requiere secado y ya existe un secado registrado."));
+                }
+
+                if (!TryActualizarInventarioTrasEdicion(
+                        compra,
+                        data.PesoInicialKg,
+                        tipoCompra.RequiereSecado,
+                        now,
+                        usuarioId,
+                        out var inventarioErrors))
+                {
+                    return OperationResult<CompraCafeDetalleDto>.Validation(inventarioErrors);
+                }
+
+                var valorBase = CompraCafeReglas.CalcularValorBase(
+                    data.PesoInicialKg,
+                    data.PrecioCarga,
+                    tipoCompra.PorcentajePrecioCarga);
+
+                decimal valorIncentivos = 0m;
+                CompraCafeIncentivo? nuevoIncentivo = null;
+
+                if (data.Incentivo is { } incentivo)
+                {
+                    var monto = CompraCafeReglas.CalcularMontoIncentivo(
+                        incentivo.Modalidad,
+                        incentivo.Valor,
+                        data.PesoInicialKg,
+                        valorBase);
+
+                    valorIncentivos = monto;
+                    nuevoIncentivo = new CompraCafeIncentivo
+                    {
+                        ModalidadAplicada = incentivo.Modalidad,
+                        ValorAplicado = incentivo.Valor,
+                        MontoCalculado = monto,
+                    };
+                }
+
+                compra.FechaCompra = data.FechaCompra;
+                compra.CaficultorId = caficultor.CaficultorId;
+                compra.CaficultorNombreAplicado = caficultor.Nombre;
+                compra.CaficultorIdentificacionAplicada = caficultor.NumeroIdentificacion;
+                compra.TipoCompraCafeId = tipoCompra.TipoCompraCafeId;
+                compra.TipoCompraCodigoAplicado = tipoCompra.Codigo;
+                compra.TipoCompraNombreAplicado = tipoCompra.Nombre;
+                compra.RequiereSecadoAplicado = tipoCompra.RequiereSecado;
+                compra.VariedadCafeId = variedad.VariedadCafeId;
+                compra.VariedadCodigoAplicado = variedad.Codigo;
+                compra.VariedadNombreAplicado = variedad.Nombre;
+                compra.PesoInicialKg = data.PesoInicialKg;
+                compra.PrecioCargaAplicado = data.PrecioCarga;
+                compra.PesoCargaKgAplicado = CompraCafeReglas.PesoCargaKg;
+                compra.PorcentajePrecioCargaAplicado = tipoCompra.PorcentajePrecioCarga;
+                compra.ValorBase = valorBase;
+                compra.ValorIncentivos = valorIncentivos;
+                compra.TotalPagar = CompraCafeReglas.RedondearMoneda(valorBase + valorIncentivos);
+                compra.Observacion = data.Observacion;
+                compra.ActualizadoEn = now;
+
+                var incentivoExistente = compra.Incentivos
+                    .OrderBy(x => x.CompraCafeIncentivoId)
+                    .FirstOrDefault();
+                if (nuevoIncentivo is not null)
+                {
+                    if (incentivoExistente is null)
+                    {
+                        compra.Incentivos.Add(nuevoIncentivo);
+                    }
+                    else
+                    {
+                        incentivoExistente.ModalidadAplicada = nuevoIncentivo.ModalidadAplicada;
+                        incentivoExistente.ValorAplicado = nuevoIncentivo.ValorAplicado;
+                        incentivoExistente.MontoCalculado = nuevoIncentivo.MontoCalculado;
+                    }
+                }
+                else if (incentivoExistente is not null)
+                {
+                    compra.Incentivos.Remove(incentivoExistente);
+                }
+
+                compra.Eventos.Add(new CompraCafeEvento
+                {
+                    CompraCafeId = compra.CompraCafeId,
+                    TipoEvento = TipoEventoCompraCafe.Edicion,
+                    FechaEvento = now,
+                    Descripcion = "Actualización de compra de café.",
+                    UsuarioId = usuarioId,
+                    CreadoEn = now,
+                });
+
+                await _unitOfWork.SaveChangesAsync(token);
+
+                return OperationResult<CompraCafeDetalleDto>.Success(
+                    await MapDetalleAsync(compra, token));
+            }, ct);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return OperationResult<CompraCafeDetalleDto>.Conflict();
+        }
+    }
+
     public async Task<OperationResult> DeleteCompraAsync(
         int compraCafeId,
         CancellationToken ct)
@@ -206,12 +413,13 @@ public sealed class CompraCafeService(
                     return OperationResult.NotFound();
                 }
 
-                var motivo = await ObtenerMotivoBloqueoEliminacionAsync(compra, token);
-                if (motivo is not null)
+                var elegibilidad = await EvaluarElegibilidadAsync(compra, token);
+                if (!elegibilidad.PuedeEliminar)
                 {
                     return OperationResult.Validation(Error(
                         "Compra",
-                        MensajeBloqueoEliminacion(motivo.Value)));
+                        MensajeBloqueoEliminacion(
+                            elegibilidad.MotivoBloqueoEliminacion!.Value)));
                 }
 
                 _compras.Remove(compra);
@@ -222,6 +430,104 @@ public sealed class CompraCafeService(
         catch (ConcurrencyConflictException)
         {
             return OperationResult.Conflict();
+        }
+    }
+
+    public async Task<OperationResult<CompraCafeDetalleDto>> AjustarInventarioAsync(
+        int compraCafeId,
+        AjustarInventarioCompraCafeRequest request,
+        int? usuarioId,
+        CancellationToken ct)
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+
+        try
+        {
+            return await _unitOfWork.ExecuteInTransactionAsync(async token =>
+            {
+                await _compras.LockCompraAsync(compraCafeId, token);
+
+                var compra = await _compras.FindAsync(compraCafeId, token);
+                if (compra is null)
+                {
+                    return OperationResult<CompraCafeDetalleDto>.NotFound();
+                }
+
+                if (!TryNormalizeAjuste(request, out var data, out var errors))
+                {
+                    return OperationResult<CompraCafeDetalleDto>.Validation(errors);
+                }
+
+                var elegibilidad = await EvaluarElegibilidadAsync(compra, token);
+                if (!elegibilidad.PuedeAjustarInventario)
+                {
+                    return OperationResult<CompraCafeDetalleDto>.Validation(Error(
+                        "Compra",
+                        MensajeBloqueoAjusteInventario(
+                            elegibilidad.MotivoBloqueoAjusteInventario!.Value)));
+                }
+
+                if (compra.Inventario is null)
+                {
+                    return OperationResult<CompraCafeDetalleDto>.Validation(Error(
+                        nameof(InventarioCompraCafe),
+                        "La compra no tiene inventario de materia prima."));
+                }
+
+                var saldoActual = CompraCafeReglas.RedondearPeso(
+                    compra.Inventario.PesoDisponibleKg);
+                var objetivo = CompraCafeReglas.RedondearPeso(data.PesoDisponibleKg);
+                var diferencia = CompraCafeReglas.RedondearPeso(
+                    objetivo - saldoActual);
+
+                if (Math.Abs(diferencia) >
+                    InventarioCompraCafeReglas.ToleranciaKg)
+                {
+                    var tipoMovimiento = diferencia > 0m
+                        ? TipoMovimientoInventarioCompraCafe.AjustePositivo
+                        : TipoMovimientoInventarioCompraCafe.AjusteNegativo;
+                    var pesoAjuste = Math.Abs(diferencia);
+                    var nuevoSaldo = CompraCafeReglas.RedondearPeso(
+                        saldoActual +
+                        (tipoMovimiento ==
+                         TipoMovimientoInventarioCompraCafe.AjustePositivo
+                            ? pesoAjuste
+                            : -pesoAjuste));
+
+                    if (nuevoSaldo < 0m)
+                    {
+                        return OperationResult<CompraCafeDetalleDto>.Validation(Error(
+                            nameof(AjustarInventarioCompraCafeRequest
+                                .PesoDisponibleObjetivoKg),
+                            "El saldo disponible de materia prima no puede quedar negativo."));
+                    }
+
+                    compra.MovimientosInventario.Add(new MovimientoInventarioCompraCafe
+                    {
+                        CompraCafeId = compra.CompraCafeId,
+                        TipoMovimiento = tipoMovimiento,
+                        PesoKg = pesoAjuste,
+                        FechaMovimiento = now,
+                        Referencia = $"AJUSTE-{compra.NumeroCompra}",
+                        Observacion = data.Observacion,
+                        UsuarioId = usuarioId,
+                        CreadoEn = now,
+                    });
+
+                    compra.Inventario.PesoDisponibleKg = nuevoSaldo;
+                    compra.Inventario.ActualizadoEn = now;
+                    compra.ActualizadoEn = now;
+
+                    await _unitOfWork.SaveChangesAsync(token);
+                }
+
+                return OperationResult<CompraCafeDetalleDto>.Success(
+                    await MapDetalleAsync(compra, token));
+            }, ct);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return OperationResult<CompraCafeDetalleDto>.Conflict();
         }
     }
 
@@ -237,6 +543,8 @@ public sealed class CompraCafeService(
         {
             return await _unitOfWork.ExecuteInTransactionAsync(async token =>
             {
+                await _compras.LockCompraAsync(compraCafeId, token);
+
                 var compra = await _compras.FindAsync(compraCafeId, token);
                 if (compra is null)
                 {
@@ -353,6 +661,8 @@ public sealed class CompraCafeService(
         {
             return await _unitOfWork.ExecuteInTransactionAsync(async token =>
             {
+                await _compras.LockCompraAsync(compraCafeId, token);
+
                 var compra = await _compras.FindAsync(compraCafeId, token);
                 if (compra is null)
                 {
@@ -481,6 +791,66 @@ public sealed class CompraCafeService(
         {
             return OperationResult<CompraCafeDetalleDto>.Conflict();
         }
+    }
+
+    private static bool TryNormalizeAjuste(
+        AjustarInventarioCompraCafeRequest request,
+        out AjusteInventarioNormalizado data,
+        out Dictionary<string, string[]> errors)
+    {
+        data = new AjusteInventarioNormalizado();
+        errors = new Dictionary<string, string[]>();
+
+        var pesoObjetivo = request.PesoDisponibleObjetivoKg ??
+                           request.PesoDisponibleKg;
+        if (pesoObjetivo is null)
+        {
+            AddError(
+                errors,
+                nameof(AjustarInventarioCompraCafeRequest.PesoDisponibleObjetivoKg),
+                "El peso disponible objetivo es requerido.");
+        }
+        else if (pesoObjetivo < 0m)
+        {
+            AddError(
+                errors,
+                nameof(AjustarInventarioCompraCafeRequest.PesoDisponibleObjetivoKg),
+                "El peso disponible objetivo no puede ser negativo.");
+        }
+        else if (CompraCafeReglas.RedondearPeso(pesoObjetivo.Value) !=
+                 pesoObjetivo.Value)
+        {
+            AddError(
+                errors,
+                nameof(AjustarInventarioCompraCafeRequest.PesoDisponibleObjetivoKg),
+                "El peso disponible objetivo no puede tener más de 3 decimales.");
+        }
+        else
+        {
+            data.PesoDisponibleKg = pesoObjetivo.Value;
+        }
+
+        var observacion = NormalizeOptional(request.Observacion);
+        if (observacion is null)
+        {
+            AddError(
+                errors,
+                nameof(AjustarInventarioCompraCafeRequest.Observacion),
+                "La observación es requerida.");
+        }
+        else if (observacion.Length > 250)
+        {
+            AddError(
+                errors,
+                nameof(AjustarInventarioCompraCafeRequest.Observacion),
+                "La observación no puede exceder 250 caracteres.");
+        }
+        else
+        {
+            data.Observacion = observacion;
+        }
+
+        return errors.Count == 0;
     }
 
     private static bool TryNormalizeCreate(
@@ -788,61 +1158,181 @@ public sealed class CompraCafeService(
             CreadoEn = compra.CreadoEn,
         };
 
-    private async Task<MotivoBloqueoEliminacionCompraCafe?>
-        ObtenerMotivoBloqueoEliminacionAsync(
-            CompraCafe compra,
-            CancellationToken ct)
+    private Task<CompraCafeElegibilidad> EvaluarElegibilidadAsync(
+        CompraCafe compra,
+        CancellationToken ct) =>
+        new CompraCafeElegibilidadService(_compras).EvaluarAsync(compra, ct);
+
+    private static bool TryActualizarInventarioTrasEdicion(
+        CompraCafe compra,
+        decimal nuevoPesoInicialKg,
+        bool nuevoRequiereSecado,
+        DateTime now,
+        int? usuarioId,
+        out Dictionary<string, string[]> errors)
     {
-        if (compra.Secados.Count > 0 ||
-            compra.Eventos.Any(x =>
-                x.TipoEvento == TipoEventoCompraCafe.SecadoRegistrado))
+        errors = new Dictionary<string, string[]>();
+
+        if (compra.Inventario is null)
         {
-            return MotivoBloqueoEliminacionCompraCafe.SecadoRegistrado;
+            errors = Error(
+                nameof(InventarioCompraCafe),
+                "La compra no tiene inventario de materia prima.");
+            return false;
         }
 
-        if (compra.MovimientosInventario.Any(x =>
-                x.LoteCafeId.HasValue ||
-                x.TipoMovimiento is
-                    TipoMovimientoInventarioCompraCafe.ConsumoLote or
-                    TipoMovimientoInventarioCompraCafe.ReversaConsumo))
+        var secado = compra.Secados
+            .OrderBy(x => x.SecadoCompraCafeId)
+            .FirstOrDefault();
+        if (secado is not null && nuevoPesoInicialKg < secado.PesoFinalKg)
         {
-            return MotivoBloqueoEliminacionCompraCafe.ConsumidaPorLotes;
+            errors = Error(
+                nameof(UpdateCompraCafeRequest.PesoInicialKg),
+                "El peso inicial no puede ser menor que el peso final del secado registrado.");
+            return false;
         }
 
-        var entradasCompra = compra.MovimientosInventario.Count(x =>
-            x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.EntradaCompra);
+        var entradasCompra = compra.MovimientosInventario
+            .Where(x =>
+                x.TipoMovimiento ==
+                TipoMovimientoInventarioCompraCafe.EntradaCompra)
+            .OrderBy(x => x.MovimientoInventarioCompraCafeId)
+            .ToList();
+        var entradasSecado = compra.MovimientosInventario
+            .Where(x =>
+                x.TipoMovimiento ==
+                TipoMovimientoInventarioCompraCafe.EntradaSecado)
+            .OrderBy(x => x.MovimientoInventarioCompraCafeId)
+            .ToList();
 
-        if (compra.MovimientosInventario.Any(x =>
-                x.TipoMovimiento !=
-                    TipoMovimientoInventarioCompraCafe.EntradaCompra ||
-                x.SecadoCompraCafeId.HasValue) ||
-            entradasCompra > 1 ||
-            (compra.RequiereSecadoAplicado && entradasCompra > 0))
+        var totalEntradaCompraAnterior = entradasCompra.Sum(x => x.PesoKg);
+        var totalEntradaCompraNueva = nuevoRequiereSecado ? 0m : nuevoPesoInicialKg;
+        var totalEntradaSecadoAnterior = entradasSecado.Sum(x => x.PesoKg);
+        var totalEntradaSecadoNueva = secado is null
+            ? totalEntradaSecadoAnterior
+            : secado.PesoFinalKg;
+
+        var delta = CompraCafeReglas.RedondearPeso(
+            (totalEntradaCompraNueva - totalEntradaCompraAnterior) +
+            (totalEntradaSecadoNueva - totalEntradaSecadoAnterior));
+        var disponibilidadNueva = CompraCafeReglas.RedondearPeso(
+            compra.Inventario.PesoDisponibleKg + delta);
+
+        if (disponibilidadNueva < -InventarioCompraCafeReglas.ToleranciaKg)
         {
-            return MotivoBloqueoEliminacionCompraCafe.MovimientosInventario;
+            errors = Error(
+                nameof(UpdateCompraCafeRequest.PesoInicialKg),
+                "El saldo disponible de materia prima no puede quedar negativo.");
+            return false;
         }
 
-        if (compra.Inventario is
+        if (disponibilidadNueva < 0m)
+        {
+            disponibilidadNueva = 0m;
+        }
+
+        if (secado is not null)
+        {
+            var reduccion = CompraCafeReglas.CalcularReduccion(
+                nuevoPesoInicialKg,
+                secado.PesoFinalKg);
+            secado.ReduccionKg = reduccion.ReduccionKg;
+            secado.ReduccionPorcentaje = reduccion.ReduccionPorcentaje;
+            secado.ActualizadoEn = now;
+        }
+
+        if (nuevoRequiereSecado)
+        {
+            foreach (var movimiento in entradasCompra)
             {
-                PesoConsumidoKg: var consumido,
-            } &&
-            consumido > InventarioCompraCafeReglas.ToleranciaKg)
+                compra.MovimientosInventario.Remove(movimiento);
+            }
+        }
+        else if (entradasCompra.Count == 0)
         {
-            return MotivoBloqueoEliminacionCompraCafe.SaldoConsumido;
+            compra.MovimientosInventario.Add(new MovimientoInventarioCompraCafe
+            {
+                CompraCafeId = compra.CompraCafeId,
+                TipoMovimiento = TipoMovimientoInventarioCompraCafe.EntradaCompra,
+                PesoKg = nuevoPesoInicialKg,
+                FechaMovimiento = now,
+                Referencia = $"COMPRA-{compra.NumeroCompra}",
+                Observacion = "Entrada inicial de la compra.",
+                UsuarioId = usuarioId,
+                CreadoEn = now,
+            });
+        }
+        else
+        {
+            entradasCompra[0].PesoKg = nuevoPesoInicialKg;
+            foreach (var movimiento in entradasCompra.Skip(1))
+            {
+                compra.MovimientosInventario.Remove(movimiento);
+            }
         }
 
-        if (await _compras.TieneCostosLoteAsync(compra.CompraCafeId, ct))
+        if (secado is not null)
         {
-            return MotivoBloqueoEliminacionCompraCafe.CostosLote;
+            var entradaSecado = entradasSecado.FirstOrDefault(x =>
+                x.SecadoCompraCafeId == secado.SecadoCompraCafeId);
+            if (entradaSecado is null)
+            {
+                compra.MovimientosInventario.Add(new MovimientoInventarioCompraCafe
+                {
+                    CompraCafeId = compra.CompraCafeId,
+                    SecadoCompraCafeId = secado.SecadoCompraCafeId,
+                    TipoMovimiento = TipoMovimientoInventarioCompraCafe.EntradaSecado,
+                    PesoKg = secado.PesoFinalKg,
+                    FechaMovimiento = secado.FechaPesajeFinal ?? now.Date,
+                    Referencia = $"SECADO-{compra.NumeroCompra}",
+                    Observacion = secado.Observacion,
+                    UsuarioId = usuarioId,
+                    CreadoEn = now,
+                });
+            }
+            else
+            {
+                entradaSecado.PesoKg = secado.PesoFinalKg;
+                foreach (var movimiento in entradasSecado.Where(x =>
+                             !ReferenceEquals(x, entradaSecado)))
+                {
+                    compra.MovimientosInventario.Remove(movimiento);
+                }
+            }
         }
 
-        return null;
+        compra.Inventario.PesoDisponibleKg = disponibilidadNueva;
+        compra.Inventario.ActualizadoEn = now;
+
+        return true;
     }
+
+    private static string MensajeBloqueoEdicion(
+        MotivoBloqueoEliminacionCompraCafe motivo) =>
+        motivo switch
+        {
+            MotivoBloqueoEliminacionCompraCafe.AsociadoLoteCafeTostado =>
+                "La compra está asociada a un lote de café tostado vigente. No se puede editar mientras exista esa asociación.",
+            MotivoBloqueoEliminacionCompraCafe.CostosLote =>
+                "La compra tiene costos históricos asociados y no puede modificarse.",
+            _ => "La compra tiene dependencias asociadas y no se puede editar.",
+        };
+
+    private static string MensajeBloqueoAjusteInventario(
+        MotivoBloqueoEliminacionCompraCafe motivo) =>
+        motivo switch
+        {
+            MotivoBloqueoEliminacionCompraCafe.AsociadoLoteCafeTostado =>
+                "La compra está asociada a un lote de café tostado vigente. No se puede ajustar el inventario mientras exista esa asociación.",
+            _ => "La compra tiene dependencias asociadas y no se puede ajustar el inventario.",
+        };
 
     private static string MensajeBloqueoEliminacion(
         MotivoBloqueoEliminacionCompraCafe motivo) =>
         motivo switch
         {
+            MotivoBloqueoEliminacionCompraCafe.AsociadoLoteCafeTostado =>
+                "La compra está asociada a un lote de café tostado vigente. No se puede eliminar sin afectar la trazabilidad.",
             MotivoBloqueoEliminacionCompraCafe.SecadoRegistrado =>
                 "La compra tiene un secado registrado. No se puede eliminar sin afectar el proceso de secado.",
             MotivoBloqueoEliminacionCompraCafe.ConsumidaPorLotes =>
@@ -860,7 +1350,7 @@ public sealed class CompraCafeService(
         CompraCafe compra,
         CancellationToken ct)
     {
-        var motivoBloqueo = await ObtenerMotivoBloqueoEliminacionAsync(compra, ct);
+        var elegibilidad = await EvaluarElegibilidadAsync(compra, ct);
 
         return new CompraCafeDetalleDto
         {
@@ -890,8 +1380,12 @@ public sealed class CompraCafeService(
             RegistradoPorUsuarioId = compra.RegistradoPorUsuarioId,
             CreadoEn = compra.CreadoEn,
             ActualizadoEn = compra.ActualizadoEn,
-            PuedeEliminarse = motivoBloqueo is null,
-            MotivoBloqueoEliminacion = motivoBloqueo,
+            PuedeEditarse = elegibilidad.PuedeEditar,
+            MotivoBloqueoEdicion = elegibilidad.MotivoBloqueoEdicion,
+            PuedeAjustarInventario = elegibilidad.PuedeAjustarInventario,
+            MotivoBloqueoAjusteInventario = elegibilidad.MotivoBloqueoAjusteInventario,
+            PuedeEliminarse = elegibilidad.PuedeEliminar,
+            MotivoBloqueoEliminacion = elegibilidad.MotivoBloqueoEliminacion,
             Incentivos = compra.Incentivos
                 .OrderBy(x => x.CompraCafeIncentivoId)
                 .Select(x => new CompraCafeIncentivoDto
@@ -986,6 +1480,12 @@ public sealed class CompraCafeService(
     {
         public ModalidadIncentivoCompraCafe Modalidad { get; set; }
         public decimal Valor { get; set; }
+    }
+
+    private sealed class AjusteInventarioNormalizado
+    {
+        public decimal PesoDisponibleKg { get; set; }
+        public string Observacion { get; set; } = string.Empty;
     }
 
     private sealed class SecadoNormalizado

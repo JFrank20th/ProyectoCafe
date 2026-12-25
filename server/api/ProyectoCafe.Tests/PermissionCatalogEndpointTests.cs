@@ -70,7 +70,7 @@ public sealed class PermissionCatalogEndpointTests
         Assert.Equal(new[] { "Ver", "Editar" }, byModule["Administracion.Permisos"]);
 
         Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Compras.Caficultores"]);
-        Assert.Equal(new[] { "Ver", "Crear", "Eliminar" }, byModule["Compras.Compras"]);
+        Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Compras.Compras"]);
         Assert.Equal(new[] { "Crear" }, byModule["Compras.Inventario"]);
         Assert.Equal(new[] { "Crear" }, byModule["Compras.Secado"]);
         Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Compras.Tipos"]);

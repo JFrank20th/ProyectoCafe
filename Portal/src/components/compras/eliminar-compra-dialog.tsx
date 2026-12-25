@@ -15,6 +15,7 @@ import { useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import {
   COMPRAS_CAFE_PATH,
+  motivoBloqueoEliminacionKey,
   type CompraCafeDetalle,
 } from '@/lib/compras/cafe';
 import { resolveInventoryError } from '@/lib/inventario/operations';
@@ -50,7 +51,7 @@ export function EliminarCompraDialog({
   }
 
   async function confirmDelete() {
-    if (!compra || deleting) return;
+    if (!compra || deleting || !compra.puedeEliminarse) return;
 
     setDeleting(true);
     setError(null);
@@ -89,6 +90,17 @@ export function EliminarCompraDialog({
             })}
           </Typography>
           <Alert severity="warning">{tco('deleteCompraWarning')}</Alert>
+          {compra && !compra.puedeEliminarse ? (
+            <Alert severity="error">
+              {tco(
+                motivoBloqueoEliminacionKey(compra.motivoBloqueoEliminacion),
+              )}
+            </Alert>
+          ) : compra ? (
+            <Typography variant="body2" color="text.secondary">
+              {tco('deleteCompraAvailableHint')}
+            </Typography>
+          ) : null}
           {error ? <Alert severity="error">{error}</Alert> : null}
         </Stack>
       </DialogContent>
@@ -100,7 +112,7 @@ export function EliminarCompraDialog({
           color="error"
           variant="contained"
           onClick={() => void confirmDelete()}
-          disabled={deleting || !compra}
+          disabled={deleting || !compra || !compra.puedeEliminarse}
         >
           {deleting ? tco('deletingCompra') : tco('deleteCompraConfirm')}
         </Button>

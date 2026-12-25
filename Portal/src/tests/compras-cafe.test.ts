@@ -18,6 +18,8 @@ import {
   formatKg,
   formatPorcentaje,
   modalidadIncentivoKey,
+  motivoBloqueoAjusteKey,
+  motivoBloqueoEdicionKey,
   motivoBloqueoEliminacionKey,
   movimientoInventarioEsEntrada,
   movimientoInventarioKey,
@@ -171,14 +173,29 @@ test('unified purchase state maps the five inventory states directly', () => {
   assert.equal(estadoUnificadoColor('pendienteSecado'), 'warning');
 });
 
-test('purchase deletion blocks expose translation keys', () => {
-  assert.equal(motivoBloqueoEliminacionKey(1), 'deleteBlockedDrying');
-  assert.equal(motivoBloqueoEliminacionKey(2), 'deleteBlockedLots');
-  assert.equal(motivoBloqueoEliminacionKey(3), 'deleteBlockedMovements');
+test('purchase deletion, edit and adjustment blocks expose translation keys', () => {
+  assert.equal(
+    motivoBloqueoEliminacionKey(6),
+    'deleteBlockedAssociatedRoastLot',
+  );
   assert.equal(motivoBloqueoEliminacionKey(4), 'deleteBlockedCosts');
-  assert.equal(motivoBloqueoEliminacionKey(5), 'deleteBlockedConsumedBalance');
+  assert.equal(motivoBloqueoEliminacionKey(1), 'deleteBlockedGeneric');
   assert.equal(motivoBloqueoEliminacionKey(null), 'deleteBlockedGeneric');
   assert.equal(motivoBloqueoEliminacionKey(undefined), 'deleteBlockedGeneric');
+
+  assert.equal(
+    motivoBloqueoEdicionKey(6),
+    'editBlockedAssociatedRoastLot',
+  );
+  assert.equal(motivoBloqueoEdicionKey(4), 'editBlockedGeneric');
+  assert.equal(motivoBloqueoEdicionKey(null), 'editBlockedGeneric');
+
+  assert.equal(
+    motivoBloqueoAjusteKey(6),
+    'adjustBlockedAssociatedRoastLot',
+  );
+  assert.equal(motivoBloqueoAjusteKey(4), 'adjustBlockedGeneric');
+  assert.equal(motivoBloqueoAjusteKey(undefined), 'adjustBlockedGeneric');
 });
 
 test('pending drying uses the same three-decimal tolerance', () => {

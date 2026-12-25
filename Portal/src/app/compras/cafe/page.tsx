@@ -142,6 +142,7 @@ export default function ComprasCafePage() {
 
   const canViewCompras = has('Compras.Compras', 'Ver');
   const canCreateCompras = has('Compras.Compras', 'Crear');
+  const canEditCompras = has('Compras.Compras', 'Editar');
   const canDeleteCompras = has('Compras.Compras', 'Eliminar');
   const canRegisterSecado = has('Compras.Secado', 'Crear');
   const canViewCaficultores = has('Compras.Caficultores', 'Ver');
@@ -365,6 +366,12 @@ export default function ComprasCafePage() {
 
   function onSecadoRegistered() {
     setSuccess(null);
+    setRefreshToken((value) => value + 1);
+    reload();
+  }
+
+  function onCompraUpdated() {
+    setCreatedCompra(null);
     setRefreshToken((value) => value + 1);
     reload();
   }
@@ -1011,10 +1018,17 @@ export default function ComprasCafePage() {
         compraCafeId={selectedCompraId}
         canViewCompras={canViewCompras}
         canRegisterSecado={canRegisterSecado}
+        canEditCompra={canEditCompras}
+        canAdjustInventory={canEditCompras}
         canDeleteCompra={canDeleteCompras}
+        canLoadCaficultores={canViewCaficultores}
+        canLoadTipos={canViewTipos}
+        canLoadVariedades={canViewVariedades}
         initialTab="summary"
         onClose={() => setDetailOpen(false)}
         onSecadoRegistered={onSecadoRegistered}
+        onCompraUpdated={onCompraUpdated}
+        onInventarioAdjusted={onCompraUpdated}
         onDeleted={onCompraDeleted}
       />
     </Stack>

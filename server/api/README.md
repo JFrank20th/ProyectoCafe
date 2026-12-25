@@ -108,12 +108,32 @@ Endpoints:
 - `GET /api/v1/compras/inventario/{compraCafeId}` (`Compras.Inventario:Ver`).
 - `GET /api/v1/compras/inventario/{compraCafeId}/movimientos`
   (`Compras.Inventario:Ver`).
+- `PUT /api/v1/compras/compras/{id}` (`Compras.Compras:Editar`): actualiza una
+  compra sin lote de café tostado vigente (los lotes `Eliminado` no bloquean),
+  recalcula la liquidación con el tipo y el precio vigentes, actualiza los
+  snapshots, ajusta el inventario y el ledger por la diferencia de peso y
+  registra el evento `Edicion`. Se bloquea si el cambio de tipo modifica
+  `RequiereSecado` y ya existe un secado registrado. Los snapshots de costos
+  históricos no se modifican.
+- `POST /api/v1/compras/inventario/{compraCafeId}/ajustes`
+  (`Compras.Compras:Editar`): recibe `pesoDisponibleObjetivoKg` y una
+  `observacion` obligatoria (máximo 250 caracteres). En una transacción con
+  bloqueo de la compra revalida que no exista un lote de café tostado vigente,
+  calcula la diferencia frente al saldo actual, ignora diferencias dentro de la
+  tolerancia de `0.001 kg` y registra un movimiento `AjustePositivo` o
+  `AjusteNegativo` con peso absoluto, fecha, usuario, referencia y observación.
+  Actualiza `PesoDisponibleKg` y `ActualizadoEn` sin modificar
+  `PesoConsumidoKg`, y devuelve el detalle actualizado de la compra. Un ajuste
+  con lote vigente se rechaza; los lotes con `Estado = Eliminado` no bloquean.
+  Las operaciones de alta y regularización de lotes bloquean las compras
+  consumidas en orden ascendente para serializarse con edición, ajuste y
+  eliminación de compras.
 - `POST /api/v1/compras/compras/{id}/secado` (`Compras.Secado:Crear`) crea el
   único registro de secado y admite guardados parciales con `completo=false`.
 - `PUT /api/v1/compras/compras/{id}/secado` (`Compras.Secado:Crear`) actualiza
-  fecha de recolección, kilogramos secados, fecha de pesaje y observación. Al
-  enviar `completo=true` marca el secado y la compra como `SecadoCompletado` y
-  bloquea cambios posteriores.
+  fecha de recolección, kilogramos secados y observación. Al enviar
+  `completo=true` registra la fecha de pesaje actual, marca el secado y la compra
+  como `SecadoCompletado` y bloquea cambios posteriores.
 
 Reglas principales:
 
@@ -124,6 +144,16 @@ Reglas principales:
   actualiza el mismo movimiento `EntradaSecado`.
 - El saldo y el ledger se actualizan en la misma transacción y con
   `RowVersion`.
+- La eliminación física de una compra solo procede sin lote vigente ni costos
+  históricos; por sí sola, el borrado elimina en cascada inventario, secado,
+  incentivos, movimientos y eventos, incluidos los movimientos asociados a
+  lotes eliminados. Si existen costos históricos devuelve un error de
+  validación indicando el bloqueo. Las referencias `Restrict` y los snapshots
+  de costos históricos se conservan.
+- La edición de una compra solo se bloquea por un lote vigente o por un cambio
+  de tipo que modifique `RequiereSecado` cuando ya existe un secado registrado;
+  los lotes `Eliminado` no bloquean la edición, el ajuste ni la eliminación
+  (esta última sigue sujeta a costos históricos).
 - El Dashboard considera pendientes las compras que requieren secado y aún no
   tienen `completo=true`, con `PesoInicialKg - PesoFinalKg`.
 

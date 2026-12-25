@@ -43,6 +43,8 @@ import {
   formatKg,
   formatPorcentaje,
   modalidadIncentivoKey,
+  motivoBloqueoAjusteKey,
+  motivoBloqueoEdicionKey,
   motivoBloqueoEliminacionKey,
   movimientoInventarioEsEntrada,
   movimientoInventarioKey,
@@ -57,6 +59,8 @@ import {
 } from '@/lib/compras/detalle-unificado';
 import { resolveInventoryError } from '@/lib/inventario/operations';
 
+import { AjustarInventarioCompraDialog } from './ajustar-inventario-compra-dialog';
+import { CompraCafeFormDialog } from './compra-cafe-form-dialog';
 import { EliminarCompraDialog } from './eliminar-compra-dialog';
 import { SecadoDialog, type SecadoDialogCompra } from './secado-dialog';
 import { SecadoTab } from './secado-tab';
@@ -72,10 +76,17 @@ export type CompraCafeDetalleUnificadoDialogProps = {
   compraCafeId: number | null;
   canViewCompras: boolean;
   canRegisterSecado: boolean;
+  canEditCompra: boolean;
+  canAdjustInventory?: boolean;
   canDeleteCompra: boolean;
+  canLoadCaficultores?: boolean;
+  canLoadTipos?: boolean;
+  canLoadVariedades?: boolean;
   initialTab?: CompraCafeDetalleUnificadoTab;
   onClose: () => void;
   onSecadoRegistered?: () => void;
+  onCompraUpdated?: () => void;
+  onInventarioAdjusted?: () => void;
   onDeleted?: (compra: CompraCafeDetalle) => void;
 };
 
@@ -84,10 +95,17 @@ export function CompraCafeDetalleUnificadoDialog({
   compraCafeId,
   canViewCompras,
   canRegisterSecado,
+  canEditCompra,
+  canAdjustInventory = false,
   canDeleteCompra,
+  canLoadCaficultores = false,
+  canLoadTipos = false,
+  canLoadVariedades = false,
   initialTab = 'summary',
   onClose,
   onSecadoRegistered,
+  onCompraUpdated,
+  onInventarioAdjusted,
   onDeleted,
 }: CompraCafeDetalleUnificadoDialogProps) {
   const tc = useTranslations('common');
@@ -103,6 +121,8 @@ export function CompraCafeDetalleUnificadoDialog({
   const [success, setSuccess] = useState<string | null>(null);
   const [secadoOpen, setSecadoOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [adjustOpen, setAdjustOpen] = useState(false);
   const [activeTab, setActiveTab] =
     useState<CompraCafeDetalleUnificadoTab>(initialTab);
   const requestIdRef = useRef(0);
@@ -153,6 +173,8 @@ export function CompraCafeDetalleUnificadoDialog({
     setSuccess(null);
     setSecadoOpen(false);
     setDeleteOpen(false);
+    setEditOpen(false);
+    setAdjustOpen(false);
     setActiveTab(initialTab);
 
     if (!compraCafeId || !canViewCompras) {
@@ -193,6 +215,27 @@ export function CompraCafeDetalleUnificadoDialog({
   function handleDeleted(compra: CompraCafeDetalle) {
     setDeleteOpen(false);
     onDeleted?.(compra);
+  }
+
+  function handleCompraUpdated(updated: CompraCafeDetalle | null) {
+    setEditOpen(false);
+    if (updated) {
+      setCompraOriginal(updated);
+      setDetalle(normalizarDetalleCompraUnificado(updated));
+    }
+    const numero = updated?.numeroCompra ?? detalle?.general.numeroCompra ?? '';
+    setSuccess(tco('compraUpdated', { numero }));
+    onCompraUpdated?.();
+    void loadDetalle(false);
+  }
+
+  function handleInventarioAdjusted(updated: CompraCafeDetalle) {
+    setAdjustOpen(false);
+    setCompraOriginal(updated);
+    setDetalle(normalizarDetalleCompraUnificado(updated));
+    setSuccess(tco('adjustRawMaterialSuccess'));
+    onInventarioAdjusted?.();
+    void loadDetalle(false);
   }
 
   const eventos = detalle ? ordenarEventosCompra(detalle.eventos) : [];
@@ -455,6 +498,44 @@ export function CompraCafeDetalleUnificadoDialog({
                     </CardContent>
                   </Card>
 
+                  {detalle.origen === 'compras' && canEditCompra ? (
+                    <Card variant="outlined">
+                      <CardContent>
+                        <Typography
+                          variant="subtitle1"
+                          sx={{ fontWeight: 600 }}
+                          gutterBottom
+                        >
+                          {tco('editCompraSectionTitle')}
+                        </Typography>
+                        <Stack spacing={1.5} alignItems="flex-start">
+                          {detalle.edicion?.puedeEditarse ? (
+                            <>
+                              <Button
+                                variant="outlined"
+                                onClick={() => setEditOpen(true)}
+                                disabled={!compraOriginal}
+                              >
+                                {tco('editCompraAction')}
+                              </Button>
+                              <Typography variant="body2" color="text.secondary">
+                                {tco('editCompraAvailableHint')}
+                              </Typography>
+                            </>
+                          ) : (
+                            <Alert severity="warning" sx={{ width: '100%' }}>
+                              {tco(
+                                motivoBloqueoEdicionKey(
+                                  detalle.edicion?.motivoBloqueoEdicion,
+                                ),
+                              )}
+                            </Alert>
+                          )}
+                        </Stack>
+                      </CardContent>
+                    </Card>
+                  ) : null}
+
                   {detalle.liquidacion ? (
                     <Card variant="outlined">
                       <CardContent>
@@ -627,18 +708,53 @@ export function CompraCafeDetalleUnificadoDialog({
                 <Stack spacing={2.5}>
                   <Card variant="outlined">
                     <CardContent>
-                      <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
-                        <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                          {tco('detailInventoryTitle')}
-                        </Typography>
-                        {estadoUnificado ? (
-                          <Chip
+                      <Stack
+                        direction="row"
+                        alignItems="center"
+                        justifyContent="space-between"
+                        spacing={1}
+                        sx={{ mb: 1 }}
+                      >
+                        <Stack direction="row" alignItems="center" spacing={1}>
+                          <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                            {tco('detailInventoryTitle')}
+                          </Typography>
+                          {estadoUnificado ? (
+                            <Chip
+                              size="small"
+                              color={estadoUnificadoColor(estadoUnificado)}
+                              label={tco(estadoUnificadoKey(estadoUnificado))}
+                            />
+                          ) : null}
+                        </Stack>
+                        {detalle.origen === 'compras' &&
+                        canAdjustInventory &&
+                        detalle.ajusteInventario?.puedeAjustarInventario &&
+                        detalle.inventario ? (
+                          <Button
                             size="small"
-                            color={estadoUnificadoColor(estadoUnificado)}
-                            label={tco(estadoUnificadoKey(estadoUnificado))}
-                          />
+                            variant="outlined"
+                            onClick={() => setAdjustOpen(true)}
+                            disabled={!compraOriginal}
+                          >
+                            {tco('adjustRawMaterialAction')}
+                          </Button>
                         ) : null}
                       </Stack>
+
+                      {detalle.origen === 'compras' &&
+                      canAdjustInventory &&
+                      detalle.ajusteInventario &&
+                      !detalle.ajusteInventario.puedeAjustarInventario ? (
+                        <Alert severity="warning" sx={{ mb: 2 }}>
+                          {tco(
+                            motivoBloqueoAjusteKey(
+                              detalle.ajusteInventario
+                                .motivoBloqueoAjusteInventario,
+                            ),
+                          )}
+                        </Alert>
+                      ) : null}
 
                       {detalle.inventario ? (
                         <Stack
@@ -877,12 +993,36 @@ export function CompraCafeDetalleUnificadoDialog({
         onRegistered={handleSecadoRegistered}
       />
 
-      {detalle?.origen === 'compras' ? (
+      {detalle?.origen === 'compras' && canDeleteCompra ? (
         <EliminarCompraDialog
           open={deleteOpen}
           compra={compraOriginal}
           onClose={() => setDeleteOpen(false)}
           onDeleted={handleDeleted}
+        />
+      ) : null}
+
+      {detalle?.origen === 'compras' && canEditCompra ? (
+        <CompraCafeFormDialog
+          open={editOpen}
+          compra={compraOriginal}
+          onClose={() => setEditOpen(false)}
+          onCreated={() => undefined}
+          onUpdated={handleCompraUpdated}
+          canLoadCaficultores={canLoadCaficultores}
+          canLoadTipos={canLoadTipos}
+          canLoadVariedades={canLoadVariedades}
+        />
+      ) : null}
+
+      {detalle?.origen === 'compras' &&
+      canAdjustInventory &&
+      detalle.ajusteInventario?.puedeAjustarInventario ? (
+        <AjustarInventarioCompraDialog
+          open={adjustOpen}
+          compra={compraOriginal}
+          onClose={() => setAdjustOpen(false)}
+          onAdjusted={handleInventarioAdjusted}
         />
       ) : null}
     </>

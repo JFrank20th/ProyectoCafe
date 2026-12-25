@@ -42,6 +42,16 @@ export type EliminacionDetalleCompra = {
   motivoBloqueoEliminacion: MotivoBloqueoEliminacionCompraCafe | null;
 };
 
+export type EdicionDetalleCompra = {
+  puedeEditarse: boolean;
+  motivoBloqueoEdicion: MotivoBloqueoEliminacionCompraCafe | null;
+};
+
+export type AjusteInventarioDetalleCompra = {
+  puedeAjustarInventario: boolean;
+  motivoBloqueoAjusteInventario: MotivoBloqueoEliminacionCompraCafe | null;
+};
+
 export type DetalleCompraUnificado = {
   origen: OrigenDetalleCompraUnificado;
   general: DatosGeneralesDetalleCompra;
@@ -51,6 +61,8 @@ export type DetalleCompraUnificado = {
   movimientos: MovimientoInventarioCompraCafe[];
   consumosLote: CompraCafeConsumoLote[];
   eventos: CompraCafeEvento[];
+  edicion?: EdicionDetalleCompra;
+  ajusteInventario?: AjusteInventarioDetalleCompra;
   eliminacion?: EliminacionDetalleCompra;
 };
 
@@ -97,6 +109,15 @@ export function normalizarDetalleCompraUnificado(
       movimientos: [...detalle.movimientosInventario],
       consumosLote: [...(detalle.consumosLote ?? [])],
       eventos: [...detalle.eventos],
+      edicion: {
+        puedeEditarse: detalle.puedeEditarse,
+        motivoBloqueoEdicion: detalle.motivoBloqueoEdicion ?? null,
+      },
+      ajusteInventario: {
+        puedeAjustarInventario: detalle.puedeAjustarInventario,
+        motivoBloqueoAjusteInventario:
+          detalle.motivoBloqueoAjusteInventario ?? null,
+      },
       eliminacion: {
         puedeEliminarse: detalle.puedeEliminarse,
         motivoBloqueoEliminacion: detalle.motivoBloqueoEliminacion ?? null,

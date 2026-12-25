@@ -74,6 +74,10 @@ function compraDetalle(
     totalPagar: 1_050_000,
     observacion: 'Observación de la compra',
     creadoEn: '2026-11-20T15:30:00Z',
+    puedeEditarse: true,
+    motivoBloqueoEdicion: null,
+    puedeAjustarInventario: true,
+    motivoBloqueoAjusteInventario: null,
     puedeEliminarse: true,
     motivoBloqueoEliminacion: null,
     incentivos: [
@@ -217,6 +221,14 @@ test('normaliza el detalle de origen compras con todas sus secciones', () => {
   assert.deepEqual(normalizado.movimientos, dto.movimientosInventario);
   assert.deepEqual(normalizado.consumosLote, dto.consumosLote);
   assert.deepEqual(normalizado.eventos, dto.eventos);
+  assert.deepEqual(normalizado.edicion, {
+    puedeEditarse: true,
+    motivoBloqueoEdicion: null,
+  });
+  assert.deepEqual(normalizado.ajusteInventario, {
+    puedeAjustarInventario: true,
+    motivoBloqueoAjusteInventario: null,
+  });
   assert.deepEqual(normalizado.eliminacion, {
     puedeEliminarse: true,
     motivoBloqueoEliminacion: null,
@@ -249,6 +261,10 @@ test('normaliza el detalle de origen inventario sin fabricar liquidación ni eli
 
   assert.equal(normalizado.liquidacion, undefined);
   assert.equal('liquidacion' in normalizado, false);
+  assert.equal(normalizado.edicion, undefined);
+  assert.equal('edicion' in normalizado, false);
+  assert.equal(normalizado.ajusteInventario, undefined);
+  assert.equal('ajusteInventario' in normalizado, false);
   assert.equal(normalizado.eliminacion, undefined);
   assert.equal('eliminacion' in normalizado, false);
   assert.equal('estadoCompra' in normalizado.general, false);
@@ -264,8 +280,12 @@ test('conserva listas vacías y valores opcionales del origen compras', () => {
       secados: [],
       movimientosInventario: [],
       incentivos: [],
+      puedeEditarse: false,
+      motivoBloqueoEdicion: 6,
+      puedeAjustarInventario: false,
+      motivoBloqueoAjusteInventario: 6,
       puedeEliminarse: false,
-      motivoBloqueoEliminacion: 2,
+      motivoBloqueoEliminacion: 4,
     }),
   );
 
@@ -276,9 +296,17 @@ test('conserva listas vacías y valores opcionales del origen compras', () => {
   assert.deepEqual(normalizado.secados, []);
   assert.deepEqual(normalizado.movimientos, []);
   assert.deepEqual(normalizado.liquidacion?.incentivos, []);
+  assert.deepEqual(normalizado.edicion, {
+    puedeEditarse: false,
+    motivoBloqueoEdicion: 6,
+  });
+  assert.deepEqual(normalizado.ajusteInventario, {
+    puedeAjustarInventario: false,
+    motivoBloqueoAjusteInventario: 6,
+  });
   assert.deepEqual(normalizado.eliminacion, {
     puedeEliminarse: false,
-    motivoBloqueoEliminacion: 2,
+    motivoBloqueoEliminacion: 4,
   });
 });
 
@@ -355,4 +383,23 @@ test('el diálogo de detalle solo carga el endpoint de compras y no depende del 
   assert.doesNotMatch(source, /INVENTARIO_CAFE_PATH/);
   assert.doesNotMatch(source, /Compras\.Inventario/);
   assert.doesNotMatch(source, /canViewInventario/);
+});
+
+test('el diálogo de detalle integra edición, ajuste y bloqueos del backend', () => {
+  const source = readFileSync(
+    join(
+      process.cwd(),
+      'src/components/compras/compra-cafe-detalle-unificado-dialog.tsx',
+    ),
+    'utf8',
+  );
+
+  assert.match(source, /puedeEditarse/);
+  assert.match(source, /motivoBloqueoEdicionKey/);
+  assert.match(source, /puedeAjustarInventario/);
+  assert.match(source, /motivoBloqueoAjusteKey/);
+  assert.match(source, /CompraCafeFormDialog/);
+  assert.match(source, /AjustarInventarioCompraDialog/);
+  assert.match(source, /onCompraUpdated/);
+  assert.match(source, /onInventarioAdjusted/);
 });

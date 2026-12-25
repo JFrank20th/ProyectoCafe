@@ -44,6 +44,8 @@ import {
 } from '@/lib/compras/catalogos';
 import {
   buildCompraCafePayload as buildPayload,
+  buildUpdateCompraCafePayload as buildUpdatePayload,
+  compraCafeFormValuesFromDetalle,
   todayIsoUtc,
   validateCompraCafeInput,
   type CompraCafeFieldError,
@@ -55,6 +57,8 @@ export type CompraCafeFormDialogProps = {
   open: boolean;
   onClose: () => void;
   onCreated: (compra: CompraCafeDetalle) => void;
+  compra?: CompraCafeDetalle | null;
+  onUpdated?: (compra: CompraCafeDetalle | null) => void;
   canLoadCaficultores: boolean;
   canLoadTipos: boolean;
   canLoadVariedades: boolean;
@@ -64,10 +68,13 @@ export function CompraCafeFormDialog({
   open,
   onClose,
   onCreated,
+  compra = null,
+  onUpdated,
   canLoadCaficultores,
   canLoadTipos,
   canLoadVariedades,
 }: CompraCafeFormDialogProps) {
+  const isEditing = Boolean(compra);
   const tc = useTranslations('common');
   const tf = useTranslations('fields');
   const tco = useTranslations('compras');
@@ -199,21 +206,35 @@ export function CompraCafeFormDialog({
   useEffect(() => {
     if (!open) return;
 
-    setCaficultorId('');
-    setFechaCompra(todayIsoUtc());
-    setTipoCompraCafeId('');
-    setVariedadCafeId('');
-    setPesoInicialKg('');
-    setPrecioCarga('');
-    setIncentivoModalidad('');
-    setIncentivoValor('');
-    setObservacion('');
+    const initial = compra
+      ? compraCafeFormValuesFromDetalle(compra)
+      : {
+          caficultorId: '',
+          fechaCompra: todayIsoUtc(),
+          tipoCompraCafeId: '',
+          variedadCafeId: '',
+          pesoInicialKg: '',
+          precioCarga: '',
+          incentivoModalidad: '' as const,
+          incentivoValor: '',
+          observacion: '',
+        };
+
+    setCaficultorId(initial.caficultorId);
+    setFechaCompra(initial.fechaCompra);
+    setTipoCompraCafeId(initial.tipoCompraCafeId);
+    setVariedadCafeId(initial.variedadCafeId);
+    setPesoInicialKg(initial.pesoInicialKg);
+    setPrecioCarga(initial.precioCarga);
+    setIncentivoModalidad(initial.incentivoModalidad);
+    setIncentivoValor(initial.incentivoValor);
+    setObservacion(initial.observacion);
     setSubmitted(false);
     setSaving(false);
     setDialogError(null);
     void loadCatalogos();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, compra?.compraCafeId]);
 
   function closeDialog() {
     if (saving) return;
@@ -277,6 +298,26 @@ export function CompraCafeFormDialog({
     setSaving(true);
 
     try {
+      if (compra) {
+        await apiFetch<void>(`${COMPRAS_CAFE_PATH}/${compra.compraCafeId}`, {
+          method: 'PUT',
+          body: JSON.stringify(buildUpdatePayload(values)),
+        });
+
+        let updated: CompraCafeDetalle | null = null;
+        try {
+          updated = await apiFetch<CompraCafeDetalle>(
+            `${COMPRAS_CAFE_PATH}/${compra.compraCafeId}`,
+          );
+        } catch {
+          updated = null;
+        }
+
+        onUpdated?.(updated);
+        onClose();
+        return;
+      }
+
       const payload = buildPayload(values);
       const created = await apiFetch<CompraCafeDetalle>(COMPRAS_CAFE_PATH, {
         method: 'POST',
@@ -287,11 +328,15 @@ export function CompraCafeFormDialog({
       onClose();
     } catch (requestError) {
       setDialogError(
-        resolveInventoryError(requestError, tco('errorCreatingCompra'), {
-          conflict: tco('conflictError'),
-          forbidden: tco('forbiddenError'),
-          notFound: tco('notFoundError'),
-        }),
+        resolveInventoryError(
+          requestError,
+          tco(isEditing ? 'errorUpdatingCompra' : 'errorCreatingCompra'),
+          {
+            conflict: tco('conflictError'),
+            forbidden: tco('forbiddenError'),
+            notFound: tco('notFoundError'),
+          },
+        ),
       );
     } finally {
       setSaving(false);
@@ -308,7 +353,7 @@ export function CompraCafeFormDialog({
 
   return (
     <Dialog open={open} onClose={closeDialog} fullWidth maxWidth="md">
-      <DialogTitle>{tco('newCompraTitle')}</DialogTitle>
+      <DialogTitle>{tco(isEditing ? 'editCompraTitle' : 'newCompraTitle')}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           {dialogError ? <Alert severity="error">{dialogError}</Alert> : null}
@@ -591,7 +636,9 @@ export function CompraCafeFormDialog({
           onClick={() => void submit()}
           disabled={submitDisabled}
         >
-          {saving ? tco('creatingCompra') : tco('createCompraAction')}
+          {saving
+            ? tco(isEditing ? 'updatingCompra' : 'creatingCompra')
+            : tco(isEditing ? 'saveCompraChanges' : 'createCompraAction')}
         </Button>
       </DialogActions>
     </Dialog>

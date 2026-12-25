@@ -307,6 +307,26 @@ public static class ComprasCafeEndpoints
             Permissions.Modulos.ComprasCompras,
             Permissions.Actions.Crear));
 
+        compras.MapPut("/{id:int}", async (
+            int id,
+            [FromBody] UpdateCompraCafeRequest request,
+            [FromServices] CompraCafeService service,
+            HttpContext http,
+            CancellationToken ct) =>
+        {
+            var uid = http.User.FindFirst("uid")?.Value;
+            if (!int.TryParse(uid, out var usuarioId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var result = await service.UpdateCompraAsync(id, request, usuarioId, ct);
+            return result.IsSuccess ? Results.NoContent() : Failure(result);
+        })
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.ComprasCompras,
+            Permissions.Actions.Editar));
+
         compras.MapDelete("/{id:int}", async (
             int id,
             [FromServices] CompraCafeService service,
@@ -421,6 +441,30 @@ public static class ComprasCafeEndpoints
         .RequireAuthorization(Permissions.Policy(
             Permissions.Modulos.ComprasCompras,
             Permissions.Actions.Ver));
+
+        inventario.MapPost("/{compraCafeId:int}/ajustes", async (
+            int compraCafeId,
+            [FromBody] AjustarInventarioCompraCafeRequest request,
+            [FromServices] CompraCafeService service,
+            HttpContext http,
+            CancellationToken ct) =>
+        {
+            var uid = http.User.FindFirst("uid")?.Value;
+            if (!int.TryParse(uid, out var usuarioId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var result = await service.AjustarInventarioAsync(
+                compraCafeId,
+                request,
+                usuarioId,
+                ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : Failure(result);
+        })
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.ComprasCompras,
+            Permissions.Actions.Editar));
     }
 
     private static IResult Failure(OperationResult result) =>

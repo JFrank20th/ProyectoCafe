@@ -111,7 +111,7 @@ public sealed class CompraCafeEliminacionConcurrenciaSqlTests
             Assert.True(detail.IsSuccess);
             Assert.False(detail.Value!.PuedeEliminarse);
             Assert.Equal(
-                MotivoBloqueoEliminacionCompraCafe.ConsumidaPorLotes,
+                MotivoBloqueoEliminacionCompraCafe.AsociadoLoteCafeTostado,
                 detail.Value.MotivoBloqueoEliminacion);
 
             var blocked = await service.DeleteCompraAsync(
@@ -120,8 +120,9 @@ public sealed class CompraCafeEliminacionConcurrenciaSqlTests
             Assert.Equal(OperationStatus.ValidationFailed, blocked.Status);
         }
 
-        // Al eliminar el lote se revierte el saldo, pero se conservan el consumo,
-        // la reversa y los costos anulados. La compra sigue sin poder eliminarse.
+        // Al eliminar el lote se revierte el saldo, pero se conservan los costos
+        // anulados asociados a la compra, por lo que la eliminación sigue bloqueada
+        // por costos históricos y no por el lote eliminado.
         using (var scope = _factory.Services.CreateScope())
         {
             var loteService = scope.ServiceProvider.GetRequiredService<LoteCafeService>();
@@ -135,6 +136,16 @@ public sealed class CompraCafeEliminacionConcurrenciaSqlTests
         using (var scope = _factory.Services.CreateScope())
         {
             var service = scope.ServiceProvider.GetRequiredService<CompraCafeService>();
+            var detail = await service.GetCompraAsync(
+                compra.CompraCafeId,
+                CancellationToken.None);
+            Assert.True(detail.IsSuccess);
+            Assert.True(detail.Value!.PuedeEditarse);
+            Assert.False(detail.Value.PuedeEliminarse);
+            Assert.Equal(
+                MotivoBloqueoEliminacionCompraCafe.CostosLote,
+                detail.Value.MotivoBloqueoEliminacion);
+
             var blockedAgain = await service.DeleteCompraAsync(
                 compra.CompraCafeId,
                 CancellationToken.None);
@@ -295,9 +306,6 @@ public sealed class CompraCafeEliminacionConcurrenciaSqlTests
         var deleteResult = await deleteTask;
         var secadoResult = await secadoTask;
 
-        Assert.False(
-            deleteResult.IsSuccess && secadoResult.IsSuccess,
-            $"Ambas operaciones confirmaron. Delete={deleteResult.Status}, Secado={secadoResult.Status}.");
         Assert.True(deleteResult.IsSuccess || secadoResult.IsSuccess);
 
         using var verifyScope = _factory.Services.CreateScope();

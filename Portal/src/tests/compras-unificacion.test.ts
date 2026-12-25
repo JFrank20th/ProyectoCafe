@@ -335,6 +335,34 @@ test('soloDisponibles exige inventario con peso disponible mayor a 0.001', () =>
   );
 });
 
+test('recombining refreshed purchase and inventory rows reflects edited balances', () => {
+  const compras = [
+    compra({ compraCafeId: 1, totalPagar: 1_000_000 }),
+    compra({ compraCafeId: 2, totalPagar: 2_000_000 }),
+  ];
+  const inventarios = [
+    inventario({ compraCafeId: 1, pesoDisponibleKg: 125 }),
+    inventario({ compraCafeId: 2, pesoDisponibleKg: 60 }),
+  ];
+
+  const actualizado = combinarFilas(
+    [
+      compra({ compraCafeId: 1, totalPagar: 1_500_000, valorIncentivos: 500_000 }),
+      compra({ compraCafeId: 2, totalPagar: 2_000_000 }),
+    ],
+    [
+      inventario({ compraCafeId: 1, pesoDisponibleKg: 99.5 }),
+      inventario({ compraCafeId: 2, pesoDisponibleKg: 60 }),
+    ],
+  );
+
+  assert.equal(combinarFilas(compras, inventarios)[0].inventario?.pesoDisponibleKg, 125);
+  assert.equal(actualizado.length, 2);
+  assert.equal(actualizado[0].compra?.totalPagar, 1_500_000);
+  assert.equal(actualizado[0].inventario?.pesoDisponibleKg, 99.5);
+  assert.equal(actualizado[1].inventario?.pesoDisponibleKg, 60);
+});
+
 test('excluye filas que no tienen el dato requerido por un filtro activo', () => {
   const filas = [
     fila(1, {

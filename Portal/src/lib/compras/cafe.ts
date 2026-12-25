@@ -25,7 +25,7 @@ export type ModalidadIncentivoCompraCafe = 1 | 2;
 
 export type TipoEventoCompraCafe = 1 | 2;
 
-export type MotivoBloqueoEliminacionCompraCafe = 1 | 2 | 3 | 4 | 5;
+export type MotivoBloqueoEliminacionCompraCafe = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type Caficultor = {
   caficultorId: number;
@@ -188,6 +188,10 @@ export type CompraCafeConsumoLote = {
 export type CompraCafeDetalle = CompraCafeResumen & {
   registradoPorUsuarioId?: number | null;
   actualizadoEn?: string | null;
+  puedeEditarse: boolean;
+  motivoBloqueoEdicion?: MotivoBloqueoEliminacionCompraCafe | null;
+  puedeAjustarInventario: boolean;
+  motivoBloqueoAjusteInventario?: MotivoBloqueoEliminacionCompraCafe | null;
   puedeEliminarse: boolean;
   motivoBloqueoEliminacion?: MotivoBloqueoEliminacionCompraCafe | null;
   incentivos: CompraCafeIncentivo[];
@@ -233,7 +237,20 @@ export type RegistrarSecadoCompraCafePayload = {
 
 /** Alias con el nombre exacto del DTO del backend. */
 export type CreateCompraCafeRequest = CreateCompraCafePayload;
+export type UpdateCompraCafePayload = CreateCompraCafePayload;
+export type UpdateCompraCafeRequest = UpdateCompraCafePayload;
 export type RegistrarSecadoCompraCafeRequest = RegistrarSecadoCompraCafePayload;
+
+export type AjustarInventarioCompraCafePayload = {
+  pesoDisponibleObjetivoKg: number;
+  observacion: string;
+};
+
+export type AjustarInventarioCompraCafeRequest = {
+  pesoDisponibleObjetivoKg?: number | null;
+  pesoDisponibleKg?: number | null;
+  observacion?: string | null;
+};
 
 export type LiquidacionCompraIncentivoInput = {
   modalidad: ModalidadIncentivoCompraCafe;
@@ -580,18 +597,34 @@ export function motivoBloqueoEliminacionKey(
   motivo: MotivoBloqueoEliminacionCompraCafe | null | undefined,
 ): string {
   switch (motivo) {
-    case 1:
-      return 'deleteBlockedDrying';
-    case 2:
-      return 'deleteBlockedLots';
-    case 3:
-      return 'deleteBlockedMovements';
+    case 6:
+      return 'deleteBlockedAssociatedRoastLot';
     case 4:
       return 'deleteBlockedCosts';
-    case 5:
-      return 'deleteBlockedConsumedBalance';
     default:
       return 'deleteBlockedGeneric';
+  }
+}
+
+export function motivoBloqueoEdicionKey(
+  motivo: MotivoBloqueoEliminacionCompraCafe | null | undefined,
+): string {
+  switch (motivo) {
+    case 6:
+      return 'editBlockedAssociatedRoastLot';
+    default:
+      return 'editBlockedGeneric';
+  }
+}
+
+export function motivoBloqueoAjusteKey(
+  motivo: MotivoBloqueoEliminacionCompraCafe | null | undefined,
+): string {
+  switch (motivo) {
+    case 6:
+      return 'adjustBlockedAssociatedRoastLot';
+    default:
+      return 'adjustBlockedGeneric';
   }
 }
 

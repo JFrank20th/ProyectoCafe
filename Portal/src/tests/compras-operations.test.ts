@@ -3,13 +3,21 @@ import test from 'node:test';
 
 import {
   OBSERVACION_MAX_LENGTH,
+  PESO_MAX_DECIMALES,
+  buildAjusteInventarioPayload,
   buildCompraCafePayload,
   buildSecadoCafePayload,
+  buildUpdateCompraCafePayload,
+  compraCafeFormValuesFromDetalle,
+  validateAjusteInventarioInput,
   validateCompraCafeInput,
   validateSecadoCafeInput,
+  validateUpdateCompraCafeInput,
+  type AjusteInventarioFormValues,
   type CompraCafeFormValues,
   type SecadoCafeFormValues,
 } from '@/lib/compras/operations';
+import type { CompraCafeDetalle } from '@/lib/compras/cafe';
 
 const today = '2026-11-30';
 
@@ -313,6 +321,170 @@ test('drying payload converts the weight, sends the complete flag and normalizes
       pesoFinalKg: 200.5,
       completo: true,
       observacion: 'Secado',
+    },
+  );
+});
+
+test('edit mode reuses purchase validation and builds the update payload', () => {
+  const values = compra({
+    caficultorId: '9',
+    pesoInicialKg: '300,25',
+    precioCarga: '1250000',
+    incentivoModalidad: '1',
+    incentivoValor: '250',
+    observacion: '  Compra corregida  ',
+  });
+
+  assert.deepEqual(validateUpdateCompraCafeInput(values, today), {});
+  assert.deepEqual(
+    buildUpdateCompraCafePayload(values),
+    buildCompraCafePayload(values),
+  );
+  assert.deepEqual(buildUpdateCompraCafePayload(values), {
+    caficultorId: 9,
+    fechaCompra: today,
+    tipoCompraCafeId: 2,
+    variedadCafeId: 4,
+    pesoInicialKg: 300.25,
+    precioCarga: 1_250_000,
+    incentivo: { modalidad: 1, valor: 250 },
+    observacion: 'Compra corregida',
+  });
+});
+
+test('purchase initial values for editing map a detail DTO', () => {
+  const detalle = {
+    compraCafeId: 7,
+    numeroCompra: 70,
+    fechaCompra: '2026-11-20T15:30:00Z',
+    caficultorId: 3,
+    caficultorNombreAplicado: 'Caficultor',
+    caficultorIdentificacionAplicada: '123',
+    tipoCompraCafeId: 2,
+    tipoCompraCodigoAplicado: 'T2',
+    tipoCompraNombreAplicado: 'Tipo',
+    variedadCafeId: 4,
+    variedadCodigoAplicado: 'V4',
+    variedadNombreAplicado: 'Variedad',
+    requiereSecadoAplicado: true,
+    pesoInicialKg: 125.5,
+    pesoFinalKg: 125.5,
+    precioCargaAplicado: 1_000_000,
+    pesoCargaKgAplicado: 125,
+    porcentajePrecioCargaAplicado: 100,
+    valorBase: 1_000_000,
+    valorIncentivos: 500,
+    totalPagar: 1_000_500,
+    observacion: 'Observación previa',
+    creadoEn: '2026-11-20T15:30:00Z',
+    puedeEditarse: true,
+    motivoBloqueoEdicion: null,
+    puedeAjustarInventario: true,
+    motivoBloqueoAjusteInventario: null,
+    puedeEliminarse: true,
+    motivoBloqueoEliminacion: null,
+    incentivos: [
+      {
+        compraCafeIncentivoId: 1,
+        modalidadAplicada: 2,
+        valorAplicado: 10,
+        montoCalculado: 100_000,
+      },
+    ],
+    secados: [],
+    inventario: null,
+    movimientosInventario: [],
+    eventos: [],
+  } satisfies CompraCafeDetalle;
+
+  assert.deepEqual(compraCafeFormValuesFromDetalle(detalle), {
+    caficultorId: '3',
+    fechaCompra: '2026-11-20',
+    tipoCompraCafeId: '2',
+    variedadCafeId: '4',
+    pesoInicialKg: '125.5',
+    precioCarga: '1000000',
+    incentivoModalidad: '2',
+    incentivoValor: '10',
+    observacion: 'Observación previa',
+  });
+
+  const sinIncentivo = compraCafeFormValuesFromDetalle({
+    ...detalle,
+    incentivos: [],
+    observacion: null,
+  });
+  assert.equal(sinIncentivo.incentivoModalidad, '');
+  assert.equal(sinIncentivo.incentivoValor, '');
+  assert.equal(sinIncentivo.observacion, '');
+});
+
+function ajuste(
+  patch: Partial<AjusteInventarioFormValues> = {},
+): AjusteInventarioFormValues {
+  return {
+    pesoDisponibleObjetivoKg: '120.5',
+    observacion: 'Conteo físico mensual',
+    ...patch,
+  };
+}
+
+test('inventory adjustment validation requires a non-negative target weight and observation', () => {
+  assert.deepEqual(validateAjusteInventarioInput(ajuste()), {});
+  assert.deepEqual(
+    validateAjusteInventarioInput(ajuste({ pesoDisponibleObjetivoKg: '0' })),
+    {},
+  );
+  assert.deepEqual(
+    validateAjusteInventarioInput(
+      ajuste({ pesoDisponibleObjetivoKg: '' }),
+    ),
+    { pesoDisponibleObjetivoKg: 'required' },
+  );
+  assert.deepEqual(
+    validateAjusteInventarioInput({
+      pesoDisponibleObjetivoKg: '1.25',
+      observacion: '0',
+    }),
+    {},
+  );
+  assert.deepEqual(
+    validateAjusteInventarioInput(
+      ajuste({ pesoDisponibleObjetivoKg: '-0.001' }),
+    ),
+    { pesoDisponibleObjetivoKg: 'invalidWeight' },
+  );
+  assert.deepEqual(
+    validateAjusteInventarioInput(
+      ajuste({
+        pesoDisponibleObjetivoKg: `1.${'0'.repeat(PESO_MAX_DECIMALES)}1`,
+      }),
+    ),
+    { pesoDisponibleObjetivoKg: 'tooManyDecimals' },
+  );
+  assert.deepEqual(
+    validateAjusteInventarioInput(ajuste({ observacion: '   ' })),
+    { observacion: 'required' },
+  );
+  assert.deepEqual(
+    validateAjusteInventarioInput(
+      ajuste({ observacion: 'X'.repeat(OBSERVACION_MAX_LENGTH + 1) }),
+    ),
+    { observacion: 'maxLength' },
+  );
+});
+
+test('inventory adjustment payload converts the target weight and trims the observation', () => {
+  assert.deepEqual(
+    buildAjusteInventarioPayload(
+      ajuste({
+        pesoDisponibleObjetivoKg: '120,5',
+        observacion: '  Conteo físico  ',
+      }),
+    ),
+    {
+      pesoDisponibleObjetivoKg: 120.5,
+      observacion: 'Conteo físico',
     },
   );
 });

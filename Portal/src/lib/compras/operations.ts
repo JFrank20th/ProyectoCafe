@@ -3,9 +3,13 @@ import {
   decimalPlaces,
   isIsoDate,
   parseDecimalInput,
+  toDateOnly,
+  type AjustarInventarioCompraCafePayload,
+  type CompraCafeDetalle,
   type CreateCompraCafePayload,
   type ModalidadIncentivoCompraCafe,
   type RegistrarSecadoCompraCafePayload,
+  type UpdateCompraCafePayload,
 } from '@/lib/compras/cafe';
 
 export { OBSERVACION_MAX_LENGTH };
@@ -116,6 +120,84 @@ export function buildCompraCafePayload(
   };
 }
 
+export function buildUpdateCompraCafePayload(
+  input: CompraCafeFormValues,
+): UpdateCompraCafePayload {
+  return buildCompraCafePayload(input);
+}
+
+export function compraCafeFormValuesFromDetalle(
+  detalle: CompraCafeDetalle,
+): CompraCafeFormValues {
+  const incentivo = detalle.incentivos[0] ?? null;
+
+  return {
+    caficultorId: String(detalle.caficultorId),
+    fechaCompra: toDateOnly(detalle.fechaCompra),
+    tipoCompraCafeId: String(detalle.tipoCompraCafeId),
+    variedadCafeId:
+      detalle.variedadCafeId != null ? String(detalle.variedadCafeId) : '',
+    pesoInicialKg: String(detalle.pesoInicialKg),
+    precioCarga: String(detalle.precioCargaAplicado),
+    incentivoModalidad: incentivo
+      ? (String(incentivo.modalidadAplicada) as '1' | '2')
+      : '',
+    incentivoValor: incentivo ? String(incentivo.valorAplicado) : '',
+    observacion: detalle.observacion ?? '',
+  };
+}
+
+export type AjusteInventarioFormValues = {
+  pesoDisponibleObjetivoKg: string;
+  observacion: string;
+};
+
+export type AjusteInventarioFieldError =
+  | 'required'
+  | 'invalidWeight'
+  | 'tooManyDecimals'
+  | 'maxLength';
+
+export type AjusteInventarioFieldErrors = Partial<
+  Record<keyof AjusteInventarioFormValues, AjusteInventarioFieldError>
+>;
+
+export function validateAjusteInventarioInput(
+  input: AjusteInventarioFormValues,
+): AjusteInventarioFieldErrors {
+  const errors: AjusteInventarioFieldErrors = {};
+  const pesoNormalizado = input.pesoDisponibleObjetivoKg.trim();
+
+  if (!pesoNormalizado) {
+    errors.pesoDisponibleObjetivoKg = 'required';
+  } else {
+    const peso = parseDecimalInput(pesoNormalizado);
+    if (peso === null || peso < 0) {
+      errors.pesoDisponibleObjetivoKg = 'invalidWeight';
+    } else if (decimalPlaces(pesoNormalizado) > PESO_MAX_DECIMALES) {
+      errors.pesoDisponibleObjetivoKg = 'tooManyDecimals';
+    }
+  }
+
+  const observacion = input.observacion.trim();
+  if (!observacion) {
+    errors.observacion = 'required';
+  } else if (observacion.length > OBSERVACION_MAX_LENGTH) {
+    errors.observacion = 'maxLength';
+  }
+
+  return errors;
+}
+
+export function buildAjusteInventarioPayload(
+  input: AjusteInventarioFormValues,
+): AjustarInventarioCompraCafePayload {
+  return {
+    pesoDisponibleObjetivoKg: parseDecimalInput(input.pesoDisponibleObjetivoKg) ?? 0,
+    observacion: input.observacion.trim(),
+  };
+}
+
 export function validateSecadoCafeInput(
   input: SecadoCafeFormValues,
   pesoInicialOrOptions: number | SecadoCafeValidationOptions,
@@ -169,6 +251,7 @@ export function buildSecadoCafePayload(
 
 export const validateCreateCompraCafeInput = validateCompraCafeInput;
 export const buildCreateCompraCafePayload = buildCompraCafePayload;
+export const validateUpdateCompraCafeInput = validateCompraCafeInput;
 export const validateSecadoCompraCafeInput = validateSecadoCafeInput;
 export const buildSecadoCompraCafePayload = buildSecadoCafePayload;
 

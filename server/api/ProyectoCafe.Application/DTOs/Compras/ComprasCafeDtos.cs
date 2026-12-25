@@ -13,6 +13,7 @@ public enum MotivoBloqueoEliminacionCompraCafe
     MovimientosInventario = 3,
     CostosLote = 4,
     SaldoConsumido = 5,
+    AsociadoLoteCafeTostado = 6,
 }
 
 public sealed class UpsertCaficultorRequest
@@ -100,6 +101,25 @@ public sealed class CreateCompraCafeRequest
     public string? Observacion { get; set; }
 }
 
+public sealed class UpdateCompraCafeRequest
+{
+    public int CaficultorId { get; set; }
+
+    public DateTime? FechaCompra { get; set; }
+
+    public int TipoCompraCafeId { get; set; }
+
+    public int VariedadCafeId { get; set; }
+
+    public decimal PesoInicialKg { get; set; }
+
+    public decimal? PrecioCarga { get; set; }
+
+    public CreateCompraCafeIncentivoRequest? Incentivo { get; set; }
+
+    public string? Observacion { get; set; }
+}
+
 public sealed class RegistrarSecadoCompraCafeRequest
 {
     public DateTime FechaRecoleccion { get; set; }
@@ -116,6 +136,23 @@ public sealed class RegistrarSecadoCompraCafeRequest
 
     public bool Completo { get; set; }
 
+    public string? Observacion { get; set; }
+}
+
+public sealed class AjustarInventarioCompraCafeRequest
+{
+    /// <summary>
+    /// Saldo disponible objetivo en kilogramos para el inventario de materia
+    /// prima de la compra.
+    /// </summary>
+    public decimal? PesoDisponibleObjetivoKg { get; set; }
+
+    /// <summary>
+    /// Alias del saldo disponible objetivo aceptado por compatibilidad.
+    /// </summary>
+    public decimal? PesoDisponibleKg { get; set; }
+
+    /// <summary>Observación obligatoria del ajuste (máximo 250 caracteres).</summary>
     public string? Observacion { get; set; }
 }
 
@@ -254,6 +291,10 @@ public sealed class CompraCafeDetalleDto
     public int? RegistradoPorUsuarioId { get; set; }
     public required DateTime CreadoEn { get; set; }
     public DateTime? ActualizadoEn { get; set; }
+    public required bool PuedeEditarse { get; set; }
+    public MotivoBloqueoEliminacionCompraCafe? MotivoBloqueoEdicion { get; set; }
+    public required bool PuedeAjustarInventario { get; set; }
+    public MotivoBloqueoEliminacionCompraCafe? MotivoBloqueoAjusteInventario { get; set; }
     public required bool PuedeEliminarse { get; set; }
     public MotivoBloqueoEliminacionCompraCafe? MotivoBloqueoEliminacion { get; set; }
     public List<CompraCafeIncentivoDto> Incentivos { get; set; } = new();

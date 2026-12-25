@@ -123,6 +123,34 @@ public sealed class CompraCafeRepository(ProyectoCafeDbContext db) : ICompraCafe
 
     public void Remove(CompraCafe compraCafe)
     {
+        // Se eliminan explícitamente los dependientes cargados para respetar
+        // las FKs Restrict entre movimientos y secados antes de borrar la compra.
+        if (compraCafe.MovimientosInventario.Count > 0)
+        {
+            db.Set<MovimientoInventarioCompraCafe>().RemoveRange(
+                compraCafe.MovimientosInventario);
+        }
+
+        if (compraCafe.Secados.Count > 0)
+        {
+            db.Set<SecadoCompraCafe>().RemoveRange(compraCafe.Secados);
+        }
+
+        if (compraCafe.Incentivos.Count > 0)
+        {
+            db.Set<CompraCafeIncentivo>().RemoveRange(compraCafe.Incentivos);
+        }
+
+        if (compraCafe.Eventos.Count > 0)
+        {
+            db.Set<CompraCafeEvento>().RemoveRange(compraCafe.Eventos);
+        }
+
+        if (compraCafe.Inventario is not null)
+        {
+            db.Set<InventarioCompraCafe>().Remove(compraCafe.Inventario);
+        }
+
         db.Set<CompraCafe>().Remove(compraCafe);
     }
 }

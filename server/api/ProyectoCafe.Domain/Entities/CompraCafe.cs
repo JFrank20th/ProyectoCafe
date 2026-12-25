@@ -10,6 +10,7 @@ public enum TipoEventoCompraCafe
 {
     Registro = 1,
     SecadoRegistrado = 2,
+    Edicion = 3,
 }
 
 public sealed class CompraCafe

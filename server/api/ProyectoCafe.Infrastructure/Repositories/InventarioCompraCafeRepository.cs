@@ -113,4 +113,38 @@ public sealed class InventarioCompraCafeRepository(ProyectoCafeDbContext db)
         db.Set<InventarioCompraCafe>().Add(inventario);
         return Task.CompletedTask;
     }
+
+    public async Task LockCompraAsync(int compraCafeId, CancellationToken ct)
+    {
+        if (string.Equals(
+                db.Database.ProviderName,
+                "Microsoft.EntityFrameworkCore.InMemory",
+                StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        await db.Set<CompraCafe>()
+            .FromSql($"""
+                SELECT *
+                FROM [Compras].[ComprasCafe] WITH (XLOCK, HOLDLOCK)
+                WHERE [CompraCafeId] = {compraCafeId}
+                """)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<int>> ListConsumoCompraIdsLoteAsync(
+        int loteCafeId,
+        CancellationToken ct)
+    {
+        return await db.Set<MovimientoInventarioCompraCafe>()
+            .AsNoTracking()
+            .Where(x =>
+                x.LoteCafeId == loteCafeId &&
+                x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote)
+            .Select(x => x.CompraCafeId)
+            .Distinct()
+            .ToListAsync(ct);
+    }
 }

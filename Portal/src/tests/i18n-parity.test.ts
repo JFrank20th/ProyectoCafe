@@ -103,15 +103,33 @@ test('costos y las claves nuevas de ventas existen en los cuatro idiomas', () =>
       'deleteCompraAction',
       'deleteCompraTitle',
       'deleteCompraWarning',
-      'deleteBlockedDrying',
-      'deleteBlockedLots',
-      'deleteBlockedMovements',
+      'deleteBlockedGeneric',
       'deleteBlockedCosts',
-      'deleteBlockedConsumedBalance',
+      'deleteBlockedAssociatedRoastLot',
+      'editCompraSectionTitle',
+      'editCompraAction',
+      'editCompraTitle',
+      'editBlockedAssociatedRoastLot',
+      'adjustRawMaterialAction',
+      'adjustRawMaterialTitle',
+      'adjustBlockedAssociatedRoastLot',
     ]) {
       assert.ok(
         (messages.compras as Record<string, string>)[key],
         `${locale}.compras.${key}`,
+      );
+    }
+
+    for (const removedKey of [
+      'deleteBlockedDrying',
+      'deleteBlockedLots',
+      'deleteBlockedMovements',
+      'deleteBlockedConsumedBalance',
+    ]) {
+      assert.equal(
+        (messages.compras as Record<string, string>)[removedKey],
+        undefined,
+        `${locale}.compras.${removedKey} debe estar retirada`,
       );
     }
   }

@@ -35,4 +35,19 @@ public interface IInventarioCompraCafeRepository
         CancellationToken ct);
 
     Task AddAsync(InventarioCompraCafe inventario, CancellationToken ct);
+
+    /// <summary>
+    /// Bloquea la fila de la compra dentro de la transacción actual para
+    /// serializar el consumo de materia prima con ediciones, ajustes y
+    /// eliminaciones de la compra. En proveedores sin bloqueo real es no-op.
+    /// </summary>
+    Task LockCompraAsync(int compraCafeId, CancellationToken ct);
+
+    /// <summary>
+    /// Devuelve los identificadores de compra consumidos por un lote, sin
+    /// bloquear ni cargar el inventario, para adquirir los bloqueos en orden.
+    /// </summary>
+    Task<IReadOnlyList<int>> ListConsumoCompraIdsLoteAsync(
+        int loteCafeId,
+        CancellationToken ct);
 }

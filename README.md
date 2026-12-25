@@ -99,9 +99,15 @@ Cada compra mantiene un inventario de materia prima en
 `Compras.MovimientosInventarioCompraCafe`. Las compras sin secado reciben su peso
 inicial de inmediato; las que requieren secado mantienen un único registro con
 `PesoFinalKg` editable y una marca `Completo` que libera el saldo y bloquea
-cambios posteriores. La pestaña **Inventario** de `/compras/cafe` muestra kg
-comprados, secados, consumidos, ajustados y disponibles, y el detalle permite
-consultar el secado, movimientos y ajustes auditados.
+cambios posteriores. Una compra se puede editar mientras no tenga un lote de
+café tostado vigente (los lotes eliminados no bloquean) y se puede eliminar
+físicamente en cascada si no tiene lote vigente ni costos históricos. Los
+ajustes de materia prima se registran siempre como movimientos de ledger con
+observación y permiso `Compras.Compras:Editar`, sin modificar el peso consumido.
+La pestaña **Inventario** de `/compras/cafe` muestra kg comprados, secados,
+consumidos, ajustados y disponibles, y el detalle permite consultar el secado,
+movimientos, editar la compra, ajustar el inventario y eliminarla según su
+elegibilidad.
 
 El alta de un lote en **Inventario > Café Tostado** consume materia prima en la
 misma transacción: descuenta el saldo de una o varias compras, registra

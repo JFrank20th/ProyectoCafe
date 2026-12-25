@@ -65,6 +65,12 @@ public sealed class LoteCafeService(
         DateTime now,
         CancellationToken ct)
     {
+        // Bloquea en orden ascendente todas las compras consumidas para
+        // serializar el consumo con ediciones, ajustes y eliminación de compras.
+        await LockComprasAsync(
+            data.Consumos.Select(x => x.CompraCafeId),
+            ct);
+
         if (await _lotes.CodigoExistsAsync(data.CodigoLote, ct))
         {
             return OperationResult<int>.Validation(Error(
@@ -626,6 +632,13 @@ public sealed class LoteCafeService(
         DateTime now,
         CancellationToken ct)
     {
+        // Mismo orden de bloqueos que el alta y la eliminación de lotes:
+        // compras ascendentes primero y luego el lote.
+        await LockComprasAsync(
+            consumos.Select(x => x.CompraCafeId),
+            ct);
+        await _lotes.LockLoteAsync(loteCafeId, ct);
+
         var lote = await _lotes.FindLoteAsync(loteCafeId, ct);
         if (lote is null)
         {
@@ -763,6 +776,10 @@ public sealed class LoteCafeService(
         {
             return await _unitOfWork.ExecuteInTransactionAsync(async token =>
             {
+                var compraIds = await _inventarios.ListConsumoCompraIdsLoteAsync(
+                    loteCafeId,
+                    token);
+                await LockComprasAsync(compraIds, token);
                 await _lotes.LockLoteAsync(loteCafeId, token);
 
                 var lote = await _lotes.FindLoteAsync(loteCafeId, token);
@@ -833,6 +850,19 @@ public sealed class LoteCafeService(
         catch (ConcurrencyConflictException)
         {
             return OperationResult.Conflict();
+        }
+    }
+
+    private async Task LockComprasAsync(
+        IEnumerable<int> compraCafeIds,
+        CancellationToken ct)
+    {
+        foreach (var compraCafeId in compraCafeIds
+                     .Where(id => id > 0)
+                     .Distinct()
+                     .OrderBy(id => id))
+        {
+            await _inventarios.LockCompraAsync(compraCafeId, ct);
         }
     }
 
