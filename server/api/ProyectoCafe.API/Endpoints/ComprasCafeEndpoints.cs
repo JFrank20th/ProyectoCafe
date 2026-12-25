@@ -248,7 +248,6 @@ public static class ComprasCafeEndpoints
             int? numeroCompra,
             int? caficultorId,
             int? tipoCompraCafeId,
-            int? estado,
             DateTime? fechaDesde,
             DateTime? fechaHasta,
             [FromServices] CompraCafeService service,
@@ -259,7 +258,6 @@ public static class ComprasCafeEndpoints
                 NumeroCompra = numeroCompra,
                 CaficultorId = caficultorId,
                 TipoCompraCafeId = tipoCompraCafeId,
-                Estado = estado,
                 FechaDesde = fechaDesde,
                 FechaHasta = fechaHasta,
             };

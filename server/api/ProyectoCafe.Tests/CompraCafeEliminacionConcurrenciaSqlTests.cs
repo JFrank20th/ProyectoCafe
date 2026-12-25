@@ -305,6 +305,7 @@ public sealed class CompraCafeEliminacionConcurrenciaSqlTests
         var compraPersistida = await db.ComprasCafe
             .AsNoTracking()
             .Include(x => x.Secados)
+            .Include(x => x.Inventario)
             .SingleOrDefaultAsync(x => x.CompraCafeId == compraId);
 
         if (deleteResult.IsSuccess)
@@ -321,8 +322,13 @@ public sealed class CompraCafeEliminacionConcurrenciaSqlTests
             var secado = Assert.Single(compraPersistida!.Secados);
             Assert.True(secado.Completo);
             Assert.Equal(
-                EstadoCompraCafe.SecadoCompletado,
-                ProyectoCafe.Domain.Rules.CompraCafeReglas.CalcularEstado(compraPersistida));
+                EstadoInventarioCompraCafe.Disponible,
+                ProyectoCafe.Domain.Rules.InventarioCompraCafeReglas.CalcularEstado(
+                    compraPersistida.RequiereSecadoAplicado,
+                    compraPersistida.Secados.Count > 0,
+                    compraPersistida.Secados.Any(x => x.Completo),
+                    compraPersistida.Inventario?.PesoDisponibleKg ?? 0m,
+                    compraPersistida.Inventario?.PesoConsumidoKg ?? 0m));
             Assert.Equal(
                 1,
                 await db.MovimientosInventarioCompraCafe

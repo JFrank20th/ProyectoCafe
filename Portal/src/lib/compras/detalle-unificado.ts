@@ -3,7 +3,6 @@ import type {
   CompraCafeDetalle,
   CompraCafeEvento,
   CompraCafeIncentivo,
-  EstadoCompraCafe,
   InventarioCompraCafeDetalle,
   InventarioCompraCafeResumen,
   MotivoBloqueoEliminacionCompraCafe,
@@ -25,7 +24,6 @@ export type DatosGeneralesDetalleCompra = {
   variedadCodigoAplicado?: string | null;
   requiereSecadoAplicado: boolean;
   pesoInicialKg: number;
-  estadoCompra?: EstadoCompraCafe;
   observacion?: string | null;
 };
 
@@ -83,7 +81,6 @@ export function normalizarDetalleCompraUnificado(
         variedadCodigoAplicado: detalle.variedadCodigoAplicado,
         requiereSecadoAplicado: detalle.requiereSecadoAplicado,
         pesoInicialKg: detalle.pesoInicialKg,
-        estadoCompra: detalle.estado,
         observacion: detalle.observacion,
       },
       liquidacion: {

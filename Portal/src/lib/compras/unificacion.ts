@@ -118,10 +118,7 @@ export function filtrarFilas(
 
     if (filtros.estado !== 'all') {
       if (!fila.inventario) return false;
-      const estado = derivarEstadoUnificadoCompra(
-        fila.inventario.requiereSecadoAplicado,
-        fila.inventario.estado,
-      );
+      const estado = derivarEstadoUnificadoCompra(fila.inventario.estado);
       if (estado !== filtros.estado) return false;
     }
 

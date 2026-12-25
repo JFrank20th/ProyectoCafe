@@ -21,7 +21,7 @@ public enum EstadoInventarioCompraCafe
 {
     PendienteSecado = 1,
     EnSecado = 2,
-    SecadoCompletado = 3,
+    Disponible = 3,
     ParcialmenteUtilizada = 4,
     Agotada = 5,
 }

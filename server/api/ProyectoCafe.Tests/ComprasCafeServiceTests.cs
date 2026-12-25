@@ -116,10 +116,12 @@ public sealed class ComprasCafeServiceTests
         Assert.Equal(seed.Variedad.Codigo, detalle.VariedadCodigoAplicado);
         Assert.Equal(seed.Variedad.Nombre, detalle.VariedadNombreAplicado);
         Assert.True(detalle.RequiereSecadoAplicado);
-        Assert.Equal(EstadoCompraCafe.Registrada, detalle.Estado);
         Assert.Empty(detalle.Secados);
         Assert.NotNull(detalle.Inventario);
         Assert.Equal(0m, detalle.Inventario!.PesoDisponibleKg);
+        Assert.Equal(
+            EstadoInventarioCompraCafe.PendienteSecado,
+            detalle.Inventario.Estado);
         Assert.Single(detalle.Eventos);
         Assert.Equal(
             TipoEventoCompraCafe.Registro,
@@ -411,7 +413,9 @@ public sealed class ComprasCafeServiceTests
         Assert.Equal(OperationStatus.Success, result.Status);
 
         var detalle = Assert.IsType<CompraCafeDetalleDto>(result.Value);
-        Assert.Equal(EstadoCompraCafe.SecadoCompletado, detalle.Estado);
+        Assert.Equal(
+            EstadoInventarioCompraCafe.Disponible,
+            detalle.Inventario!.Estado);
         var secado = Assert.Single(detalle.Secados);
         Assert.Equal(200m, secado.PesoFinalKg);
         Assert.True(secado.Completo);
@@ -451,7 +455,9 @@ public sealed class ComprasCafeServiceTests
         Assert.Equal(OperationStatus.Success, result.Status);
 
         var detalle = Assert.IsType<CompraCafeDetalleDto>(result.Value);
-        Assert.Equal(EstadoCompraCafe.Registrada, detalle.Estado);
+        Assert.Equal(
+            EstadoInventarioCompraCafe.EnSecado,
+            detalle.Inventario!.Estado);
         var secado = Assert.Single(detalle.Secados);
         Assert.False(secado.Completo);
         Assert.Null(secado.FechaPesajeFinal);
@@ -546,7 +552,9 @@ public sealed class ComprasCafeServiceTests
         Assert.Equal(OperationStatus.Success, result.Status);
 
         var detalle = Assert.IsType<CompraCafeDetalleDto>(result.Value);
-        Assert.Equal(EstadoCompraCafe.Registrada, detalle.Estado);
+        Assert.Equal(
+            EstadoInventarioCompraCafe.EnSecado,
+            detalle.Inventario!.Estado);
         var secado = Assert.Single(detalle.Secados);
         Assert.Equal(secadoId, secado.SecadoCompraCafeId);
         Assert.False(secado.Completo);
@@ -597,7 +605,9 @@ public sealed class ComprasCafeServiceTests
 
         Assert.Equal(OperationStatus.Success, completado.Status);
         var detalle = Assert.IsType<CompraCafeDetalleDto>(completado.Value);
-        Assert.Equal(EstadoCompraCafe.SecadoCompletado, detalle.Estado);
+        Assert.Equal(
+            EstadoInventarioCompraCafe.Disponible,
+            detalle.Inventario!.Estado);
         var secado = Assert.Single(detalle.Secados);
         Assert.True(secado.Completo);
         Assert.Equal(200m, secado.PesoFinalKg);
@@ -805,7 +815,7 @@ public sealed class ComprasCafeServiceTests
         Assert.NotNull(detalle.Inventario);
         Assert.Equal(250m, detalle.Inventario!.PesoDisponibleKg);
         Assert.Equal(0m, detalle.Inventario.PesoPendienteSecadoKg);
-        Assert.Equal(EstadoInventarioCompraCafe.SecadoCompletado, detalle.Inventario.Estado);
+        Assert.Equal(EstadoInventarioCompraCafe.Disponible, detalle.Inventario.Estado);
         var movimiento = Assert.Single(detalle.MovimientosInventario);
         Assert.Equal(
             TipoMovimientoInventarioCompraCafe.EntradaCompra,
@@ -1042,6 +1052,41 @@ public sealed class ComprasCafeServiceTests
         var result = await service.DeleteCompraAsync(compraId, CancellationToken.None);
 
         Assert.Equal(OperationStatus.ValidationFailed, result.Status);
+        db.ChangeTracker.Clear();
+        Assert.True(await db.ComprasCafe.AnyAsync(x => x.CompraCafeId == compraId));
+    }
+
+    [Fact]
+    public async Task DeleteCompra_ConSaldoConsumidoSinMovimientos_SeBloqueaPorSaldo()
+    {
+        await using var db = CreateDbContext();
+        var seed = await SeedCatalogosAsync(db, requiereSecado: false);
+        var service = CreateCompraService(db);
+
+        var creada = await service.CreateCompraAsync(
+            CompraRequest(seed),
+            usuarioId: null,
+            CancellationToken.None);
+        var compraId = creada.Value!.CompraCafeId;
+
+        var inventario = await db.InventariosCompraCafe
+            .SingleAsync(x => x.CompraCafeId == compraId);
+        inventario.PesoDisponibleKg = 200m;
+        inventario.PesoConsumidoKg = 50m;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var detalle = Assert.IsType<CompraCafeDetalleDto>(
+            (await service.GetCompraAsync(compraId, CancellationToken.None)).Value);
+        Assert.False(detalle.PuedeEliminarse);
+        Assert.Equal(
+            MotivoBloqueoEliminacionCompraCafe.SaldoConsumido,
+            detalle.MotivoBloqueoEliminacion);
+
+        var result = await service.DeleteCompraAsync(compraId, CancellationToken.None);
+
+        Assert.Equal(OperationStatus.ValidationFailed, result.Status);
+        Assert.True(result.Errors.ContainsKey("Compra"));
         db.ChangeTracker.Clear();
         Assert.True(await db.ComprasCafe.AnyAsync(x => x.CompraCafeId == compraId));
     }

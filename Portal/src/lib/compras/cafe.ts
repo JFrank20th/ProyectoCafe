@@ -10,14 +10,11 @@ export const COMPRAS_CAFE_PATH = `${COMPRAS_CAFE_API_BASE}/compras`;
 export const INVENTARIO_CAFE_PATH = `${COMPRAS_CAFE_API_BASE}/inventario`;
 export const OBSERVACION_MAX_LENGTH = 250;
 
-export type EstadoCompraCafe = 1 | 2;
-
 export type EstadoInventarioCompraCafe = 1 | 2 | 3 | 4 | 5;
 
 export type EstadoUnificadoCompraCafe =
   | 'pendienteSecado'
   | 'enSecado'
-  | 'secadoCompletado'
   | 'disponible'
   | 'parcialmenteUtilizada'
   | 'agotada';
@@ -173,7 +170,6 @@ export type CompraCafeResumen = {
   valorBase: number;
   valorIncentivos: number;
   totalPagar: number;
-  estado: EstadoCompraCafe;
   observacion?: string | null;
   creadoEn: string;
 };
@@ -448,10 +444,6 @@ export function formatPorcentaje(locale: string, value: number): string {
 
 export const formatPercentage = formatPorcentaje;
 
-export function estadoCompraKey(estado: EstadoCompraCafe): string {
-  return estado === 2 ? 'purchaseStateDried' : 'purchaseStateRegistered';
-}
-
 export function estadoCatalogoCompraKey(
   estado: EstadoCatalogoCafe,
 ): 'catalogStateActive' | 'catalogStateInactive' | 'catalogStateDeleted' {
@@ -460,28 +452,22 @@ export function estadoCatalogoCompraKey(
   return 'catalogStateActive';
 }
 
-export function estadoCompraColor(estado: EstadoCompraCafe): ChipColor {
-  return estado === 2 ? 'success' : 'info';
-}
-
 export function derivarEstadoUnificadoCompra(
-  requiereSecadoAplicado: boolean,
   estadoInventario: EstadoInventarioCompraCafe | null | undefined,
 ): EstadoUnificadoCompraCafe | null {
   if (estadoInventario === null || estadoInventario === undefined) return null;
-
-  if (estadoInventario === 4) return 'parcialmenteUtilizada';
-  if (estadoInventario === 5) return 'agotada';
-
-  if (!requiereSecadoAplicado) return 'disponible';
 
   switch (estadoInventario) {
     case 1:
       return 'pendienteSecado';
     case 2:
       return 'enSecado';
+    case 3:
+      return 'disponible';
+    case 4:
+      return 'parcialmenteUtilizada';
     default:
-      return 'secadoCompletado';
+      return 'agotada';
   }
 }
 
@@ -491,8 +477,6 @@ export function estadoUnificadoKey(estado: EstadoUnificadoCompraCafe): string {
       return 'inventoryStatePendingDrying';
     case 'enSecado':
       return 'inventoryStateDrying';
-    case 'secadoCompletado':
-      return 'inventoryStateDried';
     case 'disponible':
       return 'inventoryStateAvailable';
     case 'parcialmenteUtilizada':
@@ -510,8 +494,6 @@ export function estadoUnificadoColor(
       return 'warning';
     case 'enSecado':
       return 'info';
-    case 'secadoCompletado':
-      return 'success';
     case 'disponible':
       return 'success';
     case 'parcialmenteUtilizada':
@@ -528,7 +510,7 @@ export function estadoInventarioKey(estado: EstadoInventarioCompraCafe): string 
     case 2:
       return 'inventoryStateDrying';
     case 3:
-      return 'inventoryStateDried';
+      return 'inventoryStateAvailable';
     case 4:
       return 'inventoryStatePartiallyUsed';
     default:

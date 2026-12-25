@@ -82,15 +82,15 @@ public sealed class DashboardComprasEndpointTests
         await SeedCompraAsync(
             factory, 1, new DateTime(2026, 11, 10), ana, "Ana Caficultora",
             lavado, "Café lavado", 100m, 1000m, requiereSecado: true,
-            EstadoCompraCafe.Registrada);
+            EstadoInventarioCompraCafe.PendienteSecado);
         await SeedCompraAsync(
             factory, 2, new DateTime(2026, 11, 15), ana, "Ana Caficultora",
             lavado, "Café lavado", 200m, 2000m, requiereSecado: true,
-            EstadoCompraCafe.SecadoCompletado);
+            EstadoInventarioCompraCafe.Disponible);
         await SeedCompraAsync(
             factory, 3, new DateTime(2026, 11, 20), luis, "Luis Caficultor",
             seco, "Café seco", 50m, 500m, requiereSecado: false,
-            EstadoCompraCafe.Registrada);
+            EstadoInventarioCompraCafe.Disponible);
 
         var dto = await GetComprasAsync(client);
 
@@ -125,12 +125,14 @@ public sealed class DashboardComprasEndpointTests
         Assert.Equal(dto.Secado.KgPendientes, dto.KgPendientesSecado);
         var pendiente = Assert.Single(dto.Secado.Items);
         Assert.Equal(1, pendiente.Numero);
-        Assert.Equal(EstadoCompraCafe.Registrada, pendiente.Estado);
+        Assert.Equal(EstadoInventarioCompraCafe.PendienteSecado, pendiente.Estado);
 
         Assert.Equal(3, dto.ComprasRecientes.Count);
         Assert.Equal(new DateTime(2026, 11, 20), dto.ComprasRecientes[0].Fecha);
+        Assert.Equal(EstadoInventarioCompraCafe.Disponible, dto.ComprasRecientes[0].Estado);
         Assert.Equal(new DateTime(2026, 11, 15), dto.ComprasRecientes[1].Fecha);
-        Assert.Equal(EstadoCompraCafe.SecadoCompletado, dto.ComprasRecientes[1].Estado);
+        Assert.Equal(EstadoInventarioCompraCafe.Disponible, dto.ComprasRecientes[1].Estado);
+        Assert.Equal(EstadoInventarioCompraCafe.PendienteSecado, dto.ComprasRecientes[2].Estado);
 
         Assert.Equal(30, dto.Serie.Count);
         Assert.Equal(1000m, dto.Serie[9].Total);
@@ -151,7 +153,7 @@ public sealed class DashboardComprasEndpointTests
         await SeedCompraAsync(
             factory, 10, new DateTime(2026, 9, 1), caficultor, "Caficultor Histórico",
             lavado, "Café lavado", 75m, 750m, requiereSecado: true,
-            EstadoCompraCafe.Registrada);
+            EstadoInventarioCompraCafe.PendienteSecado);
 
         var dto = await GetComprasAsync(client);
 
@@ -172,18 +174,20 @@ public sealed class DashboardComprasEndpointTests
         var lavado = await SeedTipoCompraAsync(factory, "Café lavado", requiereSecado: true);
 
         // 100 kg comprados, 40 kg ya entraron a una etapa: quedan 60 pendientes
-        // aunque la compra siga en estado Registrada.
+        // aunque el secado no esté completo.
         await SeedCompraAsync(
             factory, 30, new DateTime(2026, 11, 12), caficultor, "Caficultor Parcial",
             lavado, "Café lavado", 100m, 1000m, requiereSecado: true,
-            EstadoCompraCafe.Registrada, pesoFinalSecado: 40m);
+            EstadoInventarioCompraCafe.EnSecado, pesoFinalSecado: 40m);
 
         var dto = await GetComprasAsync(client);
 
         Assert.Equal(1, dto.Secado.Pendientes);
         Assert.Equal(60m, dto.Secado.KgPendientes);
         Assert.Equal(0, dto.Secado.Completadas);
-        Assert.Equal(60m, Assert.Single(dto.Secado.Items).Kg);
+        var itemParcial = Assert.Single(dto.Secado.Items);
+        Assert.Equal(60m, itemParcial.Kg);
+        Assert.Equal(EstadoInventarioCompraCafe.EnSecado, itemParcial.Estado);
         Assert.Equal(1, dto.ComprasPendientesSecado);
         Assert.Equal(60m, dto.KgPendientesSecado);
     }
@@ -200,11 +204,11 @@ public sealed class DashboardComprasEndpointTests
         await SeedCompraAsync(
             factory, 20, new DateTime(2026, 10, 15), caficultor, "Caficultor Comparativo",
             tipo, "Café comparativo", 50m, 500m, requiereSecado: false,
-            EstadoCompraCafe.Registrada);
+            EstadoInventarioCompraCafe.Disponible);
         await SeedCompraAsync(
             factory, 21, new DateTime(2026, 11, 15), caficultor, "Caficultor Comparativo",
             tipo, "Café comparativo", 100m, 1000m, requiereSecado: false,
-            EstadoCompraCafe.Registrada);
+            EstadoInventarioCompraCafe.Disponible);
 
         var dto = await GetComprasAsync(client);
 
@@ -232,7 +236,7 @@ public sealed class DashboardComprasEndpointTests
         var compraId = await SeedCompraAsync(
             factory, 40, new DateTime(2026, 11, 5), caficultor, "Caficultor Ledger",
             tipo, "Café seco ledger", 100m, 1000m, requiereSecado: false,
-            EstadoCompraCafe.Registrada);
+            estado: null);
 
         // Saldo actual: 40 kg disponibles de la compra.
         await SeedInventarioMateriaPrimaAsync(factory, compraId, disponible: 40m, consumido: 60m);
@@ -281,35 +285,35 @@ public sealed class DashboardComprasEndpointTests
         await SeedCompraAsync(
             factory, 100, new DateTime(2026, 11, 5), caficultor, "Caficultor Procesos",
             lavado, "Lavado", 100m, 1000m, requiereSecado: true,
-            EstadoCompraCafe.Registrada);
+            EstadoInventarioCompraCafe.PendienteSecado);
         // Lavado con secado completo: suma a recibidos y sus kg finales a secos.
         await SeedCompraAsync(
             factory, 101, new DateTime(2026, 11, 8), caficultor, "Caficultor Procesos",
             lavado, "Lavado", 200m, 2000m, requiereSecado: true,
-            EstadoCompraCafe.SecadoCompletado, pesoFinalSecado: 160m, completoSecado: true);
+            EstadoInventarioCompraCafe.Disponible, pesoFinalSecado: 160m, completoSecado: true);
         // Lavado con secado parcial: no suma a secos completos.
         await SeedCompraAsync(
             factory, 102, new DateTime(2026, 11, 9), caficultor, "Caficultor Procesos",
             lavado, "Lavado", 70m, 700m, requiereSecado: true,
-            EstadoCompraCafe.Registrada, pesoFinalSecado: 60m, completoSecado: false);
+            EstadoInventarioCompraCafe.EnSecado, pesoFinalSecado: 60m, completoSecado: false);
         await SeedCompraAsync(
             factory, 103, new DateTime(2026, 11, 10), caficultor, "Caficultor Procesos",
             oreado, "Oreado", 50m, 500m, requiereSecado: true,
-            EstadoCompraCafe.Registrada);
+            EstadoInventarioCompraCafe.PendienteSecado);
         // Seco recibido: suma a recibidos y al total seco.
         await SeedCompraAsync(
             factory, 104, new DateTime(2026, 11, 12), caficultor, "Caficultor Procesos",
             seco, "Seco", 30m, 300m, requiereSecado: false,
-            EstadoCompraCafe.Registrada);
+            EstadoInventarioCompraCafe.Disponible);
         // Fuera del período: no debe afectar ningún indicador.
         await SeedCompraAsync(
             factory, 105, new DateTime(2026, 10, 20), caficultor, "Caficultor Procesos",
             seco, "Seco", 500m, 5000m, requiereSecado: false,
-            EstadoCompraCafe.Registrada);
+            EstadoInventarioCompraCafe.Disponible);
         await SeedCompraAsync(
             factory, 106, new DateTime(2026, 10, 21), caficultor, "Caficultor Procesos",
             lavado, "Lavado", 80m, 800m, requiereSecado: true,
-            EstadoCompraCafe.SecadoCompletado, pesoFinalSecado: 65m, completoSecado: true);
+            EstadoInventarioCompraCafe.Disponible, pesoFinalSecado: 65m, completoSecado: true);
 
         var dto = await GetComprasAsync(client);
 
@@ -371,15 +375,15 @@ public sealed class DashboardComprasEndpointTests
         await SeedCompraAsync(
             factory, 60, new DateTime(2025, 5, 10), caficultor, "Caficultor Filtro",
             tipo, "Café filtro", 10m, 100m, requiereSecado: false,
-            EstadoCompraCafe.Registrada);
+            EstadoInventarioCompraCafe.Disponible);
         await SeedCompraAsync(
             factory, 61, new DateTime(2026, 11, 10), caficultor, "Caficultor Filtro",
             tipo, "Café filtro", 20m, 200m, requiereSecado: false,
-            EstadoCompraCafe.Registrada);
+            EstadoInventarioCompraCafe.Disponible);
         await SeedCompraAsync(
             factory, 62, new DateTime(2026, 11, 20), caficultor, "Caficultor Filtro",
             tipo, "Café filtro", 30m, 300m, requiereSecado: false,
-            EstadoCompraCafe.Registrada);
+            EstadoInventarioCompraCafe.Disponible);
 
         var personalizado = await client.GetFromJsonAsync<ComprasDashboardDto>(
             "/api/v1/dashboard/compras?periodo=personalizado&desde=2026-11-01&hasta=2026-11-15");
@@ -495,7 +499,7 @@ public sealed class DashboardComprasEndpointTests
         decimal pesoKg,
         decimal total,
         bool requiereSecado,
-        EstadoCompraCafe estado,
+        EstadoInventarioCompraCafe? estado,
         decimal? pesoFinalSecado = null,
         bool? completoSecado = null)
     {
@@ -523,7 +527,7 @@ public sealed class DashboardComprasEndpointTests
         };
 
         var pesoFinal = pesoFinalSecado ??
-            (requiereSecado && estado == EstadoCompraCafe.SecadoCompletado
+            (requiereSecado && estado == EstadoInventarioCompraCafe.Disponible
                 ? pesoKg
                 : (decimal?)null);
 
@@ -537,7 +541,7 @@ public sealed class DashboardComprasEndpointTests
                 PesoFinalKg = pesoFinal.Value,
                 Completo = completoSecado ??
                            (!pesoFinalSecado.HasValue &&
-                            estado == EstadoCompraCafe.SecadoCompletado),
+                            estado == EstadoInventarioCompraCafe.Disponible),
                 ReduccionKg = Math.Round(reduccion, 3, MidpointRounding.AwayFromZero),
                 ReduccionPorcentaje = pesoKg > 0m
                     ? Math.Round(
@@ -551,6 +555,36 @@ public sealed class DashboardComprasEndpointTests
 
         db.ComprasCafe.Add(compra);
         await db.SaveChangesAsync();
+
+        if (estado.HasValue)
+        {
+            var pesoDisponible = estado.Value switch
+            {
+                EstadoInventarioCompraCafe.Agotada => 0m,
+                EstadoInventarioCompraCafe.ParcialmenteUtilizada => pesoKg / 2m,
+                EstadoInventarioCompraCafe.PendienteSecado or
+                    EstadoInventarioCompraCafe.EnSecado =>
+                    compra.Secados.Sum(x => x.PesoFinalKg),
+                _ => requiereSecado
+                    ? compra.Secados.Sum(x => x.PesoFinalKg)
+                    : pesoKg,
+            };
+            var pesoConsumido = estado.Value switch
+            {
+                EstadoInventarioCompraCafe.ParcialmenteUtilizada => pesoKg / 2m,
+                EstadoInventarioCompraCafe.Agotada => pesoKg,
+                _ => 0m,
+            };
+            db.InventariosCompraCafe.Add(new InventarioCompraCafe
+            {
+                CompraCafeId = compra.CompraCafeId,
+                PesoDisponibleKg = pesoDisponible,
+                PesoConsumidoKg = pesoConsumido,
+                CreadoEn = Now.UtcDateTime,
+            });
+            await db.SaveChangesAsync();
+        }
+
         return compra.CompraCafeId;
     }
 

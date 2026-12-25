@@ -197,10 +197,7 @@ export function CompraCafeDetalleUnificadoDialog({
 
   const eventos = detalle ? ordenarEventosCompra(detalle.eventos) : [];
   const estadoUnificado = detalle
-    ? derivarEstadoUnificadoCompra(
-        detalle.general.requiereSecadoAplicado,
-        detalle.inventario?.estado,
-      )
+    ? derivarEstadoUnificadoCompra(detalle.inventario?.estado)
     : null;
 
   const compraSecado = useMemo<SecadoDialogCompra | null>(() => {

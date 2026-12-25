@@ -103,7 +103,7 @@ public sealed record DashboardSecadoItemRow(
     DateTime Fecha,
     string Caficultor,
     decimal Kg,
-    EstadoCompraCafe Estado);
+    EstadoInventarioCompraCafe Estado);
 
 public sealed record DashboardSerieComprasRow(
     DateTime Fecha,
@@ -118,7 +118,7 @@ public sealed record DashboardCompraRecienteRow(
     string Caficultor,
     decimal Kg,
     decimal Total,
-    EstadoCompraCafe Estado);
+    EstadoInventarioCompraCafe Estado);
 
 public sealed class DashboardComprasData
 {

@@ -161,6 +161,7 @@ export type CompraRecienteDashboard = {
   caficultor: string;
   kg: number;
   total: number;
+  /** Estado de inventario de la compra (1..5), no un estado de compra. */
   estado: number;
 };
 

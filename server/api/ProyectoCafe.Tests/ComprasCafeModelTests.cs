@@ -412,9 +412,6 @@ public sealed class ComprasCafeModelTests
         Assert.Equal(50m, secado.ReduccionKg);
         Assert.Equal(20m, secado.ReduccionPorcentaje);
         Assert.Equal(2, saved.Eventos.Count);
-        Assert.Equal(
-            EstadoCompraCafe.SecadoCompletado,
-            CompraCafeReglas.CalcularEstado(saved));
     }
 
     [Fact]

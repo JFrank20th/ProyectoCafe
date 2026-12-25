@@ -19,7 +19,11 @@ import { IconTruckDelivery } from '@tabler/icons-react';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
-import { estadoCompraColor, estadoCompraKey, type EstadoCompraCafe } from '@/lib/compras/cafe';
+import {
+  estadoInventarioColor,
+  estadoInventarioKey,
+  type EstadoInventarioCompraCafe,
+} from '@/lib/compras/cafe';
 import { formatCop, formatDate, formatKg } from '@/lib/dashboard/format';
 import type { CompraRecienteDashboard } from '@/lib/dashboard/types';
 import { COMPRAS_CAFE_ROUTE } from '@/lib/routes';
@@ -110,8 +114,8 @@ export function RecentPurchasesTable({ rows }: RecentPurchasesTableProps) {
                   <TableCell>
                     <Chip
                       size="small"
-                      color={estadoCompraColor(row.estado as EstadoCompraCafe)}
-                      label={tc(estadoCompraKey(row.estado as EstadoCompraCafe))}
+                      color={estadoInventarioColor(row.estado as EstadoInventarioCompraCafe)}
+                      label={tc(estadoInventarioKey(row.estado as EstadoInventarioCompraCafe))}
                     />
                   </TableCell>
                 </TableRow>

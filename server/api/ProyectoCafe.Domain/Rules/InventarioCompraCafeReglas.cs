@@ -39,7 +39,7 @@ public static class InventarioCompraCafeReglas
             return EstadoInventarioCompraCafe.ParcialmenteUtilizada;
         }
 
-        return EstadoInventarioCompraCafe.SecadoCompletado;
+        return EstadoInventarioCompraCafe.Disponible;
     }
 
     /// <summary>

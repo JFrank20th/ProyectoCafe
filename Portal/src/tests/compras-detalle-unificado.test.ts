@@ -72,7 +72,6 @@ function compraDetalle(
     valorBase: 1_000_000,
     valorIncentivos: 50_000,
     totalPagar: 1_050_000,
-    estado: 1,
     observacion: 'Observación de la compra',
     creadoEn: '2026-11-20T15:30:00Z',
     puedeEliminarse: true,
@@ -201,9 +200,9 @@ test('normaliza el detalle de origen compras con todas sus secciones', () => {
     variedadCodigoAplicado: 'V1',
     requiereSecadoAplicado: true,
     pesoInicialKg: 125,
-    estadoCompra: 1,
     observacion: 'Observación de la compra',
   });
+  assert.equal('estadoCompra' in normalizado.general, false);
   assert.deepEqual(normalizado.liquidacion, {
     precioCargaAplicado: 1_000_000,
     pesoCargaKgAplicado: 125,
@@ -294,7 +293,7 @@ test('no muta las listas originales del DTO', () => {
   assert.notEqual(normalizado.liquidacion?.incentivos, dto.incentivos);
 });
 
-test('deriva el estado contextual del detalle según secado e inventario', () => {
+test('deriva el estado del detalle desde el inventario sin depender de requiereSecado', () => {
   const sinSecado = normalizarDetalleCompraUnificado(
     compraDetalle({
       requiereSecadoAplicado: false,
@@ -305,7 +304,6 @@ test('deriva el estado contextual del detalle según secado e inventario', () =>
     }),
   );
   const estadoSinSecado = derivarEstadoUnificadoCompra(
-    sinSecado.general.requiereSecadoAplicado,
     sinSecado.inventario?.estado,
   );
   assert.equal(sinSecado.general.requiereSecadoAplicado, false);
@@ -322,14 +320,11 @@ test('deriva el estado contextual del detalle según secado e inventario', () =>
     }),
   );
   assert.equal(
-    derivarEstadoUnificadoCompra(
-      secadoIncompleto.general.requiereSecadoAplicado,
-      secadoIncompleto.inventario?.estado,
-    ),
+    derivarEstadoUnificadoCompra(secadoIncompleto.inventario?.estado),
     'enSecado',
   );
 
-  const secadoCompleto = normalizarDetalleCompraUnificado(
+  const disponibleConSecado = normalizarDetalleCompraUnificado(
     compraDetalle({
       requiereSecadoAplicado: true,
       inventario: inventarioResumen({
@@ -338,20 +333,13 @@ test('deriva el estado contextual del detalle según secado e inventario', () =>
       }),
     }),
   );
-  assert.equal(
-    derivarEstadoUnificadoCompra(
-      secadoCompleto.general.requiereSecadoAplicado,
-      secadoCompleto.inventario?.estado,
-    ),
-    'secadoCompletado',
+  const estadoDisponible = derivarEstadoUnificadoCompra(
+    disponibleConSecado.inventario?.estado,
   );
-  assert.equal(
-    derivarEstadoUnificadoCompra(
-      secadoCompleto.general.requiereSecadoAplicado,
-      undefined,
-    ),
-    null,
-  );
+  assert.equal(disponibleConSecado.general.requiereSecadoAplicado, true);
+  assert.equal(estadoDisponible, 'disponible');
+  assert.equal(estadoUnificadoKey(estadoDisponible!), 'inventoryStateAvailable');
+  assert.equal(derivarEstadoUnificadoCompra(undefined), null);
 });
 
 test('el diálogo de detalle solo carga el endpoint de compras y no depende del permiso de inventario', () => {

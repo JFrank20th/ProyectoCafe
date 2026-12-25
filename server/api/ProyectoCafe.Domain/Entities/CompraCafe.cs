@@ -1,11 +1,5 @@
 namespace ProyectoCafe.Domain.Entities;
 
-public enum EstadoCompraCafe
-{
-    Registrada = 1,
-    SecadoCompletado = 2,
-}
-
 public enum ModalidadIncentivoCompraCafe
 {
     ValorFijoPorKg = 1,

@@ -31,20 +31,6 @@ public sealed class CompraCafeRepository(ProyectoCafeDbContext db) : ICompraCafe
                 query = query.Where(x => x.TipoCompraCafeId == filtro.TipoCompraCafeId.Value);
             }
 
-            if (filtro.Estado.HasValue)
-            {
-                query = filtro.Estado.Value switch
-                {
-                    2 => query.Where(x =>
-                        x.RequiereSecadoAplicado &&
-                        x.Secados.Any(s => s.Completo)),
-                    1 => query.Where(x =>
-                        !x.RequiereSecadoAplicado ||
-                        !x.Secados.Any(s => s.Completo)),
-                    _ => query.Where(_ => false),
-                };
-            }
-
             if (filtro.FechaDesde.HasValue)
             {
                 var desde = filtro.FechaDesde.Value.Date;

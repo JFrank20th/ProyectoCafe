@@ -65,7 +65,6 @@ type ComprasTab = 'compras' | 'caficultores' | 'variedades' | 'tipos';
 const ESTADOS_UNIFICADOS: readonly EstadoUnificadoCompraCafe[] = [
   'pendienteSecado',
   'enSecado',
-  'secadoCompletado',
   'disponible',
   'parcialmenteUtilizada',
   'agotada',
@@ -267,10 +266,7 @@ export default function ComprasCafePage() {
       total: (item) => item.compra?.totalPagar ?? 0,
       estado: (item) => {
         if (!item.inventario) return '';
-        const estado = derivarEstadoUnificadoCompra(
-          item.inventario.requiereSecadoAplicado,
-          item.inventario.estado,
-        );
+        const estado = derivarEstadoUnificadoCompra(item.inventario.estado);
         return estado ? tco(estadoUnificadoKey(estado)) : '';
       },
       consumido: (item) => item.inventario?.pesoConsumidoKg ?? 0,
@@ -771,10 +767,7 @@ export default function ComprasCafePage() {
                         const base = compra ?? inventario;
                         if (!base) return null;
                         const estadoUnificado = inventario
-                          ? derivarEstadoUnificadoCompra(
-                              inventario.requiereSecadoAplicado,
-                              inventario.estado,
-                            )
+                          ? derivarEstadoUnificadoCompra(inventario.estado)
                           : null;
                         const selected = item.compraCafeId === selectedCompraId;
 

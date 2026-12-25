@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ProyectoCafe.Application.Abstractions.Persistence;
 using ProyectoCafe.Domain.Entities;
+using ProyectoCafe.Domain.Rules;
 using ProyectoCafe.Infrastructure.Data;
 
 namespace ProyectoCafe.Infrastructure.Repositories;
@@ -373,10 +374,15 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 Caficultor = compra.CaficultorNombreAplicado,
                 Kg = compra.PesoInicialKg -
                     (compra.Secados.Sum(secado => (decimal?)secado.PesoFinalKg) ?? 0m),
-                Estado = compra.RequiereSecadoAplicado &&
-                    compra.Secados.Any(secado => secado.Completo)
-                    ? EstadoCompraCafe.SecadoCompletado
-                    : EstadoCompraCafe.Registrada,
+                RequiereSecado = compra.RequiereSecadoAplicado,
+                TieneSecado = compra.Secados.Any(),
+                SecadoCompleto = compra.Secados.Any(secado => secado.Completo),
+                PesoDisponibleKg = compra.Inventario != null
+                    ? compra.Inventario.PesoDisponibleKg
+                    : 0m,
+                PesoConsumidoKg = compra.Inventario != null
+                    ? compra.Inventario.PesoConsumidoKg
+                    : 0m,
             })
             .ToListAsync(ct);
 
@@ -387,7 +393,12 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 row.Fecha,
                 row.Caficultor,
                 row.Kg,
-                row.Estado))
+                InventarioCompraCafeReglas.CalcularEstado(
+                    row.RequiereSecado,
+                    row.TieneSecado,
+                    row.SecadoCompleto,
+                    row.PesoDisponibleKg,
+                    row.PesoConsumidoKg)))
             .ToArray();
 
         // Inventario de materia prima: el saldo actual vive en el registro 1:1
@@ -522,10 +533,15 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 Caficultor = compra.CaficultorNombreAplicado,
                 Kg = compra.PesoInicialKg,
                 Total = compra.TotalPagar,
-                Estado = compra.RequiereSecadoAplicado &&
-                    compra.Secados.Any(secado => secado.Completo)
-                    ? EstadoCompraCafe.SecadoCompletado
-                    : EstadoCompraCafe.Registrada,
+                RequiereSecado = compra.RequiereSecadoAplicado,
+                TieneSecado = compra.Secados.Any(),
+                SecadoCompleto = compra.Secados.Any(secado => secado.Completo),
+                PesoDisponibleKg = compra.Inventario != null
+                    ? compra.Inventario.PesoDisponibleKg
+                    : 0m,
+                PesoConsumidoKg = compra.Inventario != null
+                    ? compra.Inventario.PesoConsumidoKg
+                    : 0m,
             })
             .ToListAsync(ct);
 
@@ -537,7 +553,12 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 row.Caficultor,
                 row.Kg,
                 row.Total,
-                row.Estado))
+                InventarioCompraCafeReglas.CalcularEstado(
+                    row.RequiereSecado,
+                    row.TieneSecado,
+                    row.SecadoCompleto,
+                    row.PesoDisponibleKg,
+                    row.PesoConsumidoKg)))
             .ToArray();
 
         var caficultoresConCompras = await comprasPeriodo

@@ -38,7 +38,6 @@ function compra(
     valorBase: 1_000_000,
     valorIncentivos: 0,
     totalPagar: 1_000_000,
-    estado: overrides.estado ?? 1,
     creadoEn: '2026-11-20T15:30:00Z',
     ...overrides,
   };
@@ -221,7 +220,7 @@ test('filtra por caficultor, tipo y variedad usando la fuente disponible', () =>
   );
 });
 
-test('filtra por estado unificado derivado de requiereSecado e inventario', () => {
+test('filtra por los cinco estados unificados derivados del inventario', () => {
   const filas = [
     fila(1, {
       inventario: { requiereSecadoAplicado: true, estado: 1 },
@@ -263,17 +262,9 @@ test('filtra por estado unificado derivado de requiereSecado e inventario', () =
   assert.deepEqual(
     filtrarFilas(filas, {
       ...filtrosVacios(),
-      estado: 'secadoCompletado',
-    }).map((item) => item.compraCafeId),
-    [3],
-  );
-
-  assert.deepEqual(
-    filtrarFilas(filas, {
-      ...filtrosVacios(),
       estado: 'disponible',
     }).map((item) => item.compraCafeId),
-    [4],
+    [3, 4],
   );
 
   assert.deepEqual(

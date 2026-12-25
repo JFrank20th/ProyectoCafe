@@ -182,7 +182,7 @@ public sealed class SecadoCompraDashboardDto
 
     public decimal Kg { get; set; }
 
-    public required EstadoCompraCafe Estado { get; set; }
+    public required EstadoInventarioCompraCafe Estado { get; set; }
 }
 
 public sealed class SecadoDashboardDto
@@ -223,7 +223,7 @@ public sealed class CompraRecienteDashboardDto
 
     public decimal Total { get; set; }
 
-    public required EstadoCompraCafe Estado { get; set; }
+    public required EstadoInventarioCompraCafe Estado { get; set; }
 }
 
 public sealed class ComprasDashboardDto

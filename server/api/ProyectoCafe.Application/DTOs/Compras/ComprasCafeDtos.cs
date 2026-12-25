@@ -127,8 +127,6 @@ public sealed class CompraCafeFiltro
 
     public int? TipoCompraCafeId { get; set; }
 
-    public int? Estado { get; set; }
-
     public DateTime? FechaDesde { get; set; }
 
     public DateTime? FechaHasta { get; set; }
@@ -225,7 +223,6 @@ public sealed class CompraCafeResumenDto
     public required decimal ValorBase { get; set; }
     public required decimal ValorIncentivos { get; set; }
     public required decimal TotalPagar { get; set; }
-    public required EstadoCompraCafe Estado { get; set; }
     public string? Observacion { get; set; }
     public required DateTime CreadoEn { get; set; }
 }
@@ -253,7 +250,6 @@ public sealed class CompraCafeDetalleDto
     public required decimal ValorBase { get; set; }
     public required decimal ValorIncentivos { get; set; }
     public required decimal TotalPagar { get; set; }
-    public required EstadoCompraCafe Estado { get; set; }
     public string? Observacion { get; set; }
     public int? RegistradoPorUsuarioId { get; set; }
     public required DateTime CreadoEn { get; set; }

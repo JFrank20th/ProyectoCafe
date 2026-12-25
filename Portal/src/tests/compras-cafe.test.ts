@@ -10,8 +10,6 @@ import {
   calcularReduccionSecado,
   calcularValorBase,
   derivarEstadoUnificadoCompra,
-  estadoCompraColor,
-  estadoCompraKey,
   estadoInventarioColor,
   estadoInventarioKey,
   estadoUnificadoColor,
@@ -128,10 +126,6 @@ test('currency, weight and percentage formatters use Intl', () => {
 });
 
 test('state and incentive helpers expose translation keys', () => {
-  assert.equal(estadoCompraKey(1), 'purchaseStateRegistered');
-  assert.equal(estadoCompraKey(2), 'purchaseStateDried');
-  assert.equal(estadoCompraColor(1), 'info');
-  assert.equal(estadoCompraColor(2), 'success');
   assert.equal(modalidadIncentivoKey(1), 'incentiveFixedPerKg');
   assert.equal(modalidadIncentivoKey(2), 'incentivePercentage');
   assert.equal(tipoEventoCompraKey(1), 'eventRegistered');
@@ -141,7 +135,7 @@ test('state and incentive helpers expose translation keys', () => {
 test('inventory states and movements expose translation keys and colors', () => {
   assert.equal(estadoInventarioKey(1), 'inventoryStatePendingDrying');
   assert.equal(estadoInventarioKey(2), 'inventoryStateDrying');
-  assert.equal(estadoInventarioKey(3), 'inventoryStateDried');
+  assert.equal(estadoInventarioKey(3), 'inventoryStateAvailable');
   assert.equal(estadoInventarioKey(4), 'inventoryStatePartiallyUsed');
   assert.equal(estadoInventarioKey(5), 'inventoryStateDepleted');
   assert.equal(estadoInventarioColor(1), 'warning');
@@ -154,21 +148,25 @@ test('inventory states and movements expose translation keys and colors', () => 
   assert.equal(movimientoInventarioEsEntrada(6), false);
 });
 
-test('unified purchase state derives contextual values from drying requirement and inventory state', () => {
-  assert.equal(derivarEstadoUnificadoCompra(true, 1), 'pendienteSecado');
-  assert.equal(derivarEstadoUnificadoCompra(true, 2), 'enSecado');
-  assert.equal(derivarEstadoUnificadoCompra(true, 3), 'secadoCompletado');
-  assert.equal(derivarEstadoUnificadoCompra(true, 4), 'parcialmenteUtilizada');
-  assert.equal(derivarEstadoUnificadoCompra(true, 5), 'agotada');
-  assert.equal(derivarEstadoUnificadoCompra(false, 3), 'disponible');
-  assert.equal(derivarEstadoUnificadoCompra(false, 4), 'parcialmenteUtilizada');
-  assert.equal(derivarEstadoUnificadoCompra(false, 5), 'agotada');
-  assert.equal(derivarEstadoUnificadoCompra(true, null), null);
-  assert.equal(derivarEstadoUnificadoCompra(false, undefined), null);
+test('unified purchase state maps the five inventory states directly', () => {
+  assert.equal(derivarEstadoUnificadoCompra(1), 'pendienteSecado');
+  assert.equal(derivarEstadoUnificadoCompra(2), 'enSecado');
+  assert.equal(derivarEstadoUnificadoCompra(3), 'disponible');
+  assert.equal(derivarEstadoUnificadoCompra(4), 'parcialmenteUtilizada');
+  assert.equal(derivarEstadoUnificadoCompra(5), 'agotada');
+  assert.equal(derivarEstadoUnificadoCompra(null), null);
+  assert.equal(derivarEstadoUnificadoCompra(undefined), null);
 
+  assert.equal(estadoUnificadoKey('pendienteSecado'), 'inventoryStatePendingDrying');
+  assert.equal(estadoUnificadoKey('enSecado'), 'inventoryStateDrying');
   assert.equal(estadoUnificadoKey('disponible'), 'inventoryStateAvailable');
-  assert.equal(estadoUnificadoKey('secadoCompletado'), 'inventoryStateDried');
+  assert.equal(
+    estadoUnificadoKey('parcialmenteUtilizada'),
+    'inventoryStatePartiallyUsed',
+  );
+  assert.equal(estadoUnificadoKey('agotada'), 'inventoryStateDepleted');
   assert.equal(estadoUnificadoColor('disponible'), 'success');
+  assert.equal(estadoUnificadoColor('enSecado'), 'info');
   assert.equal(estadoUnificadoColor('agotada'), 'default');
   assert.equal(estadoUnificadoColor('pendienteSecado'), 'warning');
 });

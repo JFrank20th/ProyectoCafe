@@ -784,7 +784,6 @@ public sealed class CompraCafeService(
             ValorBase = compra.ValorBase,
             ValorIncentivos = compra.ValorIncentivos,
             TotalPagar = compra.TotalPagar,
-            Estado = CompraCafeReglas.CalcularEstado(compra),
             Observacion = compra.Observacion,
             CreadoEn = compra.CreadoEn,
         };
@@ -887,7 +886,6 @@ public sealed class CompraCafeService(
             ValorBase = compra.ValorBase,
             ValorIncentivos = compra.ValorIncentivos,
             TotalPagar = compra.TotalPagar,
-            Estado = CompraCafeReglas.CalcularEstado(compra),
             Observacion = compra.Observacion,
             RegistradoPorUsuarioId = compra.RegistradoPorUsuarioId,
             CreadoEn = compra.CreadoEn,
