@@ -65,7 +65,9 @@ public sealed class InventarioCompraCafeConcurrenciaSqlTests
 
         Assert.Single(compra.Secados);
         Assert.True(compra.Secados.Single().Completo);
-        Assert.Equal(EstadoCompraCafe.SecadoCompletado, compra.Estado);
+        Assert.Equal(
+            EstadoCompraCafe.SecadoCompletado,
+            ProyectoCafe.Domain.Rules.CompraCafeReglas.CalcularEstado(compra));
         Assert.Equal(200m, compra.Inventario!.PesoDisponibleKg);
         Assert.Equal(
             1,

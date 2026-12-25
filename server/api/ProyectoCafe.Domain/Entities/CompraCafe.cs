@@ -71,8 +71,6 @@ public sealed class CompraCafe
 
     public decimal TotalPagar { get; set; }
 
-    public EstadoCompraCafe Estado { get; set; } = EstadoCompraCafe.Registrada;
-
     public string? Observacion { get; set; }
 
     public int? RegistradoPorUsuarioId { get; set; }

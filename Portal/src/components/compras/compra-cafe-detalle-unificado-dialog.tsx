@@ -34,10 +34,9 @@ import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import {
   COMPRAS_CAFE_PATH,
-  estadoCompraColor,
-  estadoCompraKey,
-  estadoInventarioColor,
-  estadoInventarioKey,
+  derivarEstadoUnificadoCompra,
+  estadoUnificadoColor,
+  estadoUnificadoKey,
   formatCop,
   formatFecha,
   formatFechaHora,
@@ -197,6 +196,12 @@ export function CompraCafeDetalleUnificadoDialog({
   }
 
   const eventos = detalle ? ordenarEventosCompra(detalle.eventos) : [];
+  const estadoUnificado = detalle
+    ? derivarEstadoUnificadoCompra(
+        detalle.general.requiereSecadoAplicado,
+        detalle.inventario?.estado,
+      )
+    : null;
 
   const compraSecado = useMemo<SecadoDialogCompra | null>(() => {
     if (!detalle) return null;
@@ -391,8 +396,7 @@ export function CompraCafeDetalleUnificadoDialog({
                           label={tf('date')}
                           value={formatFecha(locale, detalle.general.fechaCompra)}
                         />
-                        {detalle.origen === 'compras' &&
-                        detalle.general.estadoCompra !== undefined ? (
+                        {estadoUnificado ? (
                           <Box sx={{ minWidth: 140 }}>
                             <Typography variant="caption" color="text.secondary">
                               {tf('status')}
@@ -400,8 +404,8 @@ export function CompraCafeDetalleUnificadoDialog({
                             <Box sx={{ mt: 0.5 }}>
                               <Chip
                                 size="small"
-                                color={estadoCompraColor(detalle.general.estadoCompra)}
-                                label={tco(estadoCompraKey(detalle.general.estadoCompra))}
+                                color={estadoUnificadoColor(estadoUnificado)}
+                                label={tco(estadoUnificadoKey(estadoUnificado))}
                               />
                             </Box>
                           </Box>
@@ -630,11 +634,11 @@ export function CompraCafeDetalleUnificadoDialog({
                         <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                           {tco('detailInventoryTitle')}
                         </Typography>
-                        {detalle.inventario ? (
+                        {estadoUnificado ? (
                           <Chip
                             size="small"
-                            color={estadoInventarioColor(detalle.inventario.estado)}
-                            label={tco(estadoInventarioKey(detalle.inventario.estado))}
+                            color={estadoUnificadoColor(estadoUnificado)}
+                            label={tco(estadoUnificadoKey(estadoUnificado))}
                           />
                         ) : null}
                       </Stack>

@@ -1,8 +1,8 @@
 import {
+  derivarEstadoUnificadoCompra,
   toDateOnly,
   type CompraCafeResumen,
-  type EstadoCompraCafe,
-  type EstadoInventarioCompraCafe,
+  type EstadoUnificadoCompraCafe,
   type InventarioCompraCafeResumen,
 } from '@/lib/compras/cafe';
 
@@ -17,8 +17,7 @@ export type FiltrosCompraUnificados = {
   caficultorId: string;
   tipoCompraCafeId: string;
   variedadCafeId: string;
-  estadoCompra: 'all' | `${EstadoCompraCafe}`;
-  estadoInventario: 'all' | `${EstadoInventarioCompraCafe}`;
+  estado: 'all' | EstadoUnificadoCompraCafe;
   fechaDesde: string;
   fechaHasta: string;
   soloDisponibles: boolean;
@@ -30,8 +29,7 @@ export function filtrosVacios(): FiltrosCompraUnificados {
     caficultorId: 'all',
     tipoCompraCafeId: 'all',
     variedadCafeId: 'all',
-    estadoCompra: 'all',
-    estadoInventario: 'all',
+    estado: 'all',
     fechaDesde: '',
     fechaHasta: '',
     soloDisponibles: false,
@@ -118,16 +116,13 @@ export function filtrarFilas(
       }
     }
 
-    if (filtros.estadoCompra !== 'all') {
-      if (!fila.compra || String(fila.compra.estado) !== filtros.estadoCompra) {
-        return false;
-      }
-    }
-
-    if (filtros.estadoInventario !== 'all') {
-      if (!fila.inventario || String(fila.inventario.estado) !== filtros.estadoInventario) {
-        return false;
-      }
+    if (filtros.estado !== 'all') {
+      if (!fila.inventario) return false;
+      const estado = derivarEstadoUnificadoCompra(
+        fila.inventario.requiereSecadoAplicado,
+        fila.inventario.estado,
+      );
+      if (estado !== filtros.estado) return false;
     }
 
     if (filtros.fechaDesde || filtros.fechaHasta) {

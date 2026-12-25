@@ -21,6 +21,9 @@ public sealed class InventarioCompraCafeBackfillSqlTests
     private const string PreSecadoUnicoMigration =
         "20261201163358_IncentivoUnicoManualCompra";
 
+    private const string LatestBeforeRemovingEstadoMigration =
+        "20261225163021_UnificarPermisoConsultaCompras";
+
     [Fact]
     public async Task Migracion_BackfilleaInventarioSinInventarDatos()
     {
@@ -170,7 +173,7 @@ public sealed class InventarioCompraCafeBackfillSqlTests
                 WHERE [CompraCafeId] = @CompraLavadoId;
                 """);
 
-            await db.Database.MigrateAsync();
+            await db.Database.MigrateAsync(LatestBeforeRemovingEstadoMigration);
 
             var inventarios = await db.InventariosCompraCafe
                 .AsNoTracking()

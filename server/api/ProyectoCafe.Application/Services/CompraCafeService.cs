@@ -122,7 +122,6 @@ public sealed class CompraCafeService(
             ValorBase = valorBase,
             ValorIncentivos = valorIncentivos,
             TotalPagar = CompraCafeReglas.RedondearMoneda(valorBase + valorIncentivos),
-            Estado = EstadoCompraCafe.Registrada,
             Observacion = data.Observacion,
             RegistradoPorUsuarioId = usuarioId,
             CreadoEn = now,
@@ -251,10 +250,10 @@ public sealed class CompraCafeService(
                         "El tipo de compra no requiere secado."));
                 }
 
-                if (compra.Estado == EstadoCompraCafe.SecadoCompletado)
+                if (compra.Secados.Any(s => s.Completo))
                 {
                     return OperationResult<CompraCafeDetalleDto>.Validation(Error(
-                        nameof(CompraCafe.Estado),
+                        "Estado",
                         "La compra ya tiene el secado completado."));
                 }
 
@@ -318,9 +317,6 @@ public sealed class CompraCafeService(
                     CreadoEn = now,
                 });
 
-                compra.Estado = data.Completo
-                    ? EstadoCompraCafe.SecadoCompletado
-                    : EstadoCompraCafe.Registrada;
                 compra.ActualizadoEn = now;
                 compra.Eventos.Add(new CompraCafeEvento
                 {
@@ -463,9 +459,6 @@ public sealed class CompraCafeService(
                     movimiento.Observacion = data.Observacion;
                 }
 
-                compra.Estado = data.Completo
-                    ? EstadoCompraCafe.SecadoCompletado
-                    : EstadoCompraCafe.Registrada;
                 compra.ActualizadoEn = now;
                 compra.Eventos.Add(new CompraCafeEvento
                 {
@@ -791,7 +784,7 @@ public sealed class CompraCafeService(
             ValorBase = compra.ValorBase,
             ValorIncentivos = compra.ValorIncentivos,
             TotalPagar = compra.TotalPagar,
-            Estado = compra.Estado,
+            Estado = CompraCafeReglas.CalcularEstado(compra),
             Observacion = compra.Observacion,
             CreadoEn = compra.CreadoEn,
         };
@@ -802,7 +795,6 @@ public sealed class CompraCafeService(
             CancellationToken ct)
     {
         if (compra.Secados.Count > 0 ||
-            compra.Estado == EstadoCompraCafe.SecadoCompletado ||
             compra.Eventos.Any(x =>
                 x.TipoEvento == TipoEventoCompraCafe.SecadoRegistrado))
         {
@@ -895,7 +887,7 @@ public sealed class CompraCafeService(
             ValorBase = compra.ValorBase,
             ValorIncentivos = compra.ValorIncentivos,
             TotalPagar = compra.TotalPagar,
-            Estado = compra.Estado,
+            Estado = CompraCafeReglas.CalcularEstado(compra),
             Observacion = compra.Observacion,
             RegistradoPorUsuarioId = compra.RegistradoPorUsuarioId,
             CreadoEn = compra.CreadoEn,

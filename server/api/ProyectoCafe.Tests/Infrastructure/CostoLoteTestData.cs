@@ -208,7 +208,6 @@ internal static class CostoLoteTestData
             ValorBase = totalPagar,
             ValorIncentivos = 0m,
             TotalPagar = totalPagar,
-            Estado = EstadoCompraCafe.Registrada,
             CreadoEn = now,
             Inventario = new InventarioCompraCafe
             {

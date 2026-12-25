@@ -373,7 +373,10 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 Caficultor = compra.CaficultorNombreAplicado,
                 Kg = compra.PesoInicialKg -
                     (compra.Secados.Sum(secado => (decimal?)secado.PesoFinalKg) ?? 0m),
-                compra.Estado,
+                Estado = compra.RequiereSecadoAplicado &&
+                    compra.Secados.Any(secado => secado.Completo)
+                    ? EstadoCompraCafe.SecadoCompletado
+                    : EstadoCompraCafe.Registrada,
             })
             .ToListAsync(ct);
 
@@ -519,7 +522,10 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 Caficultor = compra.CaficultorNombreAplicado,
                 Kg = compra.PesoInicialKg,
                 Total = compra.TotalPagar,
-                compra.Estado,
+                Estado = compra.RequiereSecadoAplicado &&
+                    compra.Secados.Any(secado => secado.Completo)
+                    ? EstadoCompraCafe.SecadoCompletado
+                    : EstadoCompraCafe.Registrada,
             })
             .ToListAsync(ct);
 

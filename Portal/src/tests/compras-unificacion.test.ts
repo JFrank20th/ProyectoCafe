@@ -3,8 +3,6 @@ import test from 'node:test';
 
 import type {
   CompraCafeResumen,
-  EstadoCompraCafe,
-  EstadoInventarioCompraCafe,
   InventarioCompraCafeResumen,
 } from '@/lib/compras/cafe';
 import {
@@ -153,8 +151,7 @@ test('filtrarFilas con filtros vacíos conserva todas las filas', () => {
     caficultorId: 'all',
     tipoCompraCafeId: 'all',
     variedadCafeId: 'all',
-    estadoCompra: 'all',
-    estadoInventario: 'all',
+    estado: 'all',
     fechaDesde: '',
     fechaHasta: '',
     soloDisponibles: false,
@@ -224,31 +221,33 @@ test('filtra por caficultor, tipo y variedad usando la fuente disponible', () =>
   );
 });
 
-test('estadoCompra y estadoInventario filtran de forma independiente', () => {
+test('filtra por estado unificado derivado de requiereSecado e inventario', () => {
   const filas = [
     fila(1, {
-      compra: { estado: 1 },
-      inventario: { estado: 3 },
+      inventario: { requiereSecadoAplicado: true, estado: 1 },
     }),
     fila(2, {
-      compra: { estado: 2 },
-      inventario: { estado: 4 },
+      inventario: { requiereSecadoAplicado: true, estado: 2 },
     }),
     fila(3, {
-      compra: null,
-      inventario: { estado: 2 },
+      inventario: { requiereSecadoAplicado: true, estado: 3 },
     }),
     fila(4, {
-      compra: { estado: 2 },
-      inventario: null,
+      inventario: { requiereSecadoAplicado: false, estado: 3 },
     }),
+    fila(5, {
+      inventario: { requiereSecadoAplicado: false, estado: 4 },
+    }),
+    fila(6, {
+      inventario: { requiereSecadoAplicado: true, estado: 5 },
+    }),
+    fila(7, { inventario: null }),
   ];
 
-  const estadoCompra1: EstadoCompraCafe = 1;
   assert.deepEqual(
     filtrarFilas(filas, {
       ...filtrosVacios(),
-      estadoCompra: `${estadoCompra1}`,
+      estado: 'pendienteSecado',
     }).map((item) => item.compraCafeId),
     [1],
   );
@@ -256,16 +255,7 @@ test('estadoCompra y estadoInventario filtran de forma independiente', () => {
   assert.deepEqual(
     filtrarFilas(filas, {
       ...filtrosVacios(),
-      estadoCompra: '2',
-    }).map((item) => item.compraCafeId),
-    [2, 4],
-  );
-
-  const estadoInventario4: EstadoInventarioCompraCafe = 4;
-  assert.deepEqual(
-    filtrarFilas(filas, {
-      ...filtrosVacios(),
-      estadoInventario: `${estadoInventario4}`,
+      estado: 'enSecado',
     }).map((item) => item.compraCafeId),
     [2],
   );
@@ -273,7 +263,7 @@ test('estadoCompra y estadoInventario filtran de forma independiente', () => {
   assert.deepEqual(
     filtrarFilas(filas, {
       ...filtrosVacios(),
-      estadoInventario: '2',
+      estado: 'secadoCompletado',
     }).map((item) => item.compraCafeId),
     [3],
   );
@@ -281,10 +271,25 @@ test('estadoCompra y estadoInventario filtran de forma independiente', () => {
   assert.deepEqual(
     filtrarFilas(filas, {
       ...filtrosVacios(),
-      estadoCompra: '2',
-      estadoInventario: '4',
+      estado: 'disponible',
     }).map((item) => item.compraCafeId),
-    [2],
+    [4],
+  );
+
+  assert.deepEqual(
+    filtrarFilas(filas, {
+      ...filtrosVacios(),
+      estado: 'parcialmenteUtilizada',
+    }).map((item) => item.compraCafeId),
+    [5],
+  );
+
+  assert.deepEqual(
+    filtrarFilas(filas, {
+      ...filtrosVacios(),
+      estado: 'agotada',
+    }).map((item) => item.compraCafeId),
+    [6],
   );
 });
 
@@ -364,14 +369,7 @@ test('excluye filas que no tienen el dato requerido por un filtro activo', () =>
   );
 
   assert.deepEqual(
-    filtrarFilas(filas, { ...filtrosVacios(), estadoCompra: '1' }).map(
-      (item) => item.compraCafeId,
-    ),
-    [1],
-  );
-
-  assert.deepEqual(
-    filtrarFilas(filas, { ...filtrosVacios(), estadoInventario: '1' }).map(
+    filtrarFilas(filas, { ...filtrosVacios(), estado: 'pendienteSecado' }).map(
       (item) => item.compraCafeId,
     ),
     [2],

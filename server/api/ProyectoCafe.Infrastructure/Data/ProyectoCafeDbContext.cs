@@ -1565,10 +1565,6 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 .HasColumnType("decimal(18,2)")
                 .IsRequired();
 
-            entity.Property(x => x.Estado)
-                .HasDefaultValue(EstadoCompraCafe.Registrada)
-                .IsRequired();
-
             entity.Property(x => x.Observacion)
                 .HasMaxLength(250);
 
@@ -1625,9 +1621,6 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.HasIndex(x => x.VariedadCafeId)
                 .HasDatabaseName("IX_Compras_ComprasCafe_VariedadCafeId");
-
-            entity.HasIndex(x => x.Estado)
-                .HasDatabaseName("IX_Compras_ComprasCafe_Estado");
         });
 
         modelBuilder.Entity<CompraCafeIncentivo>(entity =>

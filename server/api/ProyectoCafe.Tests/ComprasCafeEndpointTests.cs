@@ -411,6 +411,78 @@ public sealed class ComprasCafeEndpointTests
     }
 
     [Fact]
+    public async Task GetCompras_FiltroEstado_SeCalculaDesdeSecadoDerivado()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateComprasClientAsync(
+            factory,
+            "compras-filtro-estado-derivado@test.local");
+
+        var caficultorId = await CreateCaficultorAsync(
+            client,
+            "555",
+            "Caficultor Estado Derivado");
+        var tipoLavado = await CreateTipoAsync(
+            client,
+            "LAVADO",
+            "Café lavado",
+            requiereSecado: true);
+        var tipoSeco = await CreateTipoAsync(
+            client,
+            "SECO",
+            "Café seco",
+            requiereSecado: false);
+
+        var completa = await CreateCompraAsync(client, caficultorId, tipoLavado);
+        var incompleta = await CreateCompraAsync(client, caficultorId, tipoLavado);
+        var sinSecado = await CreateCompraAsync(client, caficultorId, tipoLavado);
+        var seco = await CreateCompraAsync(client, caficultorId, tipoSeco);
+
+        var secadoCompleto = await client.PostAsJsonAsync(
+            $"/api/v1/compras/compras/{completa}/secado",
+            new
+            {
+                fechaRecoleccion = Today.AddDays(-2),
+                pesoFinalKg = 200m,
+                completo = true,
+            });
+        Assert.Equal(HttpStatusCode.Created, secadoCompleto.StatusCode);
+
+        var secadoParcial = await client.PostAsJsonAsync(
+            $"/api/v1/compras/compras/{incompleta}/secado",
+            new
+            {
+                fechaRecoleccion = Today.AddDays(-2),
+                pesoFinalKg = 100m,
+                completo = false,
+            });
+        Assert.Equal(HttpStatusCode.Created, secadoParcial.StatusCode);
+
+        var estadoSecadoCompletado = await GetFromJsonAsync<CompraCafeResumenDto[]>(
+            client,
+            $"/api/v1/compras/compras?estado={(int)EstadoCompraCafe.SecadoCompletado}");
+        var unicaCompletada = Assert.Single(estadoSecadoCompletado);
+        Assert.Equal(completa, unicaCompletada.CompraCafeId);
+        Assert.Equal(EstadoCompraCafe.SecadoCompletado, unicaCompletada.Estado);
+
+        var estadoRegistrada = await GetFromJsonAsync<CompraCafeResumenDto[]>(
+            client,
+            $"/api/v1/compras/compras?estado={(int)EstadoCompraCafe.Registrada}");
+        Assert.Equal(3, estadoRegistrada.Length);
+        Assert.Contains(estadoRegistrada, x => x.CompraCafeId == incompleta);
+        Assert.Contains(estadoRegistrada, x => x.CompraCafeId == sinSecado);
+        Assert.Contains(estadoRegistrada, x => x.CompraCafeId == seco);
+        Assert.All(
+            estadoRegistrada,
+            x => Assert.Equal(EstadoCompraCafe.Registrada, x.Estado));
+
+        var estadoInvalido = await GetFromJsonAsync<CompraCafeResumenDto[]>(
+            client,
+            "/api/v1/compras/compras?estado=99");
+        Assert.Empty(estadoInvalido);
+    }
+
+    [Fact]
     public async Task GetCompras_ReturnsAscendingByFechaCompraThenNumero()
     {
         await using var factory = new ProyectoCafeApiFactory();

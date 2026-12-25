@@ -364,7 +364,6 @@ public sealed class ComprasCafeModelTests
             ValorBase = valorBase,
             ValorIncentivos = montoFijo,
             TotalPagar = valorBase + montoFijo,
-            Estado = EstadoCompraCafe.SecadoCompletado,
         };
 
         compra.Incentivos.Add(new CompraCafeIncentivo
@@ -413,7 +412,9 @@ public sealed class ComprasCafeModelTests
         Assert.Equal(50m, secado.ReduccionKg);
         Assert.Equal(20m, secado.ReduccionPorcentaje);
         Assert.Equal(2, saved.Eventos.Count);
-        Assert.Equal(EstadoCompraCafe.SecadoCompletado, saved.Estado);
+        Assert.Equal(
+            EstadoCompraCafe.SecadoCompletado,
+            CompraCafeReglas.CalcularEstado(saved));
     }
 
     [Fact]
@@ -453,7 +454,6 @@ public sealed class ComprasCafeModelTests
             ValorBase = 1_000_000m,
             ValorIncentivos = 0m,
             TotalPagar = 1_000_000m,
-            Estado = EstadoCompraCafe.Registrada,
         };
 
         db.ComprasCafe.Add(compra);
@@ -474,7 +474,6 @@ public sealed class ComprasCafeModelTests
             ReduccionKg = 50m,
             ReduccionPorcentaje = 20m,
         });
-        compra.Estado = EstadoCompraCafe.SecadoCompletado;
         await db.SaveChangesAsync();
 
         // El secado tampoco genera inventario de café terminado ni altera

@@ -12,6 +12,23 @@ public static class CompraCafeReglas
     public const decimal PesoCargaKg = 125m;
 
     /// <summary>
+    /// Deriva el estado operativo de la compra: solo queda secada cuando el tipo
+    /// requiere secado y existe un registro de secado marcado como completo.
+    /// </summary>
+    public static EstadoCompraCafe CalcularEstado(CompraCafe compra) =>
+        CalcularEstado(
+            compra.RequiereSecadoAplicado,
+            compra.Secados.Any(secado => secado.Completo));
+
+    /// <summary>Deriva el estado operativo de la compra a partir de sus banderas.</summary>
+    public static EstadoCompraCafe CalcularEstado(
+        bool requiereSecado,
+        bool secadoCompleto) =>
+        requiereSecado && secadoCompleto
+            ? EstadoCompraCafe.SecadoCompletado
+            : EstadoCompraCafe.Registrada;
+
+    /// <summary>
     /// Calcula el valor base de la compra:
     /// <c>pesoKg / 125 * precioCarga * porcentaje / 100</c>,
     /// redondeado a 2 decimales.

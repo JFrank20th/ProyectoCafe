@@ -18,6 +18,8 @@ public sealed class ConsolidacionCostosMigracionSqlTests
         "20261219050740_RetirarEstadoEntregaEnPreparacion";
     private const string PostEvolutionMigration =
         "20261220175600_EvolucionarCostosLoteClaseConceptoDetalleMateriaPrima";
+    private const string LatestBeforeRemovingEstadoMigration =
+        "20261225163021_UnificarPermisoConsultaCompras";
     private const string ObsConsolidado = "Consolidado en CostoLoteId ";
 
     [Fact]
@@ -64,7 +66,7 @@ public sealed class ConsolidacionCostosMigracionSqlTests
             var snapshotBefore = await ReadSnapshotVentaAsync(
                 testConnection.ConnectionString);
 
-            await db.Database.MigrateAsync();
+            await db.Database.MigrateAsync(LatestBeforeRemovingEstadoMigration);
 
             // Totales de materia prima antes/después intactos.
             var totalsAfter = await ReadMateriaPrimaTotalsAsync(

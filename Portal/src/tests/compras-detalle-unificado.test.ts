@@ -3,10 +3,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import type {
-  CompraCafeDetalle,
-  InventarioCompraCafeDetalle,
-  InventarioCompraCafeResumen,
+import {
+  derivarEstadoUnificadoCompra,
+  estadoUnificadoKey,
+  type CompraCafeDetalle,
+  type InventarioCompraCafeDetalle,
+  type InventarioCompraCafeResumen,
 } from '@/lib/compras/cafe';
 import {
   esDetalleCompraCafe,
@@ -290,6 +292,66 @@ test('no muta las listas originales del DTO', () => {
   assert.notEqual(normalizado.movimientos, dto.movimientosInventario);
   assert.notEqual(normalizado.consumosLote, dto.consumosLote);
   assert.notEqual(normalizado.liquidacion?.incentivos, dto.incentivos);
+});
+
+test('deriva el estado contextual del detalle según secado e inventario', () => {
+  const sinSecado = normalizarDetalleCompraUnificado(
+    compraDetalle({
+      requiereSecadoAplicado: false,
+      inventario: inventarioResumen({
+        requiereSecadoAplicado: false,
+        estado: 3,
+      }),
+    }),
+  );
+  const estadoSinSecado = derivarEstadoUnificadoCompra(
+    sinSecado.general.requiereSecadoAplicado,
+    sinSecado.inventario?.estado,
+  );
+  assert.equal(sinSecado.general.requiereSecadoAplicado, false);
+  assert.equal(sinSecado.inventario?.estado, 3);
+  assert.equal(estadoSinSecado, 'disponible');
+  assert.equal(estadoUnificadoKey(estadoSinSecado!), 'inventoryStateAvailable');
+
+  const secadoIncompleto = normalizarDetalleCompraUnificado(
+    inventarioDetalle({
+      inventario: inventarioResumen({
+        requiereSecadoAplicado: true,
+        estado: 2,
+      }),
+    }),
+  );
+  assert.equal(
+    derivarEstadoUnificadoCompra(
+      secadoIncompleto.general.requiereSecadoAplicado,
+      secadoIncompleto.inventario?.estado,
+    ),
+    'enSecado',
+  );
+
+  const secadoCompleto = normalizarDetalleCompraUnificado(
+    compraDetalle({
+      requiereSecadoAplicado: true,
+      inventario: inventarioResumen({
+        requiereSecadoAplicado: true,
+        estado: 3,
+      }),
+    }),
+  );
+  assert.equal(
+    derivarEstadoUnificadoCompra(
+      secadoCompleto.general.requiereSecadoAplicado,
+      secadoCompleto.inventario?.estado,
+    ),
+    'secadoCompletado',
+  );
+  assert.equal(
+    derivarEstadoUnificadoCompra(
+      secadoCompleto.general.requiereSecadoAplicado,
+      undefined,
+    ),
+    null,
+  );
 });
 
 test('el diálogo de detalle solo carga el endpoint de compras y no depende del permiso de inventario', () => {

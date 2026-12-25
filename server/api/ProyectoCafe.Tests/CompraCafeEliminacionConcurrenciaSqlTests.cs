@@ -318,8 +318,11 @@ public sealed class CompraCafeEliminacionConcurrenciaSqlTests
         else
         {
             Assert.NotNull(compraPersistida);
-            Assert.Single(compraPersistida!.Secados);
-            Assert.Equal(EstadoCompraCafe.SecadoCompletado, compraPersistida.Estado);
+            var secado = Assert.Single(compraPersistida!.Secados);
+            Assert.True(secado.Completo);
+            Assert.Equal(
+                EstadoCompraCafe.SecadoCompletado,
+                ProyectoCafe.Domain.Rules.CompraCafeReglas.CalcularEstado(compraPersistida));
             Assert.Equal(
                 1,
                 await db.MovimientosInventarioCompraCafe

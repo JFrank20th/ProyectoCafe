@@ -14,6 +14,14 @@ export type EstadoCompraCafe = 1 | 2;
 
 export type EstadoInventarioCompraCafe = 1 | 2 | 3 | 4 | 5;
 
+export type EstadoUnificadoCompraCafe =
+  | 'pendienteSecado'
+  | 'enSecado'
+  | 'secadoCompletado'
+  | 'disponible'
+  | 'parcialmenteUtilizada'
+  | 'agotada';
+
 export type TipoMovimientoInventarioCompraCafe = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type ModalidadIncentivoCompraCafe = 1 | 2;
@@ -454,6 +462,63 @@ export function estadoCatalogoCompraKey(
 
 export function estadoCompraColor(estado: EstadoCompraCafe): ChipColor {
   return estado === 2 ? 'success' : 'info';
+}
+
+export function derivarEstadoUnificadoCompra(
+  requiereSecadoAplicado: boolean,
+  estadoInventario: EstadoInventarioCompraCafe | null | undefined,
+): EstadoUnificadoCompraCafe | null {
+  if (estadoInventario === null || estadoInventario === undefined) return null;
+
+  if (estadoInventario === 4) return 'parcialmenteUtilizada';
+  if (estadoInventario === 5) return 'agotada';
+
+  if (!requiereSecadoAplicado) return 'disponible';
+
+  switch (estadoInventario) {
+    case 1:
+      return 'pendienteSecado';
+    case 2:
+      return 'enSecado';
+    default:
+      return 'secadoCompletado';
+  }
+}
+
+export function estadoUnificadoKey(estado: EstadoUnificadoCompraCafe): string {
+  switch (estado) {
+    case 'pendienteSecado':
+      return 'inventoryStatePendingDrying';
+    case 'enSecado':
+      return 'inventoryStateDrying';
+    case 'secadoCompletado':
+      return 'inventoryStateDried';
+    case 'disponible':
+      return 'inventoryStateAvailable';
+    case 'parcialmenteUtilizada':
+      return 'inventoryStatePartiallyUsed';
+    default:
+      return 'inventoryStateDepleted';
+  }
+}
+
+export function estadoUnificadoColor(
+  estado: EstadoUnificadoCompraCafe,
+): ChipColor {
+  switch (estado) {
+    case 'pendienteSecado':
+      return 'warning';
+    case 'enSecado':
+      return 'info';
+    case 'secadoCompletado':
+      return 'success';
+    case 'disponible':
+      return 'success';
+    case 'parcialmenteUtilizada':
+      return 'info';
+    default:
+      return 'default';
+  }
 }
 
 export function estadoInventarioKey(estado: EstadoInventarioCompraCafe): string {

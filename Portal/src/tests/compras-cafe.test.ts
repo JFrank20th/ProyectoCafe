@@ -9,10 +9,13 @@ import {
   calcularPrecioFinalPorKg,
   calcularReduccionSecado,
   calcularValorBase,
+  derivarEstadoUnificadoCompra,
   estadoCompraColor,
   estadoCompraKey,
   estadoInventarioColor,
   estadoInventarioKey,
+  estadoUnificadoColor,
+  estadoUnificadoKey,
   formatCop,
   formatKg,
   formatPorcentaje,
@@ -149,6 +152,25 @@ test('inventory states and movements expose translation keys and colors', () => 
   assert.equal(movimientoInventarioKey(6), 'movementNegativeAdjustment');
   assert.equal(movimientoInventarioEsEntrada(2), true);
   assert.equal(movimientoInventarioEsEntrada(6), false);
+});
+
+test('unified purchase state derives contextual values from drying requirement and inventory state', () => {
+  assert.equal(derivarEstadoUnificadoCompra(true, 1), 'pendienteSecado');
+  assert.equal(derivarEstadoUnificadoCompra(true, 2), 'enSecado');
+  assert.equal(derivarEstadoUnificadoCompra(true, 3), 'secadoCompletado');
+  assert.equal(derivarEstadoUnificadoCompra(true, 4), 'parcialmenteUtilizada');
+  assert.equal(derivarEstadoUnificadoCompra(true, 5), 'agotada');
+  assert.equal(derivarEstadoUnificadoCompra(false, 3), 'disponible');
+  assert.equal(derivarEstadoUnificadoCompra(false, 4), 'parcialmenteUtilizada');
+  assert.equal(derivarEstadoUnificadoCompra(false, 5), 'agotada');
+  assert.equal(derivarEstadoUnificadoCompra(true, null), null);
+  assert.equal(derivarEstadoUnificadoCompra(false, undefined), null);
+
+  assert.equal(estadoUnificadoKey('disponible'), 'inventoryStateAvailable');
+  assert.equal(estadoUnificadoKey('secadoCompletado'), 'inventoryStateDried');
+  assert.equal(estadoUnificadoColor('disponible'), 'success');
+  assert.equal(estadoUnificadoColor('agotada'), 'default');
+  assert.equal(estadoUnificadoColor('pendienteSecado'), 'warning');
 });
 
 test('purchase deletion blocks expose translation keys', () => {

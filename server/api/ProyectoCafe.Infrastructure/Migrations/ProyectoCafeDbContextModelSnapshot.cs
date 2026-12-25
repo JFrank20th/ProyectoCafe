@@ -423,11 +423,6 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         .HasColumnType("datetime2(7)")
                         .HasDefaultValueSql("sysdatetime()");
 
-                    b.Property<int>("Estado")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(1);
-
                     b.Property<DateTime>("FechaCompra")
                         .HasColumnType("date");
 
@@ -499,9 +494,6 @@ namespace ProyectoCafe.Infrastructure.Migrations
 
                     b.HasIndex("CaficultorId")
                         .HasDatabaseName("IX_Compras_ComprasCafe_CaficultorId");
-
-                    b.HasIndex("Estado")
-                        .HasDatabaseName("IX_Compras_ComprasCafe_Estado");
 
                     b.HasIndex("FechaCompra")
                         .HasDatabaseName("IX_Compras_ComprasCafe_FechaCompra");

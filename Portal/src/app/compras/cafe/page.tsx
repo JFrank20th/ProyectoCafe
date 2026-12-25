@@ -22,8 +22,10 @@ import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
+import TableFooter from '@mui/material/TableFooter';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
+import TableSortLabel from '@mui/material/TableSortLabel';
 import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -33,30 +35,102 @@ import { invalidateApiCache } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { useComprasCafeUnificadas } from '@/hooks/useComprasCafeUnificadas';
 import {
-  estadoCompraColor,
-  estadoCompraKey,
-  estadoInventarioColor,
-  estadoInventarioKey,
+  derivarEstadoUnificadoCompra,
+  estadoUnificadoColor,
+  estadoUnificadoKey,
   formatCop,
   formatFecha,
   formatKg,
   type CompraCafeDetalle,
+  type EstadoUnificadoCompraCafe,
 } from '@/lib/compras/cafe';
 import {
   filtrarFilas,
   filtrosVacios,
+  type FilaCompraUnificada,
   type FiltrosCompraUnificados,
 } from '@/lib/compras/unificacion';
 import { resolveInventoryError } from '@/lib/inventario/operations';
 
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
+import type { SortDirection } from '@/lib/table-sort';
 import { CaficultoresPanel } from '@/components/compras/caficultores-panel';
 import { CompraCafeDetalleUnificadoDialog } from '@/components/compras/compra-cafe-detalle-unificado-dialog';
 import { CompraCafeFormDialog } from '@/components/compras/compra-cafe-form-dialog';
 import { CompraCatalogoPanel } from '@/components/compras/compra-catalogo-panel';
 
 type ComprasTab = 'compras' | 'caficultores' | 'variedades' | 'tipos';
+
+const ESTADOS_UNIFICADOS: readonly EstadoUnificadoCompraCafe[] = [
+  'pendienteSecado',
+  'enSecado',
+  'secadoCompletado',
+  'disponible',
+  'parcialmenteUtilizada',
+  'agotada',
+];
+
+function GroupedSortableTableCell<K extends string>({
+  columns,
+  activeKey,
+  direction,
+  onSort,
+  align = 'left',
+}: {
+  columns: ReadonlyArray<{ columnKey: K; label: string }>;
+  activeKey: K | null;
+  direction: SortDirection;
+  onSort: (key: K) => void;
+  align?: 'left' | 'center' | 'right';
+}) {
+  const activeColumn = columns.find(({ columnKey }) => columnKey === activeKey);
+  const activeDirection: SortDirection = activeColumn ? direction : 'asc';
+
+  return (
+    <TableCell
+      align={align}
+      sortDirection={activeColumn ? activeDirection : false}
+      aria-sort={
+        activeColumn
+          ? activeDirection === 'asc'
+            ? 'ascending'
+            : 'descending'
+          : 'none'
+      }
+      sx={{ whiteSpace: 'nowrap', verticalAlign: 'bottom' }}
+    >
+      <Stack
+        spacing={0}
+        alignItems={align === 'right' ? 'flex-end' : 'flex-start'}
+      >
+        {columns.map(({ columnKey, label }) => {
+          const active = activeKey === columnKey;
+          const currentDirection: SortDirection = active ? direction : 'asc';
+          return (
+            <TableSortLabel
+              key={columnKey}
+              active={active}
+              direction={currentDirection}
+              onClick={() => onSort(columnKey)}
+              sx={{
+                minHeight: 0,
+                lineHeight: 1.1,
+                '& .MuiTableSortLabel-icon': {
+                  fontSize: 14,
+                  marginLeft: '2px',
+                  marginRight: 0,
+                },
+              }}
+            >
+              {label}
+            </TableSortLabel>
+          );
+        })}
+      </Stack>
+    </TableCell>
+  );
+}
 
 export default function ComprasCafePage() {
   const nav = useTranslations('navigation');
@@ -163,7 +237,10 @@ export default function ComprasCafePage() {
 
   const filteredFilas = useMemo(() => filtrarFilas(filas, filtros), [filas, filtros]);
 
-  const { sortedRows: sortedFilas, sortProps: sortProps } = useTableSort(
+  const { sortedRows: sortedFilas, sortProps: sortProps } = useTableSort<
+    FilaCompraUnificada,
+    string
+  >(
     filteredFilas,
     {
       numero: (item) =>
@@ -188,14 +265,52 @@ export default function ComprasCafePage() {
       valorBase: (item) => item.compra?.valorBase ?? 0,
       incentivos: (item) => item.compra?.valorIncentivos ?? 0,
       total: (item) => item.compra?.totalPagar ?? 0,
-      estadoCompra: (item) => item.compra?.estado ?? 0,
-      secado: (item) => item.inventario?.pesoFinalSecadoKg ?? 0,
+      estado: (item) => {
+        if (!item.inventario) return '';
+        const estado = derivarEstadoUnificadoCompra(
+          item.inventario.requiereSecadoAplicado,
+          item.inventario.estado,
+        );
+        return estado ? tco(estadoUnificadoKey(estado)) : '';
+      },
       consumido: (item) => item.inventario?.pesoConsumidoKg ?? 0,
       ajustado: (item) => item.inventario?.pesoAjustadoKg ?? 0,
       disponible: (item) => item.inventario?.pesoDisponibleKg ?? 0,
-      estadoInventario: (item) => item.inventario?.estado ?? 0,
     },
+    { key: 'fecha', direction: 'desc' },
   );
+
+  const totales = useMemo(() => {
+    let pesoInicialKg = 0;
+    let pesoFinalKg = 0;
+    let valorBase = 0;
+    let valorIncentivos = 0;
+    let totalPagar = 0;
+    let pesoDisponibleKg = 0;
+    let pesoConsumidoKg = 0;
+
+    for (const item of sortedFilas) {
+      const { compra, inventario } = item;
+      const base = compra ?? inventario;
+      pesoInicialKg += base?.pesoInicialKg ?? 0;
+      pesoFinalKg += compra?.pesoFinalKg ?? 0;
+      valorBase += compra?.valorBase ?? 0;
+      valorIncentivos += compra?.valorIncentivos ?? 0;
+      totalPagar += compra?.totalPagar ?? 0;
+      pesoDisponibleKg += inventario?.pesoDisponibleKg ?? 0;
+      pesoConsumidoKg += inventario?.pesoConsumidoKg ?? 0;
+    }
+
+    return {
+      pesoInicialKg,
+      pesoFinalKg,
+      valorBase,
+      valorIncentivos,
+      totalPagar,
+      pesoDisponibleKg,
+      pesoConsumidoKg,
+    };
+  }, [sortedFilas]);
 
   const errorCompras =
     canViewCompras && errors.compras !== null
@@ -219,8 +334,7 @@ export default function ComprasCafePage() {
     filtros.caficultorId !== 'all' ||
     filtros.tipoCompraCafeId !== 'all' ||
     filtros.variedadCafeId !== 'all' ||
-    filtros.estadoCompra !== 'all' ||
-    filtros.estadoInventario !== 'all' ||
+    filtros.estado !== 'all' ||
     Boolean(filtros.fechaDesde) ||
     Boolean(filtros.fechaHasta) ||
     filtros.soloDisponibles;
@@ -467,48 +581,26 @@ export default function ComprasCafePage() {
                   </Select>
                 </FormControl>
 
-                <FormControl size="small" sx={{ minWidth: { xs: '100%', md: 180 } }}>
+                <FormControl size="small" sx={{ minWidth: { xs: '100%', md: 200 } }}>
                   <InputLabel id="compras-estado-filter-label">
-                    {tco('filterEstadoCompra')}
+                    {tf('status')}
                   </InputLabel>
                   <Select
                     labelId="compras-estado-filter-label"
-                    label={tco('filterEstadoCompra')}
-                    value={filtros.estadoCompra}
+                    label={tf('status')}
+                    value={filtros.estado}
                     onChange={(event: SelectChangeEvent) =>
                       setFiltros((previous) => ({
                         ...previous,
-                        estadoCompra: event.target
-                          .value as FiltrosCompraUnificados['estadoCompra'],
+                        estado: event.target
+                          .value as FiltrosCompraUnificados['estado'],
                       }))
                     }
                   >
                     <MenuItem value="all">{tco('allStatuses')}</MenuItem>
-                    <MenuItem value="1">{tco('purchaseStateRegistered')}</MenuItem>
-                    <MenuItem value="2">{tco('purchaseStateDried')}</MenuItem>
-                  </Select>
-                </FormControl>
-
-                <FormControl size="small" sx={{ minWidth: { xs: '100%', md: 190 } }}>
-                  <InputLabel id="inventario-estado-filter-label">
-                    {tco('filterEstadoInventario')}
-                  </InputLabel>
-                  <Select
-                    labelId="inventario-estado-filter-label"
-                    label={tco('filterEstadoInventario')}
-                    value={filtros.estadoInventario}
-                    onChange={(event: SelectChangeEvent) =>
-                      setFiltros((previous) => ({
-                        ...previous,
-                        estadoInventario: event.target
-                          .value as FiltrosCompraUnificados['estadoInventario'],
-                      }))
-                    }
-                  >
-                    <MenuItem value="all">{tco('allStatuses')}</MenuItem>
-                    {([1, 2, 3, 4, 5] as const).map((estado) => (
-                      <MenuItem key={estado} value={String(estado)}>
-                        {tco(estadoInventarioKey(estado))}
+                    {ESTADOS_UNIFICADOS.map((estado) => (
+                      <MenuItem key={estado} value={estado}>
+                        {tco(estadoUnificadoKey(estado))}
                       </MenuItem>
                     ))}
                   </Select>
@@ -586,8 +678,18 @@ export default function ComprasCafePage() {
                     : tco('noFilteredComprasMateriaPrima')}
                 </Alert>
               ) : (
-                <TableContainer>
-                  <Table size="small" sx={{ minWidth: 2320 }}>
+                <TableContainer sx={{ maxHeight: '70vh' }}>
+                  <Table
+                    stickyHeader
+                    size="small"
+                    sx={{
+                      minWidth: 1320,
+                      '& .MuiTableCell-root': {
+                        px: 1.25,
+                        py: 0.75,
+                      },
+                    }}
+                  >
                     <TableHead>
                       <TableRow>
                         <SortableTableCell {...sortProps('numero')}>
@@ -605,36 +707,60 @@ export default function ComprasCafePage() {
                         <SortableTableCell {...sortProps('variedad')}>
                           {tco('tableVariedad')}
                         </SortableTableCell>
-                        <SortableTableCell align="right" {...sortProps('pesoInicial')}>
-                          {tco('tablePesoInicialComprado')}
-                        </SortableTableCell>
-                        <SortableTableCell align="right" {...sortProps('pesoFinal')}>
-                          {tco('tablePesoFinalCompra')}
-                        </SortableTableCell>
-                        <SortableTableCell align="right" {...sortProps('valorBase')}>
-                          {tco('tableValorBase')}
-                        </SortableTableCell>
-                        <SortableTableCell align="right" {...sortProps('incentivos')}>
-                          {tco('tableIncentivos')}
-                        </SortableTableCell>
+                        <GroupedSortableTableCell
+                          align="right"
+                          activeKey={sortProps('pesoInicial').activeKey}
+                          direction={sortProps('pesoInicial').direction}
+                          onSort={sortProps('pesoInicial').onSort}
+                          columns={[
+                            {
+                              columnKey: 'pesoInicial',
+                              label: tco('tablePesoInicialComprado'),
+                            },
+                            {
+                              columnKey: 'pesoFinal',
+                              label: tco('tablePesoFinalCompra'),
+                            },
+                          ]}
+                        />
+                        <GroupedSortableTableCell
+                          align="right"
+                          activeKey={sortProps('valorBase').activeKey}
+                          direction={sortProps('valorBase').direction}
+                          onSort={sortProps('valorBase').onSort}
+                          columns={[
+                            {
+                              columnKey: 'valorBase',
+                              label: tco('tableValorBase'),
+                            },
+                            {
+                              columnKey: 'incentivos',
+                              label: tco('tableIncentivos'),
+                            },
+                          ]}
+                        />
                         <SortableTableCell align="right" {...sortProps('total')}>
                           {tco('tableTotal')}
                         </SortableTableCell>
-                        <SortableTableCell {...sortProps('estadoCompra')}>
-                          {tco('tableEstadoCompra')}
+                        <SortableTableCell {...sortProps('estado')}>
+                          {tf('status')}
                         </SortableTableCell>
-                        <SortableTableCell align="right" {...sortProps('secado')}>
-                          {tco('tableSecadoPendiente')}
-                        </SortableTableCell>
-                        <SortableTableCell align="right" {...sortProps('consumido')}>
-                          {tco('inventoryConsumedKg')}
-                        </SortableTableCell>
-                        <SortableTableCell align="right" {...sortProps('disponible')}>
-                          {tco('inventoryAvailableKg')}
-                        </SortableTableCell>
-                        <SortableTableCell {...sortProps('estadoInventario')}>
-                          {tco('tableEstadoInventario')}
-                        </SortableTableCell>
+                        <GroupedSortableTableCell
+                          align="right"
+                          activeKey={sortProps('disponible').activeKey}
+                          direction={sortProps('disponible').direction}
+                          onSort={sortProps('disponible').onSort}
+                          columns={[
+                            {
+                              columnKey: 'disponible',
+                              label: tco('inventoryAvailableKg'),
+                            },
+                            {
+                              columnKey: 'consumido',
+                              label: tco('inventoryConsumedKg'),
+                            },
+                          ]}
+                        />
                         <TableCell align="right">{tf('actions')}</TableCell>
                       </TableRow>
                     </TableHead>
@@ -644,6 +770,12 @@ export default function ComprasCafePage() {
                         const inventario = item.inventario;
                         const base = compra ?? inventario;
                         if (!base) return null;
+                        const estadoUnificado = inventario
+                          ? derivarEstadoUnificadoCompra(
+                              inventario.requiereSecadoAplicado,
+                              inventario.estado,
+                            )
+                          : null;
                         const selected = item.compraCafeId === selectedCompraId;
 
                         return (
@@ -687,16 +819,32 @@ export default function ComprasCafePage() {
                               </Stack>
                             </TableCell>
                             <TableCell align="right">
-                              {formatKg(locale, base.pesoInicialKg)}
+                              <Stack
+                                spacing={0.25}
+                                sx={{ '& .MuiTypography-body2': { lineHeight: 1.25 } }}
+                              >
+                                <Typography variant="body2">
+                                  {formatKg(locale, base.pesoInicialKg)}
+                                </Typography>
+                                <Typography variant="body2">
+                                  {compra ? formatKg(locale, compra.pesoFinalKg) : '—'}
+                                </Typography>
+                              </Stack>
                             </TableCell>
                             <TableCell align="right">
-                              {compra ? formatKg(locale, compra.pesoFinalKg) : '—'}
-                            </TableCell>
-                            <TableCell align="right">
-                              {compra ? formatCop(locale, compra.valorBase) : '—'}
-                            </TableCell>
-                            <TableCell align="right">
-                              {compra ? formatCop(locale, compra.valorIncentivos) : '—'}
+                              <Stack
+                                spacing={0.25}
+                                sx={{ '& .MuiTypography-body2': { lineHeight: 1.25 } }}
+                              >
+                                <Typography variant="body2">
+                                  {compra ? formatCop(locale, compra.valorBase) : '—'}
+                                </Typography>
+                                <Typography variant="body2">
+                                  {compra
+                                    ? formatCop(locale, compra.valorIncentivos)
+                                    : '—'}
+                                </Typography>
+                              </Stack>
                             </TableCell>
                             <TableCell align="right">
                               {compra ? (
@@ -708,61 +856,37 @@ export default function ComprasCafePage() {
                               )}
                             </TableCell>
                             <TableCell>
-                              {compra ? (
+                              {estadoUnificado ? (
                                 <Chip
                                   size="small"
-                                  color={estadoCompraColor(compra.estado)}
-                                  label={tco(estadoCompraKey(compra.estado))}
+                                  color={estadoUnificadoColor(estadoUnificado)}
+                                  label={tco(estadoUnificadoKey(estadoUnificado))}
                                 />
                               ) : (
                                 '—'
                               )}
                             </TableCell>
                             <TableCell align="right">
-                              {inventario ? (
-                                <Stack spacing={0.25} alignItems="flex-end">
-                                  <Typography variant="body2">
-                                    {formatKg(locale, inventario.pesoFinalSecadoKg)}
+                              <Stack
+                                spacing={0.25}
+                                sx={{ '& .MuiTypography-body2': { lineHeight: 1.25 } }}
+                              >
+                                {inventario ? (
+                                  <Typography
+                                    variant="body2"
+                                    sx={{ fontWeight: 600 }}
+                                  >
+                                    {formatKg(locale, inventario.pesoDisponibleKg)}
                                   </Typography>
-                                  {inventario.pesoPendienteSecadoKg > 0.001 ? (
-                                    <Typography variant="caption" color="warning.main">
-                                      {tco('inventoryPendingKg', {
-                                        kg: formatKg(
-                                          locale,
-                                          inventario.pesoPendienteSecadoKg,
-                                        ),
-                                      })}
-                                    </Typography>
-                                  ) : null}
-                                </Stack>
-                              ) : (
-                                '—'
-                              )}
-                            </TableCell>
-                            <TableCell align="right">
-                              {inventario
-                                ? formatKg(locale, inventario.pesoConsumidoKg)
-                                : '—'}
-                            </TableCell>
-                            <TableCell align="right">
-                              {inventario ? (
-                                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                                  {formatKg(locale, inventario.pesoDisponibleKg)}
+                                ) : (
+                                  <Typography variant="body2">—</Typography>
+                                )}
+                                <Typography variant="body2">
+                                  {inventario
+                                    ? formatKg(locale, inventario.pesoConsumidoKg)
+                                    : '—'}
                                 </Typography>
-                              ) : (
-                                '—'
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              {inventario ? (
-                                <Chip
-                                  size="small"
-                                  color={estadoInventarioColor(inventario.estado)}
-                                  label={tco(estadoInventarioKey(inventario.estado))}
-                                />
-                              ) : (
-                                '—'
-                              )}
+                              </Stack>
                             </TableCell>
                             <TableCell align="right">
                               <Button
@@ -780,6 +904,66 @@ export default function ComprasCafePage() {
                         );
                       })}
                     </TableBody>
+                    <TableFooter>
+                      <TableRow
+                        sx={{
+                          '& .MuiTableCell-root': {
+                            fontWeight: 700,
+                            bgcolor: 'action.hover',
+                          },
+                        }}
+                      >
+                        <TableCell colSpan={5} align="right">
+                          {tco('tableTotals')}
+                        </TableCell>
+                        <TableCell align="right">
+                          <Stack
+                            spacing={0.25}
+                            sx={{ '& .MuiTypography-body2': { lineHeight: 1.25 } }}
+                          >
+                            <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                              {formatKg(locale, totales.pesoInicialKg)}
+                            </Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                              {formatKg(locale, totales.pesoFinalKg)}
+                            </Typography>
+                          </Stack>
+                        </TableCell>
+                        <TableCell align="right">
+                          <Stack
+                            spacing={0.25}
+                            sx={{ '& .MuiTypography-body2': { lineHeight: 1.25 } }}
+                          >
+                            <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                              {formatCop(locale, totales.valorBase)}
+                            </Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                              {formatCop(locale, totales.valorIncentivos)}
+                            </Typography>
+                          </Stack>
+                        </TableCell>
+                        <TableCell align="right">
+                          <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                            {formatCop(locale, totales.totalPagar)}
+                          </Typography>
+                        </TableCell>
+                        <TableCell />
+                        <TableCell align="right">
+                          <Stack
+                            spacing={0.25}
+                            sx={{ '& .MuiTypography-body2': { lineHeight: 1.25 } }}
+                          >
+                            <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                              {formatKg(locale, totales.pesoDisponibleKg)}
+                            </Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                              {formatKg(locale, totales.pesoConsumidoKg)}
+                            </Typography>
+                          </Stack>
+                        </TableCell>
+                        <TableCell />
+                      </TableRow>
+                    </TableFooter>
                   </Table>
                 </TableContainer>
               )}

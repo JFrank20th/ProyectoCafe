@@ -519,7 +519,6 @@ public sealed class DashboardComprasEndpointTests
             ValorBase = total,
             ValorIncentivos = 0m,
             TotalPagar = total,
-            Estado = estado,
             CreadoEn = Now.UtcDateTime,
         };
 

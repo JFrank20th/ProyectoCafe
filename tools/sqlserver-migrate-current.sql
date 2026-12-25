@@ -4626,3 +4626,62 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225183509_EliminarEstadoCompraCafe'
+)
+BEGIN
+    IF EXISTS
+    (
+        SELECT 1
+        FROM [Compras].[ComprasCafe] AS c
+        LEFT JOIN [Compras].[SecadosCompraCafe] AS s
+            ON s.[CompraCafeId] = c.[CompraCafeId]
+        WHERE c.[Estado] NOT IN (1, 2)
+           OR (c.[Estado] = 2
+               AND NOT (c.[RequiereSecadoAplicado] = 1
+                        AND ISNULL(s.[Completo], 0) = 1))
+           OR (c.[Estado] = 1
+               AND c.[RequiereSecadoAplicado] = 1
+               AND ISNULL(s.[Completo], 0) = 1)
+    )
+    BEGIN
+        THROW 51200, N'No se puede retirar Compras.ComprasCafe.Estado: existen filas cuyo estado almacenado no coincide con el estado derivado de RequiereSecadoAplicado y del secado completo. Regularice los datos antes de migrar.', 1;
+    END;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225183509_EliminarEstadoCompraCafe'
+)
+BEGIN
+    DROP INDEX [IX_Compras_ComprasCafe_Estado] ON [Compras].[ComprasCafe];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225183509_EliminarEstadoCompraCafe'
+)
+BEGIN
+    DECLARE @var13 nvarchar(max);
+    SELECT @var13 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[ComprasCafe]') AND [c].[name] = N'Estado');
+    IF @var13 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[ComprasCafe] DROP CONSTRAINT ' + @var13 + ';');
+    ALTER TABLE [Compras].[ComprasCafe] DROP COLUMN [Estado];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225183509_EliminarEstadoCompraCafe'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261225183509_EliminarEstadoCompraCafe', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
