@@ -86,8 +86,9 @@ código/nombre desde el catálogo anterior.
 
 La tabla temporal `Compras.TiposProcesoCafeLegacy` se retiró en la Fase 7 con la
 migración `EliminarTiposProcesoCafeLegacy`, después de validar que todos sus
-tipos tenían equivalente en `Compras.TiposCompraCafe`. El esquema vigente tiene
-22 migraciones; ver
+tipos tenían equivalente en `Compras.TiposCompraCafe`. El esquema vigente tiene 41 migraciones; la de edición de consumos es
+`20261225235450_AgregarEdicionConsumoLote` y el cierre funcional está en
+`DOCS/CIERRE-EDICION-MATERIA-PRIMA.md`. Ver también
 `DOCS/CIERRE-FASE-7-LIMPIEZA-LEGADO.md`.
 
 ## Inventario de materia prima y secado único editable
@@ -177,9 +178,16 @@ El alta de lote es transaccional y recibe `consumos` e `ingresos`:
 - `POST /api/v1/inventario/lotes/{id}/regularizar-trazabilidad`
   (`Inventario.Lotes:Editar` + `Compras.Inventario:Ver/Crear`) regulariza un
   lote histórico con consumos y saldo actual.
+- `PUT /api/v1/inventario/lotes/{id}/consumos` (`Inventario.Lotes:Editar`
+  más `Compras.Inventario:Ver` o `Compras.Inventario:Crear`, combinación
+  evaluada con `PolicyAny`) edita de forma auditada los consumos de materia
+  prima de un lote existente. Reemplaza los consumos vigentes por los nuevos,
+  ajusta el inventario por diferencias, conserva el historial en el ledger y
+  resincroniza el costo automático de materia prima en la misma transacción.
 - `DELETE /api/v1/inventario/lotes/{id}` (`Inventario.Lotes:Eliminar`) elimina
   lógicamente un lote sin ventas ni movimientos posteriores a la producción
-  inicial, registra `ReversaConsumo` por cada consumo y devuelve el saldo.
+  inicial, registra `ReversaConsumo` por cada consumo vigente y devuelve el
+  saldo.
 
 Reglas principales:
 
@@ -197,6 +205,80 @@ Reglas principales:
   queda `Estado = Eliminado` y deja de mostrarse.
 - El reintento de un alta de lote no duplica el consumo porque `CodigoLote` es
   único; la concurrencia se protege con transacción y `RowVersion`.
+
+### Edición auditada de materia prima del lote
+
+`PUT /api/v1/inventario/lotes/{id}/consumos` recibe `consumos` (lista de
+`compraCafeId` y `pesoKg`) y una `observacion` obligatoria de máximo 250
+caracteres. El response es el detalle actualizado del lote.
+
+Elegibilidad (el detalle expone `PuedeEditarMateriaPrima`; si falla una regla el
+endpoint rechaza la edición):
+
+- El lote debe estar en estado `Activo` o `Agotado`; los estados bloqueado o
+  eliminado no son elegibles.
+- Debe tener trazabilidad completa (consumos vigentes o peso de materia prima
+  mayor que cero).
+- **No debe tener ventas registradas**: un lote con ventas no se edita. Los
+  lotes con ventas solo pueden editarse en fases posteriores; esta fase los
+  mantiene bloqueados.
+- No debe tener movimientos del lote distintos a `ProduccionInicial`.
+- Debe existir configuración de costeo y la fecha de producción del lote no puede
+  ser anterior a `FechaInicioCosteo` (los lotes históricos no son elegibles).
+- La solicitud debe traer al menos una compra, sin repetir compra, con peso
+  positivo de máximo 3 decimales. La disponibilidad efectiva para una compra es
+  `PesoDisponibleKg` actual más el consumo vigente del propio lote en esa compra,
+  de modo que se puede redistribuir o retirar lo ya consumido sin superar el
+  saldo resultante. Si la materia prima no alcanza, se responde error de
+  validación con el mensaje de materia prima insuficiente.
+
+Modelo versionado de consumos:
+
+- `Compras.MovimientosInventarioCompraCafe` añade `ConsumoVigente` (bit, default
+  `true`) y `EdicionConsumoLoteId` (FK nullable a
+  `Compras.EdicionesConsumoLote`). Los consumos anteriores se conservan y se
+  marcan `ConsumoVigente = false`; se insertan movimientos `ReversaConsumo` por
+  los consumos anteriores y `ConsumoLote` nuevos como vigentes.
+- El índice único `UQ_Compras_MovimientosInventarioCompraCafe_ConsumoLote` pasa a
+  filtrar por `[TipoMovimiento] = 3 AND [ConsumoVigente] = 1` sobre
+  `(LoteCafeId, CompraCafeId)`.
+- La consulta de consumos, el alta, la regularización, la eliminación, la
+  reversa y el cálculo de costos consideran solo consumos vigentes.
+- `Compras.EdicionesConsumoLote` registra `LoteCafeId`, `UsuarioId`,
+  `FechaEdicion`, `Observacion` y `CreadoEn`.
+  `Compras.EdicionesConsumoLoteDetalle` registra por compra intervenida
+  `PesoAnteriorKg` y `PesoNuevoKg` (`decimal(18,3)` con `CHECK >= 0`), incluido
+  `0` para compras agregadas o retiradas. Todas las FK de auditoría usan
+  `Restrict`.
+
+Actualización de inventario, lote y auditoría (una sola transacción con bloqueo
+de compras en orden ascendente y luego del lote):
+
+- Por cada compra intervenida, `delta = pesoNuevo - pesoAnterior`:
+  `PesoDisponibleKg -= delta` y `PesoConsumidoKg += delta` (sin bajar de cero),
+  actualizando también `ActualizadoEn` en inventario y compra.
+- El lote recalcula `PesoMateriaPrimaKg`, `EsMezcla`, `VariedadCafeId` y
+  `TipoCompraCafeId`; no modifica `PesoProducidoKg` ni las existencias.
+- Los movimientos nuevos usan la referencia `EDICION-LOTE-{CodigoLote}`, el
+  usuario autenticado, la fecha de edición y la observación.
+- Un conflicto de concurrencia (por ejemplo, una edición simultánea que cambia
+  la composición) devuelve `409 Conflict`; el bloqueo ordenado evita
+  interbloqueos con alta, regularización, eliminación, ajuste y venta.
+
+Resincronización de costos:
+
+- Al finalizar la edición se invoca
+  `CostoLoteService.SincronizarMateriaPrimaAsync` dentro de la misma transacción.
+  El único costo activo de materia prima automática del lote se recalcula de
+  forma idempotente a partir de los consumos vigentes, regenerando sus detalles
+  enlazados a cada movimiento vigente sin duplicar cabeceras ni detalles.
+- La sincronización se omite para lotes no activos/agotados, sin parámetros de
+  costeo, anteriores al inicio de costeo, con ventas o con movimientos distintos
+  a la producción inicial.
+- La migración `20261225235450_AgregarEdicionConsumoLote` crea las tablas y
+  columnas anteriores, marca los consumos existentes como vigentes y recrea el
+  índice único filtrado. El script idempotente
+  `tools/sqlserver-migrate-current.sql` incluye la migración.
 
 Endpoints retirados (ya no existen):
 

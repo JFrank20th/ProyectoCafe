@@ -11,8 +11,9 @@ import {
   anulateVenta,
   calculateVentaPaymentSummary,
   cancelVenta,
+  esVentaSinCobro,
   estadoEntregaTranslationKey,
-  estadoPagoTranslationKey,
+  estadoPagoVentaTranslationKey,
   registerPagoVenta,
   updateEstadoEntregaVenta,
   type CreatePagoVentaPayload,
@@ -286,10 +287,6 @@ export function VentaDetalleDialog({
     }
   }
 
-  function estadoPagoLabel(value: number) {
-    return ts(estadoPagoTranslationKey(value));
-  }
-
   function estadoEntregaLabel(value: number) {
     return ts(estadoEntregaTranslationKey(value));
   }
@@ -304,8 +301,15 @@ export function VentaDetalleDialog({
   const estadoVentaColor =
     ventaActual.estado === 1 ? 'success' : ventaActual.estado === 2 ? 'warning' : 'error';
 
+  const ventaSinCobro = esVentaSinCobro(ventaActual);
   const estadoPagoColor =
-    ventaActual.estadoPago === 3 ? 'success' : ventaActual.estadoPago === 2 ? 'info' : 'warning';
+    ventaSinCobro
+      ? 'default'
+      : ventaActual.estadoPago === 3
+        ? 'success'
+        : ventaActual.estadoPago === 2
+          ? 'info'
+          : 'warning';
 
   const resumenPagos = calculateVentaPaymentSummary(ventaActual.total, ventaActual.pagos);
 
@@ -407,7 +411,12 @@ export function VentaDetalleDialog({
                       {ts('paymentStatusLabel')}
                     </Typography>
                     <Box sx={{ mt: 0.5 }}>
-                      <Chip label={estadoPagoLabel(ventaActual.estadoPago)} color={estadoPagoColor} size="small" variant="outlined" />
+                      <Chip
+                        label={ts(estadoPagoVentaTranslationKey(ventaActual))}
+                        color={estadoPagoColor}
+                        size="small"
+                        variant="outlined"
+                      />
                     </Box>
                   </Box>
                   <Box sx={{ minWidth: 140 }}>
@@ -454,10 +463,26 @@ export function VentaDetalleDialog({
                         <TableRow key={detalle.ventaDetalleId} hover>
                           <TableCell>
                             <Stack spacing={0.25}>
-                              <Typography variant="body2" fontWeight={500}>{detalle.presentacionNombre}</Typography>
+                              <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
+                                <Typography variant="body2" fontWeight={500}>{detalle.presentacionNombre}</Typography>
+                                {detalle.esObsequio ? (
+                                  <Chip
+                                    size="small"
+                                    color="warning"
+                                    variant="outlined"
+                                    label={ts('giftLabel')}
+                                    sx={{ fontWeight: 600 }}
+                                  />
+                                ) : null}
+                              </Stack>
                               <Typography variant="caption" color="text.secondary">
                                 {detalle.presentacionCodigo}
                               </Typography>
+                              {detalle.esObsequio && detalle.motivoObsequio ? (
+                                <Typography variant="caption" color="text.secondary">
+                                  {`${ts('giftReasonLabel')}: ${detalle.motivoObsequio}`}
+                                </Typography>
+                              ) : null}
                             </Stack>
                           </TableCell>
                           <TableCell>
@@ -474,14 +499,23 @@ export function VentaDetalleDialog({
                               style: 'currency',
                               currency: 'COP',
                               maximumFractionDigits: 0,
-                            }).format(detalle.precioUnitario)}
+                            }).format(detalle.esObsequio ? 0 : detalle.precioUnitario)}
+                            {detalle.esObsequio && detalle.precioReferenciaUnitario != null ? (
+                              <Typography variant="caption" color="text.secondary" display="block">
+                                {`${ts('giftReferencePriceLabel')}: ${new Intl.NumberFormat(locale, {
+                                  style: 'currency',
+                                  currency: 'COP',
+                                  maximumFractionDigits: 0,
+                                }).format(detalle.precioReferenciaUnitario)}`}
+                              </Typography>
+                            ) : null}
                           </TableCell>
                           <TableCell align="right" sx={{ fontWeight: 600 }}>
                             {new Intl.NumberFormat(locale, {
                               style: 'currency',
                               currency: 'COP',
                               maximumFractionDigits: 0,
-                            }).format(detalle.subtotal)}
+                            }).format(detalle.esObsequio ? 0 : detalle.subtotal)}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -552,7 +586,7 @@ export function VentaDetalleDialog({
               </CardContent>
             </Card>
 
-            {canRegisterPayments && !isCancelledOrAnnulled ? (
+            {canRegisterPayments && !isCancelledOrAnnulled && !ventaSinCobro ? (
               <Card variant="outlined" sx={{ borderRadius: 2 }}>
                 <CardContent>
                   <Typography variant="subtitle1" fontWeight={600} gutterBottom>
@@ -565,6 +599,9 @@ export function VentaDetalleDialog({
                   />
                 </CardContent>
               </Card>
+            ) : null}
+            {ventaSinCobro ? (
+              <Alert severity="info">{ts('paymentNoChargeHint')}</Alert>
             ) : null}
 
             <Card variant="outlined" sx={{ borderRadius: 2 }}>

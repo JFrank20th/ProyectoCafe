@@ -5,6 +5,7 @@ namespace ProyectoCafe.API.Auth;
 public static class Permissions
 {
     public const string PolicyPrefix = PermissionKey.PolicyPrefix;
+    public const string PolicyAnyPrefix = "perm-any:";
 
     public static class Actions
     {
@@ -14,6 +15,7 @@ public static class Permissions
         public const string Eliminar = "Eliminar";
         public const string Cancelar = "Cancelar";
         public const string Anular = "Anular";
+        public const string Obsequio = "Obsequio";
 
         public static readonly string[] Crud = [Ver, Crear, Editar, Eliminar];
     }
@@ -82,6 +84,20 @@ public static class Permissions
     public static string Policy(string modulo, string accion)
     {
         return $"{PolicyPrefix}{modulo}:{accion}";
+    }
+
+    /// <summary>
+    /// Permisos que deben estar disponibles en el catálogo aunque todavía no tengan un endpoint
+    /// propio, para poder asignarlos a roles antes de habilitar la funcionalidad.
+    /// </summary>
+    public static readonly (string Modulo, string Accion)[] Declared =
+    [
+        (Modulos.VentasVentas, Actions.Obsequio),
+    ];
+
+    public static string PolicyAny(params (string Modulo, string Accion)[] permissions)
+    {
+        return $"{PolicyAnyPrefix}{string.Join('|', permissions.Select(p => $"{p.Modulo}:{p.Accion}"))}";
     }
 
     public static IEnumerable<(string Modulo, string Accion)> AllCrudPermissions()

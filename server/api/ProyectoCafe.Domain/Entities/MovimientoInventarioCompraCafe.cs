@@ -35,4 +35,15 @@ public sealed class MovimientoInventarioCompraCafe
     public Usuario? Usuario { get; set; }
 
     public DateTime CreadoEn { get; set; }
+
+    /// <summary>
+    /// Indica si un movimiento <see cref="TipoMovimientoInventarioCompraCafe.ConsumoLote"/>
+    /// sigue vigente. Los consumos históricos quedan vigentes por defecto; una
+    /// edición los marca como no vigentes y registra un nuevo consumo vigente.
+    /// </summary>
+    public bool ConsumoVigente { get; set; } = true;
+
+    public int? EdicionConsumoLoteId { get; set; }
+
+    public EdicionConsumoLote? EdicionConsumoLote { get; set; }
 }

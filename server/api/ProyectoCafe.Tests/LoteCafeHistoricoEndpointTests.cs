@@ -120,6 +120,50 @@ public sealed class LoteCafeHistoricoEndpointTests
     }
 
     [Fact]
+    public async Task Regularizar_IgnoraConsumoNoVigenteExistente()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateClientAsync(factory, "historico-regulariza-no-vigente@test.local");
+        var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
+        var historico = await factory.SeedLoteCafeHistoricoAsync("LOTE-HIST-NO-VIGENTE");
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+            var now = DateTime.UtcNow;
+            db.MovimientosInventarioCompraCafe.Add(new MovimientoInventarioCompraCafe
+            {
+                CompraCafeId = compra.CompraCafeId,
+                LoteCafeId = historico.LoteCafeId,
+                TipoMovimiento = TipoMovimientoInventarioCompraCafe.ConsumoLote,
+                PesoKg = 10m,
+                FechaMovimiento = now,
+                Referencia = "CONSUMO-REEMPLAZADO",
+                ConsumoVigente = false,
+                CreadoEn = now,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var response = await PostRegularizarAsync(
+            client,
+            historico.LoteCafeId,
+            [(compra.CompraCafeId, 25m)]);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var lote = await response.Content.ReadFromJsonAsync<LoteCafeDetalleDto>();
+        Assert.NotNull(lote);
+        Assert.True(lote!.TrazabilidadCompleta);
+        Assert.Equal(25m, lote.PesoMateriaPrimaKg);
+        var consumo = Assert.Single(lote.Consumos);
+        Assert.Equal(25m, consumo.PesoKg);
+
+        var compraDetalle = await GetCompraAsync(client, compra.CompraCafeId);
+        Assert.Equal(75m, compraDetalle.Inventario!.PesoDisponibleKg);
+        Assert.Equal(25m, compraDetalle.Inventario.PesoConsumidoKg);
+    }
+
+    [Fact]
     public async Task Regularizar_FallaPorSaldo_MantieneBloqueado()
     {
         await using var factory = new ProyectoCafeApiFactory();

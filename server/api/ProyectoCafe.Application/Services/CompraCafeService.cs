@@ -1411,6 +1411,7 @@ public sealed class CompraCafeService(
                 .Where(x =>
                     x.TipoMovimiento ==
                     TipoMovimientoInventarioCompraCafe.ConsumoLote &&
+                    x.ConsumoVigente &&
                     x.LoteCafeId.HasValue)
                 .OrderBy(x => x.FechaMovimiento)
                 .ThenBy(x => x.MovimientoInventarioCompraCafeId)

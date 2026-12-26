@@ -20,6 +20,39 @@ public sealed class PermissionPolicyProvider : IAuthorizationPolicyProvider
 
     public Task<AuthorizationPolicy?> GetPolicyAsync(string policyName)
     {
+        if (policyName.StartsWith(Permissions.PolicyAnyPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            if (_cache.TryGetValue(policyName, out var cachedAny))
+            {
+                return Task.FromResult<AuthorizationPolicy?>(cachedAny);
+            }
+
+            var anyPayload = policyName[Permissions.PolicyAnyPrefix.Length..];
+            var requirements = new List<PermissionRequirement>();
+            foreach (var item in anyPayload.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                var itemParts = item.Split(':', 2, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                if (itemParts.Length != 2)
+                {
+                    return Task.FromResult<AuthorizationPolicy?>(null);
+                }
+
+                requirements.Add(new PermissionRequirement(itemParts[0], itemParts[1]));
+            }
+
+            if (requirements.Count == 0)
+            {
+                return Task.FromResult<AuthorizationPolicy?>(null);
+            }
+
+            var anyPolicy = new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .AddRequirements(new PermissionAnyRequirement(requirements))
+                .Build();
+            _cache.TryAdd(policyName, anyPolicy);
+            return Task.FromResult<AuthorizationPolicy?>(anyPolicy);
+        }
+
         if (!policyName.StartsWith(Permissions.PolicyPrefix, StringComparison.OrdinalIgnoreCase))
         {
             return _fallback.GetPolicyAsync(policyName);

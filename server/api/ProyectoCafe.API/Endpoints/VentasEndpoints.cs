@@ -194,6 +194,7 @@ public static partial class VentasEndpoints
             int tipoCafeId,
             int cantidad,
             int? precioVentaId,
+            bool? esObsequio,
             [FromServices] VentaService service,
             CancellationToken ct) =>
         {
@@ -203,6 +204,7 @@ public static partial class VentasEndpoints
                 tipoCafeId,
                 cantidad,
                 precioVentaId,
+                esObsequio ?? false,
                 ct);
 
             return result.IsSuccess ? Results.Ok(result.Value) : Failure(result);

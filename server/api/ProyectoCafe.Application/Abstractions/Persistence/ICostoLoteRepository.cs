@@ -152,6 +152,10 @@ public interface ICostoLoteRepository
 
     Task<bool> LoteTieneVentasAsync(int loteCafeId, CancellationToken ct);
 
+    Task<bool> TieneMovimientosNoProduccionInicialAsync(
+        int loteCafeId,
+        CancellationToken ct);
+
     /// <summary>
     /// Suma de los ingresos vendidos del lote, calculada a partir de los
     /// movimientos de venta y los precios capturados en cada venta.

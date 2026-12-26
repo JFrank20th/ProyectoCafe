@@ -126,7 +126,126 @@ public sealed class DashboardVentasEndpointTests
         var reciente = Assert.Single(dto.VentasRecientes);
         Assert.Equal(100000m, reciente.Total);
         Assert.Equal(EstadoPagoVenta.PendientePago, reciente.EstadoPago);
+        Assert.False(reciente.ContieneObsequios);
+        Assert.Equal(0, dto.UnidadesObsequiadas);
+        Assert.Equal(0m, dto.ValorListaObsequiado);
         Assert.Equal(1, dto.ClientesConVentas);
+    }
+
+    [Fact]
+    public async Task VentasDashboard_VentaMixtaYVentaSoloObsequio_SeparaMetricasYNoDiluyeTicket()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-obsequios@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+
+        await SeedVentaMixtaAsync(
+            factory,
+            new DateTime(2026, 11, 15, 9, 0, 0, DateTimeKind.Utc),
+            catalogs.Presentacion250Id,
+            catalogs.TipoGranoId,
+            cantidadPagada: 2,
+            precioPagado: 50_000m,
+            cantidadObsequio: 3,
+            precioReferenciaObsequio: 20_000m);
+
+        await SeedVentaAsync(
+            factory,
+            null,
+            new DateTime(2026, 11, 16, 9, 0, 0, DateTimeKind.Utc),
+            0m,
+            presentacionCafeId: catalogs.Presentacion454Id,
+            tipoCafeId: catalogs.TipoGranoId,
+            cantidadPaquetes: 4,
+            esObsequio: true,
+            motivoObsequio: "Cliente frecuente",
+            precioReferenciaUnitario: 15_000m);
+
+        var dto = await GetVentasAsync(client);
+
+        Assert.Equal(100_000m, dto.MontoVendido.Actual);
+        Assert.Equal(2m, dto.CantidadVentas.Actual);
+        // El denominador del ticket solo incluye ventas con total > 0.
+        Assert.Equal(100_000m, dto.TicketPromedio.Actual);
+        Assert.Equal(7, dto.UnidadesObsequiadas);
+        Assert.Equal(120_000m, dto.ValorListaObsequiado);
+
+        var producto250 = Assert.Single(
+            dto.TopProductos,
+            p => p.Presentacion == "250 g");
+        Assert.Equal(2, producto250.Paquetes);
+        Assert.Equal(100_000m, producto250.Total);
+        Assert.Equal(3, producto250.UnidadesObsequiadas);
+        Assert.Equal(60_000m, producto250.ValorListaObsequiado);
+
+        var producto454 = Assert.Single(
+            dto.TopProductos,
+            p => p.Presentacion == "454 g");
+        Assert.Equal(0, producto454.Paquetes);
+        Assert.Equal(0m, producto454.Total);
+        Assert.Equal(4, producto454.UnidadesObsequiadas);
+        Assert.Equal(60_000m, producto454.ValorListaObsequiado);
+
+        var pendiente = Assert.Single(
+            dto.VentasPorEstadoPago,
+            e => e.Estado == EstadoPagoVenta.PendientePago);
+        Assert.Equal(1, pendiente.Cantidad);
+        Assert.Equal(100_000m, pendiente.Monto);
+
+        var pagada = Assert.Single(
+            dto.VentasPorEstadoPago,
+            e => e.Estado == EstadoPagoVenta.Pagada);
+        Assert.Equal(1, pagada.Cantidad);
+        Assert.Equal(0m, pagada.Monto);
+
+        Assert.All(dto.VentasRecientes, v => Assert.True(v.ContieneObsequios));
+        var soloObsequio = Assert.Single(
+            dto.VentasRecientes,
+            v => v.Total == 0m);
+        Assert.Equal(EstadoPagoVenta.Pagada, soloObsequio.EstadoPago);
+    }
+
+    [Fact]
+    public async Task VentasDashboard_SoloObsequios_TicketCeroYEstadoPagada()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-solo-obsequios@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+
+        await SeedVentaAsync(
+            factory,
+            null,
+            new DateTime(2026, 11, 15, 9, 0, 0, DateTimeKind.Utc),
+            0m,
+            presentacionCafeId: catalogs.Presentacion250Id,
+            tipoCafeId: catalogs.TipoGranoId,
+            cantidadPaquetes: 6,
+            esObsequio: true,
+            motivoObsequio: "Degustación",
+            precioReferenciaUnitario: 12_000m);
+
+        var dto = await GetVentasAsync(client);
+
+        Assert.Equal(0m, dto.MontoVendido.Actual);
+        Assert.Equal(1m, dto.CantidadVentas.Actual);
+        Assert.Equal(0m, dto.TicketPromedio.Actual);
+        Assert.Equal(6, dto.UnidadesObsequiadas);
+        Assert.Equal(72_000m, dto.ValorListaObsequiado);
+
+        var producto = Assert.Single(dto.TopProductos);
+        Assert.Equal(0, producto.Paquetes);
+        Assert.Equal(0m, producto.Total);
+        Assert.Equal(6, producto.UnidadesObsequiadas);
+        Assert.Equal(72_000m, producto.ValorListaObsequiado);
+
+        var estado = Assert.Single(dto.VentasPorEstadoPago);
+        Assert.Equal(EstadoPagoVenta.Pagada, estado.Estado);
+        Assert.Equal(1, estado.Cantidad);
+        Assert.Equal(0m, estado.Monto);
+
+        var reciente = Assert.Single(dto.VentasRecientes);
+        Assert.Equal(EstadoPagoVenta.Pagada, reciente.EstadoPago);
+        Assert.True(reciente.ContieneObsequios);
     }
 
     [Fact]
@@ -547,7 +666,10 @@ public sealed class DashboardVentasEndpointTests
         DateTime? fechaPago = null,
         int presentacionCafeId = 0,
         int tipoCafeId = 0,
-        int cantidadPaquetes = 1)
+        int cantidadPaquetes = 1,
+        bool esObsequio = false,
+        string? motivoObsequio = null,
+        decimal? precioReferenciaUnitario = null)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
@@ -593,8 +715,11 @@ public sealed class DashboardVentasEndpointTests
             PrecioVentaId = precio.PrecioVentaId,
             PrecioVenta = precio,
             CantidadPaquetes = cantidadPaquetes,
-            PrecioUnitario = precio.Precio,
-            Subtotal = total,
+            PrecioUnitario = esObsequio ? 0m : precio.Precio,
+            Subtotal = esObsequio ? 0m : total,
+            EsObsequio = esObsequio,
+            MotivoObsequio = esObsequio ? motivoObsequio ?? "Cortesía" : null,
+            PrecioReferenciaUnitario = esObsequio ? precioReferenciaUnitario : null,
             CreadoEn = Now.UtcDateTime,
         });
 
@@ -608,6 +733,82 @@ public sealed class DashboardVentasEndpointTests
                 CreadoEn = Now.UtcDateTime,
             });
         }
+
+        db.Ventas.Add(venta);
+        await db.SaveChangesAsync();
+        return venta.VentaId;
+    }
+
+    private static async Task<int> SeedVentaMixtaAsync(
+        ProyectoCafeApiFactory factory,
+        DateTime fechaVenta,
+        int presentacionCafeId,
+        int tipoCafeId,
+        int cantidadPagada,
+        decimal precioPagado,
+        int cantidadObsequio,
+        decimal precioReferenciaObsequio)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+
+        var presentacion = await db.PresentacionesCafe.FindAsync(presentacionCafeId)
+            ?? throw new InvalidOperationException("La presentación de prueba no existe.");
+        var tipoCafe = await db.TiposCafe.FindAsync(tipoCafeId)
+            ?? throw new InvalidOperationException("El tipo de café de prueba no existe.");
+
+        var tarifa = new PrecioVenta
+        {
+            Nombre = $"Prueba-mixta-{Guid.NewGuid():N}",
+            PresentacionCafeId = presentacionCafeId,
+            PresentacionCafe = presentacion,
+            Precio = precioPagado,
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = Now.UtcDateTime,
+        };
+        db.PreciosVenta.Add(tarifa);
+        await db.SaveChangesAsync();
+
+        var subtotalPagado = cantidadPagada * tarifa.Precio;
+        var venta = new Venta
+        {
+            NumeroVenta = Interlocked.Increment(ref _numeroVenta),
+            FechaVenta = fechaVenta,
+            Estado = EstadoVenta.Registrada,
+            EstadoEntrega = EstadoEntregaVenta.PendientePreparacion,
+            Total = subtotalPagado,
+            CreadoEn = Now.UtcDateTime,
+        };
+
+        venta.Detalles.Add(new VentaDetalle
+        {
+            PresentacionCafeId = presentacionCafeId,
+            PresentacionCafe = presentacion,
+            TipoCafeId = tipoCafeId,
+            TipoCafe = tipoCafe,
+            PrecioVentaId = tarifa.PrecioVentaId,
+            PrecioVenta = tarifa,
+            CantidadPaquetes = cantidadPagada,
+            PrecioUnitario = tarifa.Precio,
+            Subtotal = subtotalPagado,
+            CreadoEn = Now.UtcDateTime,
+        });
+        venta.Detalles.Add(new VentaDetalle
+        {
+            PresentacionCafeId = presentacionCafeId,
+            PresentacionCafe = presentacion,
+            TipoCafeId = tipoCafeId,
+            TipoCafe = tipoCafe,
+            PrecioVentaId = tarifa.PrecioVentaId,
+            PrecioVenta = tarifa,
+            CantidadPaquetes = cantidadObsequio,
+            PrecioUnitario = 0m,
+            Subtotal = 0m,
+            EsObsequio = true,
+            MotivoObsequio = "Obsequio mixto",
+            PrecioReferenciaUnitario = precioReferenciaObsequio,
+            CreadoEn = Now.UtcDateTime,
+        });
 
         db.Ventas.Add(venta);
         await db.SaveChangesAsync();

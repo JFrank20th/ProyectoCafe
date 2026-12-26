@@ -39,6 +39,12 @@ public sealed class VentaDetalle
 
     public decimal Subtotal { get; set; }
 
+    public bool EsObsequio { get; set; }
+
+    public string? MotivoObsequio { get; set; }
+
+    public decimal? PrecioReferenciaUnitario { get; set; }
+
     public decimal? CostoUnitarioMateriaPrimaAplicado { get; set; }
 
     public decimal? CostoUnitarioProduccionAplicado { get; set; }

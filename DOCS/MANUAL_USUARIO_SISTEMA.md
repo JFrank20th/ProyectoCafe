@@ -87,8 +87,9 @@ Gestiona el café terminado disponible para la venta y su relación con la mater
 3. **Movimientos**: ingresos, salidas y ajustes positivos o negativos sobre las existencias de un lote.
 4. **Catálogos**: gramajes, presentaciones (tipos de café) y tipos de tueste. Las variedades y los tipos de compra/proceso se administran en **Compras de café** y alimentan el consumo del lote.
 5. **Trazabilidad**: al crear un lote se seleccionan una o varias compras y los kilogramos a consumir. El sistema descuenta el saldo de materia prima en la misma operación, calcula la mezcla y el rendimiento y bloquea los lotes históricos hasta regularizarlos.
-6. **Regularización y eliminación**: un lote histórico sin consumos se puede regularizar con saldo actual. Un lote sin ventas ni movimientos posteriores a la producción inicial se puede eliminar revirtiendo su consumo.
-7. **Hoja de costos**: desde el lote se puede abrir `/costos/lotes/{id}` para revisar materia prima automática, gastos adicionales, distribución y rentabilidad.
+6. **Edición de materia prima**: en el detalle de un lote elegible se pueden corregir los consumos de materia prima con observación obligatoria, ajuste de saldos y recosteo automático, conservando el historial de consumos.
+7. **Regularización y eliminación**: un lote histórico sin consumos se puede regularizar con saldo actual. Un lote sin ventas ni movimientos posteriores a la producción inicial se puede eliminar revirtiendo su consumo.
+8. **Hoja de costos**: desde el lote se puede abrir `/costos/lotes/{id}` para revisar materia prima automática, gastos adicionales, distribución y rentabilidad.
 
 ### 2.3 Ventas
 
@@ -187,7 +188,8 @@ Antes de trabajar en el sistema, tenga presentes estas reglas:
 13. Solo los tipos de compra que requieren secado permiten registrar un secado. Cada compra tiene un único secado editable mientras no esté marcado como completo; al completarse libera su peso final y bloquea cambios posteriores.
 14. Un lote nuevo debe consumir materia prima de una o varias compras y no se crea si la suma solicitada supera el saldo disponible.
 15. Un lote histórico sin consumos queda bloqueado: no admite movimientos ni ventas nuevas hasta que se regularice con saldo actual.
-16. Solo se puede eliminar un lote sin ventas ni movimientos distintos a su producción inicial; la eliminación devuelve el saldo consumido a las compras.
+16. Un lote con trazabilidad completa, sin ventas y sin movimientos distintos a su producción inicial puede editar sus consumos de materia prima con observación obligatoria; la edición ajusta el inventario por diferencias, versiona el ledger y resincroniza el costo automático. Un lote con ventas registradas no se edita.
+17. Solo se puede eliminar un lote sin ventas ni movimientos distintos a su producción inicial; la eliminación devuelve el saldo consumido a las compras.
 17. Un lote anterior a la fecha de inicio del costeo es **histórico**: no recibe materia prima automática, no calcula márgenes y se muestra como sin costeo.
 18. Cualquier costo del lote puede editarse o eliminarse lógicamente, excepto la materia prima automática, que proviene de la compra, conserva su valor original y se sincroniza desde los consumos del lote. Si el lote ya tiene ventas, los cambios actualizan el costo vigente de las líneas activas mediante ajustes trazables sin modificar los snapshots originales; las ventas canceladas o anuladas no se tocan y las comisiones pagadas no se recalculan.
 19. Una venta tiene como máximo un vendedor y una comisión. Al cancelar o anular la venta, la comisión queda anulada y conserva su monto y motivo.
@@ -799,7 +801,7 @@ La pantalla principal está en **Inventario > Café Tostado**. Su contenido se o
 4. Registrar ingresos, salidas y ajustes.
 5. Consultar el historial de movimientos y los consumos de materia prima.
 6. Mantener los catálogos de gramajes, presentaciones y tipos de tueste. Las variedades y los tipos de compra/proceso se administran en Compras de café.
-7. Regularizar lotes históricos y eliminar lotes elegibles con reversa del consumo.
+7. Regularizar lotes históricos, editar la materia prima de lotes elegibles y eliminar lotes elegibles con reversa del consumo.
 
 ### 8.3 Pantalla Lotes
 
@@ -834,8 +836,8 @@ Los kg de materia prima, los kg producidos y el rendimiento se muestran en el de
 1. Abra **Inventario > Café Tostado**.
 2. Ubique la pestaña **Lotes**.
 3. Use los filtros si necesita encontrar un lote específico.
-4. Haga clic en **Ver detalle** sobre el lote.
-5. Revise las existencias y los movimientos que aparecen debajo.
+4. Haga clic en **Ver detalle** sobre el lote; el detalle se abre en una ventana modal.
+5. Revise las existencias y los movimientos en las pestañas de la ventana modal.
 6. Use **Actualizar** para recargar la información.
 
 ### 8.4 Existencias y movimientos de un lote
@@ -847,7 +849,22 @@ Al seleccionar un lote, la pantalla muestra:
 
 Si un lote está **bloqueado**, aparece una advertencia y no se permite registrar movimientos ni venderlo. Si hay existencias asociadas a catálogos inactivos o eliminados, se muestran igualmente para conservar el historial.
 
-El detalle muestra además los **consumos de materia prima** (compra, caficultor, variedad, tipo/proceso y kg), las listas de variedades y tipos si el lote es mezcla, los kg de materia prima, los kg producidos y el rendimiento. Para un lote histórico sin consumos, muestra **Sin trazabilidad** y la acción **Regularizar**.
+El detalle muestra además los **consumos de materia prima** (compra, caficultor, variedad, tipo/proceso y kg), las listas de variedades y tipos si el lote es mezcla, los kg de materia prima, los kg producidos y el rendimiento. Para un lote histórico sin consumos, muestra **Sin trazabilidad** y la acción **Regularizar**. Si el lote es elegible aparece la acción **Editar materia prima** con el botón correspondiente.
+
+#### Editar materia prima de un lote
+
+La edición corrige los consumos de materia prima de un lote ya creado sin cambiar los kg producidos ni las existencias del café terminado.
+
+1. Abra **Inventario > Café Tostado** y seleccione el lote en la pestaña **Lotes**.
+2. Verifique que el detalle muestre la acción **Editar materia prima** y haga clic en ella.
+3. En el diálogo se advierte que el saldo de cada compra se ajustará por la diferencia entre el consumo actual y el nuevo, y que el costo automático de materia prima se recalculará.
+4. Modifique los kilogramos de las compras actuales, retire líneas con el icono de eliminar o agregue compras nuevas con **Agregar consumo**. No repita una compra. La columna **Disponible efectivo** muestra el saldo actual más el consumo actual del lote en esa compra, que es el máximo editable; los kg deben ser positivos, con máximo 3 decimales.
+5. Revise los totales de consumo actual, consumo nuevo y diferencia. Agregue una observación obligatoria de máximo 250 caracteres que explique el motivo del cambio.
+6. Haga clic en **Guardar cambios**. El sistema ajusta los saldos de inventario, marca los consumos anteriores como no vigentes, registra reversas y consumos nuevos, actualiza la mezcla y el rendimiento del lote, guarda la auditoría con usuario, fecha y observación, y resincroniza el costo automático de materia prima. La pantalla refresca el detalle, la lista de lotes y el inventario de compras.
+
+Restricciones de elegibilidad: solo se editan lotes en estado **Activo** o **Agotado**, con trazabilidad completa, sin ventas registradas y sin movimientos distintos a su producción inicial; además debe existir configuración de costeo y el lote no puede ser anterior a la fecha de inicio del costeo. Los lotes históricos sin trazabilidad deben regularizarse primero. **Los lotes con ventas no se editan** en esta fase; la API rechaza la operación aunque se intente por fuera del Portal. Un cambio concurrente puede devolver un conflicto y obliga a recargar el lote; si no hay saldo suficiente la edición falla sin modificar inventario ni costos.
+
+Permisos: la acción requiere `Inventario.Lotes:Editar` y adicionalmente `Compras.Inventario:Ver` o `Compras.Inventario:Crear`. La API aplica la misma regla y rechaza la edición sin permisos. El historial conserva los consumos anteriores no vigentes, las reversas, los consumos nuevos y la cabecera de edición con sus detalles; no se borran movimientos ni se alteran ventas o costos históricos de ventas.
 
 #### Registrar un movimiento
 
@@ -1290,11 +1307,21 @@ Cada evento muestra su fecha, descripción y usuario cuando está disponible. El
 4. Por cada consumo registra una reversa y devuelve el saldo a la compra. El lote queda **Eliminado** y deja de mostrarse.
 5. El historial de la compra conserva el consumo original y la reversa. No se borran físicamente lotes, existencias ni movimientos.
 
-### 10.16 Permisos del módulo
+### 10.16 Editar materia prima de un lote
+
+1. Abra **Inventario > Café Tostado** y seleccione un lote con la acción **Editar materia prima**.
+2. Haga clic en **Editar materia prima**. La acción requiere `Inventario.Lotes:Editar` y `Compras.Inventario:Ver/Crear`.
+3. Ajuste los kg de las compras actuales, retire consumos o agregue compras nuevas sin superar el disponible efectivo de cada compra. No repita compras y use pesos positivos de máximo 3 decimales.
+4. Escriba la observación obligatoria (máximo 250 caracteres) y confirme con **Guardar cambios**.
+5. El sistema versiona el ledger: marca los consumos anteriores como no vigentes, registra reversas y consumos nuevos, ajusta `PesoDisponibleKg` y `PesoConsumidoKg` por diferencias, recalcula la mezcla y el rendimiento, conserva los kg producidos y las existencias, y resincroniza el costo automático de materia prima en la misma transacción.
+6. Si falla por falta de materia prima, permisos, lote inexistente o conflicto de concurrencia, no se modifica nada y se muestra el error correspondiente.
+7. No se editan lotes bloqueados, eliminados, sin trazabilidad completa, históricos anteriores al inicio de costeo, con movimientos distintos a la producción inicial ni con ventas registradas. Los lotes con ventas deben seguir su flujo normal y no se editan en esta fase.
+
+### 10.17 Permisos del módulo
 
 Las pestañas y acciones dependen de los permisos **Compras.Compras**, **Compras.Inventario**, **Compras.Caficultores**, **Compras.Tipos**, **Compras.Variedades** y **Compras.Secado**. Para registrar una compra se requiere **Crear** en Compras.Compras y consulta de los catálogos necesarios; el incentivo opcional se captura con ese mismo permiso y no tiene permiso propio. Para editar una compra o ajustar su inventario de materia prima se requiere **Editar** en `Compras.Compras`; para eliminarla, **Eliminar** en `Compras.Compras`. Para registrar el secado se requiere **Crear** en Compras.Secado. Para consultar el inventario se requiere **Ver** en Compras.Inventario y para regularizar un lote, **Crear** en Compras.Inventario.
 
-La regularización de un lote también requiere **Editar** en `Inventario.Lotes`; la eliminación requiere **Eliminar** en `Inventario.Lotes`. Las variedades se consultan y administran con **Compras.Variedades**.
+La regularización de un lote también requiere **Editar** en `Inventario.Lotes`; la eliminación requiere **Eliminar** en `Inventario.Lotes`. La edición de materia prima requiere **Editar** en `Inventario.Lotes` y **Ver** o **Crear** en `Compras.Inventario`. Las variedades se consultan y administran con **Compras.Variedades**.
 
 <div style="page-break-after: always;"></div>
 
@@ -1655,7 +1682,7 @@ Si el usuario sigue este manual en el orden propuesto, podrá:
 8. Registrar compras de café con su precio de carga, consultar su liquidación, registrar el secado único y, cuando corresponda, editar o eliminar la compra según su elegibilidad.
 9. Consultar y ajustar el inventario de materia prima de cada compra.
 10. Crear lotes consumiendo una o varias compras, verificar mezcla y rendimiento y rechazar consumos sin saldo.
-11. Regularizar lotes históricos, venderlos después y eliminar lotes elegibles con reversa del consumo.
+11. Regularizar lotes históricos, editar la materia prima de lotes sin ventas, venderlos después y eliminar lotes elegibles con reversa del consumo.
 12. Revisar la materia prima automática del lote, registrar, editar o eliminar gastos adicionales con concepto y valor total y verificar la distribución automática por kg producido.
 13. Vender con vendedor y comisión, consultar utilidad y margen, cancelar una venta y verificar la reversa y la anulación de la comisión.
 14. Revisar el Resumen y el simulador, y confirmar que los históricos quedan excluidos con cobertura informada.

@@ -18,7 +18,7 @@
     Inventario.TiposCafe, Inventario.TiposTuesteCafe.
   - Catalogos base de compras: Compras.VariedadesCafe, Compras.TiposCompraCafe.
 
-  Se vacian (22 tablas); se reinicia su IDENTITY (21 tablas con IDENTITY;
+  Se vacian (24 tablas); se reinicia su IDENTITY (23 tablas con IDENTITY;
   Costos.ParametrosCosteo no tiene IDENTITY):
   - Ventas: ComisionesVenta, VentaDetalles, PagosVenta, Ventas, Clientes,
     PreciosVenta, Vendedores, ReglasComision.
@@ -26,7 +26,8 @@
     ParametrosCosteo.
     Las tablas legadas TarifasConcepto y ConceptosCosto ya no existen tras la
     migracion RetirarCatalogoCostoLegacy.
-  - Compras: ComprasCafeIncentivos, EventosCompraCafe,
+  - Compras: EdicionesConsumoLoteDetalle, EdicionesConsumoLote,
+    ComprasCafeIncentivos, EventosCompraCafe,
     MovimientosInventarioCompraCafe, InventarioCompraCafe, SecadosCompraCafe,
     ComprasCafe, Caficultores.
   - Inventario: MovimientosLoteCafe, LotesCafeExistencias,
@@ -137,6 +138,8 @@ VALUES
     (N'Compras',    N'ComprasCafeIncentivos',          N'ELIMINAR', 130),
     (N'Compras',    N'EventosCompraCafe',              N'ELIMINAR', 140),
     (N'Compras',    N'MovimientosInventarioCompraCafe',N'ELIMINAR', 150),
+    (N'Compras',    N'EdicionesConsumoLoteDetalle',    N'ELIMINAR', 151),
+    (N'Compras',    N'EdicionesConsumoLote',           N'ELIMINAR', 152),
     (N'Compras',    N'InventarioCompraCafe',           N'ELIMINAR', 160),
     (N'Compras',    N'SecadosCompraCafe',              N'ELIMINAR', 170),
     (N'Compras',    N'ComprasCafe',                    N'ELIMINAR', 180),

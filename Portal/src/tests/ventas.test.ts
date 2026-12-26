@@ -10,13 +10,19 @@ import {
   countLotesSinTrazabilidad,
   createVenta,
   estadoEntregaTranslationKey,
+  estadoPagoBorradorTranslationKey,
   estadoPagoTranslationKey,
+  estadoPagoVentaTranslationKey,
+  esVentaSinCobro,
   filterLotesVendibles,
   isLoteVendible,
+  MOTIVO_OBSEQUIO_MAX_LENGTH,
   registerPagoVenta,
   updateEstadoEntregaVenta,
+  validateMotivoObsequio,
   validatePagoVentaInput,
 } from '@/lib/ventas/ventas';
+import { buildPrevisualizacionVentaQuery } from '@/lib/ventas/previsualizacion';
 
 const originalFetch = globalThis.fetch;
 const originalWindow = (globalThis as { window?: unknown }).window;
@@ -235,4 +241,111 @@ test('delivery and payment state helpers map stable translation keys', () => {
   assert.equal(estadoPagoTranslationKey(1), 'paymentStatusPending');
   assert.equal(estadoPagoTranslationKey(2), 'paymentStatusPartial');
   assert.equal(estadoPagoTranslationKey(3), 'paymentStatusPaid');
+});
+
+test('draft payment state shows no charge when the sale total is zero', () => {
+  assert.equal(estadoPagoBorradorTranslationKey(0, 0), 'paymentStatusNoCharge');
+  assert.equal(estadoPagoBorradorTranslationKey(0, 10000), 'paymentStatusNoCharge');
+  assert.equal(estadoPagoBorradorTranslationKey(50000, 0), 'paymentStatusPending');
+  assert.equal(estadoPagoBorradorTranslationKey(50000, 20000), 'paymentStatusPartial');
+  assert.equal(estadoPagoBorradorTranslationKey(50000, 50000), 'paymentStatusPaid');
+});
+
+test('registered zero-total sales are shown as no charge and not as pending debt', () => {
+  assert.equal(esVentaSinCobro({ total: 0 }), true);
+  assert.equal(esVentaSinCobro({ total: 1000 }), false);
+
+  assert.equal(
+    estadoPagoVentaTranslationKey({ total: 0, estadoPago: 3 }),
+    'paymentStatusNoCharge',
+  );
+  assert.equal(
+    estadoPagoVentaTranslationKey({ total: 0, estadoPago: 1 }),
+    'paymentStatusNoCharge',
+  );
+  assert.equal(
+    estadoPagoVentaTranslationKey({ total: 50000, estadoPago: 1 }),
+    'paymentStatusPending',
+  );
+  assert.equal(
+    estadoPagoVentaTranslationKey({ total: 50000, estadoPago: 2 }),
+    'paymentStatusPartial',
+  );
+  assert.equal(
+    estadoPagoVentaTranslationKey({ total: 50000, estadoPago: 3 }),
+    'paymentStatusPaid',
+  );
+});
+
+test('gift reason validation requires text and limits it to 250 characters', () => {
+  assert.equal(MOTIVO_OBSEQUIO_MAX_LENGTH, 250);
+  assert.equal(validateMotivoObsequio(''), 'required');
+  assert.equal(validateMotivoObsequio('   '), 'required');
+  assert.equal(validateMotivoObsequio('A'.repeat(250)), null);
+  assert.equal(validateMotivoObsequio('A'.repeat(251)), 'maxLength');
+  assert.equal(validateMotivoObsequio('  Degustación en tienda  '), null);
+});
+
+test('preview query requests gift mode only when the line is a gift', () => {
+  const normal = buildPrevisualizacionVentaQuery({
+    loteCafeId: 1,
+    presentacionCafeId: 2,
+    tipoCafeId: 3,
+    cantidad: 4,
+    precioVentaId: 5,
+  });
+  assert.equal(normal.includes('esObsequio='), false);
+
+  const gift = buildPrevisualizacionVentaQuery({
+    loteCafeId: 1,
+    presentacionCafeId: 2,
+    tipoCafeId: 3,
+    cantidad: 4,
+    precioVentaId: 5,
+    esObsequio: true,
+  });
+  assert.equal(gift.includes('esObsequio=true'), true);
+  assert.equal(gift.includes('precioVentaId=5'), true);
+  assert.equal(gift.includes('cantidad=4'), true);
+});
+
+test('sale creation sends gift flags and reasons per detail line', async () => {
+  installBrowser();
+  respond(201, { ventaId: 77 });
+
+  await createVenta({
+    clienteId: null,
+    vendedorId: null,
+    fechaVenta: null,
+    observacion: null,
+    estadoEntrega: 1,
+    pagos: [],
+    detalles: [
+      {
+        loteCafeId: 1,
+        presentacionCafeId: 2,
+        tipoCafeId: 3,
+        precioVentaId: 4,
+        cantidadPaquetes: 1,
+        esObsequio: false,
+        motivoObsequio: null,
+      },
+      {
+        loteCafeId: 1,
+        presentacionCafeId: 2,
+        tipoCafeId: 3,
+        precioVentaId: 4,
+        cantidadPaquetes: 2,
+        esObsequio: true,
+        motivoObsequio: 'Degustación en tienda',
+      },
+    ],
+  });
+
+  const body = JSON.parse(String(calls[0].init.body));
+  assert.deepEqual(body.pagos, []);
+  assert.equal(body.detalles[0].esObsequio, false);
+  assert.equal(body.detalles[0].motivoObsequio, null);
+  assert.equal(body.detalles[1].esObsequio, true);
+  assert.equal(body.detalles[1].motivoObsequio, 'Degustación en tienda');
 });

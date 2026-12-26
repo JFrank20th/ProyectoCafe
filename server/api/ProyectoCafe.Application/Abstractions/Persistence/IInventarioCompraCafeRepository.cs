@@ -23,15 +23,40 @@ public interface IInventarioCompraCafeRepository
         CancellationToken ct);
 
     /// <summary>
-    /// Carga los consumos activos de un lote junto con la compra y su saldo,
-    /// para poder revertirlos al eliminar el lote.
+    /// Carga los consumos vigentes de un lote junto con la compra y su saldo,
+    /// para poder revertirlos al eliminar el lote. Los consumos reemplazados por
+    /// una edición se conservan en el historial y no se incluyen.
     /// </summary>
     Task<IReadOnlyList<MovimientoInventarioCompraCafe>> ListConsumosLoteAsync(
         int loteCafeId,
         CancellationToken ct);
 
+    /// <summary>
+    /// Carga con seguimiento de cambios los consumos vigentes de un lote junto
+    /// con la compra y su inventario, para editarlos y ajustar sus saldos.
+    /// </summary>
+    Task<IReadOnlyList<MovimientoInventarioCompraCafe>> ListConsumosVigentesLoteForUpdateAsync(
+        int loteCafeId,
+        CancellationToken ct);
+
     Task AddMovimientoAsync(
         MovimientoInventarioCompraCafe movimiento,
+        CancellationToken ct);
+
+    Task AddMovimientosAsync(
+        IReadOnlyCollection<MovimientoInventarioCompraCafe> movimientos,
+        CancellationToken ct);
+
+    /// <summary>
+    /// Registra la cabecera de auditoría de una edición de consumos. Si la
+    /// cabecera incluye detalles en su colección, EF los inserta junto con ella.
+    /// </summary>
+    Task AddEdicionConsumoLoteAsync(
+        EdicionConsumoLote edicion,
+        CancellationToken ct);
+
+    Task AddEdicionConsumoLoteDetallesAsync(
+        IReadOnlyCollection<EdicionConsumoLoteDetalle> detalles,
         CancellationToken ct);
 
     Task AddAsync(InventarioCompraCafe inventario, CancellationToken ct);

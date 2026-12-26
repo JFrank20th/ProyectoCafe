@@ -1,0 +1,767 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import CardHeader from '@mui/material/CardHeader';
+import Chip from '@mui/material/Chip';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Stack from '@mui/material/Stack';
+import Tab from '@mui/material/Tab';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
+
+import Inventory2Icon from '@mui/icons-material/Inventory2';
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
+import TimelineIcon from '@mui/icons-material/Timeline';
+
+import { SortableTableCell } from '@/components/ui/sortable-table-cell';
+import { useTableSort } from '@/hooks/useTableSort';
+import { useLocale, useTranslations } from '@/hooks/useTranslations';
+import {
+  estadoLoteColor,
+  estadoLoteKey,
+  formatDateTime,
+  formatGrams,
+  formatKg,
+  formatNumber,
+  isCatalogoActivo,
+  origenMovimientoColor,
+  origenMovimientoKey,
+  puedoEditarMateriaPrima,
+  tipoMovimientoColor,
+  tipoMovimientoKey,
+  type ExistenciaCafe,
+  type LoteCafeResumen,
+  type MovimientoCafe,
+} from '@/lib/inventario/cafe';
+
+type LoteCafeDetalleDialogTab = 'traceability' | 'existencias' | 'movimientos';
+
+export type LoteCafeDetalleDialogProps = {
+  open: boolean;
+  lote: LoteCafeResumen | null;
+  existencias: ExistenciaCafe[];
+  movimientos: MovimientoCafe[];
+  existenciasLoading: boolean;
+  movimientosLoading: boolean;
+  existenciasError: string | null;
+  movimientosError: string | null;
+  canViewExistencias: boolean;
+  canViewMovimientos: boolean;
+  canCreateMovimientos: boolean;
+  canRegularize: boolean;
+  canEditMateriaPrima: boolean;
+  canDeleteLotes: boolean;
+  onClose: () => void;
+  onRegisterMovement: () => void;
+  onRegularize: () => void;
+  onEditMateriaPrima: () => void;
+  onDelete: () => void;
+};
+
+export function LoteCafeDetalleDialog({
+  open,
+  lote,
+  existencias,
+  movimientos,
+  existenciasLoading,
+  movimientosLoading,
+  existenciasError,
+  movimientosError,
+  canViewExistencias,
+  canViewMovimientos,
+  canCreateMovimientos,
+  canRegularize,
+  canEditMateriaPrima,
+  canDeleteLotes,
+  onClose,
+  onRegisterMovement,
+  onRegularize,
+  onEditMateriaPrima,
+  onDelete,
+}: LoteCafeDetalleDialogProps) {
+  const tc = useTranslations('common');
+  const tf = useTranslations('fields');
+  const ti = useTranslations('inventory');
+  const tco = useTranslations('compras');
+  const locale = useLocale();
+
+  const [activeTab, setActiveTab] =
+    useState<LoteCafeDetalleDialogTab>('traceability');
+
+  useEffect(() => {
+    if (open) setActiveTab('traceability');
+  }, [open, lote?.loteCafeId]);
+
+  const consumosLote = useMemo(() => lote?.consumos ?? [], [lote]);
+  const { sortedRows: sortedConsumos, sortProps: consumoSortProps } = useTableSort(
+    consumosLote,
+    {
+      compra: (consumo) => consumo.numeroCompra,
+      caficultor: (consumo) => consumo.caficultorNombreAplicado,
+      variedad: (consumo) => consumo.variedadNombreAplicado,
+      tipoCompra: (consumo) => consumo.tipoCompraNombreAplicado,
+      consumidoKg: (consumo) => consumo.pesoKg,
+      fecha: (consumo) => consumo.fechaMovimiento,
+    },
+  );
+
+  const { sortedRows: sortedExistencias, sortProps: existenciaSortProps } =
+    useTableSort(existencias, {
+      presentacion: (existencia) => existencia.presentacionNombre,
+      tipoCafe: (existencia) => existencia.tipoCafeNombre,
+      paquetes: (existencia) => existencia.cantidadPaquetes,
+      pesoUnitario: (existencia) => existencia.pesoUnitarioGramos,
+      pesoNeto: (existencia) => existencia.pesoNetoKg,
+      actualizadoEn: (existencia) => existencia.actualizadoEn,
+    });
+
+  const { sortedRows: sortedMovimientos, sortProps: movimientoSortProps } =
+    useTableSort(movimientos, {
+      fecha: (movimiento) => movimiento.fechaMovimiento,
+      tipo: (movimiento) => movimiento.tipoMovimiento,
+      origen: (movimiento) => movimiento.origenMovimiento,
+      presentacion: (movimiento) => movimiento.presentacionNombre,
+      tipoCafe: (movimiento) => movimiento.tipoCafeNombre,
+      cantidad: (movimiento) => movimiento.cantidadPaquetes,
+      pesoNeto: (movimiento) => movimiento.pesoNetoKg,
+      usuario: (movimiento) => movimiento.usuarioId,
+      observacion: (movimiento) =>
+        `${movimiento.observacion ?? ''} ${movimiento.referencia ?? ''}`.trim(),
+    });
+
+  const hasInactiveCatalogs = useMemo(
+    () =>
+      existencias.some(
+        (existencia) =>
+          !isCatalogoActivo(existencia.presentacionEstado) ||
+          !isCatalogoActivo(existencia.tipoCafeEstado),
+      ),
+    [existencias],
+  );
+
+  if (!lote) return null;
+
+  return (
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="lg">
+      <DialogTitle>{ti('lotDetailTitle', { code: lote.codigoLote })}</DialogTitle>
+      <DialogContent dividers>
+        <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
+          <Tabs
+            value={activeTab}
+            onChange={(_event, value: LoteCafeDetalleDialogTab) =>
+              setActiveTab(value)
+            }
+            variant="scrollable"
+            allowScrollButtonsMobile
+            indicatorColor="primary"
+            textColor="primary"
+            aria-label={ti('lotDetailTitle', { code: lote.codigoLote })}
+          >
+            <Tab
+              value="traceability"
+              label={ti('traceabilityTitle')}
+              icon={<TimelineIcon />}
+              iconPosition="start"
+            />
+            <Tab
+              value="existencias"
+              label={ti('existenciasTitle')}
+              icon={<Inventory2Icon />}
+              iconPosition="start"
+            />
+            <Tab
+              value="movimientos"
+              label={ti('movimientosTitle')}
+              icon={<SwapHorizIcon />}
+              iconPosition="start"
+            />
+          </Tabs>
+        </Box>
+
+        {activeTab === 'traceability' ? (
+          <Stack spacing={2}>
+            {lote.estado === 3 ? (
+              <Alert severity="error">{ti('lotBlockedWarning')}</Alert>
+            ) : null}
+
+            {lote.observacion ? (
+              <Alert severity="info">{lote.observacion}</Alert>
+            ) : null}
+
+            {lote.trazabilidadCompleta === false ? (
+              <Alert severity="warning">
+                {ti('traceabilityIncompleteWarning')}
+              </Alert>
+            ) : null}
+
+            <Card variant="outlined">
+              <CardHeader
+                title={ti('traceabilityTitle')}
+                action={
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    alignItems="center"
+                    useFlexGap
+                    flexWrap="wrap"
+                  >
+                    {lote.esMezcla ? (
+                      <Chip size="small" color="info" label={ti('mixLabel')} />
+                    ) : null}
+                    {lote.trazabilidadCompleta === false ? (
+                      <Chip
+                        size="small"
+                        color="warning"
+                        label={ti('traceabilityIncompleteChip')}
+                      />
+                    ) : null}
+                    {lote.trazabilidadCompleta === false && canRegularize ? (
+                      <Button
+                        size="small"
+                        variant="contained"
+                        color="warning"
+                        onClick={onRegularize}
+                      >
+                        {ti('regularizeTraceability')}
+                      </Button>
+                    ) : null}
+                    {lote.puedeEditarMateriaPrima === true &&
+                    puedoEditarMateriaPrima(lote) &&
+                    canEditMateriaPrima ? (
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={onEditMateriaPrima}
+                      >
+                        {ti('editRawMaterialAction')}
+                      </Button>
+                    ) : null}
+                    {lote.puedeEliminarse && canDeleteLotes ? (
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="error"
+                        onClick={onDelete}
+                      >
+                        {ti('deleteLoteAction')}
+                      </Button>
+                    ) : null}
+                  </Stack>
+                }
+              />
+              <CardContent sx={{ pt: 0 }}>
+                <Stack
+                  direction={{ xs: 'column', sm: 'row' }}
+                  spacing={3}
+                  useFlexGap
+                  flexWrap="wrap"
+                  sx={{ mb: 2 }}
+                >
+                  <Box sx={{ minWidth: 140 }}>
+                    <Typography variant="caption" color="text.secondary">
+                      {ti('rawMaterialKg')}
+                    </Typography>
+                    <Typography variant="h6">
+                      {lote.pesoMateriaPrimaKg != null
+                        ? formatKg(locale, lote.pesoMateriaPrimaKg)
+                        : '—'}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ minWidth: 140 }}>
+                    <Typography variant="caption" color="text.secondary">
+                      {ti('producedKg')}
+                    </Typography>
+                    <Typography variant="h6">
+                      {lote.pesoProducidoKg != null
+                        ? formatKg(locale, lote.pesoProducidoKg)
+                        : '—'}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ minWidth: 140 }}>
+                    <Typography variant="caption" color="text.secondary">
+                      {ti('yieldPercentage')}
+                    </Typography>
+                    <Typography variant="h6">
+                      {lote.rendimientoPorcentaje != null
+                        ? `${new Intl.NumberFormat(locale, {
+                            minimumFractionDigits: 0,
+                            maximumFractionDigits: 2,
+                          }).format(lote.rendimientoPorcentaje)} %`
+                        : '—'}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ minWidth: 180 }}>
+                    <Typography variant="caption" color="text.secondary">
+                      {ti('variedadesLabel')}
+                    </Typography>
+                    <Typography variant="body2">
+                      {(lote.variedades ?? [])
+                        .map((variedad) => variedad.nombre)
+                        .filter(Boolean)
+                        .join(', ') || lote.variedadCafeNombre || '—'}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ minWidth: 180 }}>
+                    <Typography variant="caption" color="text.secondary">
+                      {ti('tiposCompraLabel')}
+                    </Typography>
+                    <Typography variant="body2">
+                      {(lote.tiposCompra ?? [])
+                        .map((tipo) => tipo.nombre)
+                        .filter(Boolean)
+                        .join(', ') || lote.tipoCompraCafeNombre || '—'}
+                    </Typography>
+                  </Box>
+                </Stack>
+
+                {lote.trazabilidadRegularizadaEn ? (
+                  <Alert severity="info" sx={{ mb: 2 }}>
+                    {ti('traceabilityRegularizedInfo', {
+                      date: formatDateTime(locale, lote.trazabilidadRegularizadaEn),
+                      user:
+                        lote.regularizadoPorUsuarioId != null
+                          ? ti('userNumber', {
+                              id: lote.regularizadoPorUsuarioId,
+                            })
+                          : '—',
+                    })}
+                  </Alert>
+                ) : null}
+
+                {(lote.consumos ?? []).length === 0 ? (
+                  <Alert severity="info">{ti('noConsumptions')}</Alert>
+                ) : (
+                  <TableContainer>
+                    <Table size="small" sx={{ minWidth: 820 }}>
+                      <TableHead>
+                        <TableRow>
+                          <SortableTableCell {...consumoSortProps('compra')}>
+                            {ti('purchaseLabel')}
+                          </SortableTableCell>
+                          <SortableTableCell {...consumoSortProps('caficultor')}>
+                            {tco('caficultor')}
+                          </SortableTableCell>
+                          <SortableTableCell {...consumoSortProps('variedad')}>
+                            {ti('variedadLabel')}
+                          </SortableTableCell>
+                          <SortableTableCell {...consumoSortProps('tipoCompra')}>
+                            {ti('tipoCompraLabel')}
+                          </SortableTableCell>
+                          <SortableTableCell
+                            align="right"
+                            {...consumoSortProps('consumidoKg')}
+                          >
+                            {ti('consumedKg')}
+                          </SortableTableCell>
+                          <SortableTableCell {...consumoSortProps('fecha')}>
+                            {tf('date')}
+                          </SortableTableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {sortedConsumos.map((consumo) => (
+                          <TableRow
+                            key={consumo.movimientoInventarioCompraCafeId}
+                            hover
+                          >
+                            <TableCell>#{consumo.numeroCompra}</TableCell>
+                            <TableCell>
+                              {consumo.caficultorNombreAplicado}
+                            </TableCell>
+                            <TableCell>
+                              {consumo.variedadNombreAplicado ?? '—'}
+                            </TableCell>
+                            <TableCell>
+                              {consumo.tipoCompraNombreAplicado}
+                            </TableCell>
+                            <TableCell align="right">
+                              {formatKg(locale, consumo.pesoKg)}
+                            </TableCell>
+                            <TableCell>
+                              {formatDateTime(locale, consumo.fechaMovimiento)}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
+                )}
+              </CardContent>
+            </Card>
+          </Stack>
+        ) : null}
+
+        {activeTab === 'existencias' ? (
+          <Card variant="outlined">
+            <CardHeader
+              title={ti('existenciasTitle')}
+              subheader={`${ti('existenciasCount', { count: existencias.length })} · ${[
+                (lote.variedades ?? [])
+                  .map((variedad) => variedad.nombre)
+                  .join(', ') || lote.variedadCafeNombre,
+                lote.tipoTuesteCafeNombre,
+                (lote.tiposCompra ?? [])
+                  .map((tipo) => tipo.nombre)
+                  .join(', ') || lote.tipoCompraCafeNombre,
+              ]
+                .filter(Boolean)
+                .join(' / ') || '—'}`}
+              action={
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  alignItems="center"
+                  useFlexGap
+                  flexWrap="wrap"
+                >
+                  <Chip
+                    size="small"
+                    color={estadoLoteColor(lote.estado)}
+                    label={ti(estadoLoteKey(lote.estado))}
+                  />
+                  <Button
+                    size="small"
+                    variant="contained"
+                    onClick={onRegisterMovement}
+                    disabled={
+                      !canCreateMovimientos ||
+                      lote.estado === 3 ||
+                      lote.trazabilidadCompleta === false
+                    }
+                  >
+                    {ti('registerMovement')}
+                  </Button>
+                </Stack>
+              }
+            />
+            <CardContent sx={{ pt: 0 }}>
+              {!canViewExistencias ? (
+                <Alert severity="info">{ti('noPermissionExistencias')}</Alert>
+              ) : existenciasLoading ? (
+                <Typography variant="body2" color="text.secondary">
+                  {tc('loading')}
+                </Typography>
+              ) : existenciasError ? (
+                <Alert severity="error">{existenciasError}</Alert>
+              ) : existencias.length === 0 ? (
+                <Alert severity="info">{ti('noExistencias')}</Alert>
+              ) : (
+                <Stack spacing={2}>
+                  {hasInactiveCatalogs ? (
+                    <Alert severity="warning">
+                      {ti('inactiveCatalogWarning')}
+                    </Alert>
+                  ) : null}
+
+                  <TableContainer>
+                    <Table size="small" sx={{ minWidth: 780 }}>
+                      <TableHead>
+                        <TableRow>
+                          <SortableTableCell
+                            {...existenciaSortProps('presentacion')}
+                          >
+                            {tf('presentation')}
+                          </SortableTableCell>
+                          <SortableTableCell {...existenciaSortProps('tipoCafe')}>
+                            {tf('coffeeType')}
+                          </SortableTableCell>
+                          <SortableTableCell
+                            align="right"
+                            {...existenciaSortProps('paquetes')}
+                          >
+                            {tf('packages')}
+                          </SortableTableCell>
+                          <SortableTableCell
+                            align="right"
+                            {...existenciaSortProps('pesoUnitario')}
+                          >
+                            {tf('unitWeight')}
+                          </SortableTableCell>
+                          <SortableTableCell
+                            align="right"
+                            {...existenciaSortProps('pesoNeto')}
+                          >
+                            {tf('netWeight')}
+                          </SortableTableCell>
+                          <SortableTableCell
+                            {...existenciaSortProps('actualizadoEn')}
+                          >
+                            {tf('updatedAt')}
+                          </SortableTableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {sortedExistencias.map((existencia) => (
+                          <TableRow
+                            key={existencia.loteCafeExistenciaId}
+                            hover
+                          >
+                            <TableCell>
+                              <Stack spacing={0.25}>
+                                <Typography variant="body2">
+                                  {existencia.presentacionNombre}
+                                </Typography>
+                                <Stack
+                                  direction="row"
+                                  spacing={1}
+                                  alignItems="center"
+                                >
+                                  <Typography
+                                    variant="caption"
+                                    color="text.secondary"
+                                  >
+                                    {existencia.presentacionCodigo}
+                                  </Typography>
+                                  {!isCatalogoActivo(
+                                    existencia.presentacionEstado,
+                                  ) ? (
+                                    <Chip
+                                      size="small"
+                                      color={
+                                        existencia.presentacionEstado === 3
+                                          ? 'error'
+                                          : 'warning'
+                                      }
+                                      variant="outlined"
+                                      label={ti(
+                                        existencia.presentacionEstado === 3
+                                          ? 'catalogDeleted'
+                                          : 'catalogInactive',
+                                      )}
+                                    />
+                                  ) : null}
+                                </Stack>
+                              </Stack>
+                            </TableCell>
+                            <TableCell>
+                              <Stack spacing={0.25}>
+                                <Typography variant="body2">
+                                  {existencia.tipoCafeNombre}
+                                </Typography>
+                                <Stack
+                                  direction="row"
+                                  spacing={1}
+                                  alignItems="center"
+                                >
+                                  <Typography
+                                    variant="caption"
+                                    color="text.secondary"
+                                  >
+                                    {existencia.tipoCafeCodigo}
+                                  </Typography>
+                                  {!isCatalogoActivo(
+                                    existencia.tipoCafeEstado,
+                                  ) ? (
+                                    <Chip
+                                      size="small"
+                                      color={
+                                        existencia.tipoCafeEstado === 3
+                                          ? 'error'
+                                          : 'warning'
+                                      }
+                                      variant="outlined"
+                                      label={ti(
+                                        existencia.tipoCafeEstado === 3
+                                          ? 'catalogDeleted'
+                                          : 'catalogInactive',
+                                      )}
+                                    />
+                                  ) : null}
+                                </Stack>
+                              </Stack>
+                            </TableCell>
+                            <TableCell align="right">
+                              {formatNumber(locale, existencia.cantidadPaquetes)}
+                            </TableCell>
+                            <TableCell align="right">
+                              {formatGrams(locale, existencia.pesoUnitarioGramos)}
+                            </TableCell>
+                            <TableCell align="right">
+                              {formatKg(locale, existencia.pesoNetoKg)}
+                            </TableCell>
+                            <TableCell>
+                              {formatDateTime(locale, existencia.actualizadoEn)}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
+                </Stack>
+              )}
+            </CardContent>
+          </Card>
+        ) : null}
+
+        {activeTab === 'movimientos' ? (
+          <Card variant="outlined">
+            <CardHeader
+              title={ti('movimientosTitle')}
+              subheader={ti('movementsCount', { count: movimientos.length })}
+            />
+            <CardContent sx={{ pt: 0 }}>
+              {!canViewMovimientos ? (
+                <Alert severity="info">{ti('noPermissionMovimientos')}</Alert>
+              ) : movimientosLoading ? (
+                <Typography variant="body2" color="text.secondary">
+                  {tc('loading')}
+                </Typography>
+              ) : movimientosError ? (
+                <Alert severity="error">{movimientosError}</Alert>
+              ) : movimientos.length === 0 ? (
+                <Alert severity="info">{ti('noMovimientos')}</Alert>
+              ) : (
+                <TableContainer>
+                  <Table size="small" sx={{ minWidth: 1080 }}>
+                    <TableHead>
+                      <TableRow>
+                        <SortableTableCell {...movimientoSortProps('fecha')}>
+                          {tf('date')}
+                        </SortableTableCell>
+                        <SortableTableCell {...movimientoSortProps('tipo')}>
+                          {tf('movementType')}
+                        </SortableTableCell>
+                        <SortableTableCell {...movimientoSortProps('origen')}>
+                          {ti('movementOriginLabel')}
+                        </SortableTableCell>
+                        <SortableTableCell
+                          {...movimientoSortProps('presentacion')}
+                        >
+                          {tf('presentation')}
+                        </SortableTableCell>
+                        <SortableTableCell {...movimientoSortProps('tipoCafe')}>
+                          {tf('coffeeType')}
+                        </SortableTableCell>
+                        <SortableTableCell
+                          align="right"
+                          {...movimientoSortProps('cantidad')}
+                        >
+                          {tf('quantity')}
+                        </SortableTableCell>
+                        <SortableTableCell
+                          align="right"
+                          {...movimientoSortProps('pesoNeto')}
+                        >
+                          {tf('netWeight')}
+                        </SortableTableCell>
+                        <SortableTableCell {...movimientoSortProps('usuario')}>
+                          {tf('user')}
+                        </SortableTableCell>
+                        <SortableTableCell
+                          {...movimientoSortProps('observacion')}
+                        >
+                          {tf('observation')}
+                        </SortableTableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {sortedMovimientos.map((movimiento) => (
+                        <TableRow
+                          key={movimiento.movimientoLoteCafeId}
+                          hover
+                        >
+                          <TableCell>
+                            {formatDateTime(locale, movimiento.fechaMovimiento)}
+                          </TableCell>
+                          <TableCell>
+                            <Chip
+                              size="small"
+                              color={tipoMovimientoColor(movimiento.tipoMovimiento)}
+                              label={ti(tipoMovimientoKey(movimiento.tipoMovimiento))}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Chip
+                              size="small"
+                              variant="outlined"
+                              color={origenMovimientoColor(
+                                movimiento.origenMovimiento,
+                              )}
+                              label={ti(
+                                origenMovimientoKey(movimiento.origenMovimiento),
+                              )}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Stack spacing={0.25}>
+                              <Typography variant="body2">
+                                {movimiento.presentacionNombre}
+                              </Typography>
+                              <Typography
+                                variant="caption"
+                                color="text.secondary"
+                              >
+                                {movimiento.presentacionCodigo}
+                              </Typography>
+                            </Stack>
+                          </TableCell>
+                          <TableCell>
+                            <Stack spacing={0.25}>
+                              <Typography variant="body2">
+                                {movimiento.tipoCafeNombre}
+                              </Typography>
+                              <Typography
+                                variant="caption"
+                                color="text.secondary"
+                              >
+                                {movimiento.tipoCafeCodigo}
+                              </Typography>
+                            </Stack>
+                          </TableCell>
+                          <TableCell align="right">
+                            {formatNumber(locale, movimiento.cantidadPaquetes)}
+                          </TableCell>
+                          <TableCell align="right">
+                            {formatKg(locale, movimiento.pesoNetoKg)}
+                          </TableCell>
+                          <TableCell>
+                            {movimiento.usuarioId
+                              ? ti('userNumber', { id: movimiento.usuarioId })
+                              : '—'}
+                          </TableCell>
+                          <TableCell>
+                            <Stack spacing={0.25}>
+                              <Typography variant="body2">
+                                {movimiento.observacion || '—'}
+                              </Typography>
+                              {movimiento.referencia ? (
+                                <Typography
+                                  variant="caption"
+                                  color="text.secondary"
+                                >
+                                  {tf('reference')}: {movimiento.referencia}
+                                </Typography>
+                              ) : null}
+                            </Stack>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+            </CardContent>
+          </Card>
+        ) : null}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>{tc('close')}</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}

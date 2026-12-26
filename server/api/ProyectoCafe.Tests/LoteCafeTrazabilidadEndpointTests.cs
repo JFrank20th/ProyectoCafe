@@ -1,9 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ProyectoCafe.Application.DTOs.Compras;
 using ProyectoCafe.Application.DTOs.Inventario;
 using ProyectoCafe.Domain.Entities;
+using ProyectoCafe.Infrastructure.Data;
 using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
@@ -18,6 +21,8 @@ public sealed class LoteCafeTrazabilidadEndpointTests
     [
         (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioLotes, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
         (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioLotes, ProyectoCafe.API.Auth.Permissions.Actions.Crear),
+        (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioLotes, ProyectoCafe.API.Auth.Permissions.Actions.Editar),
+        (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioLotes, ProyectoCafe.API.Auth.Permissions.Actions.Eliminar),
         (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioPresentaciones, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
         (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioTiposCafe, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
         (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioTiposTueste, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
@@ -246,6 +251,107 @@ public sealed class LoteCafeTrazabilidadEndpointTests
         Assert.Equal(3.333m, lote.PesoMateriaPrimaKg);
         Assert.Equal(2.5m, lote.PesoProducidoKg);
         Assert.Equal(75.01m, lote.RendimientoPorcentaje);
+    }
+
+    [Fact]
+    public async Task ConsumoNoVigente_NoEsComposicionActualNiSeRevierteAlEliminar()
+    {
+        await using var factory = new ProyectoCafeApiFactory();
+        using var client = await CreateClientAsync(factory, "trazabilidad-no-vigente@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+        var compraA = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
+        var compraB = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
+
+        var loteId = await CreateLoteAsync(
+            client,
+            "LOTE-CONSUMO-REEMPLAZADO",
+            compraA.TipoTuesteCafeId,
+            [(compraA.CompraCafeId, 30m), (compraB.CompraCafeId, 10m)],
+            [(catalogs.Presentacion250Id, catalogs.TipoGranoId, 100)]);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+            var reemplazado = await db.MovimientosInventarioCompraCafe.SingleAsync(x =>
+                x.LoteCafeId == loteId &&
+                x.CompraCafeId == compraB.CompraCafeId &&
+                x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote);
+            reemplazado.ConsumoVigente = false;
+
+            db.MovimientosInventarioCompraCafe.Add(new MovimientoInventarioCompraCafe
+            {
+                CompraCafeId = compraB.CompraCafeId,
+                LoteCafeId = loteId,
+                TipoMovimiento = TipoMovimientoInventarioCompraCafe.ConsumoLote,
+                PesoKg = 5m,
+                FechaMovimiento = reemplazado.FechaMovimiento,
+                Referencia = reemplazado.Referencia,
+                Observacion = "Consumo reemplazado por edición.",
+                ConsumoVigente = true,
+                CreadoEn = DateTime.UtcNow,
+            });
+
+            var lote = await db.LotesCafeTerminado.SingleAsync(x => x.LoteCafeId == loteId);
+            lote.PesoMateriaPrimaKg = 35m;
+
+            var inventarioB = await db.InventariosCompraCafe.SingleAsync(
+                x => x.CompraCafeId == compraB.CompraCafeId);
+            inventarioB.PesoDisponibleKg = 95m;
+            inventarioB.PesoConsumidoKg = 5m;
+
+            await db.SaveChangesAsync();
+        }
+
+        var loteDetalle = await GetLoteAsync(client, loteId);
+        var consumoActualB = Assert.Single(
+            loteDetalle.Consumos,
+            x => x.CompraCafeId == compraB.CompraCafeId);
+        Assert.Equal(5m, consumoActualB.PesoKg);
+
+        var listado = await client.GetFromJsonAsync<LoteCafeResumenDto[]>("/api/v1/inventario/lotes");
+        Assert.NotNull(listado);
+        var resumen = Assert.Single(listado!, x => x.LoteCafeId == loteId);
+        var consumoResumenB = Assert.Single(
+            resumen.Consumos,
+            x => x.CompraCafeId == compraB.CompraCafeId);
+        Assert.Equal(5m, consumoResumenB.PesoKg);
+
+        var compraDetalle = await GetCompraAsync(client, compraB.CompraCafeId);
+        var consumoCompra = Assert.Single(
+            compraDetalle.ConsumosLote,
+            x => x.LoteCafeId == loteId);
+        Assert.Equal(5m, consumoCompra.PesoKg);
+        Assert.Equal(
+            2,
+            compraDetalle.MovimientosInventario.Count(
+                x => x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote));
+
+        var delete = await client.DeleteAsync($"/api/v1/inventario/lotes/{loteId}");
+        Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
+
+        var detalleA = await GetCompraAsync(client, compraA.CompraCafeId);
+        Assert.Equal(100m, detalleA.Inventario!.PesoDisponibleKg);
+        Assert.Equal(0m, detalleA.Inventario.PesoConsumidoKg);
+        var reversaA = Assert.Single(
+            detalleA.MovimientosInventario,
+            x => x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ReversaConsumo);
+        Assert.Equal(30m, reversaA.PesoKg);
+
+        var detalleB = await GetCompraAsync(client, compraB.CompraCafeId);
+        Assert.Equal(100m, detalleB.Inventario!.PesoDisponibleKg);
+        Assert.Equal(0m, detalleB.Inventario.PesoConsumidoKg);
+        var reversaB = Assert.Single(
+            detalleB.MovimientosInventario,
+            x => x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ReversaConsumo);
+        Assert.Equal(5m, reversaB.PesoKg);
+        Assert.Contains(
+            detalleB.MovimientosInventario,
+            x => x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote &&
+                 x.PesoKg == 10m);
+        Assert.Contains(
+            detalleB.MovimientosInventario,
+            x => x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote &&
+                 x.PesoKg == 5m);
     }
 
     private static async Task<HttpClient> CreateClientAsync(

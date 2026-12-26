@@ -174,6 +174,17 @@ pestaña **Resumen** muestra un contador discreto con las alertas pendientes
 - **Movimientos**: diferenciar ingreso, salida, ajuste positivo y ajuste negativo con chips y colores consistentes.
 - **Catálogos**: usar chips para activo, inactivo y eliminado; los catálogos inactivos o eliminados se muestran solo para conservar el historial.
 - **Lote bloqueado**: usar error y una alerta visible; no ofrecer acciones de movimiento.
+- **Editar materia prima**: la acción del detalle del lote solo aparece si el
+  lote es elegible y el usuario tiene `Inventario.Lotes:Editar` más
+  `Compras.Inventario:Ver` o `Compras.Inventario:Crear`. El diálogo advierte con
+  un alert warning el impacto en inventario (ajuste del saldo de cada compra por
+  la diferencia entre consumo actual y nuevo) y en costo (recalculo del costo
+  automático de materia prima). La tabla muestra **Disponible efectivo** con el
+  desglose `saldo actual + consumo actual`, y exige una observación obligatoria
+  de máximo 250 caracteres. Los errores de materia prima insuficiente,
+  validación, permisos, no encontrado y conflicto usan alert error con el
+  mensaje correspondiente; al guardar se refresca el detalle, la lista de lotes
+  y el inventario de compras.
 
 ## Semántica de ventas
 

@@ -58,7 +58,12 @@ public sealed class RentabilidadLoteDto
 
     public required int UnidadesProducidas { get; init; }
 
+    /// <summary>Unidades vendidas en líneas pagadas (excluye obsequios).</summary>
     public required int UnidadesVendidas { get; init; }
+
+    public int UnidadesObsequiadas { get; init; }
+
+    public decimal ValorListaObsequiado { get; init; }
 
     public required int UnidadesDisponibles { get; init; }
 
@@ -103,6 +108,12 @@ public sealed class RentabilidadPresentacionDto
     public required int Producidas { get; init; }
 
     public required int Vendidas { get; init; }
+
+    /// <summary>Unidades entregadas como obsequio (subtotal 0, costo real).</summary>
+    public int UnidadesObsequiadas { get; init; }
+
+    /// <summary>Valor de lista de las unidades obsequiadas.</summary>
+    public decimal ValorListaObsequiado { get; init; }
 
     public required int Disponibles { get; init; }
 
@@ -159,6 +170,13 @@ public sealed class VentaLoteDto
     public required decimal PrecioUnitario { get; init; }
 
     public required decimal Subtotal { get; init; }
+
+    public bool EsObsequio { get; init; }
+
+    public string? MotivoObsequio { get; init; }
+
+    /// <summary>Precio de tarifa congelado para la línea de obsequio.</summary>
+    public decimal? PrecioReferenciaUnitario { get; init; }
 
     /// <summary>Snapshot congelado al registrar la venta.</summary>
     public decimal? CostoAplicado { get; init; }
@@ -251,7 +269,12 @@ public sealed class RentabilidadLoteResumenDto
 
     public required int UnidadesProducidas { get; init; }
 
+    /// <summary>Unidades vendidas en líneas pagadas (excluye obsequios).</summary>
     public required int UnidadesVendidas { get; init; }
+
+    public int UnidadesObsequiadas { get; init; }
+
+    public decimal ValorListaObsequiado { get; init; }
 
     public required int UnidadesDisponibles { get; init; }
 
@@ -288,6 +311,10 @@ public sealed class RentabilidadPresentacionResumenDto
 
     public required int UnidadesVendidas { get; init; }
 
+    public int UnidadesObsequiadas { get; init; }
+
+    public decimal ValorListaObsequiado { get; init; }
+
     public required decimal Ingresos { get; init; }
 
     public required decimal CostoVendido { get; init; }
@@ -311,6 +338,12 @@ public sealed class RentabilidadResumenDto
     public required int LineasConCosto { get; init; }
 
     public required decimal CoberturaPorcentaje { get; init; }
+
+    public int UnidadesVendidas { get; init; }
+
+    public int UnidadesObsequiadas { get; init; }
+
+    public decimal ValorListaObsequiado { get; init; }
 
     public IReadOnlyList<SerieRentabilidadDto> Series { get; init; } =
         Array.Empty<SerieRentabilidadDto>();

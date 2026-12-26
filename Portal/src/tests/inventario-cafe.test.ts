@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 
 import {
@@ -163,4 +165,39 @@ test('traceability and deletion helpers respect lot eligibility', () => {
     puedoEliminarLote({ ...lotes[0], estado: 4, puedeEliminarse: true }),
     false,
   );
+});
+
+test('la página de Café Tostado muestra el detalle del lote en una modal y no debajo de la tabla', () => {
+  const source = readFileSync(
+    join(process.cwd(), 'src', 'app', 'inventario', 'CafeTostado', 'page.tsx'),
+    'utf8',
+  );
+
+  assert.match(
+    source,
+    /import \{ LoteCafeDetalleDialog \} from '@\/components\/inventario\/lote-cafe-detalle-dialog'/,
+  );
+  assert.match(source, /const \[detailOpen, setDetailOpen\] = useState\(false\)/);
+  assert.match(source, /<LoteCafeDetalleDialog[\s\S]*?open=\{detailOpen\}/);
+  assert.match(source, /<LoteCafeDetalleDialog[\s\S]*?lote=\{selectedLote\}/);
+  assert.match(source, /onClose=\{closeLoteDetail\}/);
+  assert.match(source, /onRegisterMovement=\{openMovementDialog\}/);
+  assert.match(source, /onRegularize=\{openRegularizeDialog\}/);
+  assert.match(source, /onEditMateriaPrima=\{openEditMateriaPrimaDialog\}/);
+  assert.match(source, /onDelete=\{openDeleteLoteDialog\}/);
+  assert.match(source, /function openLoteDetail\(loteCafeId: number\)/);
+  assert.match(source, /setDetailOpen\(true\)/);
+  assert.match(source, /if \(!detailOpen \|\| !selectedLoteId \|\| !canViewExistencias\)/);
+  assert.match(source, /if \(!detailOpen \|\| !selectedLoteId \|\| !canViewMovimientos\)/);
+  assert.doesNotMatch(source, /filteredLotes\[0\]/);
+
+  assert.doesNotMatch(source, /sortedConsumos/);
+  assert.doesNotMatch(source, /consumoSortProps/);
+  assert.doesNotMatch(source, /sortedExistencias/);
+  assert.doesNotMatch(source, /existenciaSortProps/);
+  assert.doesNotMatch(source, /sortedMovimientos/);
+  assert.doesNotMatch(source, /movimientoSortProps/);
+  assert.doesNotMatch(source, /ti\('existenciasTitle'\)/);
+  assert.doesNotMatch(source, /ti\('movimientosTitle'\)/);
+  assert.doesNotMatch(source, /traceabilityRegularizedInfo/);
 });

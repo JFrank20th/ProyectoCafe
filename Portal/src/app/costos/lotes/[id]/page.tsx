@@ -48,6 +48,7 @@ import {
   formatCop,
   formatCostDate,
   formatKg,
+  formatNumber,
   formatPercent,
 } from '@/lib/costos/format';
 import {
@@ -387,7 +388,8 @@ export default function CostosLotePage() {
                 gap: 2,
                 gridTemplateColumns: {
                   xs: 'repeat(2, minmax(0, 1fr))',
-                  md: 'repeat(4, minmax(0, 1fr))',
+                  sm: 'repeat(3, minmax(0, 1fr))',
+                  lg: 'repeat(6, minmax(0, 1fr))',
                 },
               }}
             >
@@ -421,6 +423,22 @@ export default function CostosLotePage() {
                   esLoteHistorico || rentabilidad?.margenNeto == null
                     ? '—'
                     : formatPercent(locale, rentabilidad.margenNeto)
+                }
+              />
+              <HeaderStat
+                label={t('giftedUnits')}
+                value={
+                  rentabilidad
+                    ? formatNumber(locale, rentabilidad.unidadesObsequiadas ?? 0)
+                    : '—'
+                }
+              />
+              <HeaderStat
+                label={t('giftListValue')}
+                value={
+                  rentabilidad
+                    ? formatCop(locale, rentabilidad.valorListaObsequiado ?? 0, 0)
+                    : '—'
                 }
               />
             </Box>

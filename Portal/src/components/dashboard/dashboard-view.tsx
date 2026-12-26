@@ -195,6 +195,14 @@ export function DashboardView() {
                 label: t('ticketPromedio'),
                 value: formatCop(locale, data.ticketPromedio.actual),
               },
+              {
+                label: t('giftUnits'),
+                value: formatInteger(locale, data.unidadesObsequiadas ?? 0),
+              },
+              {
+                label: t('giftListValue'),
+                value: formatCop(locale, data.valorListaObsequiado ?? 0),
+              },
             ]}
             metric={data.montoVendido}
             formula={t('formulaVentas')}

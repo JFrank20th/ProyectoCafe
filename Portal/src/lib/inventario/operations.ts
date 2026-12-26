@@ -61,6 +61,25 @@ export type RegularizarTrazabilidadPayload = {
   consumos: ConsumoLotePayload[];
 };
 
+export type ActualizarConsumosLotePayload = {
+  consumos: ConsumoLotePayload[];
+  observacion: string;
+};
+
+export type ConsumoActualLote = {
+  compraCafeId: number;
+  pesoKg: number;
+};
+
+export type EdicionMateriaPrimaFormValues = {
+  observacion: string;
+};
+
+export type EdicionMateriaPrimaErrors = {
+  consumos?: 'required';
+  observacion?: 'required' | 'maxLength';
+};
+
 export type ConsumoLineaInput = {
   id: string;
   compraCafeId: string;
@@ -90,6 +109,11 @@ export type ConsumoLineasResolution = {
   errors: Record<string, ConsumoLineaFieldErrors>;
   lines: ConsumoLineaResolved[];
   totalPesoKg: number;
+};
+
+export type EdicionMateriaPrimaValidation = ConsumoLineasResolution & {
+  fieldErrors: EdicionMateriaPrimaErrors;
+  observacion: string;
 };
 
 export type IngresoLineaInput = {
@@ -178,6 +202,16 @@ export type InventoryErrorMessages = {
   notFound?: string;
 };
 
+export type EdicionMateriaPrimaErrorMessages = InventoryErrorMessages & {
+  insufficientRawMaterial: string;
+  validation: string;
+};
+
+export type LoteConsumoBase = {
+  compraCafeId: number;
+  pesoKg: number;
+};
+
 export function buildCreateLotePayload(
   input: LoteFormValues,
   consumos: readonly ConsumoLineaResolved[] = [],
@@ -198,10 +232,7 @@ export function buildCreateLotePayload(
     fechaVencimiento: calcularFechaVencimiento(input.fechaProduccion) || null,
     observacion: observacion || null,
     tipoTuesteCafeId: parseOptionalId(input.tipoTuesteCafeId),
-    consumos: consumos.map((line) => ({
-      compraCafeId: line.inventario.compraCafeId,
-      pesoKg: line.pesoKg,
-    })),
+    consumos: mapConsumosPayload(consumos),
     ingresos: ingresos.map((line) => ({
       presentacionCafeId: line.presentacion.presentacionCafeId,
       tipoCafeId: line.tipoCafe.tipoCafeId,
@@ -214,10 +245,44 @@ export function buildRegularizarTrazabilidadPayload(
   consumos: readonly ConsumoLineaResolved[],
 ): RegularizarTrazabilidadPayload {
   return {
-    consumos: consumos.map((line) => ({
-      compraCafeId: line.inventario.compraCafeId,
-      pesoKg: line.pesoKg,
-    })),
+    consumos: mapConsumosPayload(consumos),
+  };
+}
+
+export function buildActualizarConsumosLotePayload(
+  input: EdicionMateriaPrimaFormValues,
+  consumos: readonly ConsumoLineaResolved[],
+): ActualizarConsumosLotePayload {
+  return {
+    consumos: mapConsumosPayload(consumos),
+    observacion: input.observacion.trim(),
+  };
+}
+
+export function validateEdicionMateriaPrima(
+  input: EdicionMateriaPrimaFormValues,
+  lineas: readonly ConsumoLineaInput[],
+  inventarios: readonly InventarioCompraCafeResumen[],
+  consumosActuales: readonly ConsumoActualLote[] = [],
+): EdicionMateriaPrimaValidation {
+  const resolution = resolveConsumoLineas(lineas, inventarios, consumosActuales);
+  const fieldErrors: EdicionMateriaPrimaErrors = {};
+  const observacion = input.observacion.trim();
+
+  if (resolution.lines.length === 0) {
+    fieldErrors.consumos = 'required';
+  }
+
+  if (!observacion) {
+    fieldErrors.observacion = 'required';
+  } else if (observacion.length > OBSERVACION_MAX_LENGTH) {
+    fieldErrors.observacion = 'maxLength';
+  }
+
+  return {
+    ...resolution,
+    fieldErrors,
+    observacion,
   };
 }
 
@@ -291,9 +356,82 @@ export function tieneMateriaPrimaDisponible(
   );
 }
 
+export function calcularDisponibleEfectivoKg(
+  inventario: InventarioCompraCafeResumen,
+  consumosActuales: readonly ConsumoActualLote[] = [],
+): number {
+  const consumoActualKg = consumosActuales
+    .filter((consumo) => consumo.compraCafeId === inventario.compraCafeId)
+    .reduce((total, consumo) => total + consumo.pesoKg, 0);
+
+  return round3(inventario.pesoDisponibleKg + consumoActualKg);
+}
+
+export function consumosActualesDesdeLote(
+  consumos: readonly LoteConsumoBase[],
+): ConsumoActualLote[] {
+  const totales = new Map<number, number>();
+
+  for (const consumo of consumos) {
+    if (
+      !Number.isInteger(consumo.compraCafeId) ||
+      consumo.compraCafeId <= 0 ||
+      !Number.isFinite(consumo.pesoKg) ||
+      consumo.pesoKg <= 0
+    ) {
+      continue;
+    }
+
+    totales.set(
+      consumo.compraCafeId,
+      round3((totales.get(consumo.compraCafeId) ?? 0) + consumo.pesoKg),
+    );
+  }
+
+  return Array.from(totales, ([compraCafeId, pesoKg]) => ({
+    compraCafeId,
+    pesoKg,
+  }));
+}
+
+export function crearLineasConsumoEdicion(
+  consumos: readonly LoteConsumoBase[],
+  idPrefix = 'lote',
+): ConsumoLineaInput[] {
+  return consumosActualesDesdeLote(consumos).map((consumo, index) => ({
+    id: `${idPrefix}-${index + 1}`,
+    compraCafeId: String(consumo.compraCafeId),
+    pesoKg: String(consumo.pesoKg),
+  }));
+}
+
+export function resolveEdicionMateriaPrimaError(
+  error: unknown,
+  fallback: string,
+  messages: EdicionMateriaPrimaErrorMessages,
+): string {
+  if (error instanceof ApiError) {
+    if (error.status === 400) {
+      const bodyText = error.bodyText ?? '';
+      const message = error.message ?? '';
+      if (
+        bodyText.includes('No hay materia prima suficiente') ||
+        message.includes('No hay materia prima suficiente')
+      ) {
+        return messages.insufficientRawMaterial;
+      }
+
+      return message.trim() || messages.validation || fallback;
+    }
+  }
+
+  return resolveInventoryError(error, fallback, messages);
+}
+
 export function resolveConsumoLineas(
   lineas: readonly ConsumoLineaInput[],
   inventarios: readonly InventarioCompraCafeResumen[],
+  consumosActuales: readonly ConsumoActualLote[] = [],
 ): ConsumoLineasResolution {
   const errors: Record<string, ConsumoLineaFieldErrors> = {};
   const lines: ConsumoLineaResolved[] = [];
@@ -306,13 +444,16 @@ export function resolveConsumoLineas(
       Number.isInteger(compraId) && compraId > 0
         ? inventarios.find((item) => item.compraCafeId === compraId) ?? null
         : null;
+    const disponibleEfectivoKg = inventario
+      ? calcularDisponibleEfectivoKg(inventario, consumosActuales)
+      : 0;
     const pesoKg = parsePesoKg(linea.pesoKg);
 
     if (!linea.compraCafeId.trim()) {
       lineErrors.compraCafeId = 'purchaseRequired';
     } else if (
       !inventario ||
-      inventario.pesoDisponibleKg <= INVENTARIO_COMPRA_CAFE_TOLERANCIA_KG
+      disponibleEfectivoKg <= INVENTARIO_COMPRA_CAFE_TOLERANCIA_KG
     ) {
       lineErrors.compraCafeId = 'purchaseUnavailable';
     } else if (comprasUsadas.has(inventario.compraCafeId)) {
@@ -323,7 +464,7 @@ export function resolveConsumoLineas(
       lineErrors.pesoKg = 'weightRequired';
     } else if (pesoKg === null) {
       lineErrors.pesoKg = 'weightInvalid';
-    } else if (inventario && pesoKg > inventario.pesoDisponibleKg) {
+    } else if (inventario && pesoKg > disponibleEfectivoKg) {
       lineErrors.pesoKg = 'insufficient';
     }
 
@@ -618,6 +759,15 @@ function findActiveTipoCafe(tiposCafe: readonly TipoCafe[], value: string): Tipo
       (tipoCafe) => tipoCafe.tipoCafeId === id && isCatalogoActivo(tipoCafe.estado),
     ) ?? null
   );
+}
+
+function mapConsumosPayload(
+  consumos: readonly ConsumoLineaResolved[],
+): ConsumoLotePayload[] {
+  return consumos.map((line) => ({
+    compraCafeId: line.inventario.compraCafeId,
+    pesoKg: line.pesoKg,
+  }));
 }
 
 function parsePesoKg(value: string): number | null {

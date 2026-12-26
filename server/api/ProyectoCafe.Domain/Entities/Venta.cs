@@ -46,11 +46,13 @@ public sealed class Venta
     public decimal SaldoPendiente => Total - MontoPagado;
 
     public EstadoPagoVenta EstadoPago =>
-        MontoPagado <= 0m
-            ? EstadoPagoVenta.PendientePago
-            : MontoPagado >= Total
-                ? EstadoPagoVenta.Pagada
-                : EstadoPagoVenta.AbonoParcial;
+        Total == 0m
+            ? EstadoPagoVenta.Pagada
+            : MontoPagado <= 0m
+                ? EstadoPagoVenta.PendientePago
+                : MontoPagado >= Total
+                    ? EstadoPagoVenta.Pagada
+                    : EstadoPagoVenta.AbonoParcial;
 
     public string? Observacion { get; set; }
 

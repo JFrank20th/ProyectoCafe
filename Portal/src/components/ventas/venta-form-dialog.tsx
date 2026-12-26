@@ -9,6 +9,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
+import Checkbox from '@mui/material/Checkbox';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -59,7 +60,9 @@ import {
 import {
   createVenta,
   ESTADO_ENTREGA_PENDIENTE_PREPARACION,
-  estadoPagoTranslationKey,
+  estadoPagoBorradorTranslationKey,
+  MOTIVO_OBSEQUIO_MAX_LENGTH,
+  validateMotivoObsequio,
   validatePagoVentaInput,
   type CreatePagoVentaPayload,
 } from '@/lib/ventas/ventas';
@@ -80,6 +83,8 @@ type LineaForm = {
   loteCafeId: string;
   cantidad: string;
   precioVentaId: string;
+  esObsequio: boolean;
+  motivoObsequio: string;
 };
 
 type PagoLocal = CreatePagoVentaPayload & {
@@ -106,6 +111,8 @@ function createEmptyLine(): LineaForm {
     loteCafeId: '',
     cantidad: '',
     precioVentaId: '',
+    esObsequio: false,
+    motivoObsequio: '',
   };
 }
 
@@ -128,6 +135,7 @@ export type VentaFormDialogProps = {
   canLoadPrecios: boolean;
   canLoadVendedores: boolean;
   canLoadReglasComision: boolean;
+  canMarkObsequio?: boolean;
   onCreated?: () => void;
 };
 
@@ -140,6 +148,7 @@ export function VentaFormDialog({
   canLoadPrecios,
   canLoadVendedores,
   canLoadReglasComision,
+  canMarkObsequio = false,
   onCreated,
 }: VentaFormDialogProps) {
   const tc = useTranslations('common');
@@ -404,6 +413,7 @@ export function VentaFormDialog({
                 precioVentaId: linea.precioVentaId
                   ? Number(linea.precioVentaId)
                   : null,
+                esObsequio: canMarkObsequio && linea.esObsequio,
               },
               controller.signal,
             );
@@ -441,6 +451,10 @@ export function VentaFormDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, lineas]);
 
+  function esLineaObsequio(linea: LineaForm): boolean {
+    return canMarkObsequio && linea.esObsequio;
+  }
+
   function updateLine(id: string, patch: Partial<LineaForm>) {
     setLineas((current) =>
       current.map((linea) => (linea.id === id ? { ...linea, ...patch } : linea)),
@@ -458,7 +472,14 @@ export function VentaFormDialog({
   const lineErrors = useMemo(() => {
     const errors: Record<
       string,
-      { presentacion?: string; tipo?: string; lote?: string; cantidad?: string; precio?: string }
+      {
+        presentacion?: string;
+        tipo?: string;
+        lote?: string;
+        cantidad?: string;
+        precio?: string;
+        motivoObsequio?: string;
+      }
     > = {};
 
     for (const linea of lineas) {
@@ -468,6 +489,7 @@ export function VentaFormDialog({
         lote?: string;
         cantidad?: string;
         precio?: string;
+        motivoObsequio?: string;
       } = {};
 
       if (!linea.presentacionCafeId) {
@@ -522,24 +544,32 @@ export function VentaFormDialog({
         }
       }
 
+      if (canMarkObsequio && linea.esObsequio) {
+        const motivoError = validateMotivoObsequio(linea.motivoObsequio);
+        if (motivoError) lineError.motivoObsequio = motivoError;
+      }
+
       if (Object.keys(lineError).length > 0) {
         errors[linea.id] = lineError;
       }
     }
 
     return errors;
-  }, [lineas, existencias, stockByLotSku, requestedByLot, activePrecios, blockedLoteIds]);
+  }, [lineas, existencias, stockByLotSku, requestedByLot, activePrecios, blockedLoteIds, canMarkObsequio]);
 
   const hasErrors = Object.keys(lineErrors).length > 0 || lineas.length === 0;
 
   const total = useMemo(() => {
     return lineas.reduce((sum, linea) => {
+      if (canMarkObsequio && linea.esObsequio) return sum;
       const cantidad = Number(linea.cantidad.trim());
       const precio = activePrecios.find((item) => String(item.precioVentaId) === linea.precioVentaId);
       if (!Number.isFinite(cantidad) || !precio) return sum;
       return sum + cantidad * precio.precio;
     }, 0);
-  }, [lineas, activePrecios]);
+  }, [lineas, activePrecios, canMarkObsequio]);
+
+  const sinCobro = total <= 0;
 
   const totalPagado = useMemo(
     () => pagos.reduce((sum, pago) => sum + pago.monto, 0),
@@ -547,8 +577,8 @@ export function VentaFormDialog({
   );
 
   const saldoPendiente = total - totalPagado;
-  const pagosExcedenTotal = saldoPendiente < 0;
-  const estadoPagoBorrador = totalPagado <= 0 ? 1 : totalPagado >= total ? 3 : 2;
+  const pagosExcedenTotal = !sinCobro && saldoPendiente < 0;
+  const estadoPagoBorradorKey = estadoPagoBorradorTranslationKey(total, totalPagado);
 
   const vendedoresDisponibles = useMemo(
     () =>
@@ -578,24 +608,28 @@ export function VentaFormDialog({
   const unidadesVendidas = useMemo(
     () =>
       lineas.reduce((sum, linea) => {
+        if (canMarkObsequio && linea.esObsequio) return sum;
         const cantidad = Number(linea.cantidad.trim());
         return Number.isInteger(cantidad) && cantidad > 0 ? sum + cantidad : sum;
       }, 0),
-    [lineas],
+    [lineas, canMarkObsequio],
   );
 
   const costoPrevisualizado = useMemo(() => {
-    if (lineas.length === 0) return null;
+    const lineasPagadas = lineas.filter(
+      (linea) => !(canMarkObsequio && linea.esObsequio),
+    );
+    if (lineasPagadas.length === 0) return null;
 
     let totalCosto = 0;
-    for (const linea of lineas) {
+    for (const linea of lineasPagadas) {
       const data = previews[linea.id]?.data;
       if (!data || !tieneCostoPrevisualizacion(data)) return null;
       totalCosto += data.costoProduccionTotal ?? 0;
     }
 
     return totalCosto;
-  }, [lineas, previews]);
+  }, [lineas, previews, canMarkObsequio]);
 
   const calculoComision = useMemo(() => {
     if (!reglaSeleccionada) return null;
@@ -638,14 +672,16 @@ export function VentaFormDialog({
       return;
     }
 
-    const pagosPayload = pagos.map((pago) => ({
-      monto: pago.monto,
-      fechaPago: pago.fechaPago,
-      metodoPago: pago.metodoPago,
-      referencia: pago.referencia,
-    }));
+    const pagosPayload = sinCobro
+      ? []
+      : pagos.map((pago) => ({
+          monto: pago.monto,
+          fechaPago: pago.fechaPago,
+          metodoPago: pago.metodoPago,
+          referencia: pago.referencia,
+        }));
 
-    if (paymentDraft.monto.trim()) {
+    if (!sinCobro && paymentDraft.monto.trim()) {
       const paymentValidation = validatePagoVentaInput(
         paymentDraft.monto,
         saldoPendiente,
@@ -685,13 +721,18 @@ export function VentaFormDialog({
       observacion: null,
       estadoEntrega: Number(estadoEntrega),
       pagos: pagosPayload,
-      detalles: lineas.map((linea) => ({
-        loteCafeId: Number(linea.loteCafeId),
-        presentacionCafeId: Number(linea.presentacionCafeId),
-        tipoCafeId: Number(linea.tipoCafeId),
-        precioVentaId: Number(linea.precioVentaId),
-        cantidadPaquetes: Number(linea.cantidad.trim()),
-      })),
+      detalles: lineas.map((linea) => {
+        const obsequio = esLineaObsequio(linea);
+        return {
+          loteCafeId: Number(linea.loteCafeId),
+          presentacionCafeId: Number(linea.presentacionCafeId),
+          tipoCafeId: Number(linea.tipoCafeId),
+          precioVentaId: Number(linea.precioVentaId),
+          cantidadPaquetes: Number(linea.cantidad.trim()),
+          esObsequio: obsequio,
+          motivoObsequio: obsequio ? linea.motivoObsequio.trim() : null,
+        };
+      }),
     };
 
     try {
@@ -748,6 +789,7 @@ export function VentaFormDialog({
         activePrecios.find((item) => String(item.precioVentaId) === linea.precioVentaId)
           ?.precio,
       subtotal: (linea) => {
+        if (canMarkObsequio && linea.esObsequio) return 0;
         const precio = activePrecios.find(
           (item) => String(item.precioVentaId) === linea.precioVentaId,
         );
@@ -887,7 +929,7 @@ export function VentaFormDialog({
           ) : noInventoryAvailable ? null : (
             <Stack spacing={2}>
               <TableContainer>
-                <Table size="small" sx={{ minWidth: 1180 }}>
+                <Table size="small" sx={{ minWidth: canMarkObsequio ? 1400 : 1180 }}>
                   <TableHead>
                     <TableRow>
                       <SortableTableCell {...lineaSortProps('presentacion')}>{tf('presentation')}</SortableTableCell>
@@ -895,6 +937,9 @@ export function VentaFormDialog({
                       <SortableTableCell {...lineaSortProps('lote')}>{tf('lotCode')}</SortableTableCell>
                       <SortableTableCell {...lineaSortProps('cantidad')}>{ts('quantityLabel')}</SortableTableCell>
                       <SortableTableCell {...lineaSortProps('precio')}>{ts('priceLabel')}</SortableTableCell>
+                      {canMarkObsequio ? (
+                        <TableCell>{ts('giftLabel')}</TableCell>
+                      ) : null}
                       <SortableTableCell align="right" {...lineaSortProps('precioUnitario')}>{ts('unitPriceLabel')}</SortableTableCell>
                       <SortableTableCell align="right" {...lineaSortProps('subtotal')}>{ts('subtotalLabel')}</SortableTableCell>
                       <SortableTableCell align="right" {...lineaSortProps('costo')}>{ts('lineCostLabel')}</SortableTableCell>
@@ -910,8 +955,13 @@ export function VentaFormDialog({
                         (precio) => String(precio.precioVentaId) === linea.precioVentaId,
                       );
                       const cantidad = Number(linea.cantidad.trim());
-                      const subtotal =
-                        selectedPrecio && Number.isFinite(cantidad)
+                      const lineaEsObsequio = esLineaObsequio(linea);
+                      const motivoObsequioError = submitted
+                        ? lineErrors[linea.id]?.motivoObsequio
+                        : undefined;
+                      const subtotal = lineaEsObsequio
+                        ? 0
+                        : selectedPrecio && Number.isFinite(cantidad)
                           ? cantidad * selectedPrecio.precio
                           : 0;
                       const preview = previews[linea.id];
@@ -1125,18 +1175,79 @@ export function VentaFormDialog({
                             </FormControl>
                           </TableCell>
 
+                          {canMarkObsequio ? (
+                            <TableCell sx={{ minWidth: 220 }}>
+                              <Stack spacing={0.5}>
+                                <Stack direction="row" alignItems="center" spacing={0.5}>
+                                  <Checkbox
+                                    size="small"
+                                    checked={linea.esObsequio}
+                                    onChange={(event) =>
+                                      updateLine(linea.id, {
+                                        esObsequio: event.target.checked,
+                                        motivoObsequio: event.target.checked
+                                          ? linea.motivoObsequio
+                                          : '',
+                                      })
+                                    }
+                                    inputProps={{ 'aria-label': ts('giftLabel') }}
+                                  />
+                                  <Typography variant="body2">{ts('giftLabel')}</Typography>
+                                </Stack>
+                                {linea.esObsequio ? (
+                                  <TextField
+                                    size="small"
+                                    label={ts('giftReasonLabel')}
+                                    value={linea.motivoObsequio}
+                                    onChange={(event) =>
+                                      updateLine(linea.id, {
+                                        motivoObsequio: event.target.value,
+                                      })
+                                    }
+                                    error={
+                                      motivoObsequioError === 'required' ||
+                                      motivoObsequioError === 'maxLength'
+                                    }
+                                    helperText={
+                                      motivoObsequioError === 'required'
+                                        ? ts('giftReasonRequired')
+                                        : motivoObsequioError === 'maxLength'
+                                          ? ts('giftReasonTooLong')
+                                          : `${linea.motivoObsequio.trim().length}/${MOTIVO_OBSEQUIO_MAX_LENGTH}`
+                                    }
+                                    fullWidth
+                                    slotProps={{
+                                      htmlInput: { maxLength: MOTIVO_OBSEQUIO_MAX_LENGTH },
+                                    }}
+                                  />
+                                ) : null}
+                              </Stack>
+                            </TableCell>
+                          ) : null}
+
                           <TableCell align="right">
                             {selectedPrecio
                               ? new Intl.NumberFormat(locale, {
                                   style: 'currency',
                                   currency: 'COP',
                                   maximumFractionDigits: 0,
-                                }).format(selectedPrecio.precio)
+                                }).format(lineaEsObsequio ? 0 : selectedPrecio.precio)
                               : '-'}
+                            {lineaEsObsequio ? (
+                              <Typography variant="caption" color="text.secondary" display="block">
+                                {`${ts('giftReferencePriceLabel')}: ${new Intl.NumberFormat(locale, {
+                                  style: 'currency',
+                                  currency: 'COP',
+                                  maximumFractionDigits: 0,
+                                }).format(
+                                  previewData?.precioReferenciaUnitario ?? selectedPrecio?.precio ?? 0,
+                                )}`}
+                              </Typography>
+                            ) : null}
                           </TableCell>
 
                           <TableCell align="right">
-                            {selectedPrecio && Number.isFinite(cantidad)
+                            {(selectedPrecio && Number.isFinite(cantidad)) || lineaEsObsequio
                               ? new Intl.NumberFormat(locale, {
                                   style: 'currency',
                                   currency: 'COP',
@@ -1191,18 +1302,24 @@ export function VentaFormDialog({
 
                           <TableCell align="right">
                             {previewData ? (
-                              <Typography
-                                variant="body2"
-                                sx={{
-                                  fontWeight: 600,
-                                  color:
-                                    margen !== null && margen < 0
-                                      ? 'error.main'
-                                      : 'text.primary',
-                                }}
-                              >
-                                {formatPercent(locale, margen)}
-                              </Typography>
+                              lineaEsObsequio || margen === null ? (
+                                <Typography variant="body2" color="text.secondary">
+                                  {ts('lineMarginUnavailable')}
+                                </Typography>
+                              ) : (
+                                <Typography
+                                  variant="body2"
+                                  sx={{
+                                    fontWeight: 600,
+                                    color:
+                                      margen < 0
+                                        ? 'error.main'
+                                        : 'text.primary',
+                                  }}
+                                >
+                                  {formatPercent(locale, margen)}
+                                </Typography>
+                              )
                             ) : (
                               '-'
                             )}
@@ -1268,7 +1385,7 @@ export function VentaFormDialog({
                           style: 'currency',
                           currency: 'COP',
                           maximumFractionDigits: 0,
-                        }).format(totalPagado)}
+                        }).format(sinCobro ? 0 : totalPagado)}
                       </Typography>
                     </Box>
                     <Box>
@@ -1280,7 +1397,7 @@ export function VentaFormDialog({
                           style: 'currency',
                           currency: 'COP',
                           maximumFractionDigits: 0,
-                        }).format(saldoPendiente)}
+                        }).format(sinCobro ? 0 : saldoPendiente)}
                       </Typography>
                     </Box>
                     <Box>
@@ -1288,7 +1405,7 @@ export function VentaFormDialog({
                         {ts('paymentStatusLabel')}
                       </Typography>
                       <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        {ts(estadoPagoTranslationKey(estadoPagoBorrador))}
+                        {ts(estadoPagoBorradorKey)}
                       </Typography>
                     </Box>
                   </Stack>
@@ -1297,31 +1414,35 @@ export function VentaFormDialog({
                       {ts('paymentExceedsBalance')}
                     </Alert>
                   ) : null}
-                  <VentaPagoForm
-                    resetKey={open ? 'open' : 'closed'}
-                    saldoPendiente={Math.max(saldoPendiente, 0)}
-                    onRegister={handleAddPago}
-                    onDraftChange={setPaymentDraft}
-                    disabled={loading || saving}
-                    successMessage={ts('paymentAddedSuccess')}
-                    noBalanceMessage={
-                      total > 0 ? ts('paymentAlreadyPaid') : ts('paymentSelectProducts')
-                    }
-                  />
-                  <Divider sx={{ my: 2 }} />
-                  <Typography variant="subtitle2" fontWeight={600} gutterBottom>
-                    {ts('paymentHistoryTitle')}
-                  </Typography>
-                  <VentaPagosTable
-                    pagos={pagos.map((pago) => ({
-                      id: pago.id,
-                      fechaPago: pago.fechaMostrada,
-                      metodoPago: pago.metodoPago,
-                      referencia: pago.referencia,
-                      monto: pago.monto,
-                    }))}
-                    onRemove={handleRemovePago}
-                  />
+                  {sinCobro ? (
+                    <Alert severity="info">{ts('paymentNoChargeHint')}</Alert>
+                  ) : (
+                    <>
+                      <VentaPagoForm
+                        resetKey={open ? 'open' : 'closed'}
+                        saldoPendiente={Math.max(saldoPendiente, 0)}
+                        onRegister={handleAddPago}
+                        onDraftChange={setPaymentDraft}
+                        disabled={loading || saving}
+                        successMessage={ts('paymentAddedSuccess')}
+                        noBalanceMessage={ts('paymentAlreadyPaid')}
+                      />
+                      <Divider sx={{ my: 2 }} />
+                      <Typography variant="subtitle2" fontWeight={600} gutterBottom>
+                        {ts('paymentHistoryTitle')}
+                      </Typography>
+                      <VentaPagosTable
+                        pagos={pagos.map((pago) => ({
+                          id: pago.id,
+                          fechaPago: pago.fechaMostrada,
+                          metodoPago: pago.metodoPago,
+                          referencia: pago.referencia,
+                          monto: pago.monto,
+                        }))}
+                        onRemove={handleRemovePago}
+                      />
+                    </>
+                  )}
                 </CardContent>
               </Card>
             </Stack>

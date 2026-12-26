@@ -65,6 +65,16 @@ public sealed class RegularizarTrazabilidadLoteCafeRequest
     public List<ConsumoLoteCafeRequest> Consumos { get; set; } = new();
 }
 
+/// <summary>
+/// Edición auditada de los consumos de materia prima de un lote existente.
+/// </summary>
+public sealed class ActualizarConsumosLoteRequest
+{
+    public List<ConsumoLoteCafeRequest> Consumos { get; set; } = new();
+
+    public string? Observacion { get; set; }
+}
+
 public sealed class UpsertPresentacionCafeRequest
 {
     public string? Codigo { get; set; }
@@ -110,6 +120,7 @@ public sealed class LoteCafeResumenDto
     public DateTime? TrazabilidadRegularizadaEn { get; set; }
     public int? RegularizadoPorUsuarioId { get; set; }
     public bool PuedeEliminarse { get; set; }
+    public bool PuedeEditarMateriaPrima { get; set; }
     public List<LoteCafeVariedadDto> Variedades { get; set; } = new();
     public List<LoteCafeTipoCompraDto> TiposCompra { get; set; } = new();
     public List<LoteCafeConsumoDto> Consumos { get; set; } = new();
@@ -142,6 +153,7 @@ public sealed class LoteCafeDetalleDto
     public DateTime? TrazabilidadRegularizadaEn { get; set; }
     public int? RegularizadoPorUsuarioId { get; set; }
     public bool PuedeEliminarse { get; set; }
+    public bool PuedeEditarMateriaPrima { get; set; }
     public List<LoteCafeVariedadDto> Variedades { get; set; } = new();
     public List<LoteCafeTipoCompraDto> TiposCompra { get; set; } = new();
     public List<LoteCafeConsumoDto> Consumos { get; set; } = new();

@@ -18,7 +18,9 @@ export type PrevisualizacionVenta = {
   cantidadPaquetes: number;
   precioVentaId?: number | null;
   precioUnitario?: number | null;
+  precioReferenciaUnitario?: number | null;
   subtotal?: number | null;
+  esObsequio?: boolean;
   costoUnitarioMateriaPrima?: number | null;
   costoMateriaPrimaTotal?: number | null;
   costoUnitarioProduccion?: number | null;
@@ -35,6 +37,7 @@ export type PrevisualizacionVentaInput = {
   tipoCafeId: number;
   cantidad: number;
   precioVentaId?: number | null;
+  esObsequio?: boolean;
 };
 
 export const PREVISUALIZACION_VENTA_PATH = '/api/v1/ventas/previsualizacion';
@@ -49,6 +52,10 @@ export function buildPrevisualizacionVentaQuery(input: PrevisualizacionVentaInpu
 
   if (input.precioVentaId) {
     params.set('precioVentaId', String(input.precioVentaId));
+  }
+
+  if (input.esObsequio) {
+    params.set('esObsequio', 'true');
   }
 
   return `${PREVISUALIZACION_VENTA_PATH}?${params.toString()}`;

@@ -71,7 +71,8 @@ public sealed class LoteCafeRepository(ProyectoCafeDbContext db) : ILoteCafeRepo
             .Where(m =>
                 m.LoteCafeId.HasValue &&
                 loteCafeIds.Contains(m.LoteCafeId.Value) &&
-                m.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote)
+                m.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote &&
+                m.ConsumoVigente)
             .OrderBy(m => m.FechaMovimiento)
             .ThenBy(m => m.MovimientoInventarioCompraCafeId)
             .Select(m => new LoteCafeConsumoRow
@@ -252,7 +253,8 @@ public sealed class LoteCafeRepository(ProyectoCafeDbContext db) : ILoteCafeRepo
     public Task<bool> TieneConsumosAsync(int loteCafeId, CancellationToken ct) =>
         _db.MovimientosInventarioCompraCafe.AnyAsync(
             m => m.LoteCafeId == loteCafeId &&
-                 m.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote,
+                 m.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote &&
+                 m.ConsumoVigente,
             ct);
 
     public async Task LockLoteAsync(int loteCafeId, CancellationToken ct)

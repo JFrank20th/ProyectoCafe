@@ -102,6 +102,17 @@ public sealed class PermissionCatalogService : IPermissionCatalog
             }
         }
 
+        foreach (var (modulo, accion) in Permissions.Declared)
+        {
+            if (!modules.TryGetValue(modulo, out var acciones))
+            {
+                acciones = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                modules[modulo] = acciones;
+            }
+
+            acciones.Add(accion);
+        }
+
         return modules
             .OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
             .Select(x => new PermissionCatalogItem(x.Key, OrderActions(x.Value)))

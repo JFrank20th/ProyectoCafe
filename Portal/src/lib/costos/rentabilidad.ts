@@ -56,6 +56,8 @@ export type RentabilidadLoteResumen = {
   fechaProduccion: string;
   unidadesProducidas: number;
   unidadesVendidas: number;
+  unidadesObsequiadas?: number;
+  valorListaObsequiado?: number;
   unidadesDisponibles: number;
   kgProducidos: number;
   costoPorKg: number;
@@ -75,6 +77,8 @@ export type RentabilidadPresentacionResumen = {
   tipoCafeCodigo?: string | null;
   tipoCafeNombre?: string | null;
   unidadesVendidas: number;
+  unidadesObsequiadas?: number;
+  valorListaObsequiado?: number;
   ingresos: number;
   costoVendido: number;
   comision: number;
@@ -88,6 +92,9 @@ export type RentabilidadResumen = {
   lineasVenta: number;
   lineasConCosto: number;
   coberturaPorcentaje: number;
+  unidadesVendidas?: number;
+  unidadesObsequiadas?: number;
+  valorListaObsequiado?: number;
   series: SerieRentabilidad[];
   pareto: ParetoConcepto[];
   topLotes: RentabilidadLoteResumen[];

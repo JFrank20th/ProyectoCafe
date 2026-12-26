@@ -98,6 +98,35 @@ public static class InventarioCafeEndpoints
                 Permissions.Modulos.ComprasInventario,
                 Permissions.Actions.Crear));
 
+        group.MapPut("/lotes/{id:int}/consumos", async (
+            int id,
+            [FromBody] ActualizarConsumosLoteRequest request,
+            [FromServices] LoteCafeService service,
+            HttpContext http,
+            CancellationToken ct) =>
+        {
+            var uid = http.User.FindFirst("uid")?.Value;
+            if (!int.TryParse(uid, out var usuarioId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var result = await service.ActualizarConsumosAsync(
+                id,
+                request,
+                usuarioId,
+                ct);
+
+            return result.IsSuccess ? Results.Ok(result.Value) : Failure(result);
+        })
+        .RequireAuthorization(
+            Permissions.Policy(
+                Permissions.Modulos.InventarioLotes,
+                Permissions.Actions.Editar),
+            Permissions.PolicyAny(
+                (Permissions.Modulos.ComprasInventario, Permissions.Actions.Ver),
+                (Permissions.Modulos.ComprasInventario, Permissions.Actions.Crear)));
+
         group.MapDelete("/lotes/{id:int}", async (
             int id,
             [FromServices] LoteCafeService service,

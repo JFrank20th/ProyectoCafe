@@ -17,7 +17,13 @@ public sealed record DashboardSerieRow(DateTime Fecha, decimal Monto, int Cantid
 
 public sealed record DashboardTopClienteRow(int? ClienteId, string Nombre, int Ventas, decimal Total);
 
-public sealed record DashboardTopProductoRow(string Presentacion, string TipoCafe, int Paquetes, decimal Total);
+public sealed record DashboardTopProductoRow(
+    string Presentacion,
+    string TipoCafe,
+    int Paquetes,
+    decimal Total,
+    int UnidadesObsequiadas,
+    decimal ValorListaObsequiado);
 
 public sealed record DashboardVentaRecienteRow(
     int VentaId,
@@ -26,7 +32,8 @@ public sealed record DashboardVentaRecienteRow(
     string Cliente,
     decimal Total,
     decimal MontoPagado,
-    EstadoEntregaVenta EstadoEntrega);
+    EstadoEntregaVenta EstadoEntrega,
+    bool ContieneObsequios);
 
 public sealed class DashboardVentasData
 {
@@ -34,9 +41,17 @@ public sealed class DashboardVentasData
 
     public required int CantidadVentas { get; init; }
 
+    public required int CantidadVentasConTotal { get; init; }
+
     public required decimal MontoAnterior { get; init; }
 
     public required int CantidadVentasAnterior { get; init; }
+
+    public required int CantidadVentasConTotalAnterior { get; init; }
+
+    public required int UnidadesObsequiadas { get; init; }
+
+    public required decimal ValorListaObsequiado { get; init; }
 
     public required decimal CobrosPeriodo { get; init; }
 

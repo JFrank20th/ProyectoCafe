@@ -18,9 +18,13 @@ public sealed class VentaService(
     ICostoLoteRepository costosLote,
     CostoLoteCalculadora calculadora,
     ComisionVentaService comisiones,
+    IUsuarioRepository usuarios,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
 {
+    private const string VentasVentasModulo = "Ventas.Ventas";
+    private const string ObsequioAccion = "Obsequio";
+
     private readonly IVentaRepository _ventas = ventas;
     private readonly IClienteRepository _clientes = clientes;
     private readonly ICatalogoCafeRepository _catalogos = catalogos;
@@ -31,6 +35,7 @@ public sealed class VentaService(
     private readonly ICostoLoteRepository _costosLote = costosLote;
     private readonly CostoLoteCalculadora _calculadora = calculadora;
     private readonly ComisionVentaService _comisiones = comisiones;
+    private readonly IUsuarioRepository _usuarios = usuarios;
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
     private readonly TimeProvider _timeProvider = timeProvider;
 
@@ -61,6 +66,7 @@ public sealed class VentaService(
         int tipoCafeId,
         int cantidadPaquetes,
         int? precioVentaId,
+        bool esObsequio,
         CancellationToken ct)
     {
         if (cantidadPaquetes <= 0)
@@ -123,7 +129,11 @@ public sealed class VentaService(
             tipoCafeId,
             ct);
 
-        decimal? subtotal = precio is null ? null : precio.Precio * cantidadPaquetes;
+        decimal? subtotal = esObsequio
+            ? 0m
+            : precio is null
+                ? null
+                : precio.Precio * cantidadPaquetes;
         decimal? costoUnitarioProduccion = costo?.CostoUnitarioProduccion;
         decimal? costoProduccionTotal = costoUnitarioProduccion.HasValue
             ? CosteoReglas.RedondearMoneda(costoUnitarioProduccion.Value * cantidadPaquetes)
@@ -142,7 +152,15 @@ public sealed class VentaService(
             : null;
 
         string? advertencia = null;
-        if (costo is null || !costoUnitarioProduccion.HasValue)
+        if (esObsequio)
+        {
+            advertencia = costo is null || !costoUnitarioProduccion.HasValue
+                ? "Línea de obsequio: precio y subtotal en cero. El lote no tiene costeo registrado; no se puede calcular utilidad ni margen."
+                : precio is null
+                    ? "Línea de obsequio: precio y subtotal en cero. No hay una tarifa de venta activa para la presentación."
+                    : "Línea de obsequio: precio y subtotal en cero; la utilidad refleja solo el costo del producto.";
+        }
+        else if (costo is null || !costoUnitarioProduccion.HasValue)
         {
             advertencia = "El lote no tiene costeo registrado; no se puede calcular utilidad ni margen.";
         }
@@ -163,8 +181,10 @@ public sealed class VentaService(
             TipoCafeNombre = tipoCafe.Nombre,
             CantidadPaquetes = cantidadPaquetes,
             PrecioVentaId = precio?.PrecioVentaId,
-            PrecioUnitario = precio?.Precio,
+            PrecioUnitario = esObsequio ? 0m : precio?.Precio,
+            PrecioReferenciaUnitario = esObsequio ? precio?.Precio : null,
             Subtotal = subtotal,
+            EsObsequio = esObsequio,
             CostoUnitarioMateriaPrima = costoUnitarioMateriaPrima,
             CostoMateriaPrimaTotal = costoMateriaPrimaTotal,
             CostoUnitarioProduccion = costoUnitarioProduccion,
@@ -268,6 +288,24 @@ public sealed class VentaService(
             }
         }
 
+        var tieneLineasObsequio = request.Detalles.Any(detalle => detalle.EsObsequio);
+        if (tieneLineasObsequio)
+        {
+            var tienePermisoObsequio =
+                usuarioId.HasValue &&
+                await _usuarios.HasPermissionAsync(
+                    usuarioId.Value,
+                    VentasVentasModulo,
+                    ObsequioAccion,
+                    ct);
+            if (!tienePermisoObsequio)
+            {
+                return OperationResult<int>.Validation(Error(
+                    nameof(CreateVentaDetalleRequest.EsObsequio),
+                    "No tiene permiso para registrar líneas de obsequio."));
+            }
+        }
+
         var detalles = new List<VentaDetalle>();
         var loteIds = new List<int>();
         decimal total = 0m;
@@ -286,6 +324,25 @@ public sealed class VentaService(
                 return OperationResult<int>.Validation(Error(
                     nameof(CreateVentaDetalleRequest.LoteCafeId),
                     "El lote es requerido."));
+            }
+
+            string? motivoObsequio = null;
+            if (detalleRequest.EsObsequio)
+            {
+                motivoObsequio = (detalleRequest.MotivoObsequio ?? string.Empty).Trim();
+                if (string.IsNullOrWhiteSpace(motivoObsequio))
+                {
+                    return OperationResult<int>.Validation(Error(
+                        nameof(CreateVentaDetalleRequest.MotivoObsequio),
+                        "El motivo del obsequio es requerido."));
+                }
+
+                if (motivoObsequio.Length > 250)
+                {
+                    return OperationResult<int>.Validation(Error(
+                        nameof(CreateVentaDetalleRequest.MotivoObsequio),
+                        "El motivo del obsequio no puede exceder 250 caracteres."));
+                }
             }
 
             var presentacion = await _catalogos.FindPresentacionAsync(detalleRequest.PresentacionCafeId, ct);
@@ -319,7 +376,9 @@ public sealed class VentaService(
                     "La tarifa no corresponde a la presentación."));
             }
 
-            var subtotal = tarifa.Precio * detalleRequest.CantidadPaquetes;
+            var subtotal = detalleRequest.EsObsequio
+                ? 0m
+                : tarifa.Precio * detalleRequest.CantidadPaquetes;
             total += subtotal;
 
             detalles.Add(new VentaDetalle
@@ -332,12 +391,24 @@ public sealed class VentaService(
                 PrecioVenta = tarifa,
                 LoteCafeId = detalleRequest.LoteCafeId,
                 CantidadPaquetes = detalleRequest.CantidadPaquetes,
-                PrecioUnitario = tarifa.Precio,
+                PrecioUnitario = detalleRequest.EsObsequio ? 0m : tarifa.Precio,
                 Subtotal = subtotal,
+                EsObsequio = detalleRequest.EsObsequio,
+                MotivoObsequio = motivoObsequio,
+                PrecioReferenciaUnitario = detalleRequest.EsObsequio
+                    ? tarifa.Precio
+                    : null,
                 CreadoEn = now,
             });
 
             loteIds.Add(detalleRequest.LoteCafeId);
+        }
+
+        if (total <= 0m && request.Pagos is { Count: > 0 })
+        {
+            return OperationResult<int>.Validation(Error(
+                nameof(CreateVentaRequest.Pagos),
+                "La venta no admite pagos porque su total es cero."));
         }
 
         var pagosValidados = new List<PagoVentaService.PagoVentaValidado>();
@@ -385,8 +456,8 @@ public sealed class VentaService(
 
                 var lotesAfectados = new HashSet<int>();
                 var costosPorSku = new Dictionary<(int LoteCafeId, int PresentacionCafeId, int TipoCafeId), CostoAplicadoSkuDto?>();
-                decimal costoProduccionAplicado = 0m;
-                var todasLineasConCosto = true;
+                var todasLineasPagadasConCosto = true;
+                decimal costoProduccionComputable = 0m;
 
                 async Task<CostoAplicadoSkuDto?> ObtenerCostoAsync(
                     int loteCafeId,
@@ -457,7 +528,10 @@ public sealed class VentaService(
                         detalle.CostoProduccionTotalAplicado = CosteoReglas.RedondearMoneda(
                             costoUnitarioProduccion * detalle.CantidadPaquetes);
                         detalle.TipoCosteoAplicado = costoAplicado.TipoCosteoAplicado;
-                        costoProduccionAplicado += detalle.CostoProduccionTotalAplicado.Value;
+                        if (!detalle.EsObsequio)
+                        {
+                            costoProduccionComputable += detalle.CostoProduccionTotalAplicado.Value;
+                        }
 
                         if (costoAplicado.CostoUnitarioMateriaPrima is { } costoUnitarioMateriaPrima)
                         {
@@ -473,7 +547,10 @@ public sealed class VentaService(
                         // Lote sin costeo: se conserva la venta y se marca
                         // explícitamente para excluirla de márgenes.
                         detalle.TipoCosteoAplicado = TipoCosteoAplicado.SinCosto;
-                        todasLineasConCosto = false;
+                        if (!detalle.EsObsequio)
+                        {
+                            todasLineasPagadasConCosto = false;
+                        }
                     }
 
                     var movimiento = new MovimientoLoteCafe
@@ -543,10 +620,17 @@ public sealed class VentaService(
                     Detalles = detalles,
                 };
 
-                if (vendedor is not null && reglaComision is not null)
+                var unidadesComputables = detalles
+                    .Where(detalle => !detalle.EsObsequio)
+                    .Sum(detalle => detalle.CantidadPaquetes);
+
+                if (vendedor is not null &&
+                    reglaComision is not null &&
+                    unidadesComputables > 0 &&
+                    total > 0m)
                 {
                     if (reglaComision.Modalidad == ModalidadComision.PorcentajeUtilidad &&
-                        !todasLineasConCosto)
+                        !todasLineasPagadasConCosto)
                     {
                         return OperationResult<int>.Validation(Error(
                             nameof(CreateVentaRequest.VendedorId),
@@ -559,8 +643,8 @@ public sealed class VentaService(
                         vendedor,
                         reglaComision,
                         total,
-                        detalles.Sum(d => d.CantidadPaquetes),
-                        todasLineasConCosto ? costoProduccionAplicado : null,
+                        unidadesComputables,
+                        todasLineasPagadasConCosto ? costoProduccionComputable : null,
                         now,
                         usuarioId,
                         token);
@@ -889,6 +973,9 @@ public sealed class VentaService(
                 CantidadPaquetes = detail.CantidadPaquetes,
                 PrecioUnitario = detail.PrecioUnitario,
                 Subtotal = detail.Subtotal,
+                EsObsequio = detail.EsObsequio,
+                MotivoObsequio = detail.MotivoObsequio,
+                PrecioReferenciaUnitario = detail.PrecioReferenciaUnitario,
                 LoteCafeId = detail.LoteCafeId,
                 CodigoLote = detail.LoteCafe?.CodigoLote,
                 CostoUnitarioMateriaPrimaAplicado =

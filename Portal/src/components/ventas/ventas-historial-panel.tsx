@@ -8,8 +8,9 @@ import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch, invalidateApiCache } from '@/lib/api/client';
 import { type Cliente } from '@/lib/ventas/clientes';
 import {
+  esVentaSinCobro,
   estadoEntregaTranslationKey,
-  estadoPagoTranslationKey,
+  estadoPagoVentaTranslationKey,
   type VentaHistorial,
 } from '@/lib/ventas/ventas';
 
@@ -39,14 +40,16 @@ import { VentaDetalleDialog } from './venta-detalle-dialog';
 
 type EstadoPagoChipColor = 'warning' | 'info' | 'success' | 'default';
 
-function estadoPagoChipColor(estado: number): EstadoPagoChipColor {
+function estadoPagoChipColor(estado: number, sinCobro = false): EstadoPagoChipColor {
+  if (sinCobro) return 'default';
   if (estado === 3) return 'success';
   if (estado === 2) return 'info';
   if (estado === 1) return 'warning';
   return 'default';
 }
 
-function estadoPagoChipIcon(estado: number) {
+function estadoPagoChipIcon(estado: number, sinCobro = false) {
+  if (sinCobro) return <IconCircleCheck size={14} aria-hidden="true" />;
   if (estado === 3) return <IconCircleCheck size={14} aria-hidden="true" />;
   if (estado === 2) return <IconCircleHalf2 size={14} aria-hidden="true" />;
   if (estado === 1) return <IconClockHour4 size={14} aria-hidden="true" />;
@@ -102,7 +105,9 @@ export function VentasHistorialPanel({
       if (numeroFiltro.trim()) params.set('numeroVenta', numeroFiltro.trim());
       if (clienteFiltro !== 'all') params.set('clienteId', clienteFiltro);
       if (estadoFiltro !== 'all') params.set('estado', estadoFiltro);
-      if (estadoPagoFiltro !== 'all') params.set('estadoPago', estadoPagoFiltro);
+      if (estadoPagoFiltro !== 'all' && estadoPagoFiltro !== 'noCharge') {
+        params.set('estadoPago', estadoPagoFiltro);
+      }
       if (estadoEntregaFiltro !== 'all') params.set('estadoEntrega', estadoEntregaFiltro);
       if (fechaDesde) params.set('fechaDesde', fechaDesde);
       if (fechaHasta) params.set('fechaHasta', fechaHasta);
@@ -136,7 +141,10 @@ export function VentasHistorialPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canView]);
 
-  const filteredItems = items;
+  const filteredItems =
+    estadoPagoFiltro === 'noCharge'
+      ? items.filter((venta) => esVentaSinCobro(venta))
+      : items;
 
   const { sortedRows: sortedItems, sortProps: ventaSortProps } = useTableSort(
     filteredItems,
@@ -160,8 +168,8 @@ export function VentasHistorialPanel({
     return ts('statusAnnulled');
   }
 
-  function estadoPagoLabel(estado: number) {
-    return ts(estadoPagoTranslationKey(estado));
+  function estadoPagoLabel(venta: VentaHistorial) {
+    return ts(estadoPagoVentaTranslationKey(venta));
   }
 
   function estadoEntregaLabel(estado: number) {
@@ -259,6 +267,7 @@ export function VentasHistorialPanel({
                 <MenuItem value="1">{ts('paymentStatusPending')}</MenuItem>
                 <MenuItem value="2">{ts('paymentStatusPartial')}</MenuItem>
                 <MenuItem value="3">{ts('paymentStatusPaid')}</MenuItem>
+                <MenuItem value="noCharge">{ts('paymentStatusNoCharge')}</MenuItem>
               </Select>
             </FormControl>
 
@@ -375,9 +384,15 @@ export function VentasHistorialPanel({
                       <TableCell>
                         <Chip
                           size="small"
-                          color={estadoPagoChipColor(venta.estadoPago)}
-                          icon={estadoPagoChipIcon(venta.estadoPago)}
-                          label={estadoPagoLabel(venta.estadoPago)}
+                          color={estadoPagoChipColor(
+                            venta.estadoPago,
+                            esVentaSinCobro(venta),
+                          )}
+                          icon={estadoPagoChipIcon(
+                            venta.estadoPago,
+                            esVentaSinCobro(venta),
+                          )}
+                          label={estadoPagoLabel(venta)}
                           sx={{ fontWeight: 600 }}
                         />
                       </TableCell>

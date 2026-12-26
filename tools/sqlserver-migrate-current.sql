@@ -4636,8 +4636,8 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20261225183509_EliminarEstadoCompraCafe'
 )
 BEGIN
-    -- Ejecución dinámica para que el lote compile también cuando la columna
-    -- Estado ya fue retirada en una ejecución anterior del script.
+    -- Ejecución dinámica para que el lote compile también cuando la
+    -- columna Estado ya fue retirada en una ejecución anterior.
     EXEC(N'
     IF EXISTS
     (
@@ -4687,6 +4687,189 @@ IF NOT EXISTS (
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261225183509_EliminarEstadoCompraCafe', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225235450_AgregarEdicionConsumoLote'
+)
+BEGIN
+    DROP INDEX [UQ_Compras_MovimientosInventarioCompraCafe_ConsumoLote] ON [Compras].[MovimientosInventarioCompraCafe];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225235450_AgregarEdicionConsumoLote'
+)
+BEGIN
+    ALTER TABLE [Compras].[MovimientosInventarioCompraCafe] ADD [ConsumoVigente] bit NOT NULL DEFAULT CAST(1 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225235450_AgregarEdicionConsumoLote'
+)
+BEGIN
+    ALTER TABLE [Compras].[MovimientosInventarioCompraCafe] ADD [EdicionConsumoLoteId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225235450_AgregarEdicionConsumoLote'
+)
+BEGIN
+    CREATE TABLE [Compras].[EdicionesConsumoLote] (
+        [EdicionConsumoLoteId] int NOT NULL IDENTITY,
+        [LoteCafeId] int NOT NULL,
+        [UsuarioId] int NOT NULL,
+        [FechaEdicion] datetime2(7) NOT NULL,
+        [Observacion] nvarchar(250) NULL,
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        CONSTRAINT [PK_EdicionesConsumoLote] PRIMARY KEY ([EdicionConsumoLoteId]),
+        CONSTRAINT [FK_EdicionesConsumoLote_LotesCafeTerminado_LoteCafeId] FOREIGN KEY ([LoteCafeId]) REFERENCES [Inventario].[LotesCafeTerminado] ([LoteCafeId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_EdicionesConsumoLote_Usuarios_UsuarioId] FOREIGN KEY ([UsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225235450_AgregarEdicionConsumoLote'
+)
+BEGIN
+    CREATE TABLE [Compras].[EdicionesConsumoLoteDetalle] (
+        [EdicionConsumoLoteDetalleId] int NOT NULL IDENTITY,
+        [EdicionConsumoLoteId] int NOT NULL,
+        [CompraCafeId] int NOT NULL,
+        [PesoAnteriorKg] decimal(18,3) NOT NULL,
+        [PesoNuevoKg] decimal(18,3) NOT NULL,
+        CONSTRAINT [PK_EdicionesConsumoLoteDetalle] PRIMARY KEY ([EdicionConsumoLoteDetalleId]),
+        CONSTRAINT [CK_Compras_EdicionesConsumoLoteDetalle_PesoAnteriorKg] CHECK ([PesoAnteriorKg] >= 0),
+        CONSTRAINT [CK_Compras_EdicionesConsumoLoteDetalle_PesoNuevoKg] CHECK ([PesoNuevoKg] >= 0),
+        CONSTRAINT [FK_EdicionesConsumoLoteDetalle_ComprasCafe_CompraCafeId] FOREIGN KEY ([CompraCafeId]) REFERENCES [Compras].[ComprasCafe] ([CompraCafeId]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_EdicionesConsumoLoteDetalle_EdicionesConsumoLote_EdicionConsumoLoteId] FOREIGN KEY ([EdicionConsumoLoteId]) REFERENCES [Compras].[EdicionesConsumoLote] ([EdicionConsumoLoteId]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225235450_AgregarEdicionConsumoLote'
+)
+BEGIN
+    CREATE INDEX [IX_Compras_MovimientosInventarioCompraCafe_EdicionConsumoLoteId] ON [Compras].[MovimientosInventarioCompraCafe] ([EdicionConsumoLoteId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225235450_AgregarEdicionConsumoLote'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [UQ_Compras_MovimientosInventarioCompraCafe_ConsumoLote] ON [Compras].[MovimientosInventarioCompraCafe] ([LoteCafeId], [CompraCafeId]) WHERE [TipoMovimiento] = 3 AND [ConsumoVigente] = 1');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225235450_AgregarEdicionConsumoLote'
+)
+BEGIN
+    CREATE INDEX [IX_Compras_EdicionesConsumoLote_LoteFecha] ON [Compras].[EdicionesConsumoLote] ([LoteCafeId], [FechaEdicion]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225235450_AgregarEdicionConsumoLote'
+)
+BEGIN
+    CREATE INDEX [IX_Compras_EdicionesConsumoLote_UsuarioId] ON [Compras].[EdicionesConsumoLote] ([UsuarioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225235450_AgregarEdicionConsumoLote'
+)
+BEGIN
+    CREATE INDEX [IX_Compras_EdicionesConsumoLoteDetalle_CompraCafeId] ON [Compras].[EdicionesConsumoLoteDetalle] ([CompraCafeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225235450_AgregarEdicionConsumoLote'
+)
+BEGIN
+    CREATE INDEX [IX_Compras_EdicionesConsumoLoteDetalle_EdicionConsumoLoteId] ON [Compras].[EdicionesConsumoLoteDetalle] ([EdicionConsumoLoteId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225235450_AgregarEdicionConsumoLote'
+)
+BEGIN
+    ALTER TABLE [Compras].[MovimientosInventarioCompraCafe] ADD CONSTRAINT [FK_MovimientosInventarioCompraCafe_EdicionesConsumoLote_EdicionConsumoLoteId] FOREIGN KEY ([EdicionConsumoLoteId]) REFERENCES [Compras].[EdicionesConsumoLote] ([EdicionConsumoLoteId]) ON DELETE NO ACTION;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261225235450_AgregarEdicionConsumoLote'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261225235450_AgregarEdicionConsumoLote', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226013634_AgregarObsequioVentaDetalle'
+)
+BEGIN
+    ALTER TABLE [Ventas].[VentaDetalles] ADD [EsObsequio] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226013634_AgregarObsequioVentaDetalle'
+)
+BEGIN
+    ALTER TABLE [Ventas].[VentaDetalles] ADD [MotivoObsequio] nvarchar(250) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226013634_AgregarObsequioVentaDetalle'
+)
+BEGIN
+    ALTER TABLE [Ventas].[VentaDetalles] ADD [PrecioReferenciaUnitario] decimal(18,2) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226013634_AgregarObsequioVentaDetalle'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Ventas].[VentaDetalles] ADD CONSTRAINT [CK_Ventas_VentaDetalles_Obsequio] CHECK ([EsObsequio] = 0 OR ([PrecioUnitario] = 0 AND [Subtotal] = 0 AND [MotivoObsequio] IS NOT NULL))');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226013634_AgregarObsequioVentaDetalle'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Ventas].[PreciosVenta] ADD CONSTRAINT [CK_Ventas_PreciosVenta_Precio] CHECK ([Precio] > 0)');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226013634_AgregarObsequioVentaDetalle'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261226013634_AgregarObsequioVentaDetalle', N'10.0.15');
 END;
 
 COMMIT;

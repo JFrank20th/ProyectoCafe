@@ -50,6 +50,8 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
                 d.Subtotal,
                 Costo = d.CostoProduccionTotalAplicado ?? 0m,
                 d.CantidadPaquetes,
+                d.EsObsequio,
+                d.PrecioReferenciaUnitario,
                 VentaTotal = v.Total,
                 CostoVentaTotal = t.Costo,
                 ComisionMonto = v.ComisionVenta == null ||
@@ -106,7 +108,14 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
                 FechaProduccion = g.Key.FechaProduccion,
                 SubtotalLote = g.Sum(x => x.Subtotal),
                 CostoLote = g.Sum(x => x.Costo),
-                UnidadesLote = g.Sum(x => x.CantidadPaquetes),
+                UnidadesLote = g.Sum(x =>
+                    x.EsObsequio ? 0 : x.CantidadPaquetes),
+                UnidadesObsequiadas = g.Sum(x =>
+                    x.EsObsequio ? x.CantidadPaquetes : 0),
+                ValorListaObsequiado = g.Sum(x =>
+                    x.EsObsequio
+                        ? x.CantidadPaquetes * (x.PrecioReferenciaUnitario ?? 0m)
+                        : 0m),
                 VentaTotal = g.Key.VentaTotal,
                 CostoVentaTotal = g.Key.CostoVentaTotal,
                 ComisionMonto = g.Key.ComisionMonto,
@@ -184,6 +193,8 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
                 d.Subtotal,
                 Costo = d.CostoProduccionTotalAplicado ?? 0m,
                 d.CantidadPaquetes,
+                d.EsObsequio,
+                d.PrecioReferenciaUnitario,
                 LineaConCosto = d.CostoProduccionTotalAplicado != null,
                 VentaTotal = v.Total,
                 CostoVentaTotal = t.Costo,
@@ -247,7 +258,14 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
                 TipoCafeNombre = g.Key.TipoCafeNombre,
                 Subtotal = g.Sum(x => x.Subtotal),
                 Costo = g.Sum(x => x.Costo),
-                Unidades = g.Sum(x => x.CantidadPaquetes),
+                Unidades = g.Sum(x =>
+                    x.EsObsequio ? 0 : x.CantidadPaquetes),
+                UnidadesObsequiadas = g.Sum(x =>
+                    x.EsObsequio ? x.CantidadPaquetes : 0),
+                ValorListaObsequiado = g.Sum(x =>
+                    x.EsObsequio
+                        ? x.CantidadPaquetes * (x.PrecioReferenciaUnitario ?? 0m)
+                        : 0m),
                 Lineas = g.Count(),
                 LineasConCosto = g.Count(x => x.LineaConCosto),
                 VentaTotal = g.Key.VentaTotal,
@@ -333,6 +351,9 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
                 d.CantidadPaquetes,
                 d.PrecioUnitario,
                 d.Subtotal,
+                d.EsObsequio,
+                d.MotivoObsequio,
+                d.PrecioReferenciaUnitario,
                 d.CostoProduccionTotalAplicado,
                 d.TipoCosteoAplicado,
                 VentaTotal = v.Total,
@@ -380,6 +401,9 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
                 CantidadPaquetes = x.CantidadPaquetes,
                 PrecioUnitario = x.PrecioUnitario,
                 Subtotal = x.Subtotal,
+                EsObsequio = x.EsObsequio,
+                MotivoObsequio = x.MotivoObsequio,
+                PrecioReferenciaUnitario = x.PrecioReferenciaUnitario,
                 CostoProduccionTotalAplicado = x.CostoProduccionTotalAplicado,
                 TipoCosteoAplicado = x.TipoCosteoAplicado,
                 VentaTotal = x.VentaTotal,
@@ -579,6 +603,7 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
                 join v in _db.Ventas.AsNoTracking() on d.VentaId equals v.VentaId
                 where d.LoteCafeId != null &&
                       loteCafeIds.Contains(d.LoteCafeId.Value) &&
+                      !d.EsObsequio &&
                       v.Estado == EstadoVenta.Registrada
                 group d by new
                 {

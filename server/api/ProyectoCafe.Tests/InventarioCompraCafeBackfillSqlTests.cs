@@ -182,10 +182,41 @@ public sealed class InventarioCompraCafeBackfillSqlTests
                 .OrderBy(x => x.CompraCafe!.NumeroCompra)
                 .ToListAsync();
 
-            var movimientos = await db.MovimientosInventarioCompraCafe
-                .AsNoTracking()
-                .OrderBy(x => x.MovimientoInventarioCompraCafeId)
-                .ToListAsync();
+            // La prueba se detiene antes de retirar ComprasCafe.Estado, por lo que
+            // el esquema aún no tiene las columnas agregadas por migraciones
+            // posteriores. Se leen solo las columnas existentes en ese punto.
+            await db.Database.OpenConnectionAsync();
+            List<MovimientoBackfillRow> movimientos;
+            try
+            {
+                using var command = db.Database.GetDbConnection().CreateCommand();
+                command.CommandText =
+                    """
+                    SELECT [MovimientoInventarioCompraCafeId], [CompraCafeId],
+                           [TipoMovimiento], [PesoKg], [SecadoCompraCafeId]
+                    FROM [Compras].[MovimientosInventarioCompraCafe]
+                    ORDER BY [MovimientoInventarioCompraCafeId];
+                    """;
+                await using var reader = await command.ExecuteReaderAsync();
+                movimientos = [];
+                while (await reader.ReadAsync())
+                {
+                    movimientos.Add(new MovimientoBackfillRow
+                    {
+                        MovimientoInventarioCompraCafeId = reader.GetInt32(0),
+                        CompraCafeId = reader.GetInt32(1),
+                        TipoMovimiento = (TipoMovimientoInventarioCompraCafe)reader.GetInt32(2),
+                        PesoKg = reader.GetDecimal(3),
+                        SecadoCompraCafeId = reader.IsDBNull(4)
+                            ? null
+                            : reader.GetInt32(4),
+                    });
+                }
+            }
+            finally
+            {
+                await db.Database.CloseConnectionAsync();
+            }
 
             Assert.Equal(4, inventarios.Count);
             Assert.All(inventarios, x => Assert.Equal(0m, x.PesoConsumidoKg));
@@ -250,5 +281,14 @@ public sealed class InventarioCompraCafeBackfillSqlTests
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
         await command.ExecuteNonQueryAsync();
+    }
+
+    private sealed class MovimientoBackfillRow
+    {
+        public required int MovimientoInventarioCompraCafeId { get; init; }
+        public required int CompraCafeId { get; init; }
+        public required TipoMovimientoInventarioCompraCafe TipoMovimiento { get; init; }
+        public required decimal PesoKg { get; init; }
+        public required int? SecadoCompraCafeId { get; init; }
     }
 }

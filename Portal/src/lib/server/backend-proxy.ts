@@ -138,6 +138,10 @@ const BACKEND_ROUTE_RULES: readonly RouteRule[] = [
     methods: ['POST'],
   },
   {
+    pattern: new RegExp(`^/api/v1/inventario/lotes/${ID}/consumos$`),
+    methods: ['PUT'],
+  },
+  {
     pattern: new RegExp(`^/api/v1/inventario/lotes/${ID}/existencias$`),
     methods: ['GET'],
   },

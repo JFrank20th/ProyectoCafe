@@ -175,7 +175,10 @@ internal static class RentabilidadTestData
         EstadoVenta estado = EstadoVenta.Registrada,
         ModalidadComision? modalidad = null,
         decimal valorComision = 0m,
-        decimal? costoUnitarioMateriaPrima = null)
+        decimal? costoUnitarioMateriaPrima = null,
+        bool esObsequio = false,
+        string? motivoObsequio = null,
+        decimal? precioReferenciaUnitario = null)
     {
         var now = DateTime.UtcNow;
         var numeroVenta = Interlocked.Increment(ref _numeroVenta);
@@ -191,7 +194,9 @@ internal static class RentabilidadTestData
         db.PreciosVenta.Add(precio);
         await db.SaveChangesAsync();
 
-        var subtotal = CosteoReglas.RedondearMoneda(cantidadPaquetes * precioUnitario);
+        var subtotal = esObsequio
+            ? 0m
+            : CosteoReglas.RedondearMoneda(cantidadPaquetes * precioUnitario);
         var costoUnitarioSnapshot = costoUnitarioProduccion.HasValue
             ? CosteoReglas.RedondearMoneda(costoUnitarioProduccion.Value)
             : (decimal?)null;
@@ -219,8 +224,15 @@ internal static class RentabilidadTestData
                     PrecioVentaId = precio.PrecioVentaId,
                     LoteCafeId = loteCafeId,
                     CantidadPaquetes = cantidadPaquetes,
-                    PrecioUnitario = precioUnitario,
+                    PrecioUnitario = esObsequio ? 0m : precioUnitario,
                     Subtotal = subtotal,
+                    EsObsequio = esObsequio,
+                    MotivoObsequio = esObsequio
+                        ? motivoObsequio ?? "Cortesía"
+                        : null,
+                    PrecioReferenciaUnitario = esObsequio
+                        ? precioReferenciaUnitario ?? precioUnitario
+                        : null,
                     CostoUnitarioMateriaPrimaAplicado = costoUnitarioMateriaPrima,
                     CostoUnitarioProduccionAplicado = costoUnitarioSnapshot,
                     CostoMateriaPrimaTotalAplicado = costoMateriaTotal,
@@ -295,6 +307,103 @@ internal static class RentabilidadTestData
                 numeroVenta,
                 now);
         }
+
+        return venta;
+    }
+
+    public static async Task<Venta> CrearVentaMixtaAsync(
+        ProyectoCafeDbContext db,
+        int loteCafeId,
+        int presentacionCafeId,
+        int tipoCafeId,
+        int cantidadPagada,
+        decimal precioUnitario,
+        int cantidadObsequio,
+        decimal precioReferenciaObsequio,
+        decimal costoUnitarioProduccion,
+        string motivoObsequio = "Cortesía",
+        DateTime? fechaVenta = null)
+    {
+        var now = DateTime.UtcNow;
+        var numeroVenta = Interlocked.Increment(ref _numeroVenta);
+        var fecha = fechaVenta ?? CostoLoteTestData.FechaProduccion.AddDays(1);
+        var precio = new PrecioVenta
+        {
+            Nombre = $"Precio rentabilidad mixta {numeroVenta}",
+            PresentacionCafeId = presentacionCafeId,
+            Precio = precioUnitario,
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = now,
+        };
+        db.PreciosVenta.Add(precio);
+        await db.SaveChangesAsync();
+
+        var costoUnitarioSnapshot = CosteoReglas.RedondearMoneda(costoUnitarioProduccion);
+        var subtotalPagado = CosteoReglas.RedondearMoneda(
+            cantidadPagada * precioUnitario);
+        var costoTotal = CosteoReglas.RedondearMoneda(
+            costoUnitarioSnapshot * (cantidadPagada + cantidadObsequio));
+
+        var venta = new Venta
+        {
+            NumeroVenta = numeroVenta,
+            FechaVenta = fecha,
+            Estado = EstadoVenta.Registrada,
+            EstadoEntrega = EstadoEntregaVenta.PendientePreparacion,
+            Total = subtotalPagado,
+            CreadoEn = now,
+            Detalles =
+            [
+                new VentaDetalle
+                {
+                    PresentacionCafeId = presentacionCafeId,
+                    TipoCafeId = tipoCafeId,
+                    PrecioVentaId = precio.PrecioVentaId,
+                    LoteCafeId = loteCafeId,
+                    CantidadPaquetes = cantidadPagada,
+                    PrecioUnitario = precioUnitario,
+                    Subtotal = subtotalPagado,
+                    CostoUnitarioProduccionAplicado = costoUnitarioSnapshot,
+                    CostoProduccionTotalAplicado = CosteoReglas.RedondearMoneda(
+                        costoUnitarioSnapshot * cantidadPagada),
+                    TipoCosteoAplicado = TipoCosteoAplicado.Real,
+                    CreadoEn = now,
+                },
+                new VentaDetalle
+                {
+                    PresentacionCafeId = presentacionCafeId,
+                    TipoCafeId = tipoCafeId,
+                    PrecioVentaId = precio.PrecioVentaId,
+                    LoteCafeId = loteCafeId,
+                    CantidadPaquetes = cantidadObsequio,
+                    PrecioUnitario = 0m,
+                    Subtotal = 0m,
+                    EsObsequio = true,
+                    MotivoObsequio = motivoObsequio,
+                    PrecioReferenciaUnitario = precioReferenciaObsequio,
+                    CostoUnitarioProduccionAplicado = costoUnitarioSnapshot,
+                    CostoProduccionTotalAplicado = CosteoReglas.RedondearMoneda(
+                        costoUnitarioSnapshot * cantidadObsequio),
+                    TipoCosteoAplicado = TipoCosteoAplicado.Real,
+                    CreadoEn = now,
+                },
+            ],
+        };
+
+        db.Ventas.Add(venta);
+        await db.SaveChangesAsync();
+
+        // El costo del lote incluye todas las unidades entregadas, incluidas las de obsequio.
+        _ = costoTotal;
+        await DescontarExistenciaAsync(
+            db,
+            loteCafeId,
+            presentacionCafeId,
+            tipoCafeId,
+            cantidadPagada + cantidadObsequio,
+            fecha,
+            numeroVenta,
+            now);
 
         return venta;
     }

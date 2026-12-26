@@ -80,6 +80,8 @@ export type TopProductoDashboard = {
   tipoCafe: string;
   paquetes: number;
   total: number;
+  unidadesObsequiadas?: number;
+  valorListaObsequiado?: number;
 };
 
 export type VentaRecienteDashboard = {
@@ -90,6 +92,7 @@ export type VentaRecienteDashboard = {
   total: number;
   estadoPago: number;
   estadoEntrega: number;
+  contieneObsequios?: boolean;
 };
 
 export type VentasDashboard = {
@@ -107,6 +110,8 @@ export type VentasDashboard = {
   topClientes: TopClienteDashboard[];
   topProductos: TopProductoDashboard[];
   ventasRecientes: VentaRecienteDashboard[];
+  unidadesObsequiadas?: number;
+  valorListaObsequiado?: number;
   clientesConVentas: number;
 };
 

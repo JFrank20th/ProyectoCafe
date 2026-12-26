@@ -504,6 +504,30 @@ test('sales totals add cost, commission and margin from the frozen snapshot', ()
   assert.equal(conAjuste.costoAplicadoActualizado, 253002.4);
 });
 
+test('gift lines add gifted units and list value without counting as sold revenue', () => {
+  const total = calcularTotalesVentas([
+    ...ventas,
+    venta({
+      ventaDetalleId: 4,
+      cantidadPaquetes: 2,
+      precioUnitario: 0,
+      subtotal: 0,
+      esObsequio: true,
+      motivoObsequio: 'Degustación en tienda',
+      precioReferenciaUnitario: 9000,
+      costoAplicado: 6295.06,
+      costoAplicadoActualizado: 6295.06,
+      utilidad: -6295.06,
+      margen: null,
+    }),
+  ]);
+
+  assert.equal(total.cantidadPaquetes, 123);
+  assert.equal(total.unidadesObsequiadas, 2);
+  assert.equal(total.valorListaObsequiado, 18000);
+  assert.equal(total.ingresos, 1425000);
+});
+
 test('costing states map to labels, colors and historical constraints', () => {
   assert.equal(estadoCosteoKey(1), 'costingStateSinCosteo');
   assert.equal(estadoCosteoKey(2), 'costingStateEstimado');

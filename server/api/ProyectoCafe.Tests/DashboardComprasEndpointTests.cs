@@ -255,6 +255,11 @@ public sealed class DashboardComprasEndpointTests
             factory, compraId, TipoMovimientoInventarioCompraCafe.EntradaSecado,
             20m, new DateTime(2026, 11, 15));
 
+        // Consumo reemplazado por una edición: no suma al KPI del período.
+        await SeedMovimientoMateriaPrimaAsync(
+            factory, compraId, TipoMovimientoInventarioCompraCafe.ConsumoLote,
+            70m, new DateTime(2026, 11, 11), consumoVigente: false);
+
         // Movimiento fuera del período: no debe afectar los consumos del KPI.
         await SeedMovimientoMateriaPrimaAsync(
             factory, compraId, TipoMovimientoInventarioCompraCafe.ConsumoLote,
@@ -611,7 +616,8 @@ public sealed class DashboardComprasEndpointTests
         int compraCafeId,
         TipoMovimientoInventarioCompraCafe tipo,
         decimal pesoKg,
-        DateTime fechaMovimiento)
+        DateTime fechaMovimiento,
+        bool consumoVigente = true)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
@@ -621,6 +627,7 @@ public sealed class DashboardComprasEndpointTests
             TipoMovimiento = tipo,
             PesoKg = pesoKg,
             FechaMovimiento = fechaMovimiento,
+            ConsumoVigente = consumoVigente,
             CreadoEn = Now.UtcDateTime,
         });
         await db.SaveChangesAsync();

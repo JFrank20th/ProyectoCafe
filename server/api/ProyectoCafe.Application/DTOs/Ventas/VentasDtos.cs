@@ -30,6 +30,10 @@ public sealed class CreateVentaDetalleRequest
     public int PrecioVentaId { get; set; }
 
     public int CantidadPaquetes { get; set; }
+
+    public bool EsObsequio { get; set; }
+
+    public string? MotivoObsequio { get; set; }
 }
 
 public sealed class CreateVentaRequest
@@ -62,6 +66,9 @@ public sealed class VentaDetalleDto
     public required int CantidadPaquetes { get; set; }
     public required decimal PrecioUnitario { get; set; }
     public required decimal Subtotal { get; set; }
+    public bool EsObsequio { get; set; }
+    public string? MotivoObsequio { get; set; }
+    public decimal? PrecioReferenciaUnitario { get; set; }
     public int? LoteCafeId { get; set; }
     public string? CodigoLote { get; set; }
     public decimal? CostoUnitarioMateriaPrimaAplicado { get; set; }
@@ -151,7 +158,9 @@ public sealed class PrevisualizacionVentaDto
     public required int CantidadPaquetes { get; set; }
     public int? PrecioVentaId { get; set; }
     public decimal? PrecioUnitario { get; set; }
+    public decimal? PrecioReferenciaUnitario { get; set; }
     public decimal? Subtotal { get; set; }
+    public bool EsObsequio { get; set; }
     public decimal? CostoUnitarioMateriaPrima { get; set; }
     public decimal? CostoMateriaPrimaTotal { get; set; }
     public decimal? CostoUnitarioProduccion { get; set; }

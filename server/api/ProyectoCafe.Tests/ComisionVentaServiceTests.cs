@@ -138,6 +138,60 @@ public sealed class ComisionVentaServiceTests
     }
 
     [Fact]
+    public async Task RegistrarComision_SinUnidadesComputables_NoRegistraComision()
+    {
+        await using var db = CreateDbContext();
+        var (venta, vendedor, regla) = await SeedBaseAsync(
+            db,
+            ModalidadComision.PorcentajeVenta,
+            5m,
+            totalVenta: 0m);
+        var service = CreateService(db);
+
+        var result = await service.RegistrarComisionAsync(
+            venta,
+            vendedor,
+            regla,
+            totalVenta: 0m,
+            unidadesVendidas: 0,
+            costoProduccionAplicado: null,
+            fechaCalculo: Now.UtcDateTime,
+            usuarioId: null,
+            default);
+
+        Assert.True(result.IsSuccess);
+        await db.SaveChangesAsync();
+        Assert.Equal(0, await db.ComisionesVenta.CountAsync());
+    }
+
+    [Fact]
+    public async Task RegistrarComision_BaseCero_NoRegistraComision()
+    {
+        await using var db = CreateDbContext();
+        var (venta, vendedor, regla) = await SeedBaseAsync(
+            db,
+            ModalidadComision.PorcentajeUtilidad,
+            10m,
+            totalVenta: 6_000m);
+        var service = CreateService(db);
+
+        var result = await service.RegistrarComisionAsync(
+            venta,
+            vendedor,
+            regla,
+            totalVenta: 6_000m,
+            unidadesVendidas: 1,
+            costoProduccionAplicado: 6_000m,
+            fechaCalculo: Now.UtcDateTime,
+            usuarioId: null,
+            default);
+
+        Assert.True(result.IsSuccess);
+        await db.SaveChangesAsync();
+        Assert.Equal(0, await db.ComisionesVenta.CountAsync());
+    }
+
+    [Fact]
     public async Task RegistrarComision_PorcentajeUtilidadSinCosto_Rechaza()
     {
         await using var db = CreateDbContext();

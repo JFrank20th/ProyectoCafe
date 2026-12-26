@@ -196,11 +196,12 @@ public sealed class DashboardService(
         var montoAnterior = Round2(data.MontoAnterior);
         var cantidadVentas = data.CantidadVentas;
         var cantidadAnterior = data.CantidadVentasAnterior;
-        var ticketActual = cantidadVentas > 0
-            ? data.MontoVendido / cantidadVentas
+        // El ticket promedio excluye ventas con total 0 (p. ej. ventas solo de obsequio).
+        var ticketActual = data.CantidadVentasConTotal > 0
+            ? data.MontoVendido / data.CantidadVentasConTotal
             : 0m;
-        var ticketAnterior = cantidadAnterior > 0
-            ? data.MontoAnterior / cantidadAnterior
+        var ticketAnterior = data.CantidadVentasConTotalAnterior > 0
+            ? data.MontoAnterior / data.CantidadVentasConTotalAnterior
             : 0m;
 
         var cobradoAcumulado = Round2(data.CobradoAcumuladoPeriodo);
@@ -284,6 +285,8 @@ public sealed class DashboardService(
                     TipoCafe = row.TipoCafe,
                     Paquetes = row.Paquetes,
                     Total = Round2(row.Total),
+                    UnidadesObsequiadas = row.UnidadesObsequiadas,
+                    ValorListaObsequiado = Round2(row.ValorListaObsequiado),
                 })
                 .ToList(),
             VentasRecientes = data.VentasRecientes
@@ -297,8 +300,11 @@ public sealed class DashboardService(
                     Total = Round2(row.Total),
                     EstadoPago = ResolverEstadoPago(row.MontoPagado, row.Total),
                     EstadoEntrega = row.EstadoEntrega,
+                    ContieneObsequios = row.ContieneObsequios,
                 })
                 .ToList(),
+            UnidadesObsequiadas = data.UnidadesObsequiadas,
+            ValorListaObsequiado = Round2(data.ValorListaObsequiado),
             ClientesConVentas = data.ClientesConVentas,
         };
 
@@ -762,11 +768,13 @@ public sealed class DashboardService(
     }
 
     private static EstadoPagoVenta ResolverEstadoPago(decimal montoPagado, decimal total) =>
-        montoPagado <= 0m
-            ? EstadoPagoVenta.PendientePago
-            : montoPagado >= total
-                ? EstadoPagoVenta.Pagada
-                : EstadoPagoVenta.AbonoParcial;
+        total == 0m
+            ? EstadoPagoVenta.Pagada
+            : montoPagado <= 0m
+                ? EstadoPagoVenta.PendientePago
+                : montoPagado >= total
+                    ? EstadoPagoVenta.Pagada
+                    : EstadoPagoVenta.AbonoParcial;
 
     private static decimal Round2(decimal value) =>
         Math.Round(value, 2, MidpointRounding.AwayFromZero);

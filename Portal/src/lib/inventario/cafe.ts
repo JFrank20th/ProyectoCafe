@@ -69,6 +69,7 @@ export type LoteCafeResumen = {
   trazabilidadRegularizadaEn?: string | null;
   regularizadoPorUsuarioId?: number | null;
   puedeEliminarse?: boolean;
+  puedeEditarMateriaPrima?: boolean;
   variedades?: LoteCafeVariedad[];
   tiposCompra?: LoteCafeTipoCompra[];
   consumos?: LoteCafeConsumo[];
@@ -296,6 +297,15 @@ export function tieneTrazabilidadCompleta(lote: LoteCafeResumen): boolean {
 
 export function puedoEliminarLote(lote: LoteCafeResumen): boolean {
   return lote.estado !== 4 && lote.puedeEliminarse === true;
+}
+
+export function puedoEditarMateriaPrima(lote: LoteCafeResumen): boolean {
+  return (
+    lote.estado !== 3 &&
+    lote.estado !== 4 &&
+    lote.trazabilidadCompleta !== false &&
+    lote.puedeEditarMateriaPrima === true
+  );
 }
 
 export function isCatalogoActivo(estado: EstadoCatalogoCafe): boolean {

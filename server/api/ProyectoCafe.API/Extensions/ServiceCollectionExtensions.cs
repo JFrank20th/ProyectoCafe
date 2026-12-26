@@ -162,6 +162,7 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
+        services.AddScoped<IAuthorizationHandler, PermissionAnyAuthorizationHandler>();
         services.AddSingleton<PermissionCatalogService>();
         services.AddSingleton<IPermissionCatalog>(sp => sp.GetRequiredService<PermissionCatalogService>());
 

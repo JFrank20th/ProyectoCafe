@@ -30,7 +30,10 @@ public sealed class ParticipacionVentaRentabilidadRow
     public required DateTime FechaProduccion { get; init; }
     public required decimal SubtotalLote { get; init; }
     public required decimal CostoLote { get; set; }
+    /// <summary>Unidades vendidas en líneas pagadas (excluye obsequios).</summary>
     public required int UnidadesLote { get; init; }
+    public required int UnidadesObsequiadas { get; init; }
+    public required decimal ValorListaObsequiado { get; init; }
     public required decimal VentaTotal { get; init; }
     public required decimal CostoVentaTotal { get; set; }
     public decimal? ComisionMonto { get; init; }
@@ -55,7 +58,10 @@ public sealed class ParticipacionPresentacionRentabilidadRow
     public required string TipoCafeNombre { get; init; }
     public required decimal Subtotal { get; init; }
     public required decimal Costo { get; set; }
+    /// <summary>Unidades vendidas en líneas pagadas (excluye obsequios).</summary>
     public required int Unidades { get; init; }
+    public required int UnidadesObsequiadas { get; init; }
+    public required decimal ValorListaObsequiado { get; init; }
     public required int Lineas { get; init; }
     public required int LineasConCosto { get; init; }
     public required decimal VentaTotal { get; init; }
@@ -82,6 +88,9 @@ public sealed class VentaLineaRentabilidadRow
     public required int CantidadPaquetes { get; init; }
     public required decimal PrecioUnitario { get; init; }
     public required decimal Subtotal { get; init; }
+    public bool EsObsequio { get; init; }
+    public string? MotivoObsequio { get; init; }
+    public decimal? PrecioReferenciaUnitario { get; init; }
     public decimal? CostoProduccionTotalAplicado { get; init; }
     public decimal CostoAjustes { get; set; }
     public decimal? CostoProduccionTotalActualizado { get; set; }

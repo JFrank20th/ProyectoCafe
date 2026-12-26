@@ -49,6 +49,7 @@ export default function VentasPage() {
     has('Inventario.Lotes', 'Ver') && has('Inventario.Movimientos', 'Ver');
 
   const canRegisterPayments = has('Ventas.Ventas', 'Crear');
+  const canMarkObsequio = has('Ventas.Ventas', 'Obsequio');
   const canUpdateDelivery = has('Ventas.Ventas', 'Editar');
   const canCancelSale = has('Ventas.Ventas', 'Cancelar');
   const canAnulateSale = has('Ventas.Ventas', 'Anular');
@@ -189,6 +190,7 @@ export default function VentasPage() {
         canLoadPrecios={canViewPrecios}
         canLoadVendedores={canViewVendedores}
         canLoadReglasComision={canViewComisiones}
+        canMarkObsequio={canMarkObsequio}
       />
     </Stack>
   );

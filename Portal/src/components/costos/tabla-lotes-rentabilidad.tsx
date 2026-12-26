@@ -31,6 +31,8 @@ type SortKey =
   | 'kg'
   | 'costoKg'
   | 'vendidas'
+  | 'obsequiadas'
+  | 'valorObsequiado'
   | 'disponibles'
   | 'ingresos'
   | 'utilidad'
@@ -67,6 +69,8 @@ export function TablaLotesRentabilidad({
       kg: (row) => row.kgProducidos,
       costoKg: (row) => row.costoPorKg,
       vendidas: (row) => row.unidadesVendidas,
+      obsequiadas: (row) => row.unidadesObsequiadas ?? 0,
+      valorObsequiado: (row) => row.valorListaObsequiado ?? 0,
       disponibles: (row) => row.unidadesDisponibles,
       ingresos: (row) => row.ingresos,
       utilidad: (row) => row.utilidadNeta,
@@ -80,7 +84,7 @@ export function TablaLotesRentabilidad({
 
   return (
     <TableContainer>
-      <Table size="small" sx={{ minWidth: showVariety ? 1120 : 980 }}>
+      <Table size="small" sx={{ minWidth: showVariety ? 1320 : 1180 }}>
         <TableHead>
           <TableRow>
             <SortableTableCell {...sortProps('codigo')}>{tf('lotCode')}</SortableTableCell>
@@ -91,6 +95,8 @@ export function TablaLotesRentabilidad({
             <SortableTableCell align="right" {...sortProps('kg')}>{t('kgProducidos')}</SortableTableCell>
             <SortableTableCell align="right" {...sortProps('costoKg')}>{t('costPerKg')}</SortableTableCell>
             <SortableTableCell align="right" {...sortProps('vendidas')}>{t('sold')}</SortableTableCell>
+            <SortableTableCell align="right" {...sortProps('obsequiadas')}>{t('giftedUnits')}</SortableTableCell>
+            <SortableTableCell align="right" {...sortProps('valorObsequiado')}>{t('giftListValue')}</SortableTableCell>
             <SortableTableCell align="right" {...sortProps('disponibles')}>{t('available')}</SortableTableCell>
             <SortableTableCell align="right" {...sortProps('ingresos')}>{t('revenue')}</SortableTableCell>
             <SortableTableCell align="right" {...sortProps('utilidad')}>{t('netProfit')}</SortableTableCell>
@@ -124,6 +130,12 @@ export function TablaLotesRentabilidad({
                 <TableCell align="right">{formatCop(locale, row.costoPorKg, 2)}</TableCell>
                 <TableCell align="right">
                   {formatNumber(locale, row.unidadesVendidas)}
+                </TableCell>
+                <TableCell align="right">
+                  {formatNumber(locale, row.unidadesObsequiadas ?? 0)}
+                </TableCell>
+                <TableCell align="right">
+                  {formatCop(locale, row.valorListaObsequiado ?? 0, 0)}
                 </TableCell>
                 <TableCell align="right">
                   {formatNumber(locale, row.unidadesDisponibles)}

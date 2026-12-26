@@ -64,6 +64,14 @@ public sealed class CostoLoteService(
         CancellationToken ct) =>
         SincronizarMateriaPrimaAsync(loteCafeId, ct);
 
+    public Task<bool> LoteTieneVentasAsync(
+        int loteCafeId,
+        CancellationToken ct) =>
+        _costos.LoteTieneVentasAsync(loteCafeId, ct);
+
+    public Task<ParametroCosteo?> GetParametrosCosteoAsync(CancellationToken ct) =>
+        _catalogosCosto.GetParametrosAsync(ct);
+
     /// <summary>
     /// Sincroniza de forma idempotente el único costo activo de materia prima
     /// del lote con sus consumos actuales. Cada consumo queda trazado como un
@@ -72,41 +80,51 @@ public sealed class CostoLoteService(
     /// </summary>
     public async Task<int> SincronizarMateriaPrimaAsync(
         int loteCafeId,
-        CancellationToken ct)
-    {
-        var lote = await _costos.FindLoteAsync(loteCafeId, ct);
-        if (lote is null)
-        {
-            return 0;
-        }
-
-        var parametros = await _catalogosCosto.GetParametrosAsync(ct);
-        if (parametros is not null &&
-            lote.FechaProduccion.Date < parametros.FechaInicioCosteo.Date)
-        {
-            return 0;
-        }
-
-        _logger?.LogDebug(
-            "Sincronizando costo de materia prima del lote {LoteCafeId}.",
-            loteCafeId);
-
-        return await _unitOfWork.ExecuteInTransactionAsync(
+        CancellationToken ct) =>
+        await _unitOfWork.ExecuteInTransactionAsync(
             async token =>
             {
                 await _costos.LockLoteAsync(loteCafeId, token);
 
-                if (await _costos.LoteTieneVentasAsync(loteCafeId, token))
+                var lote = await _costos.FindLoteAsync(loteCafeId, token);
+                if (lote is null ||
+                    lote.Estado is not (EstadoLoteCafe.Activo or EstadoLoteCafe.Agotado))
                 {
                     return 0;
                 }
 
+                var parametros = await _catalogosCosto.GetParametrosAsync(token);
+                if (parametros is null ||
+                    lote.FechaProduccion.Date < parametros.FechaInicioCosteo.Date)
+                {
+                    return 0;
+                }
+
+                if (await _costos.LoteTieneVentasAsync(loteCafeId, token) ||
+                    await _costos.TieneMovimientosNoProduccionInicialAsync(
+                        loteCafeId,
+                        token))
+                {
+                    return 0;
+                }
+
+                var consumos = await _costos.ListConsumosLoteAsync(loteCafeId, token);
+                if (consumos.Count == 0 &&
+                    (lote.PesoMateriaPrimaKg is null or <= 0m))
+                {
+                    return 0;
+                }
+
+                _logger?.LogDebug(
+                    "Sincronizando costo de materia prima del lote {LoteCafeId}.",
+                    loteCafeId);
+
                 return await SincronizarMateriaPrimaEnTransaccionAsync(
                     lote,
+                    consumos,
                     token);
             },
             ct);
-    }
 
     public async Task<OperationResult<CostosLoteDto>> ListarCostosAsync(
         int loteCafeId,
@@ -517,10 +535,10 @@ public sealed class CostoLoteService(
 
     private async Task<int> SincronizarMateriaPrimaEnTransaccionAsync(
         LoteCafeTerminado lote,
+        IReadOnlyList<ConsumoLoteCostoRow> consumos,
         CancellationToken ct)
     {
         var now = _timeProvider.GetUtcNow().UtcDateTime;
-        var consumos = await _costos.ListConsumosLoteAsync(lote.LoteCafeId, ct);
         var existentes = (await _costos.ListActivosMateriaPrimaByLoteAsync(
                 lote.LoteCafeId,
                 ct))
@@ -611,8 +629,10 @@ public sealed class CostoLoteService(
         }
         else
         {
-            if (!detallesCoinciden &&
-                principal.DetallesMateriaPrima.Count > 0)
+            // Al reconstruir la cabecera (cambio de fila o limpieza de filas
+            // duplicadas legadas) se regeneran siempre los detalles para no
+            // reinsertar movimientos que ya tenían detalle y violar su índice único.
+            if (principal.DetallesMateriaPrima.Count > 0)
             {
                 await _costos.RemoveDetallesMateriaPrimaAsync(
                     principal.DetallesMateriaPrima.ToArray(),

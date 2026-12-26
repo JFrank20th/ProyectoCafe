@@ -306,6 +306,128 @@ public sealed class RentabilidadLoteTests
         Assert.Contains(dto.Advertencias, a => a.Contains("inicio del costeo"));
     }
 
+    [Fact]
+    public async Task VentaMixta_PropagaObsequioYSeparaMetricasSinDiluirPrecioPromedio()
+    {
+        await using var db = CreateDbContext();
+        var seed = await RentabilidadTestData.SeedEjemploAsync(db);
+        var loteId = seed.Lote.LoteCafeId;
+        var costo250 = await RentabilidadTestData.ObtenerCostoUnitarioAsync(
+            db, loteId, seed.Presentacion250.PresentacionCafeId, seed.TipoCafe.TipoCafeId);
+
+        await RentabilidadTestData.CrearVentaMixtaAsync(
+            db,
+            loteId,
+            seed.Presentacion250.PresentacionCafeId,
+            seed.TipoCafe.TipoCafeId,
+            cantidadPagada: 80,
+            precioUnitario: 9_000m,
+            cantidadObsequio: 5,
+            precioReferenciaObsequio: 9_000m,
+            costoUnitarioProduccion: costo250,
+            motivoObsequio: "Cortesía");
+
+        var dto = (await RentabilidadTestData.CreateService(db).GetLoteAsync(
+            loteId,
+            null,
+            default)).Value!;
+
+        var costoEsperado = CosteoReglas.RedondearMoneda(costo250 * 85m);
+        Assert.Equal(720_000m, dto.Ingresos);
+        Assert.Equal(costoEsperado, dto.CostoVendido);
+        Assert.Equal(720_000m - costoEsperado, dto.UtilidadBruta);
+        Assert.Equal(80, dto.UnidadesVendidas);
+        Assert.Equal(5, dto.UnidadesObsequiadas);
+        Assert.Equal(45_000m, dto.ValorListaObsequiado);
+        Assert.NotNull(dto.MargenNeto);
+
+        var presentacion = Assert.Single(
+            dto.Presentaciones,
+            p => p.PresentacionCafeId == seed.Presentacion250.PresentacionCafeId);
+        Assert.Equal(80, presentacion.Vendidas);
+        Assert.Equal(5, presentacion.UnidadesObsequiadas);
+        Assert.Equal(45_000m, presentacion.ValorListaObsequiado);
+        Assert.Equal(720_000m, presentacion.Ingresos);
+        Assert.Equal(costoEsperado, presentacion.CostoVendido);
+        Assert.Equal(9_000m, presentacion.PrecioPromedio);
+
+        Assert.Equal(2, dto.Ventas.Count);
+        var obsequio = Assert.Single(dto.Ventas, v => v.EsObsequio);
+        Assert.Equal(5, obsequio.CantidadPaquetes);
+        Assert.Equal(0m, obsequio.PrecioUnitario);
+        Assert.Equal(0m, obsequio.Subtotal);
+        Assert.Equal("Cortesía", obsequio.MotivoObsequio);
+        Assert.Equal(9_000m, obsequio.PrecioReferenciaUnitario);
+        Assert.Equal(
+            CosteoReglas.RedondearMoneda(costo250 * 5m),
+            obsequio.CostoAplicadoActualizado);
+        Assert.True(obsequio.Utilidad < 0m);
+        Assert.Null(obsequio.Margen);
+
+        var pagada = Assert.Single(dto.Ventas, v => !v.EsObsequio);
+        Assert.Equal(80, pagada.CantidadPaquetes);
+        Assert.Equal(9_000m, pagada.PrecioUnitario);
+        Assert.Null(pagada.MotivoObsequio);
+        Assert.Null(pagada.PrecioReferenciaUnitario);
+    }
+
+    [Fact]
+    public async Task SoloObsequio_MantieneCostoRealMargenNuloYPrecioPromedioCero()
+    {
+        await using var db = CreateDbContext();
+        var seed = await RentabilidadTestData.SeedEjemploAsync(db);
+        var loteId = seed.Lote.LoteCafeId;
+        var costo250 = await RentabilidadTestData.ObtenerCostoUnitarioAsync(
+            db, loteId, seed.Presentacion250.PresentacionCafeId, seed.TipoCafe.TipoCafeId);
+
+        await RentabilidadTestData.CrearVentaAsync(
+            db,
+            loteId,
+            seed.Presentacion250.PresentacionCafeId,
+            seed.TipoCafe.TipoCafeId,
+            5,
+            9_000m,
+            costo250,
+            esObsequio: true,
+            motivoObsequio: "Degustación",
+            precioReferenciaUnitario: 9_000m);
+
+        var dto = (await RentabilidadTestData.CreateService(db).GetLoteAsync(
+            loteId,
+            null,
+            default)).Value!;
+
+        var costoEsperado = CosteoReglas.RedondearMoneda(costo250 * 5m);
+        Assert.Equal(0m, dto.Ingresos);
+        Assert.Equal(costoEsperado, dto.CostoVendido);
+        Assert.Equal(-costoEsperado, dto.UtilidadBruta);
+        Assert.Null(dto.MargenBruto);
+        Assert.Null(dto.MargenNeto);
+        Assert.Equal(0, dto.UnidadesVendidas);
+        Assert.Equal(5, dto.UnidadesObsequiadas);
+        Assert.Equal(45_000m, dto.ValorListaObsequiado);
+
+        var presentacion = Assert.Single(
+            dto.Presentaciones,
+            p => p.PresentacionCafeId == seed.Presentacion250.PresentacionCafeId);
+        Assert.Equal(0, presentacion.Vendidas);
+        Assert.Equal(5, presentacion.UnidadesObsequiadas);
+        Assert.Equal(45_000m, presentacion.ValorListaObsequiado);
+        Assert.Equal(0m, presentacion.Ingresos);
+        Assert.Equal(costoEsperado, presentacion.CostoVendido);
+        Assert.Equal(0m, presentacion.PrecioPromedio);
+        Assert.Null(presentacion.MargenBruto);
+        Assert.Null(presentacion.MargenNeto);
+
+        var obsequio = Assert.Single(dto.Ventas);
+        Assert.True(obsequio.EsObsequio);
+        Assert.Equal("Degustación", obsequio.MotivoObsequio);
+        Assert.Equal(9_000m, obsequio.PrecioReferenciaUnitario);
+        Assert.Equal(0m, obsequio.Subtotal);
+        Assert.Equal(costoEsperado, obsequio.CostoAplicadoActualizado);
+        Assert.Null(obsequio.Margen);
+    }
+
     private static ProyectoCafeDbContext CreateDbContext()
     {
         var options = new DbContextOptionsBuilder<ProyectoCafeDbContext>()

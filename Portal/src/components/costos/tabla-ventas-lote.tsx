@@ -4,6 +4,8 @@ import Alert from '@mui/material/Alert';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import CardHeader from '@mui/material/CardHeader';
+import Chip from '@mui/material/Chip';
+import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -83,15 +85,36 @@ export function TablaVentasLote({ ventas, mostrarMargen }: TablaVentasLoteProps)
                     <TableCell>{venta.clienteNombre || '-'}</TableCell>
                     <TableCell>
                       <Typography variant="body2">{venta.presentacionNombre}</Typography>
-                      <Typography variant="caption" color="text.secondary">
+                      <Typography variant="caption" color="text.secondary" display="block">
                         {venta.tipoCafeNombre}
                       </Typography>
+                      {venta.esObsequio ? (
+                        <Stack direction="row" spacing={0.75} alignItems="center" useFlexGap flexWrap="wrap" sx={{ mt: 0.5 }}>
+                          <Chip
+                            size="small"
+                            color="warning"
+                            variant="outlined"
+                            label={t('giftLabel')}
+                            sx={{ fontWeight: 600 }}
+                          />
+                          {venta.motivoObsequio ? (
+                            <Typography variant="caption" color="text.secondary">
+                              {`${t('giftReasonLabel')}: ${venta.motivoObsequio}`}
+                            </Typography>
+                          ) : null}
+                        </Stack>
+                      ) : null}
                     </TableCell>
                     <TableCell align="right">
                       {formatNumber(locale, venta.cantidadPaquetes)}
                     </TableCell>
                     <TableCell align="right">
-                      {formatCop(locale, venta.precioUnitario)}
+                      {formatCop(locale, venta.esObsequio ? 0 : venta.precioUnitario)}
+                      {venta.esObsequio && venta.precioReferenciaUnitario != null ? (
+                        <Typography variant="caption" color="text.secondary" display="block">
+                          {`${t('giftListPriceLabel')}: ${formatCop(locale, venta.precioReferenciaUnitario)}`}
+                        </Typography>
+                      ) : null}
                     </TableCell>
                     <TableCell align="right">
                       {(venta.costoAplicadoActualizado ?? venta.costoAplicado) == null
@@ -114,7 +137,11 @@ export function TablaVentasLote({ ventas, mostrarMargen }: TablaVentasLoteProps)
                       {venta.utilidad == null ? '-' : formatCop(locale, venta.utilidad)}
                     </TableCell>
                     <TableCell align="right">
-                      {mostrarMargen ? formatPercent(locale, venta.margen) : '—'}
+                      {mostrarMargen
+                        ? venta.esObsequio && venta.margen == null
+                          ? t('giftMarginNotApplicable')
+                          : formatPercent(locale, venta.margen)
+                        : '-'}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -124,8 +151,20 @@ export function TablaVentasLote({ ventas, mostrarMargen }: TablaVentasLoteProps)
                   </TableCell>
                   <TableCell align="right">
                     {formatNumber(locale, total.cantidadPaquetes)}
+                    {total.unidadesObsequiadas > 0 ? (
+                      <Typography variant="caption" color="text.secondary" display="block">
+                        {`${t('giftedUnits')}: ${formatNumber(locale, total.unidadesObsequiadas)}`}
+                      </Typography>
+                    ) : null}
                   </TableCell>
-                  <TableCell align="right">{formatCop(locale, total.ingresos)}</TableCell>
+                  <TableCell align="right">
+                    {formatCop(locale, total.ingresos)}
+                    {total.valorListaObsequiado > 0 ? (
+                      <Typography variant="caption" color="text.secondary" display="block">
+                        {`${t('giftListValue')}: ${formatCop(locale, total.valorListaObsequiado, 0)}`}
+                      </Typography>
+                    ) : null}
+                  </TableCell>
                   <TableCell align="right">{formatCop(locale, total.costoAplicadoActualizado)}</TableCell>
                   <TableCell align="right">{formatCop(locale, total.costoAjustes)}</TableCell>
                   <TableCell align="right">{formatCop(locale, total.costoActual)}</TableCell>

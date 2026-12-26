@@ -98,6 +98,11 @@ public sealed class ComisionVentaService(
             unidadesVendidas,
             costoProduccionAplicado);
 
+        if (baseCalculo == 0m || unidadesVendidas <= 0)
+        {
+            return OperationResult.Success();
+        }
+
         var comision = new ComisionVenta
         {
             VentaId = venta.VentaId,

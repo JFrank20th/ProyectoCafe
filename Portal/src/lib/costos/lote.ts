@@ -149,6 +149,8 @@ export type RentabilidadPresentacion = {
   tipoCafeNombre?: string | null;
   producidas: number;
   vendidas: number;
+  unidadesObsequiadas?: number;
+  valorListaObsequiado?: number;
   disponibles: number;
   kgProducidos: number;
   costoUnitario?: number | null;
@@ -178,6 +180,9 @@ export type VentaLote = {
   cantidadPaquetes: number;
   precioUnitario: number;
   subtotal: number;
+  esObsequio?: boolean;
+  motivoObsequio?: string | null;
+  precioReferenciaUnitario?: number | null;
   costoAplicado?: number | null;
   costoAjustes?: number;
   costoAplicadoActualizado?: number | null;
@@ -209,6 +214,8 @@ export type RentabilidadLote = {
   utilidadProyectada: number;
   unidadesProducidas: number;
   unidadesVendidas: number;
+  unidadesObsequiadas?: number;
+  valorListaObsequiado?: number;
   unidadesDisponibles: number;
   kgProducidos: number;
   costoPorKg: number;
@@ -295,6 +302,8 @@ export type DistribucionPresentacionFila = {
   tipoCafeNombre?: string | null;
   producidas: number;
   vendidas: number;
+  unidadesObsequiadas?: number;
+  valorListaObsequiado?: number;
   disponibles: number;
   kgProducidos: number;
   costoDirecto: number;
@@ -312,6 +321,8 @@ export type DistribucionPresentacionFila = {
 export type TotalesDistribucion = {
   producidas: number;
   vendidas: number;
+  unidadesObsequiadas: number;
+  valorListaObsequiado: number;
   disponibles: number;
   kgProducidos: number;
   costoDirecto: number;
@@ -327,6 +338,8 @@ export type TotalesDistribucion = {
 export type TotalesVentas = {
   lineas: number;
   cantidadPaquetes: number;
+  unidadesObsequiadas: number;
+  valorListaObsequiado: number;
   ingresos: number;
   costoAplicado: number;
   costoAjustes: number;
@@ -798,6 +811,8 @@ export function construirDistribucionPresentaciones(
       tipoCafeNombre: costo?.tipoCafeNombre ?? venta?.tipoCafeNombre ?? null,
       producidas: costo?.producidas ?? venta?.producidas ?? 0,
       vendidas: venta?.vendidas ?? costo?.vendidas ?? 0,
+      unidadesObsequiadas: venta?.unidadesObsequiadas ?? 0,
+      valorListaObsequiado: venta?.valorListaObsequiado ?? 0,
       disponibles: costo?.disponibles ?? venta?.disponibles ?? 0,
       kgProducidos: costo?.kgProducidos ?? venta?.kgProducidos ?? 0,
       costoDirecto: round2(costoDirecto),
@@ -823,6 +838,10 @@ export function calcularTotalesDistribucion(
     (acc, row) => ({
       producidas: acc.producidas + row.producidas,
       vendidas: acc.vendidas + row.vendidas,
+      unidadesObsequiadas:
+        acc.unidadesObsequiadas + (row.unidadesObsequiadas ?? 0),
+      valorListaObsequiado:
+        acc.valorListaObsequiado + (row.valorListaObsequiado ?? 0),
       disponibles: acc.disponibles + row.disponibles,
       kgProducidos: acc.kgProducidos + row.kgProducidos,
       costoDirecto: acc.costoDirecto + row.costoDirecto,
@@ -836,6 +855,8 @@ export function calcularTotalesDistribucion(
     {
       producidas: 0,
       vendidas: 0,
+      unidadesObsequiadas: 0,
+      valorListaObsequiado: 0,
       disponibles: 0,
       kgProducidos: 0,
       costoDirecto: 0,
@@ -851,6 +872,7 @@ export function calcularTotalesDistribucion(
   return {
     ...total,
     kgProducidos: round3(total.kgProducidos),
+    valorListaObsequiado: round2(total.valorListaObsequiado),
     costoDirecto: round2(total.costoDirecto),
     costoCompartido: round2(total.costoCompartido),
     costoTotal: round2(total.costoTotal),
@@ -866,6 +888,13 @@ export function calcularTotalesVentas(rows: readonly VentaLote[]): TotalesVentas
   const total = rows.reduce(
     (acc, row) => ({
       cantidadPaquetes: acc.cantidadPaquetes + row.cantidadPaquetes,
+      unidadesObsequiadas:
+        acc.unidadesObsequiadas + (row.esObsequio ? row.cantidadPaquetes : 0),
+      valorListaObsequiado:
+        acc.valorListaObsequiado +
+        (row.esObsequio
+          ? row.cantidadPaquetes * (row.precioReferenciaUnitario ?? 0)
+          : 0),
       ingresos: acc.ingresos + row.subtotal,
       costoAplicado: acc.costoAplicado + (row.costoAplicado ?? 0),
       costoAjustes: acc.costoAjustes + (row.costoAjustes ?? 0),
@@ -878,6 +907,8 @@ export function calcularTotalesVentas(rows: readonly VentaLote[]): TotalesVentas
     }),
     {
       cantidadPaquetes: 0,
+      unidadesObsequiadas: 0,
+      valorListaObsequiado: 0,
       ingresos: 0,
       costoAplicado: 0,
       costoAjustes: 0,
@@ -891,6 +922,8 @@ export function calcularTotalesVentas(rows: readonly VentaLote[]): TotalesVentas
   return {
     lineas: rows.length,
     cantidadPaquetes: total.cantidadPaquetes,
+    unidadesObsequiadas: total.unidadesObsequiadas,
+    valorListaObsequiado: round2(total.valorListaObsequiado),
     ingresos: round2(total.ingresos),
     costoAplicado: round2(total.costoAplicado),
     costoAjustes: round2(total.costoAjustes),

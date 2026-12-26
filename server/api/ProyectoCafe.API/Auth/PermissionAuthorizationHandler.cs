@@ -37,3 +37,41 @@ public sealed class PermissionAuthorizationHandler(
         }
     }
 }
+
+public sealed class PermissionAnyAuthorizationHandler(
+    IUsuarioRepository usuarios,
+    IHttpContextAccessor httpContextAccessor) : AuthorizationHandler<PermissionAnyRequirement>
+{
+    private readonly IUsuarioRepository _usuarios = usuarios;
+    private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
+
+    protected override async Task HandleRequirementAsync(
+        AuthorizationHandlerContext context,
+        PermissionAnyRequirement requirement)
+    {
+        if (context.User?.Identity?.IsAuthenticated != true)
+        {
+            return;
+        }
+
+        var uid = context.User.FindFirst("uid")?.Value;
+        if (!int.TryParse(uid, out var userId))
+        {
+            return;
+        }
+
+        var ct = _httpContextAccessor.HttpContext?.RequestAborted ?? CancellationToken.None;
+        foreach (var permission in requirement.Permissions)
+        {
+            if (await _usuarios.HasPermissionAsync(
+                    userId,
+                    permission.Modulo,
+                    permission.Accion,
+                    ct))
+            {
+                context.Succeed(requirement);
+                return;
+            }
+        }
+    }
+}

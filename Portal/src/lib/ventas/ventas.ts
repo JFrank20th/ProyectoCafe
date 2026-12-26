@@ -12,6 +12,9 @@ export type VentaDetalleHistorial = {
   cantidadPaquetes: number;
   precioUnitario: number;
   subtotal: number;
+  esObsequio?: boolean;
+  motivoObsequio?: string | null;
+  precioReferenciaUnitario?: number | null;
 };
 
 export type PagoVentaHistorial = {
@@ -77,6 +80,50 @@ export function estadoPagoTranslationKey(value: number): string {
   return ESTADO_PAGO_KEYS[value] ?? ESTADO_PAGO_KEYS[1];
 }
 
+/**
+ * Estado de pago de una venta en borrador. Una venta con total cero (por
+ * ejemplo, compuesta solo por obsequios) no requiere cobro.
+ */
+export function estadoPagoBorradorTranslationKey(
+  totalVenta: number,
+  totalPagado: number,
+): string {
+  if (totalVenta <= 0) return 'paymentStatusNoCharge';
+  if (totalPagado <= 0) return estadoPagoTranslationKey(1);
+  if (totalPagado >= totalVenta) return estadoPagoTranslationKey(3);
+  return estadoPagoTranslationKey(2);
+}
+
+/** Una venta con total cero (por ejemplo, solo obsequios) no requiere cobro. */
+export function esVentaSinCobro(
+  venta: Pick<VentaHistorial, 'total'> | null | undefined,
+): boolean {
+  return Boolean(venta && Number.isFinite(venta.total) && venta.total <= 0);
+}
+
+/**
+ * Etiqueta de estado de pago para una venta ya registrada. Las ventas sin
+ * cobro no se presentan como pendientes/deuda aunque el backend las marque
+ * como pagadas por tener total cero.
+ */
+export function estadoPagoVentaTranslationKey(
+  venta: Pick<VentaHistorial, 'total' | 'estadoPago'>,
+): string {
+  if (esVentaSinCobro(venta)) return 'paymentStatusNoCharge';
+  return estadoPagoTranslationKey(venta.estadoPago);
+}
+
+export const MOTIVO_OBSEQUIO_MAX_LENGTH = 250;
+
+export type MotivoObsequioValidationResult = 'required' | 'maxLength' | null;
+
+export function validateMotivoObsequio(motivo: string): MotivoObsequioValidationResult {
+  const trimmed = motivo.trim();
+  if (!trimmed) return 'required';
+  if (trimmed.length > MOTIVO_OBSEQUIO_MAX_LENGTH) return 'maxLength';
+  return null;
+}
+
 export type CreatePagoVentaPayload = {
   monto: number;
   fechaPago: string;
@@ -90,6 +137,8 @@ export type CreateVentaDetallePayload = {
   tipoCafeId: number;
   precioVentaId: number;
   cantidadPaquetes: number;
+  esObsequio?: boolean;
+  motivoObsequio?: string | null;
 };
 
 export type CreateVentaPayload = {

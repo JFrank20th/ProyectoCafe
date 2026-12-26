@@ -134,15 +134,20 @@ public sealed class VentaRepository(ProyectoCafeDbContext db) : IVentaRepository
         {
             if (filtro.EstadoPago.Value == (int)EstadoPagoVenta.PendientePago)
             {
-                query = query.Where(x => !x.Pagos.Any());
+                query = query.Where(x => x.Total > 0m && !x.Pagos.Any());
             }
             else if (filtro.EstadoPago.Value == (int)EstadoPagoVenta.AbonoParcial)
             {
-                query = query.Where(x => x.Pagos.Any() && x.Pagos.Sum(p => p.Monto) < x.Total);
+                query = query.Where(x =>
+                    x.Total > 0m &&
+                    x.Pagos.Any() &&
+                    x.Pagos.Sum(p => p.Monto) < x.Total);
             }
             else if (filtro.EstadoPago.Value == (int)EstadoPagoVenta.Pagada)
             {
-                query = query.Where(x => x.Pagos.Sum(p => p.Monto) >= x.Total);
+                query = query.Where(x =>
+                    x.Total <= 0m ||
+                    x.Pagos.Sum(p => p.Monto) >= x.Total);
             }
         }
 

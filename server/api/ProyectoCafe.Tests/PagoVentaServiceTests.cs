@@ -74,4 +74,34 @@ public sealed class PagoVentaServiceTests
         Assert.Equal(OperationStatus.ValidationFailed, result.Status);
         Assert.True(result.Errors.ContainsKey(nameof(CreatePagoVentaRequest.FechaPago)));
     }
+
+    [Fact]
+    public void Venta_TotalCero_EstadoPagoEsPagadaYSaldoCero()
+    {
+        var venta = new ProyectoCafe.Domain.Entities.Venta
+        {
+            Total = 0m,
+        };
+
+        Assert.Equal(ProyectoCafe.Domain.Entities.EstadoPagoVenta.Pagada, venta.EstadoPago);
+        Assert.Equal(0m, venta.SaldoPendiente);
+        Assert.Equal(0m, venta.MontoPagado);
+    }
+
+    [Fact]
+    public void Venta_TotalPositivo_ConservaSemanticaDeEstadoPago()
+    {
+        var venta = new ProyectoCafe.Domain.Entities.Venta
+        {
+            Total = 10000m,
+        };
+
+        Assert.Equal(ProyectoCafe.Domain.Entities.EstadoPagoVenta.PendientePago, venta.EstadoPago);
+
+        venta.Pagos.Add(new ProyectoCafe.Domain.Entities.PagoVenta { Monto = 4000m, MetodoPago = "Efectivo" });
+        Assert.Equal(ProyectoCafe.Domain.Entities.EstadoPagoVenta.AbonoParcial, venta.EstadoPago);
+
+        venta.Pagos.Add(new ProyectoCafe.Domain.Entities.PagoVenta { Monto = 6000m, MetodoPago = "Efectivo" });
+        Assert.Equal(ProyectoCafe.Domain.Entities.EstadoPagoVenta.Pagada, venta.EstadoPago);
+    }
 }

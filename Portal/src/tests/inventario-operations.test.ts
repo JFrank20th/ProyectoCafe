@@ -5,7 +5,9 @@ import { ApiError } from '@/lib/api/client';
 import type { InventarioCompraCafeResumen } from '@/lib/compras/cafe';
 import type { ExistenciaCafe, PresentacionCafe, TipoCafe } from '@/lib/inventario/cafe';
 import {
+  buildActualizarConsumosLotePayload,
   buildCreateLotePayload,
+  calcularDisponibleEfectivoKg,
   calcularFechaVencimiento,
   buildMovimientoPayload,
   buildRegularizarTrazabilidadPayload,
@@ -20,6 +22,7 @@ import {
   tieneMateriaPrimaDisponible,
   todayIsoUtc,
   validateCreateLoteInput,
+  validateEdicionMateriaPrima,
   validateMovimientoInput,
   type IngresoLineaInput,
   type LoteFormValues,
@@ -636,6 +639,211 @@ test('buildRegularizarTrazabilidadPayload sends purchases and kilograms', () => 
   assert.deepEqual(buildRegularizarTrazabilidadPayload(resolution.lines), {
     consumos: [{ compraCafeId: 7, pesoKg: 12.5 }],
   });
+});
+
+test('las compras con saldo cero siguen disponibles si el propio lote las libera', () => {
+  const liberada = { ...inventarios[0], pesoDisponibleKg: 0 };
+  const consumosActuales = [{ compraCafeId: 1, pesoKg: 12.5 }];
+
+  assert.equal(calcularDisponibleEfectivoKg(liberada, consumosActuales), 12.5);
+  assert.equal(
+    calcularDisponibleEfectivoKg(liberada, [
+      { compraCafeId: 1, pesoKg: 5 },
+      { compraCafeId: 1, pesoKg: 7.5 },
+    ]),
+    12.5,
+  );
+  assert.equal(calcularDisponibleEfectivoKg(liberada, []), 0);
+
+  const igualAlActual = resolveConsumoLineas(
+    [{ id: 'c1', compraCafeId: '1', pesoKg: '12.5' }],
+    [liberada],
+    consumosActuales,
+  );
+  assert.deepEqual(igualAlActual.errors, {});
+  assert.equal(igualAlActual.lines.length, 1);
+  assert.equal(igualAlActual.totalPesoKg, 12.5);
+
+  const excede = resolveConsumoLineas(
+    [{ id: 'c1', compraCafeId: '1', pesoKg: '12.501' }],
+    [liberada],
+    consumosActuales,
+  );
+  assert.equal(excede.errors.c1.pesoKg, 'insufficient');
+  assert.equal(excede.lines.length, 0);
+});
+
+test('permite agregar compras nuevas y retirar compras actuales al editar consumos', () => {
+  const consumosActuales = [{ compraCafeId: 1, pesoKg: 12.5 }];
+  const saldosActuales = [
+    { ...inventarios[0], pesoDisponibleKg: 87.5 },
+    inventarios[1],
+  ];
+
+  const conCompraNueva = resolveConsumoLineas(
+    [
+      { id: 'c1', compraCafeId: '1', pesoKg: '10' },
+      { id: 'c2', compraCafeId: '2', pesoKg: '20' },
+    ],
+    saldosActuales,
+    consumosActuales,
+  );
+  assert.deepEqual(conCompraNueva.errors, {});
+  assert.deepEqual(
+    conCompraNueva.lines.map((line) => ({
+      compra: line.inventario.compraCafeId,
+      peso: line.pesoKg,
+    })),
+    [
+      { compra: 1, peso: 10 },
+      { compra: 2, peso: 20 },
+    ],
+  );
+
+  const retirandoCompra = resolveConsumoLineas(
+    [{ id: 'c2', compraCafeId: '2', pesoKg: '50' }],
+    saldosActuales,
+    consumosActuales,
+  );
+  assert.deepEqual(retirandoCompra.errors, {});
+  assert.deepEqual(
+    retirandoCompra.lines.map((line) => line.inventario.compraCafeId),
+    [2],
+  );
+
+  const compraNuevaInsuficiente = resolveConsumoLineas(
+    [{ id: 'c2', compraCafeId: '2', pesoKg: '50.001' }],
+    saldosActuales,
+    consumosActuales,
+  );
+  assert.equal(compraNuevaInsuficiente.errors.c2.pesoKg, 'insufficient');
+});
+
+test('permite cambiar los kg de una compra actual hasta el disponible efectivo', () => {
+  const consumosActuales = [{ compraCafeId: 1, pesoKg: 12.5 }];
+  const saldosActuales = [
+    { ...inventarios[0], pesoDisponibleKg: 87.5 },
+    inventarios[1],
+  ];
+
+  const aumentoValido = resolveConsumoLineas(
+    [{ id: 'c1', compraCafeId: '1', pesoKg: '100' }],
+    saldosActuales,
+    consumosActuales,
+  );
+  assert.deepEqual(aumentoValido.errors, {});
+  assert.equal(aumentoValido.lines[0].pesoKg, 100);
+
+  const reduccion = resolveConsumoLineas(
+    [{ id: 'c1', compraCafeId: '1', pesoKg: '5,125' }],
+    saldosActuales,
+    consumosActuales,
+  );
+  assert.deepEqual(reduccion.errors, {});
+  assert.equal(reduccion.lines[0].pesoKg, 5.125);
+
+  const excede = resolveConsumoLineas(
+    [{ id: 'c1', compraCafeId: '1', pesoKg: '100.002' }],
+    saldosActuales,
+    consumosActuales,
+  );
+  assert.equal(excede.errors.c1.pesoKg, 'insufficient');
+});
+
+test('la edición conserva las reglas de duplicados, peso y líneas requeridas', () => {
+  const consumosActuales = [{ compraCafeId: 1, pesoKg: 12.5 }];
+  const saldosActuales = [
+    { ...inventarios[0], pesoDisponibleKg: 87.5 },
+    inventarios[1],
+  ];
+
+  const duplicados = resolveConsumoLineas(
+    [
+      { id: 'c1', compraCafeId: '1', pesoKg: '5' },
+      { id: 'c2', compraCafeId: '1', pesoKg: '6' },
+    ],
+    saldosActuales,
+    consumosActuales,
+  );
+  assert.equal(duplicados.errors.c2.compraCafeId, 'duplicate');
+  assert.equal(duplicados.lines.length, 1);
+
+  const pesoInvalido = resolveConsumoLineas(
+    [
+      { id: 'c1', compraCafeId: '1', pesoKg: '0' },
+      { id: 'c2', compraCafeId: '2', pesoKg: '1.2345' },
+      { id: 'c3', compraCafeId: '2', pesoKg: '2' },
+    ],
+    saldosActuales,
+    consumosActuales,
+  );
+  assert.equal(pesoInvalido.errors.c1.pesoKg, 'weightInvalid');
+  assert.equal(pesoInvalido.errors.c2.pesoKg, 'weightInvalid');
+  assert.equal(pesoInvalido.lines.length, 1);
+  assert.equal(pesoInvalido.lines[0].inventario.compraCafeId, 2);
+
+  const sinLineas = validateEdicionMateriaPrima(
+    { observacion: 'Corrección de consumos' },
+    [],
+    saldosActuales,
+    consumosActuales,
+  );
+  assert.equal(sinLineas.fieldErrors.consumos, 'required');
+  assert.deepEqual(sinLineas.fieldErrors.observacion, undefined);
+});
+
+test('validateEdicionMateriaPrima exige observación y build arma el payload', () => {
+  const consumosActuales = [{ compraCafeId: 1, pesoKg: 12.5 }];
+  const saldosActuales = [
+    { ...inventarios[0], pesoDisponibleKg: 87.5 },
+    inventarios[1],
+  ];
+  const lineas = [
+    { id: 'c1', compraCafeId: '1', pesoKg: '10' },
+    { id: 'c2', compraCafeId: '2', pesoKg: '10,5' },
+  ];
+
+  const sinObservacion = validateEdicionMateriaPrima(
+    { observacion: '   ' },
+    lineas,
+    saldosActuales,
+    consumosActuales,
+  );
+  assert.equal(sinObservacion.fieldErrors.observacion, 'required');
+  assert.deepEqual(sinObservacion.fieldErrors.consumos, undefined);
+  assert.equal(sinObservacion.lines.length, 2);
+
+  const observacionLarga = validateEdicionMateriaPrima(
+    { observacion: 'A'.repeat(251) },
+    lineas,
+    saldosActuales,
+    consumosActuales,
+  );
+  assert.equal(observacionLarga.fieldErrors.observacion, 'maxLength');
+
+  const valida = validateEdicionMateriaPrima(
+    { observacion: '  Ajuste por inventario físico  ' },
+    lineas,
+    saldosActuales,
+    consumosActuales,
+  );
+  assert.deepEqual(valida.fieldErrors, {});
+  assert.equal(valida.observacion, 'Ajuste por inventario físico');
+  assert.equal(valida.totalPesoKg, 20.5);
+
+  assert.deepEqual(
+    buildActualizarConsumosLotePayload(
+      { observacion: '  Ajuste por inventario físico  ' },
+      valida.lines,
+    ),
+    {
+      consumos: [
+        { compraCafeId: 1, pesoKg: 10 },
+        { compraCafeId: 2, pesoKg: 10.5 },
+      ],
+      observacion: 'Ajuste por inventario físico',
+    },
+  );
 });
 
 test('validateMovimientoInput blocks lots without traceability', () => {

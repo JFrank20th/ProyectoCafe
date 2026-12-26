@@ -113,7 +113,19 @@ export function RecentSalesTable({ rows }: RecentSalesTableProps) {
             <TableBody>
               {sortedRows.map((row) => (
                 <TableRow key={row.ventaId} hover>
-                  <TableCell>#{row.numero}</TableCell>
+                  <TableCell>
+                    <Stack direction="row" spacing={0.75} alignItems="center" useFlexGap flexWrap="wrap">
+                      <Box component="span">#{row.numero}</Box>
+                      {row.contieneObsequios ? (
+                        <Chip
+                          size="small"
+                          color="warning"
+                          variant="outlined"
+                          label={t('giftBadge')}
+                        />
+                      ) : null}
+                    </Stack>
+                  </TableCell>
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(locale, row.fecha)}</TableCell>
                   <TableCell sx={{ maxWidth: 180, overflowWrap: 'anywhere' }}>
                     {row.cliente ?? t('sinCliente')}

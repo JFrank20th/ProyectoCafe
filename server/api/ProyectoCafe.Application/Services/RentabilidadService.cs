@@ -120,6 +120,9 @@ public sealed class RentabilidadService(
                 CantidadPaquetes = linea.CantidadPaquetes,
                 PrecioUnitario = linea.PrecioUnitario,
                 Subtotal = linea.Subtotal,
+                EsObsequio = linea.EsObsequio,
+                MotivoObsequio = linea.MotivoObsequio,
+                PrecioReferenciaUnitario = linea.PrecioReferenciaUnitario,
                 CostoAplicado = linea.CostoProduccionTotalAplicado,
                 CostoAjustes = linea.CostoAjustes,
                 CostoAplicadoActualizado = costoLineaActualizado,
@@ -149,7 +152,17 @@ public sealed class RentabilidadService(
             acumulado.Ingresos += linea.Subtotal;
             acumulado.CostoVendido += costoLineaActualizado ?? 0m;
             acumulado.Comision += comision;
-            acumulado.Vendidas += linea.CantidadPaquetes;
+            if (linea.EsObsequio)
+            {
+                acumulado.UnidadesObsequiadas += linea.CantidadPaquetes;
+                acumulado.ValorListaObsequiado +=
+                    linea.CantidadPaquetes * (linea.PrecioReferenciaUnitario ?? 0m);
+            }
+            else
+            {
+                acumulado.Vendidas += linea.CantidadPaquetes;
+            }
+
             acumulado.Lineas++;
             if (costoLineaActualizado.HasValue)
             {
@@ -173,6 +186,9 @@ public sealed class RentabilidadService(
             var bruta = CosteoReglas.RedondearMoneda(ingresos - costoVendido);
             var neta = CosteoReglas.RedondearMoneda(bruta - comision);
             var vendidas = acumulado?.Vendidas ?? 0;
+            var unidadesObsequiadas = acumulado?.UnidadesObsequiadas ?? 0;
+            var valorListaObsequiado = CosteoReglas.RedondearMoneda(
+                acumulado?.ValorListaObsequiado ?? 0m);
 
             presentaciones.Add(new RentabilidadPresentacionDto
             {
@@ -186,6 +202,8 @@ public sealed class RentabilidadService(
                 TipoCafeNombre = sku?.TipoCafeNombre ?? acumulado?.TipoCafeNombre,
                 Producidas = sku?.Producidas ?? 0,
                 Vendidas = vendidas,
+                UnidadesObsequiadas = unidadesObsequiadas,
+                ValorListaObsequiado = valorListaObsequiado,
                 Disponibles = sku?.Disponibles ?? 0,
                 KgProducidos = sku?.KgProducidos ?? 0m,
                 CostoUnitario = sku?.CostoUnitario,
@@ -281,7 +299,16 @@ public sealed class RentabilidadService(
             CostoInventarioDisponible = costoInventario,
             UtilidadProyectada = utilidadProyectada,
             UnidadesProducidas = costeo.Presentaciones.Sum(p => p.Producidas),
-            UnidadesVendidas = ventas.Sum(v => v.CantidadPaquetes),
+            UnidadesVendidas = ventas
+                .Where(v => !v.EsObsequio)
+                .Sum(v => v.CantidadPaquetes),
+            UnidadesObsequiadas = ventas
+                .Where(v => v.EsObsequio)
+                .Sum(v => v.CantidadPaquetes),
+            ValorListaObsequiado = CosteoReglas.RedondearMoneda(
+                ventas
+                    .Where(v => v.EsObsequio)
+                    .Sum(v => v.CantidadPaquetes * (v.PrecioReferenciaUnitario ?? 0m))),
             UnidadesDisponibles = costeo.Presentaciones.Sum(p => p.Disponibles),
             KgProducidos = costeo.KgProducidos,
             CostoPorKg = costeo.CostoPorKg,
@@ -692,6 +719,9 @@ public sealed class RentabilidadService(
                     UtilidadBruta = bruta,
                     UtilidadNeta = neta,
                     UnidadesVendidas = g.Sum(x => x.UnidadesLote),
+                    UnidadesObsequiadas = g.Sum(x => x.UnidadesObsequiadas),
+                    ValorListaObsequiado = CosteoReglas.RedondearMoneda(
+                        g.Sum(x => x.ValorListaObsequiado)),
                     CostoProduccion = CalcularCostoVigente(
                         costosLote,
                         EtapaCosto.Produccion),
@@ -727,6 +757,8 @@ public sealed class RentabilidadService(
                     UtilidadBruta = bruta,
                     UtilidadNeta = neta,
                     UnidadesVendidas = 0,
+                    UnidadesObsequiadas = 0,
+                    ValorListaObsequiado = 0m,
                     CostoProduccion = CalcularCostoVigente(
                         costosLote,
                         EtapaCosto.Produccion),
@@ -831,6 +863,8 @@ public sealed class RentabilidadService(
                     FechaProduccion = l.FechaProduccion,
                     UnidadesProducidas = prod?.UnidadesProducidas ?? 0,
                     UnidadesVendidas = l.UnidadesVendidas,
+                    UnidadesObsequiadas = l.UnidadesObsequiadas,
+                    ValorListaObsequiado = l.ValorListaObsequiado,
                     UnidadesDisponibles = prod?.UnidadesDisponibles ?? 0,
                     KgProducidos = kg,
                     CostoPorKg = costoKg,
@@ -881,6 +915,9 @@ public sealed class RentabilidadService(
                     TipoCafeCodigo = g.Key.TipoCafeCodigo,
                     TipoCafeNombre = g.Key.TipoCafeNombre,
                     UnidadesVendidas = g.Sum(x => x.Unidades),
+                    UnidadesObsequiadas = g.Sum(x => x.UnidadesObsequiadas),
+                    ValorListaObsequiado = CosteoReglas.RedondearMoneda(
+                        g.Sum(x => x.ValorListaObsequiado)),
                     Ingresos = ingresos,
                     CostoVendido = costo,
                     Comision = comision,
@@ -928,6 +965,10 @@ public sealed class RentabilidadService(
             LineasVenta = lineas,
             LineasConCosto = lineasConCosto,
             CoberturaPorcentaje = cobertura,
+            UnidadesVendidas = presentacionesVenta.Sum(p => p.Unidades),
+            UnidadesObsequiadas = presentacionesVenta.Sum(p => p.UnidadesObsequiadas),
+            ValorListaObsequiado = CosteoReglas.RedondearMoneda(
+                presentacionesVenta.Sum(p => p.ValorListaObsequiado)),
             Series = series,
             Pareto = ConstruirPareto(costos, EtapaCosto.Produccion),
             TopLotes = topLotes,
@@ -1306,6 +1347,8 @@ public sealed class RentabilidadService(
         public decimal CostoVendido { get; set; }
         public decimal Comision { get; set; }
         public int Vendidas { get; set; }
+        public int UnidadesObsequiadas { get; set; }
+        public decimal ValorListaObsequiado { get; set; }
         public int Lineas { get; set; }
         public int LineasConCosto { get; set; }
     }
@@ -1322,6 +1365,8 @@ public sealed class RentabilidadService(
         public required decimal UtilidadBruta { get; init; }
         public required decimal UtilidadNeta { get; init; }
         public required int UnidadesVendidas { get; init; }
+        public int UnidadesObsequiadas { get; init; }
+        public decimal ValorListaObsequiado { get; init; }
         public decimal CostoProduccion { get; init; }
         public bool TieneGastosAdicionales { get; init; }
         public EstadoCosteoLote EstadoCosteo { get; init; } = EstadoCosteoLote.SinCosteo;

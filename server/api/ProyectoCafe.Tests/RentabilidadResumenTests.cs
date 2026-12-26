@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ProyectoCafe.Application.Common;
 using ProyectoCafe.Application.DTOs.Costos;
 using ProyectoCafe.Domain.Entities;
+using ProyectoCafe.Domain.Rules;
 using ProyectoCafe.Infrastructure.Data;
 using ProyectoCafe.Tests.Infrastructure;
 
@@ -181,6 +182,117 @@ public sealed class RentabilidadResumenTests
         Assert.False(resultado.IsSuccess);
         Assert.Equal(OperationStatus.ValidationFailed, resultado.Status);
         Assert.Contains("periodo", resultado.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task Resumen_VentaMixtaYSoloObsequio_SeparaUnidadesYValorDeLista()
+    {
+        await using var db = CreateDbContext();
+        var seed = await RentabilidadTestData.SeedEjemploAsync(db);
+        var loteId = seed.Lote.LoteCafeId;
+        var costo250 = await RentabilidadTestData.ObtenerCostoUnitarioAsync(
+            db, loteId, seed.Presentacion250.PresentacionCafeId, seed.TipoCafe.TipoCafeId);
+
+        await RentabilidadTestData.CrearVentaMixtaAsync(
+            db,
+            loteId,
+            seed.Presentacion250.PresentacionCafeId,
+            seed.TipoCafe.TipoCafeId,
+            cantidadPagada: 10,
+            precioUnitario: 9_000m,
+            cantidadObsequio: 2,
+            precioReferenciaObsequio: 9_000m,
+            costoUnitarioProduccion: costo250);
+        await RentabilidadTestData.CrearVentaAsync(
+            db,
+            loteId,
+            seed.Presentacion250.PresentacionCafeId,
+            seed.TipoCafe.TipoCafeId,
+            3,
+            9_000m,
+            costo250,
+            esObsequio: true,
+            motivoObsequio: "Promoción",
+            precioReferenciaUnitario: 9_000m);
+
+        var dto = (await RentabilidadTestData.CreateService(db).GetResumenAsync(
+            "2026-11",
+            default)).Value!;
+
+        var costoEsperado = CosteoReglas.RedondearMoneda(costo250 * 15m);
+        Assert.Equal(90_000m, dto.Kpis.Ingresos);
+        Assert.Equal(costoEsperado, dto.Kpis.CostoVendido);
+        Assert.Equal(90_000m - costoEsperado, dto.Kpis.UtilidadBruta);
+        Assert.Equal(10, dto.UnidadesVendidas);
+        Assert.Equal(5, dto.UnidadesObsequiadas);
+        Assert.Equal(45_000m, dto.ValorListaObsequiado);
+        Assert.NotNull(dto.Kpis.MargenBruto);
+        Assert.NotNull(dto.Kpis.MargenNeto);
+
+        var lote = Assert.Single(dto.TopLotes);
+        Assert.Equal(10, lote.UnidadesVendidas);
+        Assert.Equal(5, lote.UnidadesObsequiadas);
+        Assert.Equal(45_000m, lote.ValorListaObsequiado);
+        Assert.Equal(90_000m, lote.Ingresos);
+
+        var presentacion = Assert.Single(
+            dto.TopPresentaciones,
+            p => p.PresentacionCafeId == seed.Presentacion250.PresentacionCafeId);
+        Assert.Equal(10, presentacion.UnidadesVendidas);
+        Assert.Equal(5, presentacion.UnidadesObsequiadas);
+        Assert.Equal(45_000m, presentacion.ValorListaObsequiado);
+        Assert.Equal(90_000m, presentacion.Ingresos);
+    }
+
+    [Fact]
+    public async Task Resumen_SoloObsequios_MargenesNulosYCostoReal()
+    {
+        await using var db = CreateDbContext();
+        var seed = await RentabilidadTestData.SeedEjemploAsync(db);
+        var loteId = seed.Lote.LoteCafeId;
+        var costo250 = await RentabilidadTestData.ObtenerCostoUnitarioAsync(
+            db, loteId, seed.Presentacion250.PresentacionCafeId, seed.TipoCafe.TipoCafeId);
+
+        await RentabilidadTestData.CrearVentaAsync(
+            db,
+            loteId,
+            seed.Presentacion250.PresentacionCafeId,
+            seed.TipoCafe.TipoCafeId,
+            4,
+            9_000m,
+            costo250,
+            esObsequio: true,
+            motivoObsequio: "Cortesía",
+            precioReferenciaUnitario: 9_000m);
+
+        var dto = (await RentabilidadTestData.CreateService(db).GetResumenAsync(
+            "2026-11",
+            default)).Value!;
+
+        var costoEsperado = CosteoReglas.RedondearMoneda(costo250 * 4m);
+        Assert.Equal(0m, dto.Kpis.Ingresos);
+        Assert.Equal(costoEsperado, dto.Kpis.CostoVendido);
+        Assert.Equal(-costoEsperado, dto.Kpis.UtilidadBruta);
+        Assert.Null(dto.Kpis.MargenBruto);
+        Assert.Null(dto.Kpis.MargenNeto);
+        Assert.Equal(0, dto.UnidadesVendidas);
+        Assert.Equal(4, dto.UnidadesObsequiadas);
+        Assert.Equal(36_000m, dto.ValorListaObsequiado);
+
+        var lote = Assert.Single(dto.TopLotes);
+        Assert.Equal(0, lote.UnidadesVendidas);
+        Assert.Equal(4, lote.UnidadesObsequiadas);
+        Assert.Equal(36_000m, lote.ValorListaObsequiado);
+        Assert.Equal(0m, lote.Ingresos);
+        Assert.Null(lote.MargenNeto);
+
+        var presentacion = Assert.Single(
+            dto.TopPresentaciones,
+            p => p.PresentacionCafeId == seed.Presentacion250.PresentacionCafeId);
+        Assert.Equal(0, presentacion.UnidadesVendidas);
+        Assert.Equal(4, presentacion.UnidadesObsequiadas);
+        Assert.Equal(36_000m, presentacion.ValorListaObsequiado);
+        Assert.Null(presentacion.MargenNeto);
     }
 
     private static ProyectoCafeDbContext CreateDbContext()

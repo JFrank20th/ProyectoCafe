@@ -220,6 +220,8 @@ export function SalesSummaryCard({ data }: SalesSummaryCardProps) {
   const facturado = data.montoVendido.actual;
   const ticket = data.ticketPromedio.actual;
   const cobros = data.cobrosPeriodo;
+  const unidadesObsequiadas = data.unidadesObsequiadas ?? 0;
+  const valorListaObsequiado = data.valorListaObsequiado ?? 0;
   const collectionPercentage = calculateCollectionPercentage(
     data.cobradoAcumuladoPeriodo,
     facturado,
@@ -281,6 +283,16 @@ export function SalesSummaryCard({ data }: SalesSummaryCardProps) {
               value={formatCop(locale, cobros)}
               fullValue={formatCop(locale, cobros)}
               hint={t('collectionsPeriodHint')}
+            />
+            <StatBlock
+              label={t('giftUnits')}
+              value={formatInteger(locale, unidadesObsequiadas)}
+              fullValue={formatInteger(locale, unidadesObsequiadas)}
+            />
+            <StatBlock
+              label={t('giftListValue')}
+              value={formatCop(locale, valorListaObsequiado)}
+              fullValue={formatCop(locale, valorListaObsequiado)}
             />
           </Box>
 

@@ -33,6 +33,8 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
         var montoVendido = await ventasPeriodo
             .SumAsync(venta => (decimal?)venta.Total, ct) ?? 0m;
         var cantidadVentas = await ventasPeriodo.CountAsync(ct);
+        var cantidadVentasConTotal = await ventasPeriodo
+            .CountAsync(venta => venta.Total > 0m, ct);
 
         var montoAnterior = await ventasRegistradas
             .Where(venta =>
@@ -44,6 +46,28 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 venta.FechaVenta >= comparativoDesde &&
                 venta.FechaVenta < comparativoHastaExclusivo)
             .CountAsync(ct);
+        var cantidadVentasConTotalAnterior = await ventasRegistradas
+            .Where(venta =>
+                venta.FechaVenta >= comparativoDesde &&
+                venta.FechaVenta < comparativoHastaExclusivo &&
+                venta.Total > 0m)
+            .CountAsync(ct);
+
+        var obsequiosPeriodo = db.Set<VentaDetalle>()
+            .AsNoTracking()
+            .Where(detalle =>
+                detalle.EsObsequio &&
+                detalle.Venta != null &&
+                detalle.Venta.Estado == EstadoVenta.Registrada &&
+                detalle.Venta.FechaVenta >= desde &&
+                detalle.Venta.FechaVenta < hastaExclusivo);
+        var unidadesObsequiadas = await obsequiosPeriodo
+            .SumAsync(detalle => (int?)detalle.CantidadPaquetes, ct) ?? 0;
+        var valorListaObsequiado = await obsequiosPeriodo
+            .SumAsync(
+                detalle => (decimal?)(detalle.CantidadPaquetes *
+                    (detalle.PrecioReferenciaUnitario ?? 0m)),
+                ct) ?? 0m;
 
         // Cobros de caja: pagos con FechaPago dentro del período, sin importar
         // la fecha de la venta. Se excluyen pagos de ventas no registradas.
@@ -95,11 +119,13 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
             })
             .Select(venta => new
             {
-                Estado = venta.Pagado <= 0m
-                    ? EstadoPagoVenta.PendientePago
-                    : venta.Pagado >= venta.Total
-                        ? EstadoPagoVenta.Pagada
-                        : EstadoPagoVenta.AbonoParcial,
+                Estado = venta.Total == 0m
+                    ? EstadoPagoVenta.Pagada
+                    : venta.Pagado <= 0m
+                        ? EstadoPagoVenta.PendientePago
+                        : venta.Pagado >= venta.Total
+                            ? EstadoPagoVenta.Pagada
+                            : EstadoPagoVenta.AbonoParcial,
                 venta.Total,
             })
             .GroupBy(venta => venta.Estado)
@@ -191,8 +217,15 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
             {
                 group.Key.Presentacion,
                 group.Key.TipoCafe,
-                Paquetes = group.Sum(detalle => detalle.CantidadPaquetes),
+                Paquetes = group.Sum(detalle =>
+                    detalle.EsObsequio ? 0 : detalle.CantidadPaquetes),
                 Total = group.Sum(detalle => detalle.Subtotal),
+                UnidadesObsequiadas = group.Sum(detalle =>
+                    detalle.EsObsequio ? detalle.CantidadPaquetes : 0),
+                ValorListaObsequiado = group.Sum(detalle =>
+                    detalle.EsObsequio
+                        ? detalle.CantidadPaquetes * (detalle.PrecioReferenciaUnitario ?? 0m)
+                        : 0m),
             })
             .OrderByDescending(row => row.Total)
             .ThenBy(row => row.Presentacion)
@@ -205,7 +238,9 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 row.Presentacion,
                 row.TipoCafe,
                 row.Paquetes,
-                row.Total))
+                row.Total,
+                row.UnidadesObsequiadas,
+                row.ValorListaObsequiado))
             .ToArray();
 
         var ventasRecientes = await ventasPeriodo
@@ -221,6 +256,7 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 venta.Total,
                 MontoPagado = venta.Pagos.Sum(pago => (decimal?)pago.Monto) ?? 0m,
                 venta.EstadoEntrega,
+                ContieneObsequios = venta.Detalles.Any(detalle => detalle.EsObsequio),
             })
             .ToListAsync(ct);
 
@@ -232,7 +268,8 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 row.Cliente,
                 row.Total,
                 row.MontoPagado,
-                row.EstadoEntrega))
+                row.EstadoEntrega,
+                row.ContieneObsequios))
             .ToArray();
 
         var clientesConVentas = await ventasPeriodo
@@ -245,8 +282,12 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
         {
             MontoVendido = montoVendido,
             CantidadVentas = cantidadVentas,
+            CantidadVentasConTotal = cantidadVentasConTotal,
             MontoAnterior = montoAnterior,
             CantidadVentasAnterior = cantidadVentasAnterior,
+            CantidadVentasConTotalAnterior = cantidadVentasConTotalAnterior,
+            UnidadesObsequiadas = unidadesObsequiadas,
+            ValorListaObsequiado = valorListaObsequiado,
             CobrosPeriodo = cobrosPeriodo,
             CobradoAcumuladoPeriodo = cobradoAcumuladoPeriodo,
             CarteraMonto = carteraMonto,
@@ -415,7 +456,8 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
 
         var consumoLotePeriodo = await movimientosMateriaPrima
             .Where(movimiento =>
-                movimiento.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote)
+                movimiento.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote &&
+                movimiento.ConsumoVigente)
             .SumAsync(movimiento => (decimal?)movimiento.PesoKg, ct) ?? 0m;
 
         var reversaConsumoPeriodo = await movimientosMateriaPrima

@@ -425,6 +425,43 @@ export function ResumenRentabilidadPanel({
             {kpis.principales.map(renderKpi)}
           </Box>
 
+          {resumen ? (
+            <Box
+              sx={{
+                display: 'grid',
+                gap: 2,
+                gridTemplateColumns: {
+                  xs: 'minmax(0, 1fr)',
+                  sm: 'repeat(2, minmax(0, 1fr))',
+                },
+                '& > *': { minWidth: 0 },
+              }}
+            >
+              <KpiCard
+                title={t('giftUnits')}
+                value={formatInteger(locale, resumen.unidadesObsequiadas ?? 0)}
+                valueLabel={`${t('giftUnits')}: ${formatInteger(
+                  locale,
+                  resumen.unidadesObsequiadas ?? 0,
+                )}`}
+                icon={<IconPackage size={20} />}
+                tone="secondary"
+                formula={t('kpiFormula')}
+              />
+              <KpiCard
+                title={t('giftListValue')}
+                value={formatCopCompact(locale, resumen.valorListaObsequiado ?? 0)}
+                valueLabel={`${t('giftListValue')}: ${formatCop(
+                  locale,
+                  resumen.valorListaObsequiado ?? 0,
+                )}`}
+                icon={<IconCoin size={20} />}
+                tone="info"
+                formula={t('kpiFormula')}
+              />
+            </Box>
+          ) : null}
+
           <Accordion
             defaultExpanded={false}
             disableGutters

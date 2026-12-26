@@ -169,7 +169,8 @@ public sealed class CostoLoteRepository(ProyectoCafeDbContext db) : ICostoLoteRe
         await _db.MovimientosInventarioCompraCafe
             .AsNoTracking()
             .Where(m => m.LoteCafeId == loteCafeId &&
-                        m.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote)
+                        m.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote &&
+                        m.ConsumoVigente)
             .OrderBy(m => m.FechaMovimiento)
             .ThenBy(m => m.MovimientoInventarioCompraCafeId)
             .Select(m => new ConsumoLoteCostoRow
@@ -348,6 +349,14 @@ public sealed class CostoLoteRepository(ProyectoCafeDbContext db) : ICostoLoteRe
                  m.OrigenMovimiento == OrigenMovimientoLoteCafe.Venta,
             ct);
 
+    public Task<bool> TieneMovimientosNoProduccionInicialAsync(
+        int loteCafeId,
+        CancellationToken ct) =>
+        _db.MovimientosLoteCafe.AnyAsync(
+            m => m.LoteCafeExistencia!.LoteCafeId == loteCafeId &&
+                 m.OrigenMovimiento != OrigenMovimientoLoteCafe.ProduccionInicial,
+            ct);
+
     public async Task<decimal> ObtenerIngresosVendidosLoteAsync(
         int loteCafeId,
         CancellationToken ct)
@@ -403,7 +412,7 @@ public sealed class CostoLoteRepository(ProyectoCafeDbContext db) : ICostoLoteRe
                 d.PresentacionCafeId == movimiento.PresentacionCafeId &&
                 d.TipoCafeId == movimiento.TipoCafeId);
 
-            if (detalle is null)
+            if (detalle is null || detalle.EsObsequio)
             {
                 continue;
             }

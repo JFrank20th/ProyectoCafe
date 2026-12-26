@@ -84,9 +84,14 @@ public sealed class TopProductoDashboardDto
 
     public required string TipoCafe { get; set; }
 
+    /// <summary>Unidades vendidas en líneas pagadas (excluye obsequios).</summary>
     public int Paquetes { get; set; }
 
     public decimal Total { get; set; }
+
+    public int UnidadesObsequiadas { get; set; }
+
+    public decimal ValorListaObsequiado { get; set; }
 }
 
 public sealed class VentaRecienteDashboardDto
@@ -104,6 +109,8 @@ public sealed class VentaRecienteDashboardDto
     public required EstadoPagoVenta EstadoPago { get; set; }
 
     public required EstadoEntregaVenta EstadoEntrega { get; set; }
+
+    public bool ContieneObsequios { get; set; }
 }
 
 public sealed class VentasDashboardDto
@@ -135,6 +142,10 @@ public sealed class VentasDashboardDto
     public List<TopProductoDashboardDto> TopProductos { get; set; } = new();
 
     public List<VentaRecienteDashboardDto> VentasRecientes { get; set; } = new();
+
+    public int UnidadesObsequiadas { get; set; }
+
+    public decimal ValorListaObsequiado { get; set; }
 
     public int ClientesConVentas { get; set; }
 }

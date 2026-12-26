@@ -336,6 +336,56 @@ public sealed class CostoLoteServiceTests
     }
 
     [Fact]
+    public async Task SincronizarMateriaPrima_IgnoraConsumosNoVigentes()
+    {
+        await using var db = CreateDbContext();
+        await CostoLoteTestData.SeedParametrosAsync(db, new DateTime(2026, 1, 1));
+        var compraA = await CostoLoteTestData.SeedCompraAsync(
+            db,
+            totalPagar: 2_000_000m,
+            pesoInicialKg: 500m,
+            pesoFinalKg: 400m,
+            secadoCompleto: true);
+        var compraB = await CostoLoteTestData.SeedCompraAsync(
+            db,
+            totalPagar: 1_800_000m,
+            pesoInicialKg: 300m,
+            pesoFinalKg: 250m,
+            secadoCompleto: true);
+        var presentacion = await CostoLoteTestData.SeedPresentacionAsync(db, "250G", 250);
+        var tipo = await CostoLoteTestData.SeedTipoCafeAsync(db, "GRANO");
+        var lote = await CostoLoteTestData.SeedLoteAsync(
+            db,
+            "LOTE-CONSUMO-NO-VIGENTE",
+            CostoLoteTestData.FechaProduccion,
+            [
+                new ConsumoCompraSeed(compraA, 60m),
+                new ConsumoCompraSeed(compraB, 20m),
+            ],
+            [new IngresoLoteSeed(presentacion, tipo, 10)]);
+
+        var reemplazado = await db.MovimientosInventarioCompraCafe.SingleAsync(x =>
+            x.LoteCafeId == lote.Lote.LoteCafeId &&
+            x.CompraCafeId == compraB.CompraCafeId &&
+            x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote);
+        reemplazado.ConsumoVigente = false;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var service = CreateService(db);
+        var cambios = await service.GenerarCostosInicialesAsync(lote.Lote.LoteCafeId, default);
+
+        Assert.Equal(1, cambios);
+        var row = await db.CostosLote.AsNoTracking().SingleAsync();
+        Assert.Equal(60m, row.BaseCantidad);
+        Assert.Equal(300_000m, row.Monto);
+        var detalle = await db.CostosLoteMateriaPrimaDetalle.AsNoTracking().SingleAsync();
+        Assert.Equal(compraA.CompraCafeId, detalle.CompraCafeId);
+        Assert.Equal(60m, detalle.PesoConsumidoKg);
+        Assert.NotEqual(compraB.CompraCafeId, detalle.CompraCafeId);
+    }
+
+    [Fact]
     public async Task SincronizarMateriaPrima_DespuesDeVentas_NoModificaNiRecalcula()
     {
         await using var db = CreateDbContext();
@@ -759,6 +809,183 @@ public sealed class CostoLoteServiceTests
                 Assert.Equal(EstadoCosto.Anulado, x.EstadoCosto);
                 Assert.Equal(3, x.UsuarioId);
             });
+    }
+    [Fact]
+    public async Task SincronizarMateriaPrima_LoteBloqueado_NoModificaCostos()
+    {
+        await using var db = CreateDbContext();
+        await CostoLoteTestData.SeedParametrosAsync(db, new DateTime(2026, 1, 1));
+        var compra = await CostoLoteTestData.SeedCompraAsync(db, 1_000_000m, 100m);
+        var presentacion = await CostoLoteTestData.SeedPresentacionAsync(db, "250G", 250);
+        var tipo = await CostoLoteTestData.SeedTipoCafeAsync(db, "GRANO");
+        var lote = await CostoLoteTestData.SeedLoteAsync(
+            db,
+            "LOTE-SYNC-BLOQUEADO",
+            CostoLoteTestData.FechaProduccion,
+            [new ConsumoCompraSeed(compra, 10m)],
+            [new IngresoLoteSeed(presentacion, tipo, 10)]);
+
+        var service = CreateService(db);
+        Assert.Equal(1, await service.SincronizarMateriaPrimaAsync(
+            lote.Lote.LoteCafeId,
+            default));
+
+        db.ChangeTracker.Clear();
+        var movimiento = await db.MovimientosInventarioCompraCafe.SingleAsync(x =>
+            x.LoteCafeId == lote.Lote.LoteCafeId &&
+            x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote);
+        db.MovimientosInventarioCompraCafe.Remove(movimiento);
+        var entidadLote = await db.LotesCafeTerminado.SingleAsync(x =>
+            x.LoteCafeId == lote.Lote.LoteCafeId);
+        entidadLote.Estado = EstadoLoteCafe.Bloqueado;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var cambios = await service.SincronizarMateriaPrimaAsync(
+            lote.Lote.LoteCafeId,
+            default);
+
+        Assert.Equal(0, cambios);
+        var row = await db.CostosLote.AsNoTracking().SingleAsync();
+        Assert.Equal(EstadoCosto.Activo, row.EstadoCosto);
+        Assert.Equal(1, await db.CostosLoteMateriaPrimaDetalle.CountAsync());
+    }
+
+    [Fact]
+    public async Task SincronizarMateriaPrima_ConMovimientosPosteriores_NoModificaCostos()
+    {
+        await using var db = CreateDbContext();
+        await CostoLoteTestData.SeedParametrosAsync(db, new DateTime(2026, 1, 1));
+        var compra = await CostoLoteTestData.SeedCompraAsync(db, 1_000_000m, 100m);
+        var presentacion = await CostoLoteTestData.SeedPresentacionAsync(db, "250G", 250);
+        var tipo = await CostoLoteTestData.SeedTipoCafeAsync(db, "GRANO");
+        var lote = await CostoLoteTestData.SeedLoteAsync(
+            db,
+            "LOTE-SYNC-MOVIMIENTO",
+            CostoLoteTestData.FechaProduccion,
+            [new ConsumoCompraSeed(compra, 10m)],
+            [new IngresoLoteSeed(presentacion, tipo, 10)]);
+
+        var service = CreateService(db);
+        Assert.Equal(1, await service.SincronizarMateriaPrimaAsync(
+            lote.Lote.LoteCafeId,
+            default));
+
+        db.ChangeTracker.Clear();
+        var movimientoConsumo = await db.MovimientosInventarioCompraCafe.SingleAsync(x =>
+            x.LoteCafeId == lote.Lote.LoteCafeId &&
+            x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote);
+        db.MovimientosInventarioCompraCafe.Remove(movimientoConsumo);
+        db.MovimientosLoteCafe.Add(new MovimientoLoteCafe
+        {
+            LoteCafeExistenciaId = lote.Existencias[0].LoteCafeExistenciaId,
+            TipoMovimiento = TipoMovimientoLoteCafe.AjustePositivo,
+            OrigenMovimiento = OrigenMovimientoLoteCafe.Ajuste,
+            CantidadPaquetes = 1,
+            PesoNetoKg = 0.25m,
+            FechaMovimiento = CostoLoteTestData.FechaProduccion.AddDays(1),
+            Observacion = "Ajuste posterior.",
+            CreadoEn = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var cambios = await service.SincronizarMateriaPrimaAsync(
+            lote.Lote.LoteCafeId,
+            default);
+
+        Assert.Equal(0, cambios);
+        var row = await db.CostosLote.AsNoTracking().SingleAsync();
+        Assert.Equal(EstadoCosto.Activo, row.EstadoCosto);
+        Assert.Equal(1, await db.CostosLoteMateriaPrimaDetalle.CountAsync());
+    }
+
+    [Fact]
+    public async Task SincronizarMateriaPrima_SinParametrosCosteo_NoModificaCostos()
+    {
+        await using var db = CreateDbContext();
+        var compra = await CostoLoteTestData.SeedCompraAsync(db, 1_000_000m, 100m);
+        var presentacion = await CostoLoteTestData.SeedPresentacionAsync(db, "250G", 250);
+        var tipo = await CostoLoteTestData.SeedTipoCafeAsync(db, "GRANO");
+        var lote = await CostoLoteTestData.SeedLoteAsync(
+            db,
+            "LOTE-SYNC-SIN-PARAMETROS",
+            CostoLoteTestData.FechaProduccion,
+            [new ConsumoCompraSeed(compra, 10m)],
+            [new IngresoLoteSeed(presentacion, tipo, 10)]);
+
+        var service = CreateService(db);
+        var cambios = await service.SincronizarMateriaPrimaAsync(
+            lote.Lote.LoteCafeId,
+            default);
+
+        Assert.Equal(0, cambios);
+        Assert.Equal(0, await db.CostosLote.CountAsync());
+        Assert.Equal(0, await db.CostosLoteMateriaPrimaDetalle.CountAsync());
+    }
+
+    [Fact]
+    public async Task SincronizarMateriaPrima_FilaLegadaDuplicada_RegeneraDetallesSinDuplicarlos()
+    {
+        await using var db = CreateDbContext();
+        await CostoLoteTestData.SeedParametrosAsync(db, new DateTime(2026, 1, 1));
+        var compra = await CostoLoteTestData.SeedCompraAsync(db, 1_000_000m, 100m);
+        var presentacion = await CostoLoteTestData.SeedPresentacionAsync(db, "250G", 250);
+        var tipo = await CostoLoteTestData.SeedTipoCafeAsync(db, "GRANO");
+        var lote = await CostoLoteTestData.SeedLoteAsync(
+            db,
+            "LOTE-SYNC-DUPLICADO",
+            CostoLoteTestData.FechaProduccion,
+            [new ConsumoCompraSeed(compra, 10m)],
+            [new IngresoLoteSeed(presentacion, tipo, 10)]);
+
+        var service = CreateService(db);
+        Assert.Equal(1, await service.SincronizarMateriaPrimaAsync(
+            lote.Lote.LoteCafeId,
+            default));
+
+        db.ChangeTracker.Clear();
+        var principal = await db.CostosLote.AsNoTracking().SingleAsync();
+        var extra = new CostoLote
+        {
+            LoteCafeId = lote.Lote.LoteCafeId,
+            ClaseCostoLote = ClaseCostoLote.GastoAdicional,
+            OrigenCosto = OrigenCosto.MateriaPrimaAutomatica,
+            TipoCosteo = TipoCosteo.Real,
+            Concepto = "Materia prima duplicada legada",
+            ConceptoCodigoAplicado = "MATERIA_PRIMA_DUP",
+            ConceptoNombreAplicado = "Materia prima duplicada legada",
+            EtapaAplicada = EtapaCosto.Produccion,
+            CategoriaAplicada = CategoriaCosto.MateriaPrima,
+            Monto = 1m,
+            FechaCosto = CostoLoteTestData.FechaProduccion,
+            EstadoCosto = EstadoCosto.Activo,
+            CreadoEn = DateTime.UtcNow,
+        };
+        db.CostosLote.Add(extra);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var cambios = await service.SincronizarMateriaPrimaAsync(
+            lote.Lote.LoteCafeId,
+            default);
+
+        Assert.Equal(1, cambios);
+        var rows = await db.CostosLote.AsNoTracking()
+            .Where(x => x.LoteCafeId == lote.Lote.LoteCafeId)
+            .ToListAsync();
+        Assert.Equal(2, rows.Count);
+        Assert.Single(rows, x =>
+            x.CostoLoteId == principal.CostoLoteId &&
+            x.EstadoCosto == EstadoCosto.Activo);
+        Assert.Equal(
+            EstadoCosto.Anulado,
+            rows.Single(x => x.CostoLoteId == extra.CostoLoteId).EstadoCosto);
+        var detalles = await db.CostosLoteMateriaPrimaDetalle.AsNoTracking()
+            .Where(x => x.CostoLoteId == principal.CostoLoteId)
+            .ToListAsync();
+        var detalle = Assert.Single(detalles);
+        Assert.Equal(10m, detalle.PesoConsumidoKg);
     }
     private static ProyectoCafeDbContext CreateDbContext()
     {

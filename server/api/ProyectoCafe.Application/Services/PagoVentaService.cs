@@ -58,6 +58,13 @@ public sealed class PagoVentaService(
 
                 var montoPagado = venta.MontoPagado;
                 var saldoPendiente = venta.Total - montoPagado;
+                if (venta.Total <= 0m)
+                {
+                    return OperationResult<PagoVentaDto>.Validation(Error(
+                        nameof(CreatePagoVentaRequest.Monto),
+                        "La venta no tiene importe pendiente de pago; no se pueden registrar pagos."));
+                }
+
                 var validacionSaldo = ValidarMontoContraSaldo(pagoValidado.Monto, saldoPendiente);
                 if (validacionSaldo is not null)
                 {

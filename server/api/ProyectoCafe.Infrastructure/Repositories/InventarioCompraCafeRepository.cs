@@ -95,7 +95,24 @@ public sealed class InventarioCompraCafeRepository(ProyectoCafeDbContext db)
                 .ThenInclude(x => x.Inventario)
             .Where(x =>
                 x.LoteCafeId == loteCafeId &&
-                x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote)
+                x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote &&
+                x.ConsumoVigente)
+            .OrderBy(x => x.MovimientoInventarioCompraCafeId)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<MovimientoInventarioCompraCafe>>
+        ListConsumosVigentesLoteForUpdateAsync(
+            int loteCafeId,
+            CancellationToken ct)
+    {
+        return await db.Set<MovimientoInventarioCompraCafe>()
+            .Include(x => x.CompraCafe!)
+                .ThenInclude(x => x.Inventario)
+            .Where(x =>
+                x.LoteCafeId == loteCafeId &&
+                x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote &&
+                x.ConsumoVigente)
             .OrderBy(x => x.MovimientoInventarioCompraCafeId)
             .ToListAsync(ct);
     }
@@ -105,6 +122,38 @@ public sealed class InventarioCompraCafeRepository(ProyectoCafeDbContext db)
         CancellationToken ct)
     {
         db.Set<MovimientoInventarioCompraCafe>().Add(movimiento);
+        return Task.CompletedTask;
+    }
+
+    public Task AddMovimientosAsync(
+        IReadOnlyCollection<MovimientoInventarioCompraCafe> movimientos,
+        CancellationToken ct)
+    {
+        if (movimientos.Count > 0)
+        {
+            db.Set<MovimientoInventarioCompraCafe>().AddRange(movimientos);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task AddEdicionConsumoLoteAsync(
+        EdicionConsumoLote edicion,
+        CancellationToken ct)
+    {
+        db.Set<EdicionConsumoLote>().Add(edicion);
+        return Task.CompletedTask;
+    }
+
+    public Task AddEdicionConsumoLoteDetallesAsync(
+        IReadOnlyCollection<EdicionConsumoLoteDetalle> detalles,
+        CancellationToken ct)
+    {
+        if (detalles.Count > 0)
+        {
+            db.Set<EdicionConsumoLoteDetalle>().AddRange(detalles);
+        }
+
         return Task.CompletedTask;
     }
 
@@ -142,7 +191,8 @@ public sealed class InventarioCompraCafeRepository(ProyectoCafeDbContext db)
             .AsNoTracking()
             .Where(x =>
                 x.LoteCafeId == loteCafeId &&
-                x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote)
+                x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote &&
+                x.ConsumoVigente)
             .Select(x => x.CompraCafeId)
             .Distinct()
             .ToListAsync(ct);
