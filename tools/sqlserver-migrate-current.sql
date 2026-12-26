@@ -4875,3 +4875,34 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226120000_CorregirLotesCafeAgotados'
+)
+BEGIN
+    UPDATE lote
+    SET [Estado] = 2
+    FROM [Inventario].[LotesCafeTerminado] AS lote
+    WHERE lote.[Estado] = 1
+      AND ISNULL(
+          (
+              SELECT SUM(existencia.[CantidadPaquetes])
+              FROM [Inventario].[LotesCafeExistencias] AS existencia
+              WHERE existencia.[LoteCafeId] = lote.[LoteCafeId]
+          ),
+          0) = 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261226120000_CorregirLotesCafeAgotados'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261226120000_CorregirLotesCafeAgotados', N'10.0.15');
+END;
+
+COMMIT;
+GO
+

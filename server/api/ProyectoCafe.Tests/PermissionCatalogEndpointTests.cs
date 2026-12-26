@@ -4,12 +4,15 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class PermissionCatalogEndpointTests
+public sealed class PermissionCatalogEndpointTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public PermissionCatalogEndpointTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     [Fact]
     public async Task GetCatalog_ReflectsOnlyActionsExposedByEndpoints()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "catalog-viewer@test.local",
             (Permissions.Modulos.AdministracionPermisos, Permissions.Actions.Ver));

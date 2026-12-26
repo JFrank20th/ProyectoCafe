@@ -7,7 +7,7 @@ using ProyectoCafe.Tests.Infrastructure;
 namespace ProyectoCafe.Tests;
 
 [Collection("SqlIntegration")]
-public sealed class SqlIntegrationSmokeTests : IClassFixture<ProyectoCafeSqlIntegrationFactory>
+public sealed class SqlIntegrationSmokeTests
 {
     private readonly ProyectoCafeSqlIntegrationFactory _factory;
 

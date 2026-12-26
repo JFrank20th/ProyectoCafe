@@ -16,10 +16,13 @@ import {
   estadoLoteKey,
   filterLotes,
   formatDate,
-  formatKg,
+  formatGrams,
   formatNumber,
+  puedoEditarLote,
   puedoEditarMateriaPrima,
+  resolverPaquetesPorLote,
   tipoMovimientoKey,
+  totalPaquetesPorPresentacion,
   type EstadoLoteCafe,
   type EstadoLoteFiltro,
   type ExistenciaCafe,
@@ -51,6 +54,7 @@ import {
 } from '@/components/inventario/catalogo-cafe-dialog';
 import { CatalogoCafePanel } from '@/components/inventario/catalogo-cafe-panel';
 import { CreateLoteDialog } from '@/components/inventario/create-lote-dialog';
+import { EditarLoteDialog } from '@/components/inventario/editar-lote-dialog';
 import { EditarMateriaPrimaDialog } from '@/components/inventario/editar-materia-prima-dialog';
 import { EliminarLoteDialog } from '@/components/inventario/eliminar-lote-dialog';
 import { LoteCafeDetalleDialog } from '@/components/inventario/lote-cafe-detalle-dialog';
@@ -147,6 +151,7 @@ export default function InventarioCafePage() {
   const [movementOpen, setMovementOpen] = useState(false);
   const [regularizeOpen, setRegularizeOpen] = useState(false);
   const [editMateriaPrimaOpen, setEditMateriaPrimaOpen] = useState(false);
+  const [editLoteOpen, setEditLoteOpen] = useState(false);
   const [deleteLoteOpen, setDeleteLoteOpen] = useState(false);
 
   const [presentaciones, setPresentaciones] = useState<PresentacionCafe[]>([]);
@@ -184,6 +189,7 @@ export default function InventarioCafePage() {
   const [existencias, setExistencias] = useState<ExistenciaCafe[]>([]);
   const [existenciasLoading, setExistenciasLoading] = useState(false);
   const [existenciasError, setExistenciasError] = useState<string | null>(null);
+  const [existenciasPaquetes, setExistenciasPaquetes] = useState<ExistenciaCafe[]>([]);
 
   const [movimientos, setMovimientos] = useState<MovimientoCafe[]>([]);
   const [movimientosLoading, setMovimientosLoading] = useState(false);
@@ -228,35 +234,30 @@ export default function InventarioCafePage() {
     [items, query, estadoFiltro, fechaDesde, fechaHasta],
   );
 
+  const paquetesPorLote = useMemo(
+    () => resolverPaquetesPorLote(items, existenciasPaquetes),
+    [items, existenciasPaquetes],
+  );
+
+  const lotesOrdenables = useMemo(
+    () => [...filteredLotes],
+    [filteredLotes, paquetesPorLote],
+  );
+
   const selectedLote = useMemo(
     () => items.find((lote) => lote.loteCafeId === selectedLoteId) ?? null,
     [items, selectedLoteId],
   );
 
   const { sortedRows: sortedLotes, sortProps: loteSortProps } = useTableSort(
-    filteredLotes,
+    lotesOrdenables,
     {
       codigo: (lote) => lote.codigoLote,
       fechaProduccion: (lote) => lote.fechaProduccion,
-      fechaVencimiento: (lote) => lote.fechaVencimiento,
       estado: (lote) => lote.estado,
-      atributos: (lote) => {
-        const variedades = (lote.variedades ?? [])
-          .map((variedad) => variedad.nombre)
-          .filter(Boolean);
-        const tipos = (lote.tiposCompra ?? [])
-          .map((tipo) => tipo.nombre)
-          .filter(Boolean);
-        return [
-          variedades.length > 0 ? variedades.join(', ') : lote.variedadCafeNombre,
-          lote.tipoTuesteCafeNombre,
-          tipos.length > 0 ? tipos.join(', ') : lote.tipoCompraCafeNombre,
-        ]
-          .filter(Boolean)
-          .join(' / ');
-      },
-      paquetes: (lote) => lote.totalPaquetes,
-      pesoNeto: (lote) => lote.totalPesoNetoKg,
+      tipoTueste: (lote) => lote.tipoTuesteCafeNombre ?? '',
+      paquetes: (lote) =>
+        totalPaquetesPorPresentacion(paquetesPorLote.get(lote.loteCafeId)),
     },
   );
 
@@ -280,6 +281,20 @@ export default function InventarioCafePage() {
       return false;
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function loadPaquetesPorLote(): Promise<void> {
+    if (!canViewExistencias) {
+      setExistenciasPaquetes([]);
+      return;
+    }
+
+    try {
+      const list = await apiFetch<ExistenciaCafe[]>('/api/v1/inventario/existencias');
+      setExistenciasPaquetes(list);
+    } catch {
+      setExistenciasPaquetes([]);
     }
   }
 
@@ -426,6 +441,11 @@ export default function InventarioCafePage() {
   }, [canViewLotes]);
 
   useEffect(() => {
+    void loadPaquetesPorLote();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canViewExistencias]);
+
+  useEffect(() => {
     void loadPresentaciones();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canViewPresentaciones]);
@@ -538,7 +558,7 @@ export default function InventarioCafePage() {
     invalidateApiCache();
 
     if (effectiveTab === 'lotes') {
-      const ok = await loadLotes();
+      const [ok] = await Promise.all([loadLotes(), loadPaquetesPorLote()]);
 
       if (ok) {
         setRefreshToken((value) => value + 1);
@@ -615,6 +635,21 @@ export default function InventarioCafePage() {
     setCreateReport(null);
     setEditMateriaPrimaOpen(true);
     void loadInventarioCompras(false);
+  }
+
+  function openEditLoteDialog() {
+    if (
+      !selectedLote ||
+      !canEditLotes ||
+      selectedLote.puedeEditarLote !== true ||
+      !puedoEditarLote(selectedLote)
+    ) {
+      return;
+    }
+
+    setSuccess(null);
+    setCreateReport(null);
+    setEditLoteOpen(true);
   }
 
   function openDeleteLoteDialog() {
@@ -766,7 +801,7 @@ export default function InventarioCafePage() {
     setEstadoFiltro('all');
 
     void (async () => {
-      const ok = await loadLotes();
+      const [ok] = await Promise.all([loadLotes(), loadPaquetesPorLote()]);
       if (ok) setRefreshToken((value) => value + 1);
     })();
   }
@@ -781,6 +816,7 @@ export default function InventarioCafePage() {
     );
     setRefreshToken((value) => value + 1);
     void loadLotes();
+    void loadPaquetesPorLote();
   }
 
   function onTrazabilidadRegularizada(lote: LoteCafeDetalle) {
@@ -789,6 +825,7 @@ export default function InventarioCafePage() {
     setSuccess(ti('regularizeSuccess', { code: lote.codigoLote }));
     setRefreshToken((value) => value + 1);
     void loadLotes();
+    void loadPaquetesPorLote();
     void loadInventarioCompras();
   }
 
@@ -812,6 +849,7 @@ export default function InventarioCafePage() {
             { cache: 'reload' },
           ),
           loadLotes(),
+          loadPaquetesPorLote(),
           loadInventarioCompras(false),
         ]);
 
@@ -824,6 +862,44 @@ export default function InventarioCafePage() {
         );
       } catch {
         void loadLotes();
+        void loadPaquetesPorLote();
+      }
+    })();
+  }
+
+  function onLoteActualizado(lote: LoteCafeDetalle) {
+    setEditLoteOpen(false);
+    setCreateReport(null);
+    setSuccess(ti('editLoteSuccess', { code: lote.codigoLote }));
+    setItems((current) =>
+      current.map((item) =>
+        item.loteCafeId === lote.loteCafeId ? { ...item, ...lote } : item,
+      ),
+    );
+    setRefreshToken((value) => value + 1);
+    invalidateApiCache();
+
+    void (async () => {
+      try {
+        const [detail] = await Promise.all([
+          apiFetch<LoteCafeDetalle>(
+            `/api/v1/inventario/lotes/${lote.loteCafeId}`,
+            { cache: 'reload' },
+          ),
+          loadLotes(),
+          loadPaquetesPorLote(),
+        ]);
+
+        setItems((current) =>
+          current.map((item) =>
+            item.loteCafeId === detail.loteCafeId
+              ? { ...item, ...detail }
+              : item,
+          ),
+        );
+      } catch {
+        void loadLotes();
+        void loadPaquetesPorLote();
       }
     })();
   }
@@ -837,6 +913,7 @@ export default function InventarioCafePage() {
     setPreferredLoteId(null);
     setRefreshToken((value) => value + 1);
     void loadLotes();
+    void loadPaquetesPorLote();
   }
 
   function openLoteDetail(loteCafeId: number) {
@@ -1087,40 +1164,32 @@ export default function InventarioCafePage() {
               {items.length === 0 ? ti('noLots') : ti('noFilteredLots')}
             </Alert>
           ) : (
-            <TableContainer>
-              <Table size="small" sx={{ minWidth: 860 }}>
+            <TableContainer sx={{ maxHeight: '70vh' }}>
+              <Table
+                stickyHeader
+                size="small"
+                sx={{
+                  minWidth: 860,
+                  '& .MuiTableCell-root': {
+                    px: 1.25,
+                    py: 0.75,
+                  },
+                }}
+              >
                 <TableHead>
                   <TableRow>
                     <SortableTableCell {...loteSortProps('codigo')}>{tf('lotCode')}</SortableTableCell>
                     <SortableTableCell {...loteSortProps('fechaProduccion')}>{tf('productionDate')}</SortableTableCell>
-                    <SortableTableCell {...loteSortProps('fechaVencimiento')}>{tf('expirationDate')}</SortableTableCell>
                     <SortableTableCell {...loteSortProps('estado')}>{tf('status')}</SortableTableCell>
-                    <SortableTableCell {...loteSortProps('atributos')}>{ti('lotAttributes')}</SortableTableCell>
+                    <SortableTableCell {...loteSortProps('tipoTueste')}>{ti('tipoTuesteLabel')}</SortableTableCell>
                     <SortableTableCell align="right" {...loteSortProps('paquetes')}>{tf('packages')}</SortableTableCell>
-                    <SortableTableCell align="right" {...loteSortProps('pesoNeto')}>{tf('netWeight')}</SortableTableCell>
                     <TableCell align="right">{tf('actions')}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {sortedLotes.map((lote) => {
                     const selected = lote.loteCafeId === selectedLoteId;
-                    const variedades = lote.variedades
-                      ?.map((variedad) => variedad.nombre)
-                      .filter(Boolean);
-                    const tipos = lote.tiposCompra
-                      ?.map((tipo) => tipo.nombre)
-                      .filter(Boolean);
-                    const atributos = [
-                      variedades && variedades.length > 0
-                        ? variedades.join(', ')
-                        : lote.variedadCafeNombre,
-                      lote.tipoTuesteCafeNombre,
-                      tipos && tipos.length > 0
-                        ? tipos.join(', ')
-                        : lote.tipoCompraCafeNombre,
-                    ]
-                      .filter(Boolean)
-                      .join(' / ');
+                    const desglose = paquetesPorLote.get(lote.loteCafeId) ?? [];
 
                     return (
                       <TableRow key={lote.loteCafeId} hover selected={selected}>
@@ -1130,7 +1199,6 @@ export default function InventarioCafePage() {
                           </Typography>
                         </TableCell>
                         <TableCell>{formatDate(locale, lote.fechaProduccion)}</TableCell>
-                        <TableCell>{formatDate(locale, lote.fechaVencimiento)}</TableCell>
                         <TableCell>
                           <Chip
                             size="small"
@@ -1138,31 +1206,23 @@ export default function InventarioCafePage() {
                             label={ti(estadoLoteKey(lote.estado))}
                           />
                         </TableCell>
-                        <TableCell>
-                          {lote.esMezcla ? (
-                            <Chip
-                              size="small"
-                              color="info"
-                              variant="outlined"
-                              label={ti('mixLabel')}
-                              sx={{ mr: 1 }}
-                            />
-                          ) : null}
-                          {lote.trazabilidadCompleta === false ? (
-                            <Chip
-                              size="small"
-                              color="warning"
-                              label={ti('traceabilityIncompleteChip')}
-                              sx={{ mr: 1 }}
-                            />
-                          ) : null}
-                          {atributos || '—'}
-                        </TableCell>
+                        <TableCell>{lote.tipoTuesteCafeNombre ?? '—'}</TableCell>
                         <TableCell align="right">
-                          {formatNumber(locale, lote.totalPaquetes)}
-                        </TableCell>
-                        <TableCell align="right">
-                          {formatKg(locale, lote.totalPesoNetoKg)}
+                          {desglose.length === 0 ? (
+                            '—'
+                          ) : (
+                            <Stack spacing={0.25} alignItems="flex-end">
+                              {desglose.map((item) => (
+                                <Typography
+                                  key={item.presentacionCafeId}
+                                  variant="body2"
+                                  sx={{ lineHeight: 1.25 }}
+                                >
+                                  {`${formatGrams(locale, item.pesoUnitarioGramos)}: ${formatNumber(locale, item.cantidadPaquetes)}`}
+                                </Typography>
+                              ))}
+                            </Stack>
+                          )}
                         </TableCell>
                         <TableCell align="right">
                           <Stack direction="row" spacing={1} justifyContent="flex-end">
@@ -1256,11 +1316,13 @@ export default function InventarioCafePage() {
         canCreateMovimientos={canCreateMovimientos}
         canRegularize={canRegularize}
         canEditMateriaPrima={canEditMateriaPrima}
+        canEditLotes={canEditLotes}
         canDeleteLotes={canDeleteLotes}
         onClose={closeLoteDetail}
         onRegisterMovement={openMovementDialog}
         onRegularize={openRegularizeDialog}
         onEditMateriaPrima={openEditMateriaPrimaDialog}
+        onEditLote={openEditLoteDialog}
         onDelete={openDeleteLoteDialog}
       />
 
@@ -1306,6 +1368,13 @@ export default function InventarioCafePage() {
         loading={inventarioComprasLoading}
         error={inventarioComprasError}
         onRegularized={onTrazabilidadRegularizada}
+      />
+
+      <EditarLoteDialog
+        open={editLoteOpen}
+        onClose={() => setEditLoteOpen(false)}
+        lote={selectedLote}
+        onUpdated={onLoteActualizado}
       />
 
       <EditarMateriaPrimaDialog

@@ -18,7 +18,6 @@ namespace ProyectoCafe.Tests;
 /// </summary>
 [Collection("SqlIntegration")]
 public sealed class CompraCafeEliminacionConcurrenciaSqlTests
-    : IClassFixture<ProyectoCafeSqlIntegrationFactory>
 {
     private readonly ProyectoCafeSqlIntegrationFactory _factory;
 

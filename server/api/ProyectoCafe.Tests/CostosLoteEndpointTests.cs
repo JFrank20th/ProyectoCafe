@@ -12,8 +12,11 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class CostosLoteEndpointTests
+public sealed class CostosLoteEndpointTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public CostosLoteEndpointTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     private static readonly string[] ConceptosSugeridosEsperados =
     [
         "Trilla",
@@ -44,7 +47,7 @@ public sealed class CostosLoteEndpointTests
     [Fact]
     public async Task CostosLote_CrudYContrato()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(
             factory,
             "costos-lote-crud@test.local",
@@ -148,7 +151,7 @@ public sealed class CostosLoteEndpointTests
     [Fact]
     public async Task ConceptosSugeridos_ListaEstaticaSoloLectura()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(
             factory,
             "costos-sugeridos@test.local",
@@ -178,7 +181,7 @@ public sealed class CostosLoteEndpointTests
     [Fact]
     public async Task Endpoints_RequierenPermisoCostosLotes()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var escenario = await SeedEscenarioAsync(factory);
         var loteId = escenario.Lote.Lote.LoteCafeId;
 
@@ -250,7 +253,7 @@ public sealed class CostosLoteEndpointTests
     [Fact]
     public async Task ValidacionesYNoEncontrados()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(
             factory,
             "costos-lote-validaciones@test.local",

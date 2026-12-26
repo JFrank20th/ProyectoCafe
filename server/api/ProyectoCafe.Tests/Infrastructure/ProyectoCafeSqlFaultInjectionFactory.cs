@@ -45,6 +45,12 @@ public sealed class ThrowingLoteCafeRepository : ILoteCafeRepository
     public Task<bool> CodigoExistsAsync(string codigoLote, CancellationToken ct) =>
         _inner.CodigoExistsAsync(codigoLote, ct);
 
+    public Task<bool> CodigoExistsExcludingAsync(
+        string codigoLote,
+        int excludeLoteCafeId,
+        CancellationToken ct) =>
+        _inner.CodigoExistsExcludingAsync(codigoLote, excludeLoteCafeId, ct);
+
     public Task AddLoteAsync(LoteCafeTerminado lote, CancellationToken ct) =>
         _inner.AddLoteAsync(lote, ct);
 
@@ -83,6 +89,11 @@ public sealed class ThrowingLoteCafeRepository : ILoteCafeRepository
         return _inner.AddMovimientoAsync(movimiento, ct);
     }
 
+    public Task<IReadOnlyList<ProduccionInicialCafeRow>> ListProduccionInicialAsync(
+        IReadOnlyCollection<int> loteCafeIds,
+        CancellationToken ct) =>
+        _inner.ListProduccionInicialAsync(loteCafeIds, ct);
+
     public Task<IReadOnlyList<MovimientoCafeRow>> ListMovimientosAsync(int loteCafeId, CancellationToken ct) =>
         _inner.ListMovimientosAsync(loteCafeId, ct);
 
@@ -105,6 +116,20 @@ public sealed class ThrowingLoteCafeRepository : ILoteCafeRepository
 
     public Task LockLoteAsync(int loteCafeId, CancellationToken ct) =>
         _inner.LockLoteAsync(loteCafeId, ct);
+
+    public Task<bool> TieneVentasActivasAsync(int loteCafeId, CancellationToken ct) =>
+        _inner.TieneVentasActivasAsync(loteCafeId, ct);
+
+    public Task<IReadOnlySet<int>> ListLoteIdsConVentasActivasAsync(
+        IReadOnlyCollection<int> loteCafeIds,
+        CancellationToken ct) =>
+        _inner.ListLoteIdsConVentasActivasAsync(loteCafeIds, ct);
+
+    public Task<bool> TieneFechasHistoricasAnterioresAsync(
+        int loteCafeId,
+        DateTime fechaProduccion,
+        CancellationToken ct) =>
+        _inner.TieneFechasHistoricasAnterioresAsync(loteCafeId, fechaProduccion, ct);
 
     public Task<bool> TieneMovimientosNoProduccionInicialAsync(
         int loteCafeId,

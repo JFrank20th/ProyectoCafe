@@ -75,6 +75,17 @@ public sealed class ActualizarConsumosLoteRequest
     public string? Observacion { get; set; }
 }
 
+/// <summary>
+/// Edición de los datos identificatorios del lote: código y fecha de tueste.
+/// La fecha de vencimiento siempre se recalcula en el backend.
+/// </summary>
+public sealed class ActualizarLoteCafeRequest
+{
+    public string? CodigoLote { get; set; }
+
+    public DateTime FechaProduccion { get; set; }
+}
+
 public sealed class UpsertPresentacionCafeRequest
 {
     public string? Codigo { get; set; }
@@ -121,11 +132,21 @@ public sealed class LoteCafeResumenDto
     public int? RegularizadoPorUsuarioId { get; set; }
     public bool PuedeEliminarse { get; set; }
     public bool PuedeEditarMateriaPrima { get; set; }
+    public bool PuedeEditarLote { get; set; }
     public List<LoteCafeVariedadDto> Variedades { get; set; } = new();
     public List<LoteCafeTipoCompraDto> TiposCompra { get; set; } = new();
     public List<LoteCafeConsumoDto> Consumos { get; set; } = new();
+    public List<PaqueteProduccionInicialCafeDto> PaquetesProduccionInicial { get; set; } = new();
     public int TotalPaquetes { get; set; }
     public decimal TotalPesoNetoKg { get; set; }
+}
+
+public sealed class PaqueteProduccionInicialCafeDto
+{
+    public required int PresentacionCafeId { get; set; }
+    public required string PresentacionNombre { get; set; }
+    public required int PesoUnitarioGramos { get; set; }
+    public required int CantidadPaquetes { get; set; }
 }
 
 public sealed class LoteCafeDetalleDto
@@ -154,6 +175,7 @@ public sealed class LoteCafeDetalleDto
     public int? RegularizadoPorUsuarioId { get; set; }
     public bool PuedeEliminarse { get; set; }
     public bool PuedeEditarMateriaPrima { get; set; }
+    public bool PuedeEditarLote { get; set; }
     public List<LoteCafeVariedadDto> Variedades { get; set; } = new();
     public List<LoteCafeTipoCompraDto> TiposCompra { get; set; } = new();
     public List<LoteCafeConsumoDto> Consumos { get; set; } = new();

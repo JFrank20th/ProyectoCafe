@@ -9,12 +9,15 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class RentabilidadEndpointTests
+public sealed class RentabilidadEndpointTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public RentabilidadEndpointTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     [Fact]
     public async Task Endpoints_RequierenPermisoCostosRentabilidad()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var escenario = await SeedEscenarioAsync(factory);
 
         await factory.SeedUserWithPermissionsAsync(
@@ -61,7 +64,7 @@ public sealed class RentabilidadEndpointTests
     [Fact]
     public async Task Contrato_RentabilidadResumenYSimulacion()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var escenario = await SeedEscenarioAsync(factory);
         await factory.SeedUserWithPermissionsAsync(
             "rentabilidad-contrato@test.local",
@@ -113,7 +116,7 @@ public sealed class RentabilidadEndpointTests
     [Fact]
     public async Task Contrato_ResumenIncluyeLotesSinVentasSoloConElParametro()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var escenario = await SeedEscenarioAsync(factory);
         using (var scope = factory.Services.CreateScope())
         {
@@ -146,7 +149,7 @@ public sealed class RentabilidadEndpointTests
     [Fact]
     public async Task Contrato_PeriodoInvalidoDevuelve400()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await SeedEscenarioAsync(factory);
         await factory.SeedUserWithPermissionsAsync(
             "rentabilidad-periodo@test.local",
@@ -163,7 +166,7 @@ public sealed class RentabilidadEndpointTests
     [Fact]
     public async Task Contrato_LoteInexistenteDevuelve404()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "rentabilidad-404@test.local",
             (Permissions.Modulos.CostosRentabilidad, Permissions.Actions.Ver));

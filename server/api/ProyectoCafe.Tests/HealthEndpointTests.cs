@@ -8,12 +8,15 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class HealthEndpointTests
+public sealed class HealthEndpointTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public HealthEndpointTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     [Fact]
     public async Task Liveness_IsAnonymousAndDoesNotDependOnDatabase()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync("/health");
@@ -25,7 +28,7 @@ public sealed class HealthEndpointTests
     [Fact]
     public async Task Readiness_WithHealthyDatabase_IsAnonymousAndDoesNotExposeDetails()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync("/health/ready");

@@ -132,7 +132,7 @@ const BACKEND_ROUTE_RULES: readonly RouteRule[] = [
 
   // Inventario.
   { pattern: /^\/api\/v1\/inventario\/lotes$/, methods: ['GET', 'POST'] },
-  { pattern: new RegExp(`^/api/v1/inventario/lotes/${ID}$`), methods: ['GET', 'DELETE'] },
+  { pattern: new RegExp(`^/api/v1/inventario/lotes/${ID}$`), methods: ['GET', 'PUT', 'DELETE'] },
   {
     pattern: new RegExp(`^/api/v1/inventario/lotes/${ID}/regularizar-trazabilidad$`),
     methods: ['POST'],

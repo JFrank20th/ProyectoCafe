@@ -11,7 +11,6 @@ namespace ProyectoCafe.Tests;
 /// Prueba la migración de consolidación de materia prima y retiro del catálogo
 /// legado sobre una base temporal con datos históricos representativos.
 /// </summary>
-[Collection("SqlIntegration")]
 public sealed class ConsolidacionCostosMigracionSqlTests
 {
     private const string PreviousMigration =

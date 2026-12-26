@@ -71,6 +71,19 @@ public sealed class ExistenciaCafeRow
 }
 
 /// <summary>
+/// Fila de lectura de los movimientos de producción inicial de un lote,
+/// agrupable por presentación para mostrar las cantidades originales.
+/// </summary>
+public sealed class ProduccionInicialCafeRow
+{
+    public required int LoteCafeId { get; set; }
+    public required int PresentacionCafeId { get; set; }
+    public required string PresentacionNombre { get; set; }
+    public required int PesoUnitarioGramos { get; set; }
+    public required int CantidadPaquetes { get; set; }
+}
+
+/// <summary>
 /// Fila de lectura del historial de movimientos de un lote.
 /// </summary>
 public sealed class MovimientoCafeRow
@@ -98,6 +111,15 @@ public sealed class MovimientoCafeRow
 public interface ILoteCafeRepository
 {
     Task<bool> CodigoExistsAsync(string codigoLote, CancellationToken ct);
+
+    /// <summary>
+    /// Verifica si otro lote (incluidos los eliminados, porque el índice único
+    /// los conserva) ya usa el código indicado.
+    /// </summary>
+    Task<bool> CodigoExistsExcludingAsync(
+        string codigoLote,
+        int excludeLoteCafeId,
+        CancellationToken ct);
 
     Task AddLoteAsync(LoteCafeTerminado lote, CancellationToken ct);
 
@@ -127,6 +149,14 @@ public interface ILoteCafeRepository
 
     Task AddMovimientoAsync(MovimientoLoteCafe movimiento, CancellationToken ct);
 
+    /// <summary>
+    /// Movimientos de producción inicial de los lotes indicados. La producción
+    /// inicial es la fuente de las cantidades originales mostradas en el listado.
+    /// </summary>
+    Task<IReadOnlyList<ProduccionInicialCafeRow>> ListProduccionInicialAsync(
+        IReadOnlyCollection<int> loteCafeIds,
+        CancellationToken ct);
+
     Task<IReadOnlyList<MovimientoCafeRow>> ListMovimientosAsync(int loteCafeId, CancellationToken ct);
 
     /// <summary>
@@ -151,6 +181,29 @@ public interface ILoteCafeRepository
     /// actual. Serializa la eliminación del lote con ventas concurrentes.
     /// </summary>
     Task LockLoteAsync(int loteCafeId, CancellationToken ct);
+
+    /// <summary>
+    /// Indica si el lote tiene alguna línea de venta cuya venta sigue en estado
+    /// Registrada. Las ventas Canceladas o Anuladas no bloquean.
+    /// </summary>
+    Task<bool> TieneVentasActivasAsync(int loteCafeId, CancellationToken ct);
+
+    /// <summary>
+    /// Identifica en bloque los lotes de la colección con ventas activas, para
+    /// exponer la elegibilidad de edición en el listado sin consultas N+1.
+    /// </summary>
+    Task<IReadOnlySet<int>> ListLoteIdsConVentasActivasAsync(
+        IReadOnlyCollection<int> loteCafeIds,
+        CancellationToken ct);
+
+    /// <summary>
+    /// Detecta si existe alguna fecha histórica del lote (envasado, movimientos
+    /// o costos, sin filtrar por estado) anterior a la fecha de tueste indicada.
+    /// </summary>
+    Task<bool> TieneFechasHistoricasAnterioresAsync(
+        int loteCafeId,
+        DateTime fechaProduccion,
+        CancellationToken ct);
 
     /// <summary>
     /// Indica si el lote tiene movimientos de café terminado con un origen

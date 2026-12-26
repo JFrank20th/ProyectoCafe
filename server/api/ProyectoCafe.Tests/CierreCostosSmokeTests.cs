@@ -16,8 +16,11 @@ namespace ProyectoCafe.Tests;
 /// y estimados, reales, venta con comisión, cancelación con reversa, dashboard,
 /// alertas y simulador. No usa datos ficticios: todo se captura por la API.
 /// </summary>
-public sealed class CierreCostosSmokeTests
+public sealed class CierreCostosSmokeTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public CierreCostosSmokeTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     private static readonly (string Modulo, string Accion)[] SmokePermissions =
     [
         (Permissions.Modulos.ComprasCaficultores, Permissions.Actions.Ver),
@@ -59,7 +62,7 @@ public sealed class CierreCostosSmokeTests
     [Fact]
     public async Task FlujoCompleto_CompraSecadoLoteCostosVentaCancelacionReportes()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         const string email = "cierre-costos-smoke@test.local";
         await factory.SeedUserWithPermissionsAsync(email, SmokePermissions);
         using var client = await factory.CreateAuthenticatedClientAsync(email);

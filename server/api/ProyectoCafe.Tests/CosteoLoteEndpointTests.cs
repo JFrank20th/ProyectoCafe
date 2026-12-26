@@ -10,12 +10,15 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class CosteoLoteEndpointTests
+public sealed class CosteoLoteEndpointTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public CosteoLoteEndpointTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     [Fact]
     public async Task CosteoLote_ContratoYPermisos()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var loteId = await SeedEscenarioAsync(factory);
 
         await factory.SeedUserWithPermissionsAsync(

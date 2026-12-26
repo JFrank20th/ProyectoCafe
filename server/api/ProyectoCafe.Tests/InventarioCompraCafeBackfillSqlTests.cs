@@ -12,7 +12,6 @@ namespace ProyectoCafe.Tests;
 /// anterior, inserta compras y secados históricos, aplica la migración nueva y
 /// concilia saldos y movimientos.
 /// </summary>
-[Collection("SqlIntegration")]
 public sealed class InventarioCompraCafeBackfillSqlTests
 {
     private const string PreviousMigration =

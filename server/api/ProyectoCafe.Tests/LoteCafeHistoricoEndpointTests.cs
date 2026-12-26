@@ -16,8 +16,11 @@ namespace ProyectoCafe.Tests;
 /// Bloqueo, regularización y eliminación con reversa de lotes históricos de
 /// café terminado.
 /// </summary>
-public sealed class LoteCafeHistoricoEndpointTests
+public sealed class LoteCafeHistoricoEndpointTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public LoteCafeHistoricoEndpointTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     private static readonly (string Modulo, string Accion)[] Permissions =
     [
         (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioLotes, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
@@ -41,7 +44,7 @@ public sealed class LoteCafeHistoricoEndpointTests
     [Fact]
     public async Task Historico_BloqueaMovimientoYVenta()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "historico-bloqueo@test.local");
         var historico = await factory.SeedLoteCafeHistoricoAsync("LOTE-HIST-BLOQUEO");
 
@@ -81,7 +84,7 @@ public sealed class LoteCafeHistoricoEndpointTests
     [Fact]
     public async Task Regularizar_Exitoso_DescuentaSaldoYDesbloquea()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "historico-regulariza@test.local");
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
         var historico = await factory.SeedLoteCafeHistoricoAsync("LOTE-HIST-REGULARIZA");
@@ -122,7 +125,7 @@ public sealed class LoteCafeHistoricoEndpointTests
     [Fact]
     public async Task Regularizar_IgnoraConsumoNoVigenteExistente()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "historico-regulariza-no-vigente@test.local");
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
         var historico = await factory.SeedLoteCafeHistoricoAsync("LOTE-HIST-NO-VIGENTE");
@@ -166,7 +169,7 @@ public sealed class LoteCafeHistoricoEndpointTests
     [Fact]
     public async Task Regularizar_FallaPorSaldo_MantieneBloqueado()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "historico-saldo@test.local");
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 10m);
         var historico = await factory.SeedLoteCafeHistoricoAsync("LOTE-HIST-SIN-SALDO");
@@ -194,7 +197,7 @@ public sealed class LoteCafeHistoricoEndpointTests
     [Fact]
     public async Task Eliminar_Elegible_RevierteSaldoYConservaHistorial()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "historico-elimina@test.local");
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
@@ -240,7 +243,7 @@ public sealed class LoteCafeHistoricoEndpointTests
     [Fact]
     public async Task Eliminar_RechazaConVenta()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "historico-venta@test.local");
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
@@ -278,7 +281,7 @@ public sealed class LoteCafeHistoricoEndpointTests
     [Fact]
     public async Task Eliminar_RechazaConAjuste()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "historico-ajuste@test.local");
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
@@ -311,7 +314,7 @@ public sealed class LoteCafeHistoricoEndpointTests
     [Fact]
     public async Task Regularizar_ExigeEditarLotesYCrearInventarioSinPermisoVerAnterior()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
         var historico = await factory.SeedLoteCafeHistoricoAsync("LOTE-HIST-PERMISOS");
 
@@ -358,7 +361,7 @@ public sealed class LoteCafeHistoricoEndpointTests
     [Fact]
     public async Task Regularizar_NoAlteraVentasHistoricas()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "historico-ventas@test.local");
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
         var historico = await factory.SeedLoteCafeHistoricoAsync("LOTE-HIST-VENTA-PREVIA");

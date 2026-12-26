@@ -10,7 +10,7 @@ using ProyectoCafe.Tests.Infrastructure;
 namespace ProyectoCafe.Tests;
 
 [Collection("SqlIntegration")]
-public sealed class WebOrderConcurrencySqlTests : IClassFixture<ProyectoCafeSqlIntegrationFactory>
+public sealed class WebOrderConcurrencySqlTests
 {
     private readonly ProyectoCafeSqlIntegrationFactory _factory;
 

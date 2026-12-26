@@ -14,8 +14,11 @@ namespace ProyectoCafe.Tests;
 /// Verifica que el alta, la regularización y la eliminación de un lote ejecuten
 /// el costeo dentro de la misma transacción que los movimientos de inventario.
 /// </summary>
-public sealed class LoteCafeCostosTests
+public sealed class LoteCafeCostosTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public LoteCafeCostosTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     private static readonly (string Modulo, string Accion)[] Permissions =
     [
         (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioLotes, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
@@ -33,7 +36,7 @@ public sealed class LoteCafeCostosTests
     [Fact]
     public async Task AltaDeLote_GeneraUnSoloCostoConsolidadoDeMateriaPrimaSinEstimados()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "lote-costos-alta@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
@@ -85,7 +88,7 @@ public sealed class LoteCafeCostosTests
     [Fact]
     public async Task RegularizacionDeLote_SincronizaMateriaPrimaSinGenerarEstimados()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "lote-costos-regulariza@test.local");
         var historico = await factory.SeedLoteCafeHistoricoAsync(
             "LOTE-COSTOS-HISTORICO",
@@ -131,7 +134,7 @@ public sealed class LoteCafeCostosTests
     [Fact]
     public async Task RegularizacionDeLoteAnteriorAFechaInicio_NoGeneraCostos()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "lote-costos-historico@test.local");
         var historico = await factory.SeedLoteCafeHistoricoAsync(
             "LOTE-COSTOS-ANTIGUO",
@@ -159,7 +162,7 @@ public sealed class LoteCafeCostosTests
     [Fact]
     public async Task EliminacionDeLote_AnulaCostosSinBorrarlos()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "lote-costos-elimina@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);

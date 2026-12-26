@@ -41,6 +41,7 @@ import {
   isCatalogoActivo,
   origenMovimientoColor,
   origenMovimientoKey,
+  puedoEditarLote,
   puedoEditarMateriaPrima,
   tipoMovimientoColor,
   tipoMovimientoKey,
@@ -65,11 +66,13 @@ export type LoteCafeDetalleDialogProps = {
   canCreateMovimientos: boolean;
   canRegularize: boolean;
   canEditMateriaPrima: boolean;
+  canEditLotes: boolean;
   canDeleteLotes: boolean;
   onClose: () => void;
   onRegisterMovement: () => void;
   onRegularize: () => void;
   onEditMateriaPrima: () => void;
+  onEditLote: () => void;
   onDelete: () => void;
 };
 
@@ -87,11 +90,13 @@ export function LoteCafeDetalleDialog({
   canCreateMovimientos,
   canRegularize,
   canEditMateriaPrima,
+  canEditLotes,
   canDeleteLotes,
   onClose,
   onRegisterMovement,
   onRegularize,
   onEditMateriaPrima,
+  onEditLote,
   onDelete,
 }: LoteCafeDetalleDialogProps) {
   const tc = useTranslations('common');
@@ -249,6 +254,17 @@ export function LoteCafeDetalleDialog({
                         onClick={onEditMateriaPrima}
                       >
                         {ti('editRawMaterialAction')}
+                      </Button>
+                    ) : null}
+                    {canEditLotes &&
+                    lote.puedeEditarLote === true &&
+                    puedoEditarLote(lote) ? (
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={onEditLote}
+                      >
+                        {ti('editLoteAction')}
                       </Button>
                     ) : null}
                     {lote.puedeEliminarse && canDeleteLotes ? (

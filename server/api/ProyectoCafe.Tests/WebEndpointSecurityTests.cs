@@ -14,8 +14,11 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class WebEndpointSecurityTests
+public sealed class WebEndpointSecurityTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public WebEndpointSecurityTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     private static readonly (string Modulo, string Accion)[] WebAdminPermissions =
     [
         (Permissions.Modulos.WebProductos, Permissions.Actions.Ver),
@@ -38,7 +41,7 @@ public sealed class WebEndpointSecurityTests
     [Fact]
     public async Task PublicEndpoints_AreAnonymous_AndAdminEndpointsRequirePermissions()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var anonymous = factory.CreateClient();
 
         var site = await anonymous.GetAsync("/api/public/v1/site");
@@ -61,7 +64,7 @@ public sealed class WebEndpointSecurityTests
     [Fact]
     public async Task AdminOrders_RejectPcWebOriginInCors_AndAllowPortalOrigin()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = factory.CreateClient();
 
         using var pcWeb = BuildPreflight("https://pc-web.orangemushroom-7496c01d.centralus.azurecontainerapps.io");
@@ -82,7 +85,7 @@ public sealed class WebEndpointSecurityTests
     [Fact]
     public async Task ProductsCaching_IsInvalidatedByAdminMutation_AndPublicEndpointsFilterPublished()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var admin = await CreateWebAdminAsync(factory, "catalog-admin@test.local");
         using var publicClient = factory.CreateClient();
 
@@ -131,7 +134,7 @@ public sealed class WebEndpointSecurityTests
     [Fact]
     public async Task OrderFlow_RecalculatesTotals_IsIdempotent_ProtectsToken_AndDoesNotLogPii()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var admin = await CreateWebAdminAsync(factory, "orders-admin@test.local");
         using var publicClient = factory.CreateClient();
 
@@ -264,7 +267,7 @@ public sealed class WebEndpointSecurityTests
     [Fact]
     public async Task OrderHoneypot_AndOversizedBody_AreRejected()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var admin = await CreateWebAdminAsync(factory, "spam-admin@test.local");
         using var publicClient = factory.CreateClient();
         (await admin.PostAsJsonAsync("/api/v1/web/products", BuildProductJson("cafe-spam", 30000m, 5)))
@@ -449,7 +452,7 @@ public sealed class WebEndpointSecurityTests
     [Fact]
     public async Task AdminStoriesAndSettings_WorkEndToEnd()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var admin = await CreateWebAdminAsync(factory, "stories-admin@test.local");
         using var publicClient = factory.CreateClient();
 

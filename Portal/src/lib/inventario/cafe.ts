@@ -70,9 +70,11 @@ export type LoteCafeResumen = {
   regularizadoPorUsuarioId?: number | null;
   puedeEliminarse?: boolean;
   puedeEditarMateriaPrima?: boolean;
+  puedeEditarLote?: boolean;
   variedades?: LoteCafeVariedad[];
   tiposCompra?: LoteCafeTipoCompra[];
   consumos?: LoteCafeConsumo[];
+  paquetesProduccionInicial?: PaquetePorPresentacion[];
   totalPaquetes: number;
   totalPesoNetoKg: number;
 };
@@ -117,6 +119,13 @@ export type ExistenciaCafe = {
   pesoUnitarioGramos: number;
   pesoNetoKg: number;
   actualizadoEn?: string | null;
+};
+
+export type PaquetePorPresentacion = {
+  presentacionCafeId: number;
+  presentacionNombre: string;
+  pesoUnitarioGramos: number;
+  cantidadPaquetes: number;
 };
 
 export type MovimientoCafe = {
@@ -203,6 +212,97 @@ export function filterLotes(
 
     return true;
   });
+}
+
+export function agruparPaquetesPorLote(
+  existencias: readonly ExistenciaCafe[],
+): Map<number, PaquetePorPresentacion[]> {
+  const paquetesPorLote = new Map<number, Map<number, PaquetePorPresentacion>>();
+
+  for (const existencia of existencias) {
+    if (existencia.cantidadPaquetes <= 0) {
+      continue;
+    }
+
+    let paquetesPorPresentacion = paquetesPorLote.get(existencia.loteCafeId);
+    if (!paquetesPorPresentacion) {
+      paquetesPorPresentacion = new Map<number, PaquetePorPresentacion>();
+      paquetesPorLote.set(existencia.loteCafeId, paquetesPorPresentacion);
+    }
+
+    const paquete = paquetesPorPresentacion.get(existencia.presentacionCafeId);
+    if (paquete) {
+      paquete.cantidadPaquetes += existencia.cantidadPaquetes;
+    } else {
+      paquetesPorPresentacion.set(existencia.presentacionCafeId, {
+        presentacionCafeId: existencia.presentacionCafeId,
+        presentacionNombre: existencia.presentacionNombre,
+        pesoUnitarioGramos: existencia.pesoUnitarioGramos,
+        cantidadPaquetes: existencia.cantidadPaquetes,
+      });
+    }
+  }
+
+  const resultado = new Map<number, PaquetePorPresentacion[]>();
+  for (const [loteCafeId, paquetesPorPresentacion] of paquetesPorLote) {
+    resultado.set(
+      loteCafeId,
+      ordenarPaquetesPorPresentacion(
+        Array.from(paquetesPorPresentacion.values()),
+      ),
+    );
+  }
+
+  return resultado;
+}
+
+function ordenarPaquetesPorPresentacion(
+  paquetes: readonly PaquetePorPresentacion[],
+): PaquetePorPresentacion[] {
+  return [...paquetes]
+    .map((paquete) => ({ ...paquete }))
+    .sort(
+      (a, b) =>
+        a.pesoUnitarioGramos - b.pesoUnitarioGramos ||
+        a.presentacionNombre.localeCompare(b.presentacionNombre),
+    );
+}
+
+/**
+ * Resuelve el desglose visible de paquetes por lote. La producción inicial del
+ * lote tiene prioridad para conservar las cantidades originales; si un lote no
+ * tiene producción inicial registrada se mantiene el respaldo basado en las
+ * existencias actuales.
+ */
+export function resolverPaquetesPorLote(
+  lotes: readonly LoteCafeResumen[],
+  existencias: readonly ExistenciaCafe[],
+): Map<number, PaquetePorPresentacion[]> {
+  const resultado = agruparPaquetesPorLote(existencias);
+
+  for (const lote of lotes) {
+    const produccionInicial = (lote.paquetesProduccionInicial ?? []).filter(
+      (paquete) => paquete.cantidadPaquetes > 0,
+    );
+
+    if (produccionInicial.length > 0) {
+      resultado.set(
+        lote.loteCafeId,
+        ordenarPaquetesPorPresentacion(produccionInicial),
+      );
+    }
+  }
+
+  return resultado;
+}
+
+export function totalPaquetesPorPresentacion(
+  paquetes: readonly PaquetePorPresentacion[] | undefined,
+): number {
+  return (paquetes ?? []).reduce(
+    (total, paquete) => total + paquete.cantidadPaquetes,
+    0,
+  );
 }
 
 export function estadoLoteKey(estado: EstadoLoteCafe): string {
@@ -306,6 +406,10 @@ export function puedoEditarMateriaPrima(lote: LoteCafeResumen): boolean {
     lote.trazabilidadCompleta !== false &&
     lote.puedeEditarMateriaPrima === true
   );
+}
+
+export function puedoEditarLote(lote: LoteCafeResumen): boolean {
+  return lote.estado === 1 && lote.puedeEditarLote === true;
 }
 
 export function isCatalogoActivo(estado: EstadoCatalogoCafe): boolean {

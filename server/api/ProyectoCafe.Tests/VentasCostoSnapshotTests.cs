@@ -18,8 +18,11 @@ namespace ProyectoCafe.Tests;
 /// Verifica que la venta congele el lote y el costo aplicado en cada línea, cree
 /// una comisión única y la anule al cancelar o anular la venta.
 /// </summary>
-public sealed class VentasCostoSnapshotTests
+public sealed class VentasCostoSnapshotTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public VentasCostoSnapshotTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     private static readonly (string Modulo, string Accion)[] RequiredPermissions =
     [
         (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -46,7 +49,7 @@ public sealed class VentasCostoSnapshotTests
     [Fact]
     public async Task VentaConLoteCosteado_GuardaSnapshotYComision()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "venta-snapshot-costeado@test.local");
         var escenario = await SeedEscenarioAsync(factory, costear: true, conVendedor: true);
         var precioId = await SeedPrecioAsync(
@@ -122,7 +125,7 @@ public sealed class VentasCostoSnapshotTests
     [Fact]
     public async Task VentaLoteSinCosteo_MarcaSinCostoYDejaSnapshotsNulos()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "venta-snapshot-sin-costo@test.local");
         var escenario = await SeedEscenarioAsync(factory, costear: false, conVendedor: true);
         var precioId = await SeedPrecioAsync(
@@ -172,7 +175,7 @@ public sealed class VentasCostoSnapshotTests
     [Fact]
     public async Task VentaVariasPresentaciones_GuardaCostoPorLineaYComisionPorUtilidad()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "venta-snapshot-varias@test.local");
         var escenario = await SeedEscenarioAsync(
             factory,
@@ -273,7 +276,7 @@ public sealed class VentasCostoSnapshotTests
     [Fact]
     public async Task PorcentajeUtilidadSinCosto_RechazaLaVenta()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "venta-snapshot-utilidad-sin-costo@test.local");
         var escenario = await SeedEscenarioAsync(
             factory,
@@ -316,7 +319,7 @@ public sealed class VentasCostoSnapshotTests
     [Fact]
     public async Task CancelarVenta_AnulaComisionYConservaMonto()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "venta-snapshot-cancelar@test.local");
         var escenario = await SeedEscenarioAsync(factory, costear: true, conVendedor: true);
         var ventaId = await CrearVentaAsync(factory, client, escenario, cantidad: 1);
@@ -341,7 +344,7 @@ public sealed class VentasCostoSnapshotTests
     [Fact]
     public async Task AnularVenta_AnulaComisionYConservaMonto()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "venta-snapshot-anular@test.local");
         var escenario = await SeedEscenarioAsync(factory, costear: true, conVendedor: true);
         var ventaId = await CrearVentaAsync(factory, client, escenario, cantidad: 1);
@@ -366,7 +369,7 @@ public sealed class VentasCostoSnapshotTests
     [Fact]
     public async Task VentaConGastosYAdjustes_CongelaCostoTotalY_MateriaPrimaConsolidada()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "venta-snapshot-gastos-ajustes@test.local");
         var escenario = await SeedEscenarioAsync(factory, costear: true, conVendedor: false);
 
@@ -464,7 +467,7 @@ public sealed class VentasCostoSnapshotTests
     [Fact]
     public async Task CambioPosteriorDeCosto_RedistribuyeCostoVigente_NoAlteraSnapshotDeVenta()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "venta-snapshot-cambio-posterior@test.local");
         var escenario = await SeedEscenarioAsync(factory, costear: true, conVendedor: false);
         var ventaId = await CrearVentaAsync(factory, client, escenario, cantidad: 1);
@@ -629,7 +632,7 @@ public sealed class VentasCostoSnapshotTests
     [Fact]
     public async Task EditarYEliminarCostoTrasVenta_ActualizaCostoVigenteConAjustesTrazables()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "venta-snapshot-bloqueo-costos@test.local");
         var escenario = await SeedEscenarioAsync(factory, costear: true, conVendedor: false);
         var costoManualId = await RegistrarGastoAsync(
@@ -747,7 +750,7 @@ public sealed class VentasCostoSnapshotTests
     [Fact]
     public async Task EditarYEliminarAjusteTrasVenta_ConservaHistorialYActualizaCostoDeVenta()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "venta-snapshot-ajuste-editable@test.local");
         var escenario = await SeedEscenarioAsync(factory, costear: true, conVendedor: false);
 
@@ -856,7 +859,7 @@ public sealed class VentasCostoSnapshotTests
     [Fact]
     public async Task GastoPosterior_SoloAjustaVentasActivasYNoTocaCanceladasNiAnuladas()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(
             factory,
             "venta-snapshot-postventa-estados@test.local");
@@ -925,7 +928,7 @@ public sealed class VentasCostoSnapshotTests
     [Fact]
     public async Task GastoPosterior_NoModificaComisionPagada()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(
             factory,
             "venta-snapshot-postventa-comision@test.local");
@@ -993,7 +996,7 @@ public sealed class VentasCostoSnapshotTests
     [Fact]
     public async Task GastosPosterioresSucesivos_AcumulanAjustesSinDobleConteo()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(
             factory,
             "venta-snapshot-postventa-sucesivos@test.local");
@@ -1062,7 +1065,7 @@ public sealed class VentasCostoSnapshotTests
     [Fact]
     public async Task VentaHistorica_MantieneLoteYCostoNulos()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "venta-snapshot-historica@test.local");
         var escenario = await SeedEscenarioAsync(factory, costear: false, conVendedor: false);
         var ventaId = await SeedVentaHistoricaAsync(factory, escenario);

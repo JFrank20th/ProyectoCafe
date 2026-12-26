@@ -19,8 +19,11 @@ namespace ProyectoCafe.Tests;
 /// Edición de materia prima de un lote ya creado desde el endpoint HTTP:
 /// elegibilidad, validaciones, inventario, ledger versionado, auditoría y costos.
 /// </summary>
-public sealed class LoteCafeEdicionConsumoEndpointTests
+public sealed class LoteCafeEdicionConsumoEndpointTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public LoteCafeEdicionConsumoEndpointTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     private static readonly (string Modulo, string Accion)[] Permissions =
     [
         (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioLotes, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
@@ -46,7 +49,7 @@ public sealed class LoteCafeEdicionConsumoEndpointTests
     [Fact]
     public async Task Actualizar_Exitoso_CambioKg_ActualizaInventarioLedgerAuditoriaYCostos()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "edicion-ok@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
@@ -139,7 +142,7 @@ public sealed class LoteCafeEdicionConsumoEndpointTests
     [Fact]
     public async Task Actualizar_CambioDeCompra_RevierteCompraAnteriorYConsumeLaNueva()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "edicion-cambio-compra@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compraA = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
@@ -197,7 +200,7 @@ public sealed class LoteCafeEdicionConsumoEndpointTests
     [Fact]
     public async Task Actualizar_MezclaYNoMezcla_RecalculaComposicionDelLote()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "edicion-mezcla@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compraA = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
@@ -252,7 +255,7 @@ public sealed class LoteCafeEdicionConsumoEndpointTests
     [Fact]
     public async Task Actualizar_KgInsuficientes_Devuelve400SinModificarInventarioNiLedger()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "edicion-insuficiente@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 10m);
@@ -298,7 +301,7 @@ public sealed class LoteCafeEdicionConsumoEndpointTests
     [Fact]
     public async Task Actualizar_DuplicadosYObservacionInvalida_DevuelveTodosLosErroresJuntos()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "edicion-validacion@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
@@ -354,7 +357,7 @@ public sealed class LoteCafeEdicionConsumoEndpointTests
     [Fact]
     public async Task Actualizar_LoteConVentas_RechazaYNoModificaConsumos()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "edicion-ventas@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
@@ -402,7 +405,7 @@ public sealed class LoteCafeEdicionConsumoEndpointTests
     [Fact]
     public async Task Actualizar_LoteConMovimientos_Rechaza()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "edicion-movimientos@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
@@ -439,7 +442,7 @@ public sealed class LoteCafeEdicionConsumoEndpointTests
     [Fact]
     public async Task Actualizar_SinTrazabilidad_IndicaUsarRegularizacion()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "edicion-sin-trazabilidad@test.local");
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
         var historico = await factory.SeedLoteCafeHistoricoAsync("LOTE-EDICION-SIN-TRAZABILIDAD");
@@ -461,7 +464,7 @@ public sealed class LoteCafeEdicionConsumoEndpointTests
     [Fact]
     public async Task Actualizar_LoteAnteriorAlInicioDeCosteo_Rechaza()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "edicion-historico-costeo@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
@@ -494,7 +497,7 @@ public sealed class LoteCafeEdicionConsumoEndpointTests
     [Fact]
     public async Task Actualizar_LoteEliminado_Devuelve404()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "edicion-eliminado@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
@@ -517,7 +520,7 @@ public sealed class LoteCafeEdicionConsumoEndpointTests
     [Fact]
     public async Task Actualizar_SinPermiso_Devuelve403YConVerOCrearPermite()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
 

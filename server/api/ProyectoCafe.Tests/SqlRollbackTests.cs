@@ -85,30 +85,9 @@ public sealed class SqlRollbackTests : IClassFixture<ProyectoCafeSqlFaultInjecti
 
     private async Task<HttpClient> CreateAuthenticatedClientAsync()
     {
-        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            BaseAddress = new Uri("https://localhost"),
-            AllowAutoRedirect = false,
-            HandleCookies = true,
-        });
-
         var email = $"rollback-{Guid.NewGuid():N}@test.local";
         await SeedUserAsync(email);
-
-        var response = await client.PostAsJsonAsync("/api/v1/auth/login", new
-        {
-            email,
-            password = ProyectoCafeApiFactory.DefaultPassword,
-        });
-        response.EnsureSuccessStatusCode();
-
-        var csrfToken = ReadCookie(response, "pc_csrf");
-        if (!string.IsNullOrWhiteSpace(csrfToken))
-        {
-            client.DefaultRequestHeaders.TryAddWithoutValidation("X-CSRF", csrfToken);
-        }
-
-        return client;
+        return await _factory.CreateAuthenticatedClientAsync(email);
     }
 
     private async Task SeedUserAsync(string email)

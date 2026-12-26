@@ -66,6 +66,25 @@ export type ActualizarConsumosLotePayload = {
   observacion: string;
 };
 
+export type EditarLoteFormValues = {
+  codigoLote: string;
+  fechaProduccion: string;
+};
+
+export type EditarLoteFieldErrors = {
+  codigoLote?: 'required' | 'maxLength';
+  fechaProduccion?: 'required' | 'invalidDate' | 'futureDate';
+};
+
+export type EditarLotePayload = {
+  codigoLote: string;
+  fechaProduccion: string;
+};
+
+export type EditarLoteErrorMessages = InventoryErrorMessages & {
+  validation?: string;
+};
+
 export type ConsumoActualLote = {
   compraCafeId: number;
   pesoKg: number;
@@ -257,6 +276,50 @@ export function buildActualizarConsumosLotePayload(
     consumos: mapConsumosPayload(consumos),
     observacion: input.observacion.trim(),
   };
+}
+
+export function buildEditarLotePayload(input: EditarLoteFormValues): EditarLotePayload {
+  return {
+    codigoLote: input.codigoLote.trim().toUpperCase(),
+    fechaProduccion: input.fechaProduccion.trim(),
+  };
+}
+
+export function validateEditarLoteInput(
+  input: EditarLoteFormValues,
+  todayIso: string,
+): EditarLoteFieldErrors {
+  const errors: EditarLoteFieldErrors = {};
+  const codigo = input.codigoLote.trim();
+
+  if (!codigo) {
+    errors.codigoLote = 'required';
+  } else if (codigo.length > LOTE_CODE_MAX_LENGTH) {
+    errors.codigoLote = 'maxLength';
+  }
+
+  const produccion = input.fechaProduccion.trim();
+  if (!produccion) {
+    errors.fechaProduccion = 'required';
+  } else if (!isIsoDate(produccion)) {
+    errors.fechaProduccion = 'invalidDate';
+  } else if (produccion > todayIso) {
+    errors.fechaProduccion = 'futureDate';
+  }
+
+  return errors;
+}
+
+export function resolveEditarLoteError(
+  error: unknown,
+  fallback: string,
+  messages: EditarLoteErrorMessages,
+): string {
+  if (error instanceof ApiError && error.status === 400) {
+    return error.message.trim() || messages.validation || fallback;
+  }
+
+  return resolveInventoryError(error, fallback, messages);
 }
 
 export function validateEdicionMateriaPrima(

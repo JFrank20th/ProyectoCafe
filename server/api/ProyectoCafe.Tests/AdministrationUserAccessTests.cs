@@ -8,12 +8,15 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class AdministrationUserAccessTests
+public sealed class AdministrationUserAccessTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public AdministrationUserAccessTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     [Fact]
     public async Task PermissionExceptionWithoutRoles_GrantsAuthorizationAndSessionPermission()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var targetId = await factory.SeedUserAsync("extra@test.local");
         await factory.SeedPermissionExceptionAsync(
             targetId,
@@ -37,7 +40,7 @@ public sealed class AdministrationUserAccessTests
     [Fact]
     public async Task Revocation_PrevailsOverMultipleRoles_AndRemovingExceptionRestoresInheritedAccess()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "actor@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver),
@@ -94,7 +97,7 @@ public sealed class AdministrationUserAccessTests
     [Fact]
     public async Task ListUsers_ReturnsAjustesCountPerUser()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "viewer@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver));
@@ -127,7 +130,7 @@ public sealed class AdministrationUserAccessTests
     [Fact]
     public async Task GetAccessOptions_ReturnsOnlyActiveRolesOrderedWithValidPermissionsAndCatalog()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "viewer@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver));
@@ -188,7 +191,7 @@ public sealed class AdministrationUserAccessTests
     [Fact]
     public async Task GetAccess_ReturnsEffectiveBreakdown_AndNotFoundForMissingOrDeletedUser()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "viewer@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver));
@@ -254,7 +257,7 @@ public sealed class AdministrationUserAccessTests
     [Fact]
     public async Task PutAccess_ReplacesRolesAndExceptionsAtomically()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "editor@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Editar));
@@ -329,7 +332,7 @@ public sealed class AdministrationUserAccessTests
     [Fact]
     public async Task PutAccess_ValidatesStrictRolesInvalidKeysAndDuplicates()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "editor@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Editar));
@@ -408,7 +411,7 @@ public sealed class AdministrationUserAccessTests
     [Fact]
     public async Task PutRoles_PreservesExistingPermissionExceptions()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "editor@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Editar));
@@ -437,7 +440,7 @@ public sealed class AdministrationUserAccessTests
     [Fact]
     public async Task PutAccess_LastAdminSafeguard_AllowsRemovalWhenAnotherAdminExists()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "editor@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Editar));
@@ -470,7 +473,7 @@ public sealed class AdministrationUserAccessTests
     [Fact]
     public async Task LoginRefreshAndMe_ReturnEffectivePermissionsWithExceptions()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedRoleAsync(
             "RolePermissions",
             RolEstado.Activo,

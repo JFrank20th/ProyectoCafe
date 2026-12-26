@@ -98,6 +98,19 @@ public static class InventarioCafeEndpoints
                 Permissions.Modulos.ComprasInventario,
                 Permissions.Actions.Crear));
 
+        group.MapPut("/lotes/{id:int}", async (
+            int id,
+            [FromBody] ActualizarLoteCafeRequest request,
+            [FromServices] LoteCafeService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.ActualizarLoteAsync(id, request, ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : Failure(result);
+        })
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.InventarioLotes,
+            Permissions.Actions.Editar));
+
         group.MapPut("/lotes/{id:int}/consumos", async (
             int id,
             [FromBody] ActualizarConsumosLoteRequest request,

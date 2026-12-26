@@ -6,12 +6,15 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class AuthorizationEndpointTests
+public sealed class AuthorizationEndpointTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public AuthorizationEndpointTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     [Fact]
     public async Task AdminUsers_WithoutAuthentication_ReturnsUnauthorized()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync("/api/v1/admin/users");
@@ -22,7 +25,7 @@ public sealed class AuthorizationEndpointTests
     [Fact]
     public async Task AdminUsers_WithAuthenticatedUserWithoutPermission_ReturnsForbidden()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserAsync("no-permissions@test.local");
         using var client = await factory.CreateAuthenticatedClientAsync("no-permissions@test.local");
 
@@ -34,7 +37,7 @@ public sealed class AuthorizationEndpointTests
     [Fact]
     public async Task RolePermission_DoesNotGrantAccessToUsersModule()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "roles-viewer@test.local",
             (Permissions.Modulos.AdministracionRoles, Permissions.Actions.Ver));
@@ -50,7 +53,7 @@ public sealed class AuthorizationEndpointTests
     [Fact]
     public async Task InactiveRole_DoesNotGrantPermissions()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedRoleAsync("Inactive", ProyectoCafe.Domain.Entities.RolEstado.Inactivo,
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver));
         await factory.SeedUserAsync("inactive-role@test.local", roles: ["Inactive"]);
@@ -64,7 +67,7 @@ public sealed class AuthorizationEndpointTests
     [Fact]
     public async Task PermissionCatalog_RequiresPermissionsViewPermission()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "roles-viewer@test.local",
             (Permissions.Modulos.AdministracionRoles, Permissions.Actions.Ver));
@@ -77,7 +80,7 @@ public sealed class AuthorizationEndpointTests
     [Fact]
     public async Task PermissionCatalog_WithPermission_ReturnsExposedModules()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "permissions-viewer@test.local",
             (Permissions.Modulos.AdministracionPermisos, Permissions.Actions.Ver));
@@ -127,7 +130,7 @@ public sealed class AuthorizationEndpointTests
     [Fact]
     public async Task CreateRole_WithoutCreatePermission_ReturnsForbidden()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "roles-viewer@test.local",
             (Permissions.Modulos.AdministracionRoles, Permissions.Actions.Ver));
@@ -141,7 +144,7 @@ public sealed class AuthorizationEndpointTests
     [Fact]
     public async Task UpdateUserRoles_WithoutEditPermission_ReturnsForbidden()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "users-viewer@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver));
@@ -159,7 +162,7 @@ public sealed class AuthorizationEndpointTests
     [Fact]
     public async Task DeleteUser_WithoutDeletePermission_ReturnsForbidden()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "users-editor@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Editar));
@@ -174,7 +177,7 @@ public sealed class AuthorizationEndpointTests
     [Fact]
     public async Task UpdateRolePermissions_WithoutEditPermission_ReturnsForbidden()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "permissions-viewer@test.local",
             (Permissions.Modulos.AdministracionPermisos, Permissions.Actions.Ver));
@@ -192,7 +195,7 @@ public sealed class AuthorizationEndpointTests
     [Fact]
     public async Task UserAccessEndpoints_RequireViewAndEditPermissions()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "users-viewer@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver));
@@ -224,7 +227,7 @@ public sealed class AuthorizationEndpointTests
     [Fact]
     public async Task DuplicateRole_RequiresBothCreateRoleAndEditPermissions()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "roles-creator@test.local",
             (Permissions.Modulos.AdministracionRoles, Permissions.Actions.Crear));

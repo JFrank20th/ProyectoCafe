@@ -218,6 +218,8 @@ test('backend proxy rejects paths and methods outside the allowlist before calli
   assert.equal(preflight.headers.get('access-control-allow-origin'), null);
 
   assert.equal(calls.length, 0);
+  assert.equal(isAllowedBackendRoute('/api/v1/inventario/lotes/12', 'PUT'), true);
+  assert.equal(isAllowedBackendRoute('/api/v1/inventario/lotes/12', 'GET'), true);
   assert.equal(isAllowedBackendRoute('/api/v1/inventario/lotes/12/consumos', 'PUT'), true);
   assert.equal(isAllowedBackendRoute('/api/v1/inventario/lotes/12/consumos', 'POST'), false);
   assert.equal(isAllowedBackendRoute('/api/v1/admin/roles', 'GET'), true);

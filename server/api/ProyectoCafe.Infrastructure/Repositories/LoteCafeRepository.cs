@@ -12,6 +12,14 @@ public sealed class LoteCafeRepository(ProyectoCafeDbContext db) : ILoteCafeRepo
     public Task<bool> CodigoExistsAsync(string codigoLote, CancellationToken ct) =>
         _db.LotesCafeTerminado.AnyAsync(l => l.CodigoLote == codigoLote, ct);
 
+    public Task<bool> CodigoExistsExcludingAsync(
+        string codigoLote,
+        int excludeLoteCafeId,
+        CancellationToken ct) =>
+        _db.LotesCafeTerminado.AnyAsync(
+            l => l.CodigoLote == codigoLote && l.LoteCafeId != excludeLoteCafeId,
+            ct);
+
     public Task AddLoteAsync(LoteCafeTerminado lote, CancellationToken ct)
     {
         _db.LotesCafeTerminado.Add(lote);
@@ -167,6 +175,31 @@ public sealed class LoteCafeRepository(ProyectoCafeDbContext db) : ILoteCafeRepo
         return Task.CompletedTask;
     }
 
+    public async Task<IReadOnlyList<ProduccionInicialCafeRow>> ListProduccionInicialAsync(
+        IReadOnlyCollection<int> loteCafeIds,
+        CancellationToken ct)
+    {
+        if (loteCafeIds.Count == 0)
+        {
+            return [];
+        }
+
+        return await _db.MovimientosLoteCafe
+            .AsNoTracking()
+            .Where(m =>
+                m.OrigenMovimiento == OrigenMovimientoLoteCafe.ProduccionInicial &&
+                loteCafeIds.Contains(m.LoteCafeExistencia!.LoteCafeId))
+            .Select(m => new ProduccionInicialCafeRow
+            {
+                LoteCafeId = m.LoteCafeExistencia!.LoteCafeId,
+                PresentacionCafeId = m.LoteCafeExistencia!.PresentacionCafeId,
+                PresentacionNombre = m.LoteCafeExistencia!.PresentacionCafe!.Nombre,
+                PesoUnitarioGramos = m.LoteCafeExistencia!.PesoUnitarioGramos,
+                CantidadPaquetes = m.CantidadPaquetes,
+            })
+            .ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<MovimientoCafeRow>> ListMovimientosAsync(
         int loteCafeId,
         CancellationToken ct) =>
@@ -245,10 +278,48 @@ public sealed class LoteCafeRepository(ProyectoCafeDbContext db) : ILoteCafeRepo
             .OrderBy(m => m.MovimientoLoteCafeId)
             .ToListAsync(ct);
 
-    public async Task<int> GetTotalPaquetesAsync(int loteCafeId, CancellationToken ct) =>
-        await _db.LotesCafeExistencias
+    public async Task<int> GetTotalPaquetesAsync(int loteCafeId, CancellationToken ct)
+    {
+        // Combina lo persistido con los cambios rastreados aún no guardados
+        // (por ejemplo, una venta que descuenta existencias antes de SaveChanges)
+        // para que el estado del lote refleje el stock resultante dentro de la
+        // misma transacción.
+        var existenciasEnBase = await _db.LotesCafeExistencias
+            .AsNoTracking()
             .Where(e => e.LoteCafeId == loteCafeId)
-            .SumAsync(e => (int?)e.CantidadPaquetes, ct) ?? 0;
+            .Select(e => new { e.LoteCafeExistenciaId, e.CantidadPaquetes })
+            .ToListAsync(ct);
+
+        var rastreadas = _db.ChangeTracker.Entries<LoteCafeExistencia>()
+            .Where(e => e.Entity.LoteCafeId == loteCafeId)
+            .ToArray();
+
+        var rastreadasPorId = rastreadas
+            .Where(e => e.State is EntityState.Modified or EntityState.Unchanged or EntityState.Deleted)
+            .GroupBy(e => e.Entity.LoteCafeExistenciaId)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var total = rastreadas
+            .Where(e => e.State == EntityState.Added)
+            .Sum(e => e.Entity.CantidadPaquetes);
+
+        foreach (var existencia in existenciasEnBase)
+        {
+            if (rastreadasPorId.TryGetValue(existencia.LoteCafeExistenciaId, out var entry))
+            {
+                if (entry.State != EntityState.Deleted)
+                {
+                    total += entry.Entity.CantidadPaquetes;
+                }
+            }
+            else
+            {
+                total += existencia.CantidadPaquetes;
+            }
+        }
+
+        return total;
+    }
 
     public Task<bool> TieneConsumosAsync(int loteCafeId, CancellationToken ct) =>
         _db.MovimientosInventarioCompraCafe.AnyAsync(
@@ -275,6 +346,68 @@ public sealed class LoteCafeRepository(ProyectoCafeDbContext db) : ILoteCafeRepo
                 """)
             .AsNoTracking()
             .FirstOrDefaultAsync(ct);
+    }
+
+    public Task<bool> TieneVentasActivasAsync(
+        int loteCafeId,
+        CancellationToken ct) =>
+        _db.VentaDetalles.AnyAsync(
+            d => d.LoteCafeId == loteCafeId &&
+                 d.Venta != null &&
+                 d.Venta.Estado == EstadoVenta.Registrada,
+            ct);
+
+    public async Task<IReadOnlySet<int>> ListLoteIdsConVentasActivasAsync(
+        IReadOnlyCollection<int> loteCafeIds,
+        CancellationToken ct)
+    {
+        if (loteCafeIds.Count == 0)
+        {
+            return new HashSet<int>();
+        }
+
+        var ids = await _db.VentaDetalles
+            .AsNoTracking()
+            .Where(d => d.LoteCafeId.HasValue &&
+                        loteCafeIds.Contains(d.LoteCafeId.Value) &&
+                        d.Venta != null &&
+                        d.Venta.Estado == EstadoVenta.Registrada)
+            .Select(d => d.LoteCafeId!.Value)
+            .Distinct()
+            .ToListAsync(ct);
+
+        return ids.ToHashSet();
+    }
+
+    public async Task<bool> TieneFechasHistoricasAnterioresAsync(
+        int loteCafeId,
+        DateTime fechaProduccion,
+        CancellationToken ct)
+    {
+        var fecha = fechaProduccion.Date;
+
+        var fechaEnvasado = await _db.LotesCafeTerminado
+            .AsNoTracking()
+            .Where(l => l.LoteCafeId == loteCafeId)
+            .Select(l => l.FechaEnvasado)
+            .FirstOrDefaultAsync(ct);
+        if (fechaEnvasado.HasValue && fechaEnvasado.Value.Date < fecha)
+        {
+            return true;
+        }
+
+        if (await _db.MovimientosLoteCafe.AnyAsync(
+                m => m.LoteCafeExistencia!.LoteCafeId == loteCafeId &&
+                     m.FechaMovimiento < fecha,
+                ct))
+        {
+            return true;
+        }
+
+        return await _db.CostosLote.AnyAsync(
+            c => c.LoteCafeId == loteCafeId &&
+                 c.FechaCosto < fecha,
+            ct);
     }
 
     public Task<bool> TieneMovimientosNoProduccionInicialAsync(

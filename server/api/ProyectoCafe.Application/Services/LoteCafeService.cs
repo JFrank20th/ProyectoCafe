@@ -245,9 +245,30 @@ public sealed class LoteCafeService(
         var variedades = await _variedades.ListAsync(ct);
         var tiposTueste = await _catalogos.ListTiposTuesteAsync(ct);
         var tiposCompra = await _tiposCompra.ListAsync(ct);
-        var consumos = await _lotes.ListConsumosAsync(
-            rows.Select(x => x.LoteCafeId).ToArray(),
-            ct);
+        var loteIds = rows.Select(x => x.LoteCafeId).ToArray();
+        var consumos = await _lotes.ListConsumosAsync(loteIds, ct);
+        var produccionInicial = await _lotes.ListProduccionInicialAsync(loteIds, ct);
+
+        var paquetesProduccionPorLote = produccionInicial
+            .GroupBy(x => x.LoteCafeId)
+            .ToDictionary(
+                x => x.Key,
+                x => x
+                    .GroupBy(p => p.PresentacionCafeId)
+                    .Select(g =>
+                    {
+                        var first = g.First();
+                        return new PaqueteProduccionInicialCafeDto
+                        {
+                            PresentacionCafeId = g.Key,
+                            PresentacionNombre = first.PresentacionNombre,
+                            PesoUnitarioGramos = first.PesoUnitarioGramos,
+                            CantidadPaquetes = g.Sum(p => p.CantidadPaquetes),
+                        };
+                    })
+                    .OrderBy(p => p.PesoUnitarioGramos)
+                    .ThenBy(p => p.PresentacionNombre, StringComparer.OrdinalIgnoreCase)
+                    .ToList());
 
         var variedadNames = variedades.ToDictionary(x => x.VariedadCafeId, x => x.Nombre);
         var tipoTuesteNames = tiposTueste.ToDictionary(x => x.TipoTuesteCafeId, x => x.Nombre);
@@ -256,6 +277,9 @@ public sealed class LoteCafeService(
             .GroupBy(x => x.LoteCafeId)
             .ToDictionary(x => x.Key, x => (IReadOnlyList<LoteCafeConsumoRow>)x.ToArray());
         var parametros = await _costos.GetParametrosCosteoAsync(ct);
+        var lotesConVentasActivas = await _lotes.ListLoteIdsConVentasActivasAsync(
+            rows.Select(x => x.LoteCafeId).ToArray(),
+            ct);
 
         var result = new List<LoteCafeResumenDto>(rows.Count);
         foreach (var row in rows)
@@ -278,7 +302,11 @@ public sealed class LoteCafeService(
                 tipoTuesteNames,
                 tipoCompraNames,
                 consumosLote,
-                errors.Count == 0));
+                paquetesProduccionPorLote.GetValueOrDefault(row.LoteCafeId) ?? [],
+                errors.Count == 0,
+                PuedeEditarLote(
+                    row.Estado,
+                    lotesConVentasActivas.Contains(row.LoteCafeId))));
         }
 
         return result;
@@ -313,6 +341,9 @@ public sealed class LoteCafeService(
             await _costos.GetParametrosCosteoAsync(ct),
             elegibilidadErrors);
         var puedeEditarMateriaPrima = elegibilidadErrors.Count == 0;
+        var puedeEditarLote = PuedeEditarLote(
+            lote.Estado,
+            await _lotes.TieneVentasActivasAsync(loteCafeId, ct));
 
         var variedad = lote.VariedadCafeId.HasValue
             ? await _variedades.FindAsync(lote.VariedadCafeId.Value, ct)
@@ -361,6 +392,7 @@ public sealed class LoteCafeService(
             RegularizadoPorUsuarioId = lote.RegularizadoPorUsuarioId,
             PuedeEliminarse = puedeEliminarse,
             PuedeEditarMateriaPrima = puedeEditarMateriaPrima,
+            PuedeEditarLote = puedeEditarLote,
             Variedades = variedades,
             TiposCompra = tipos,
             Consumos = consumos.Select(MapConsumo).ToList(),
@@ -1089,6 +1121,108 @@ public sealed class LoteCafeService(
     }
 
     /// <summary>
+    /// Edita el código y la fecha de tueste de un lote activo sin ventas activas.
+    /// El vencimiento siempre se recalcula como tueste + 3 meses y no se
+    /// reescriben las referencias históricas del ledger.
+    /// </summary>
+    public async Task<OperationResult<LoteCafeDetalleDto>> ActualizarLoteAsync(
+        int loteCafeId,
+        ActualizarLoteCafeRequest request,
+        CancellationToken ct)
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+
+        if (!TryNormalizeLoteEdicion(request, now, out var data, out var validationErrors))
+        {
+            return OperationResult<LoteCafeDetalleDto>.Validation(validationErrors);
+        }
+
+        try
+        {
+            var result = await _unitOfWork.ExecuteInTransactionAsync(
+                token => ActualizarLoteInTransactionAsync(loteCafeId, data, now, token),
+                ct);
+
+            if (!result.IsSuccess)
+            {
+                return MapFailure<LoteCafeDetalleDto>(result);
+            }
+
+            return await GetLoteAsync(result.Value, ct);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return OperationResult<LoteCafeDetalleDto>.Conflict();
+        }
+    }
+
+    private async Task<OperationResult<int>> ActualizarLoteInTransactionAsync(
+        int loteCafeId,
+        LoteEdicionNormalizado data,
+        DateTime now,
+        CancellationToken ct)
+    {
+        await _lotes.LockLoteAsync(loteCafeId, ct);
+
+        var lote = await _lotes.FindLoteAsync(loteCafeId, ct);
+        if (lote is null)
+        {
+            return OperationResult<int>.NotFound();
+        }
+
+        var errors = new Dictionary<string, string[]>();
+
+        if (lote.Estado != EstadoLoteCafe.Activo)
+        {
+            AddError(
+                errors,
+                "Estado",
+                "Solo se pueden editar lotes con estado activo.");
+        }
+
+        if (await _lotes.TieneVentasActivasAsync(loteCafeId, ct))
+        {
+            AddError(
+                errors,
+                "Lote",
+                "El lote tiene ventas activas y no se puede editar.");
+        }
+
+        if (await _lotes.CodigoExistsExcludingAsync(data.CodigoLote, loteCafeId, ct))
+        {
+            AddError(
+                errors,
+                nameof(ActualizarLoteCafeRequest.CodigoLote),
+                "Ya existe un lote con ese código.");
+        }
+
+        if (await _lotes.TieneFechasHistoricasAnterioresAsync(
+                loteCafeId,
+                data.FechaProduccion,
+                ct))
+        {
+            AddError(
+                errors,
+                nameof(ActualizarLoteCafeRequest.FechaProduccion),
+                "La fecha de tueste no puede ser posterior a la fecha de envasado, a los movimientos o a los costos ya registrados del lote.");
+        }
+
+        if (errors.Count > 0)
+        {
+            return OperationResult<int>.Validation(errors);
+        }
+
+        lote.CodigoLote = data.CodigoLote;
+        lote.FechaProduccion = data.FechaProduccion;
+        lote.FechaVencimiento = data.FechaVencimiento;
+        lote.ActualizadoEn = now;
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return OperationResult<int>.Success(loteCafeId);
+    }
+
+    /// <summary>
     /// Elimina lógicamente un lote sin ventas ni movimientos posteriores a la
     /// producción inicial. Revierte cada consumo de materia prima.
     /// </summary>
@@ -1314,6 +1448,63 @@ public sealed class LoteCafeService(
             OperationStatus.Conflict => OperationResult<T>.Conflict(),
             _ => OperationResult<T>.Conflict(),
         };
+
+    private static bool TryNormalizeLoteEdicion(
+        ActualizarLoteCafeRequest request,
+        DateTime now,
+        out LoteEdicionNormalizado data,
+        out Dictionary<string, string[]> errors)
+    {
+        data = new LoteEdicionNormalizado();
+        errors = new Dictionary<string, string[]>();
+
+        var codigo = NormalizeCode(request.CodigoLote);
+        if (string.IsNullOrWhiteSpace(codigo))
+        {
+            AddError(
+                errors,
+                nameof(ActualizarLoteCafeRequest.CodigoLote),
+                "El código de lote es requerido.");
+        }
+        else if (codigo.Length > 50)
+        {
+            AddError(
+                errors,
+                nameof(ActualizarLoteCafeRequest.CodigoLote),
+                "El código de lote no puede exceder 50 caracteres.");
+        }
+        else
+        {
+            data.CodigoLote = codigo;
+        }
+
+        if (request.FechaProduccion == default)
+        {
+            AddError(
+                errors,
+                nameof(ActualizarLoteCafeRequest.FechaProduccion),
+                "La fecha de tueste es requerida.");
+        }
+        else if (request.FechaProduccion > now)
+        {
+            AddError(
+                errors,
+                nameof(ActualizarLoteCafeRequest.FechaProduccion),
+                "La fecha de tueste no puede ser futura.");
+        }
+        else
+        {
+            data.FechaProduccion = request.FechaProduccion;
+            data.FechaVencimiento = request.FechaProduccion.AddMonths(3);
+        }
+
+        return errors.Count == 0;
+    }
+
+    private static bool PuedeEditarLote(
+        EstadoLoteCafe estado,
+        bool tieneVentasActivas) =>
+        estado == EstadoLoteCafe.Activo && !tieneVentasActivas;
 
     private static bool TryNormalizeLote(
         CreateLoteCafeRequest request,
@@ -1658,7 +1849,9 @@ public sealed class LoteCafeService(
         IReadOnlyDictionary<int, string> tipoTuesteNames,
         IReadOnlyDictionary<int, string> tipoCompraNames,
         IReadOnlyList<LoteCafeConsumoRow> consumos,
-        bool puedeEditarMateriaPrima)
+        IReadOnlyList<PaqueteProduccionInicialCafeDto> paquetesProduccionInicial,
+        bool puedeEditarMateriaPrima,
+        bool puedeEditarLote)
     {
         var variedadNombre = row.VariedadCafeId.HasValue &&
             variedadNames.TryGetValue(row.VariedadCafeId.Value, out var nombreVariedad)
@@ -1702,6 +1895,7 @@ public sealed class LoteCafeService(
             RegularizadoPorUsuarioId = row.RegularizadoPorUsuarioId,
             PuedeEliminarse = row.PuedeEliminarse,
             PuedeEditarMateriaPrima = puedeEditarMateriaPrima,
+            PuedeEditarLote = puedeEditarLote,
             Variedades = DeriveVariedades(
                 consumos,
                 row.VariedadCafeId,
@@ -1711,6 +1905,7 @@ public sealed class LoteCafeService(
                 row.TipoCompraCafeId,
                 tipoCompraNombre),
             Consumos = consumos.Select(MapConsumo).ToList(),
+            PaquetesProduccionInicial = paquetesProduccionInicial.ToList(),
             TotalPaquetes = row.TotalPaquetes,
             TotalPesoNetoKg = Redondear(row.TotalPesoNetoKg),
         };
@@ -1912,6 +2107,13 @@ public sealed class LoteCafeService(
         }
 
         errors[key] = [message];
+    }
+
+    private sealed class LoteEdicionNormalizado
+    {
+        public string CodigoLote { get; set; } = string.Empty;
+        public DateTime FechaProduccion { get; set; }
+        public DateTime FechaVencimiento { get; set; }
     }
 
     private sealed class LoteNormalizado

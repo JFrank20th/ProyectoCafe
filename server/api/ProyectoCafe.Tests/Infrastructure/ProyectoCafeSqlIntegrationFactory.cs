@@ -1,10 +1,13 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using ProyectoCafe.Application.DTOs.Compras;
 using ProyectoCafe.Application.Services;
 using ProyectoCafe.Domain.Entities;
@@ -42,6 +45,12 @@ public class ProyectoCafeSqlIntegrationFactory : WebApplicationFactory<Program>,
     {
         builder.UseEnvironment("Testing");
 
+        builder.ConfigureLogging(logging =>
+        {
+            // Evita la salida de NLog/consola durante las pruebas SQL.
+            logging.ClearProviders();
+        });
+
         builder.ConfigureAppConfiguration((_, configBuilder) =>
         {
             var settings = new Dictionary<string, string?>
@@ -63,12 +72,21 @@ public class ProyectoCafeSqlIntegrationFactory : WebApplicationFactory<Program>,
 
         builder.ConfigureServices(services =>
         {
+            services.AddDataProtection().UseEphemeralDataProtectionProvider();
             services.RemoveAll<DbContextOptions<ProyectoCafeDbContext>>();
             services.RemoveAll<ProyectoCafeDbContext>();
 
             services.AddDbContext<ProyectoCafeDbContext>(options =>
                 options.UseSqlServer(_connectionString));
         });
+    }
+
+    public Task<HttpClient> CreateAuthenticatedClientAsync(string email)
+    {
+        return ProyectoCafeTestAuthentication.CreateAuthenticatedClientAsync(
+            Services,
+            cookies => CreateDefaultClient(new CookieContainerHandler(cookies)),
+            email);
     }
 
     public async Task InitializeAsync()

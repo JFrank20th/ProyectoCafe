@@ -7,8 +7,11 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class ParametrosCosteoEndpointTests
+public sealed class ParametrosCosteoEndpointTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public ParametrosCosteoEndpointTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     private static readonly (string Modulo, string Accion)[] AllCostosLotesPermissions =
     [
         (Permissions.Modulos.CostosLotes, Permissions.Actions.Ver),
@@ -20,7 +23,7 @@ public sealed class ParametrosCosteoEndpointTests
     [Fact]
     public async Task Parametros_CrudYContrato()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(
             factory,
             "parametros-crud@test.local",
@@ -55,7 +58,7 @@ public sealed class ParametrosCosteoEndpointTests
     [Fact]
     public async Task Parametros_RequierenAutenticacionPermisosYCsfr()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var anonymous = factory.CreateClient();
 
         var unauthorized = await anonymous.GetAsync("/api/v1/costos/parametros");
@@ -91,7 +94,7 @@ public sealed class ParametrosCosteoEndpointTests
     [Fact]
     public async Task Parametros_ValidanRangos()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(
             factory,
             "parametros-validaciones@test.local",

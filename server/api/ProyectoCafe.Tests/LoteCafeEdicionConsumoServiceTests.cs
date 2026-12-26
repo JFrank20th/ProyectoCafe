@@ -14,12 +14,15 @@ namespace ProyectoCafe.Tests;
 /// <summary>
 /// Casos de uso directos de edición de consumos de materia prima de un lote.
 /// </summary>
-public sealed class LoteCafeEdicionConsumoServiceTests
+public sealed class LoteCafeEdicionConsumoServiceTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public LoteCafeEdicionConsumoServiceTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     [Fact]
     public async Task ActualizarConsumos_Exitoso_CambiaPesoYResincronizaCosto()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var usuarioId = await factory.SeedUserWithPermissionsAsync("servicio-edicion-ok@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
@@ -83,7 +86,7 @@ public sealed class LoteCafeEdicionConsumoServiceTests
     [Fact]
     public async Task ActualizarConsumos_RegistraAuditoriaDeComprasAgregadasYRetiradas()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var usuarioId = await factory.SeedUserWithPermissionsAsync("servicio-edicion-auditoria@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra1 = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
@@ -134,7 +137,7 @@ public sealed class LoteCafeEdicionConsumoServiceTests
     [Fact]
     public async Task ActualizarConsumos_ValidaTodosLosErroresJuntosSinPersistir()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var usuarioId = await factory.SeedUserWithPermissionsAsync("servicio-edicion-validacion@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
@@ -182,7 +185,7 @@ public sealed class LoteCafeEdicionConsumoServiceTests
     [Fact]
     public async Task ActualizarConsumos_KgInsuficientes_RetornaValidationSinModificar()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var usuarioId = await factory.SeedUserWithPermissionsAsync("servicio-edicion-insuficiente@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 10m);
@@ -223,7 +226,7 @@ public sealed class LoteCafeEdicionConsumoServiceTests
     [Fact]
     public async Task ActualizarConsumos_LoteEliminado_RetornaNotFound()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var usuarioId = await factory.SeedUserWithPermissionsAsync("servicio-edicion-eliminado@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
@@ -253,7 +256,7 @@ public sealed class LoteCafeEdicionConsumoServiceTests
     [Fact]
     public async Task ActualizarConsumos_ConflictoDeConcurrencia_RetornaConflict()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var usuarioId = await factory.SeedUserWithPermissionsAsync("servicio-edicion-conflicto@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);

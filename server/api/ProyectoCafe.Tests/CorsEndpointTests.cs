@@ -5,14 +5,17 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class CorsEndpointTests
+public sealed class CorsEndpointTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public CorsEndpointTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     private const string AllowedOrigin = "http://localhost:3010";
 
     [Fact]
     public async Task Preflight_FromAllowedOrigin_ReturnsExplicitOriginAndCredentials()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = factory.CreateClient();
 
         using var request = BuildPreflight(AllowedOrigin);
@@ -27,7 +30,7 @@ public sealed class CorsEndpointTests
     [Fact]
     public async Task Preflight_FromDisallowedOrigin_DoesNotReturnCorsPermissions()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = factory.CreateClient();
 
         using var request = BuildPreflight("https://evil.example");
@@ -40,7 +43,7 @@ public sealed class CorsEndpointTests
     [Fact]
     public async Task Preflight_FromPublicWebOrigin_DoesNotReturnCorsPermissions()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = factory.CreateClient();
 
         using var request = BuildPreflight(
@@ -54,7 +57,7 @@ public sealed class CorsEndpointTests
     [Fact]
     public async Task SimpleRequest_FromAllowedOrigin_NeverUsesWildcardWithCredentials()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = factory.CreateClient();
 
         using var request = new HttpRequestMessage(HttpMethod.Get, "/health");
@@ -72,7 +75,7 @@ public sealed class CorsEndpointTests
     [Fact]
     public async Task LoginAndSession_FromAllowedOrigin_KeepWorkingWithCookies()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserAsync("cors@test.local", password: ProyectoCafeApiFactory.DefaultPassword);
 
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions

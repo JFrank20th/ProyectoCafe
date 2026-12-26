@@ -11,8 +11,11 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class AdministrationPredefinedRolesBootstrapTests
+public sealed class AdministrationPredefinedRolesBootstrapTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public AdministrationPredefinedRolesBootstrapTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     private static readonly string[] ExpectedPredefinedRoles =
     [
         "Admin",
@@ -26,7 +29,7 @@ public sealed class AdministrationPredefinedRolesBootstrapTests
     [Fact]
     public async Task Bootstrap_SeedsSixPredefinedRolesWithCatalogPermissions_AndIsIdempotent()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = factory.CreateClient();
 
         var catalog = factory.Services.GetRequiredService<IPermissionCatalog>().GetCatalog();
@@ -109,7 +112,7 @@ public sealed class AdministrationPredefinedRolesBootstrapTests
     [Fact]
     public async Task Bootstrap_PreservesCustomTemplateRoles_MarksExistingAdmin_AndLogsWarning()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = factory.CreateClient();
 
         await factory.SeedRoleAsync(

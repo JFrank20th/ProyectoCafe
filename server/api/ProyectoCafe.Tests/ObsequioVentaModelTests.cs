@@ -56,7 +56,6 @@ public sealed class ObsequioVentaModelTests
     }
 }
 
-[Collection("SqlIntegration")]
 public sealed class ObsequioVentaMigrationSqlTests
 {
     private const string PreviousMigration =

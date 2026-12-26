@@ -11,8 +11,11 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class VentasObsequioTests
+public sealed class VentasObsequioTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public VentasObsequioTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     private static readonly (string Modulo, string Accion)[] BasePermissions =
     [
         (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -35,7 +38,7 @@ public sealed class VentasObsequioTests
     [Fact]
     public async Task VentaMixta_SumaSoloPagadas_CongelaObsequioYDescuentaStockYCosto()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync("obsequio-mixta@test.local", WithObsequio);
         using var client = await factory.CreateAuthenticatedClientAsync("obsequio-mixta@test.local");
         var escenario = await SeedEscenarioAsync(
@@ -138,7 +141,7 @@ public sealed class VentasObsequioTests
     [Fact]
     public async Task VentaTotalObsequio_TotalCeroPagadaSinComisionYRechazaPagosYFiltros()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync("obsequio-total@test.local", WithObsequio);
         using var client = await factory.CreateAuthenticatedClientAsync("obsequio-total@test.local");
         var escenario = await SeedEscenarioAsync(factory);
@@ -205,7 +208,7 @@ public sealed class VentasObsequioTests
     [Fact]
     public async Task VentaObsequio_SinMotivo_EsRechazadaEnServidor()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync("obsequio-sin-motivo@test.local", WithObsequio);
         using var client = await factory.CreateAuthenticatedClientAsync("obsequio-sin-motivo@test.local");
         var escenario = await SeedEscenarioAsync(factory);
@@ -245,7 +248,7 @@ public sealed class VentasObsequioTests
     [Fact]
     public async Task VentaObsequio_SinPermiso_EsRechazadaEnServidor()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync("obsequio-sin-permiso@test.local", BasePermissions);
         using var client = await factory.CreateAuthenticatedClientAsync("obsequio-sin-permiso@test.local");
         var escenario = await SeedEscenarioAsync(factory);
@@ -283,7 +286,7 @@ public sealed class VentasObsequioTests
     [Fact]
     public async Task VentaObsequio_ConPagosEnCreacion_EsRechazada()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync("obsequio-pago-creacion@test.local", WithObsequio);
         using var client = await factory.CreateAuthenticatedClientAsync("obsequio-pago-creacion@test.local");
         var escenario = await SeedEscenarioAsync(factory);
@@ -323,7 +326,7 @@ public sealed class VentasObsequioTests
     [Fact]
     public async Task PrevisualizacionObsequio_DevuelveCeroUtilidadNegativaMargenNuloYAdvertencia()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync("obsequio-preview@test.local", BasePermissions);
         using var client = await factory.CreateAuthenticatedClientAsync("obsequio-preview@test.local");
         var escenario = await SeedEscenarioAsync(factory);

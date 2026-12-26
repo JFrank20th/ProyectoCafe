@@ -13,8 +13,11 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class VentaCancelacionTests
+public sealed class VentaCancelacionTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public VentaCancelacionTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     [Fact]
     public void EstadoEntregaVenta_RemovedStatus_KeepsStableNumericValues()
     {
@@ -27,7 +30,7 @@ public sealed class VentaCancelacionTests
     [Fact]
     public async Task CancelVenta_RestoresStockAndMarksCancelled()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -153,7 +156,7 @@ public sealed class VentaCancelacionTests
     [Fact]
     public async Task AnulateVenta_MarksAnnulled()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -564,9 +567,9 @@ public sealed class VentaCancelacionTests
     }
 
 
-    private static async Task<(ProyectoCafeApiFactory Factory, int VentaId)> SeedSaleForCancellationAsync(string email)
+    private async Task<(ProyectoCafeApiFactory Factory, int VentaId)> SeedSaleForCancellationAsync(string email)
     {
-        var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -646,7 +649,7 @@ public sealed class VentaCancelacionTests
         return (factory, ventaId);
     }
 
-    private static async Task<(ProyectoCafeApiFactory Factory, int VentaId)> SeedSaleWithPaymentAsync(string email)
+    private async Task<(ProyectoCafeApiFactory Factory, int VentaId)> SeedSaleWithPaymentAsync(string email)
     {
         var (factory, ventaId) = await SeedSaleForCancellationAsync(email);
         using var scope = factory.Services.CreateScope();

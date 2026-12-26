@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import {
+  agruparPaquetesPorLote,
   estadoLoteColor,
   estadoLoteKey,
   filterLotes,
@@ -16,9 +17,12 @@ import {
   origenMovimientoColor,
   origenMovimientoKey,
   puedoEliminarLote,
+  resolverPaquetesPorLote,
   tieneTrazabilidadCompleta,
+  totalPaquetesPorPresentacion,
   tipoMovimientoColor,
   tipoMovimientoKey,
+  type ExistenciaCafe,
   type LoteCafeResumen,
 } from '@/lib/inventario/cafe';
 
@@ -165,6 +169,306 @@ test('traceability and deletion helpers respect lot eligibility', () => {
     puedoEliminarLote({ ...lotes[0], estado: 4, puedeEliminarse: true }),
     false,
   );
+});
+
+function existenciaCafe(overrides: Partial<ExistenciaCafe>): ExistenciaCafe {
+  return {
+    loteCafeExistenciaId: 1,
+    loteCafeId: 1,
+    presentacionCafeId: 1,
+    presentacionCodigo: 'PRES-001',
+    presentacionNombre: 'Bolsa 250 g',
+    presentacionEstado: 1,
+    tipoCafeId: 1,
+    tipoCafeCodigo: 'TIPO-001',
+    tipoCafeNombre: 'Café tostado',
+    tipoCafeEstado: 1,
+    cantidadPaquetes: 1,
+    pesoUnitarioGramos: 250,
+    pesoNetoKg: 0.25,
+    ...overrides,
+  };
+}
+
+test('agruparPaquetesPorLote groups presentations within the same lot', () => {
+  const existencias = [
+    existenciaCafe({
+      loteCafeExistenciaId: 1,
+      loteCafeId: 1,
+      presentacionCafeId: 1,
+      presentacionNombre: 'Bolsa 250 g',
+      cantidadPaquetes: 10,
+      pesoUnitarioGramos: 250,
+    }),
+    existenciaCafe({
+      loteCafeExistenciaId: 2,
+      loteCafeId: 1,
+      presentacionCafeId: 2,
+      presentacionNombre: 'Bolsa 1 kg',
+      cantidadPaquetes: 4,
+      pesoUnitarioGramos: 1000,
+    }),
+  ];
+
+  const resultado = agruparPaquetesPorLote(existencias);
+
+  assert.deepEqual(resultado.get(1), [
+    {
+      presentacionCafeId: 1,
+      presentacionNombre: 'Bolsa 250 g',
+      pesoUnitarioGramos: 250,
+      cantidadPaquetes: 10,
+    },
+    {
+      presentacionCafeId: 2,
+      presentacionNombre: 'Bolsa 1 kg',
+      pesoUnitarioGramos: 1000,
+      cantidadPaquetes: 4,
+    },
+  ]);
+});
+
+test('agruparPaquetesPorLote keeps different lots separated', () => {
+  const existencias = [
+    existenciaCafe({
+      loteCafeId: 1,
+      presentacionCafeId: 1,
+      cantidadPaquetes: 3,
+    }),
+    existenciaCafe({
+      loteCafeId: 2,
+      presentacionCafeId: 1,
+      cantidadPaquetes: 7,
+    }),
+  ];
+
+  const resultado = agruparPaquetesPorLote(existencias);
+
+  assert.deepEqual(
+    resultado.get(1)?.map((paquete) => paquete.cantidadPaquetes),
+    [3],
+  );
+  assert.deepEqual(
+    resultado.get(2)?.map((paquete) => paquete.cantidadPaquetes),
+    [7],
+  );
+});
+
+test('agruparPaquetesPorLote ignores zero and negative quantities and empty lots', () => {
+  const existencias = [
+    existenciaCafe({ loteCafeId: 1, presentacionCafeId: 1, cantidadPaquetes: 2 }),
+    existenciaCafe({ loteCafeId: 1, presentacionCafeId: 2, cantidadPaquetes: 0 }),
+    existenciaCafe({ loteCafeId: 2, presentacionCafeId: 1, cantidadPaquetes: -5 }),
+  ];
+
+  const resultado = agruparPaquetesPorLote(existencias);
+
+  assert.deepEqual(
+    resultado.get(1)?.map((paquete) => paquete.presentacionCafeId),
+    [1],
+  );
+  assert.equal(resultado.has(2), false);
+});
+
+test('agruparPaquetesPorLote sorts presentations by ascending weight', () => {
+  const existencias = [
+    existenciaCafe({
+      presentacionCafeId: 1,
+      presentacionNombre: 'Bolsa 1 kg',
+      pesoUnitarioGramos: 1000,
+    }),
+    existenciaCafe({
+      presentacionCafeId: 2,
+      presentacionNombre: 'Bolsa 250 g',
+      pesoUnitarioGramos: 250,
+    }),
+    existenciaCafe({
+      presentacionCafeId: 3,
+      presentacionNombre: 'Bolsa 500 g',
+      pesoUnitarioGramos: 500,
+    }),
+  ];
+
+  const resultado = agruparPaquetesPorLote(existencias);
+
+  assert.deepEqual(
+    resultado.get(1)?.map((paquete) => paquete.pesoUnitarioGramos),
+    [250, 500, 1000],
+  );
+});
+
+test('agruparPaquetesPorLote sums quantities of the same presentation in a lot', () => {
+  const existencias = [
+    existenciaCafe({
+      loteCafeExistenciaId: 1,
+      loteCafeId: 1,
+      presentacionCafeId: 1,
+      presentacionNombre: 'Bolsa 250 g',
+      cantidadPaquetes: 5,
+      pesoUnitarioGramos: 250,
+    }),
+    existenciaCafe({
+      loteCafeExistenciaId: 2,
+      loteCafeId: 1,
+      presentacionCafeId: 1,
+      presentacionNombre: 'Bolsa 250 g',
+      cantidadPaquetes: 8,
+      pesoUnitarioGramos: 250,
+    }),
+  ];
+
+  const resultado = agruparPaquetesPorLote(existencias);
+
+  assert.deepEqual(resultado.get(1), [
+    {
+      presentacionCafeId: 1,
+      presentacionNombre: 'Bolsa 250 g',
+      pesoUnitarioGramos: 250,
+      cantidadPaquetes: 13,
+    },
+  ]);
+});
+
+test('resolverPaquetesPorLote prioriza producción inicial sobre existencias actuales tras una venta', () => {
+  const lote: LoteCafeResumen = {
+    ...lotes[0],
+    loteCafeId: 1,
+    paquetesProduccionInicial: [
+      {
+        presentacionCafeId: 1,
+        presentacionNombre: 'Bolsa 250 g',
+        pesoUnitarioGramos: 250,
+        cantidadPaquetes: 10,
+      },
+    ],
+    totalPaquetes: 7,
+  };
+  const existencias = [
+    existenciaCafe({
+      loteCafeId: 1,
+      presentacionCafeId: 1,
+      cantidadPaquetes: 7,
+      pesoUnitarioGramos: 250,
+    }),
+  ];
+
+  const resultado = resolverPaquetesPorLote([lote], existencias);
+
+  assert.deepEqual(resultado.get(1), [
+    {
+      presentacionCafeId: 1,
+      presentacionNombre: 'Bolsa 250 g',
+      pesoUnitarioGramos: 250,
+      cantidadPaquetes: 10,
+    },
+  ]);
+  assert.equal(totalPaquetesPorPresentacion(resultado.get(1)), 10);
+});
+
+test('resolverPaquetesPorLote mantiene visible una presentación original con existencia 0', () => {
+  const lote: LoteCafeResumen = {
+    ...lotes[0],
+    loteCafeId: 1,
+    paquetesProduccionInicial: [
+      {
+        presentacionCafeId: 1,
+        presentacionNombre: 'Bolsa 250 g',
+        pesoUnitarioGramos: 250,
+        cantidadPaquetes: 15,
+      },
+      {
+        presentacionCafeId: 2,
+        presentacionNombre: 'Bolsa 454 g',
+        pesoUnitarioGramos: 454,
+        cantidadPaquetes: 4,
+      },
+    ],
+  };
+  const existencias = [
+    existenciaCafe({
+      loteCafeId: 1,
+      presentacionCafeId: 1,
+      cantidadPaquetes: 8,
+      pesoUnitarioGramos: 250,
+    }),
+    existenciaCafe({
+      loteCafeId: 1,
+      presentacionCafeId: 2,
+      cantidadPaquetes: 0,
+      pesoUnitarioGramos: 454,
+    }),
+  ];
+
+  const resultado = resolverPaquetesPorLote([lote], existencias);
+
+  assert.deepEqual(
+    resultado.get(1)?.map((paquete) => [
+      paquete.pesoUnitarioGramos,
+      paquete.cantidadPaquetes,
+    ]),
+    [
+      [250, 15],
+      [454, 4],
+    ],
+  );
+  assert.equal(totalPaquetesPorPresentacion(resultado.get(1)), 19);
+});
+
+test('resolverPaquetesPorLote conserva el respaldo de existencias si no hay producción inicial', () => {
+  const loteSinProduccion: LoteCafeResumen = {
+    ...lotes[0],
+    loteCafeId: 1,
+    paquetesProduccionInicial: [],
+  };
+  const loteConProduccion: LoteCafeResumen = {
+    ...lotes[0],
+    loteCafeId: 2,
+    paquetesProduccionInicial: [
+      {
+        presentacionCafeId: 1,
+        presentacionNombre: 'Bolsa 250 g',
+        pesoUnitarioGramos: 250,
+        cantidadPaquetes: 9,
+      },
+    ],
+  };
+  const existencias = [
+    existenciaCafe({
+      loteCafeId: 1,
+      presentacionCafeId: 1,
+      cantidadPaquetes: 3,
+      pesoUnitarioGramos: 250,
+    }),
+    existenciaCafe({
+      loteCafeId: 2,
+      presentacionCafeId: 1,
+      cantidadPaquetes: 2,
+      pesoUnitarioGramos: 250,
+    }),
+  ];
+
+  const resultado = resolverPaquetesPorLote(
+    [loteSinProduccion, loteConProduccion],
+    existencias,
+  );
+
+  assert.equal(resultado.get(1)?.[0]?.cantidadPaquetes, 3);
+  assert.equal(resultado.get(2)?.[0]?.cantidadPaquetes, 9);
+});
+
+test('la página de Café Tostado ordena Paquetes por el total de producción inicial mostrado', () => {
+  const source = readFileSync(
+    join(process.cwd(), 'src', 'app', 'inventario', 'CafeTostado', 'page.tsx'),
+    'utf8',
+  );
+
+  assert.match(source, /resolverPaquetesPorLote\(items, existenciasPaquetes\)/);
+  assert.match(
+    source,
+    /paquetes:\s*\(lote\)\s*=>\s*totalPaquetesPorPresentacion\(paquetesPorLote\.get\(lote\.loteCafeId\)\)/,
+  );
+  assert.doesNotMatch(source, /paquetes:\s*\(lote\)\s*=>\s*lote\.totalPaquetes/);
+  assert.match(source, /loadPaquetesPorLote/);
 });
 
 test('la página de Café Tostado muestra el detalle del lote en una modal y no debajo de la tabla', () => {

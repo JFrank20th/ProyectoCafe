@@ -11,7 +11,6 @@ namespace ProyectoCafe.Tests;
 /// Verifica el backfill de OrigenMovimiento y PesoProducidoKg de la migración
 /// de regularización sobre una base temporal.
 /// </summary>
-[Collection("SqlIntegration")]
 public sealed class OrigenMovimientoBackfillSqlTests
 {
     private const string PreviousMigration =

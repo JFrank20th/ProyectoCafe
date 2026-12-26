@@ -8,12 +8,15 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class AdministrationEndpointTests
+public sealed class AdministrationEndpointTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public AdministrationEndpointTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     [Fact]
     public async Task ListUsers_ReturnsNonDeletedUsersWithOnlyActiveRoles()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "viewer@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver));
@@ -40,7 +43,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task ActivateAndDeactivateUser_UpdatesPersistedState()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "editor@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Editar));
@@ -59,7 +62,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task ActivateUser_WhenMissing_ReturnsNotFound()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "editor@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Editar));
@@ -73,7 +76,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task DeleteUser_PerformsSoftDeleteAndHidesUserFromList()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "deleter@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver),
@@ -96,7 +99,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task UpdateUserRoles_WithUnknownInactiveOrDeletedRoles_ReturnsValidationProblemAndKeepsRoles()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "editor@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Editar));
@@ -133,7 +136,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task UpdateUserRoles_AcceptsCaseInsensitiveDuplicateRoleNames()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "editor@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Editar));
@@ -153,7 +156,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task DeactivateAndDeleteUser_WhenSoleActiveAdmin_ReturnsConflict()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "operator@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Editar),
@@ -194,7 +197,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task UpdateUserRoles_AdminCanRemoveOwnAdminRole_WhenAnotherActiveAdminExists()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedRoleAsync(
             "Admin",
             RolEstado.Activo,
@@ -216,7 +219,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task RoleCrud_LifecyclePersistsChangesAndSoftDeletes()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "roles-admin@test.local",
             (Permissions.Modulos.AdministracionRoles, Permissions.Actions.Ver),
@@ -272,7 +275,7 @@ public sealed class AdministrationEndpointTests
     [InlineData("   ", "Nombre es requerido.")]
     public async Task CreateRole_WithEmptyName_ReturnsValidationProblem(string name, string expectedMessage)
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "roles-admin@test.local",
             (Permissions.Modulos.AdministracionRoles, Permissions.Actions.Crear));
@@ -289,7 +292,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task CreateRole_WithDuplicateName_ReturnsValidationProblem()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "roles-admin@test.local",
             (Permissions.Modulos.AdministracionRoles, Permissions.Actions.Crear));
@@ -307,7 +310,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task CreateRole_WithOversizedName_ReturnsValidationProblem()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "roles-admin@test.local",
             (Permissions.Modulos.AdministracionRoles, Permissions.Actions.Crear));
@@ -324,7 +327,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task UpdateRole_WhenRenamingToExistingName_ReturnsValidationProblem()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "roles-admin@test.local",
             (Permissions.Modulos.AdministracionRoles, Permissions.Actions.Editar));
@@ -343,7 +346,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task UpdateRolePermissions_PersistsOnlyKeysFromCatalog()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "permissions-admin@test.local",
             (Permissions.Modulos.AdministracionPermisos, Permissions.Actions.Ver),
@@ -387,7 +390,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task UpdateRolePermissions_WithOversizedAction_ReturnsValidationProblem()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "permissions-admin@test.local",
             (Permissions.Modulos.AdministracionPermisos, Permissions.Actions.Editar));
@@ -409,7 +412,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task UpdateRolePermissions_WhenRoleMissing_ReturnsNotFound()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "permissions-admin@test.local",
             (Permissions.Modulos.AdministracionPermisos, Permissions.Actions.Editar));
@@ -426,7 +429,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task PredefinedRole_CannotBeUpdatedDeletedOrHavePermissionsChanged()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "roles-admin@test.local",
             (Permissions.Modulos.AdministracionRoles, Permissions.Actions.Editar),
@@ -479,7 +482,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task ListRoles_IncludesPredefinedFlagAndActiveUsersCount()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "roles-viewer@test.local",
             (Permissions.Modulos.AdministracionRoles, Permissions.Actions.Ver));
@@ -514,7 +517,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task DuplicateRole_CopiesValidPermissionsAndCreatesCustomRole()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "roles-admin@test.local",
             (Permissions.Modulos.AdministracionRoles, Permissions.Actions.Crear),
@@ -561,7 +564,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task DuplicatePredefinedRole_IsAllowed()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "roles-admin@test.local",
             (Permissions.Modulos.AdministracionRoles, Permissions.Actions.Crear),
@@ -591,7 +594,7 @@ public sealed class AdministrationEndpointTests
     [Fact]
     public async Task DuplicateRole_WithInvalidRequest_ReturnsValidationOrNotFound()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "roles-admin@test.local",
             (Permissions.Modulos.AdministracionRoles, Permissions.Actions.Crear),

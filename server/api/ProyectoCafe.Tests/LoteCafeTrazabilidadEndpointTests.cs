@@ -15,8 +15,11 @@ namespace ProyectoCafe.Tests;
 /// Pruebas del consumo transaccional de materia prima al crear un lote de café
 /// tostado: consumos parciales, mezcla, saldo insuficiente y rendimiento.
 /// </summary>
-public sealed class LoteCafeTrazabilidadEndpointTests
+public sealed class LoteCafeTrazabilidadEndpointTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public LoteCafeTrazabilidadEndpointTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     private static readonly (string Modulo, string Accion)[] Permissions =
     [
         (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioLotes, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
@@ -32,7 +35,7 @@ public sealed class LoteCafeTrazabilidadEndpointTests
     [Fact]
     public async Task ConsumoParcial_DescuentaSaldoYCalculaRendimiento()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "trazabilidad-parcial@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
@@ -71,7 +74,7 @@ public sealed class LoteCafeTrazabilidadEndpointTests
     [Fact]
     public async Task VariasCompras_MarcanMezclaYConservanListas()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "trazabilidad-mezcla@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra1 = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
@@ -104,7 +107,7 @@ public sealed class LoteCafeTrazabilidadEndpointTests
     [Fact]
     public async Task SaldoInsuficiente_NoCreaLoteNiConsume()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "trazabilidad-saldo@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 10m);
@@ -152,7 +155,7 @@ public sealed class LoteCafeTrazabilidadEndpointTests
     [Fact]
     public async Task SinInventarioMateriaPrima_NoCreaLoteYDevuelveMensajeClaro()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "trazabilidad-sin-inventario@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 10m);
@@ -197,7 +200,7 @@ public sealed class LoteCafeTrazabilidadEndpointTests
     [Fact]
     public async Task CompraRepetida_NoCreaLoteNiConsume()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "trazabilidad-repetida@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
@@ -235,7 +238,7 @@ public sealed class LoteCafeTrazabilidadEndpointTests
     [Fact]
     public async Task Rendimiento_RedondeaADosDecimales()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "trazabilidad-rendimiento@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
@@ -256,7 +259,7 @@ public sealed class LoteCafeTrazabilidadEndpointTests
     [Fact]
     public async Task ConsumoNoVigente_NoEsComposicionActualNiSeRevierteAlEliminar()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateClientAsync(factory, "trazabilidad-no-vigente@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compraA = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);

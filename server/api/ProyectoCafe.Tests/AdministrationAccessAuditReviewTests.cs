@@ -16,12 +16,15 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class AdministrationAccessAuditReviewTests
+public sealed class AdministrationAccessAuditReviewTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public AdministrationAccessAuditReviewTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     [Fact]
     public async Task AccessMutations_RecordAuditInSameFlow_WithActorSnapshotsAndWithoutSecrets()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var adminId = await factory.SeedUserWithPermissionsAsync(
             "admin@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver),
@@ -222,7 +225,7 @@ public sealed class AdministrationAccessAuditReviewTests
     [Fact]
     public async Task AcceptInvitation_RecordsAuditWithNewUserActor_AndNoSecrets()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "inviter@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Crear));
@@ -328,7 +331,7 @@ public sealed class AdministrationAccessAuditReviewTests
     [Fact]
     public async Task Bootstrap_SeedsCatalogBaselineAndDetectsNewPermissionWithoutDeletingRetired()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = factory.CreateClient();
         var service = CreateBootstrapService(factory);
 
@@ -376,7 +379,7 @@ public sealed class AdministrationAccessAuditReviewTests
     [Fact]
     public async Task ReviewEndpoints_RequireExpectedPermissions()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "viewer@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver));
@@ -409,7 +412,7 @@ public sealed class AdministrationAccessAuditReviewTests
     [Fact]
     public async Task AccessReviewEndpoint_ReturnsSummaryListsNewPermissionsAndRecentChanges()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var viewerId = await factory.SeedUserWithPermissionsAsync(
             "reviewer@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver),

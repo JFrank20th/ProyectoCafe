@@ -7,14 +7,17 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class AuthLoginEndpointTests
+public sealed class AuthLoginEndpointTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public AuthLoginEndpointTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     private const string Password = ProyectoCafeApiFactory.DefaultPassword;
 
     [Fact]
     public async Task Login_WithValidCredentials_ReturnsOkAndSetsAuthCookies()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserAsync("valid@test.local", password: Password);
         using var client = factory.CreateClient();
 
@@ -174,7 +177,7 @@ public sealed class AuthLoginEndpointTests
     [Fact]
     public async Task Login_FiveFailedAttempts_LocksAccountForFifteenMinutes()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var userId = await factory.SeedUserAsync("locked@test.local", password: Password);
         using var client = factory.CreateClient();
 
@@ -257,7 +260,7 @@ public sealed class AuthLoginEndpointTests
     [Fact]
     public async Task Login_FailedAttempt_LogsSuspiciousAttemptWithoutPassword()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserAsync("victim@test.local", password: Password);
         using var client = factory.CreateClient();
 

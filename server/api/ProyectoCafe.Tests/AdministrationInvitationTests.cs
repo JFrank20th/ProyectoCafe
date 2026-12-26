@@ -11,14 +11,17 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class AdministrationInvitationTests
+public sealed class AdministrationInvitationTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public AdministrationInvitationTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     private const string InvitedPassword = "InvitedSecret123!";
 
     [Fact]
     public async Task InvitationLifecycle_CreateListCancel_AndNeverExposesTokenAfterCreation()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "inviter@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver),
@@ -116,7 +119,7 @@ public sealed class AdministrationInvitationTests
     [Fact]
     public async Task InvitationEndpoints_RequireExpectedPermissions()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "viewer@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver));
@@ -174,7 +177,7 @@ public sealed class AdministrationInvitationTests
     [Fact]
     public async Task CreateInvitation_ValidatesEmailNameRolesExceptionsAndPendingDuplicates()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "inviter@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Crear));
@@ -275,7 +278,7 @@ public sealed class AdministrationInvitationTests
     [Fact]
     public async Task AcceptInvitation_CreatesActiveUserWithAccess_AndAllowsSubsequentLogin()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "inviter@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver),
@@ -395,7 +398,7 @@ public sealed class AdministrationInvitationTests
     [Fact]
     public async Task PublicInvitationEndpoints_ReturnNotFoundForExpiredCanceledUsedAndUnknownTokens()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "inviter@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver),
@@ -479,7 +482,7 @@ public sealed class AdministrationInvitationTests
     [Fact]
     public async Task AcceptInvitation_WithInvalidPassword_ReturnsValidationAndDoesNotConsumeInvitation()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "inviter@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Crear));
@@ -517,7 +520,7 @@ public sealed class AdministrationInvitationTests
     [Fact]
     public async Task AcceptInvitation_WhenEmailBecomesTaken_ReturnsConflictAndDoesNotConsumeInvitation()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "inviter@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Crear));
@@ -544,7 +547,7 @@ public sealed class AdministrationInvitationTests
     [Fact]
     public async Task AcceptInvitation_WhenRoleWasInactivated_ReturnsConflictWithoutConsumingInvitation()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "inviter@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Crear));
@@ -586,7 +589,7 @@ public sealed class AdministrationInvitationTests
     [Fact]
     public async Task AcceptInvitation_WhenPreconfiguredPermissionLeavesCatalog_ReturnsConflictWithoutConsumingInvitation()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "inviter@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Crear));
@@ -644,7 +647,7 @@ public sealed class AdministrationInvitationTests
     [Fact]
     public async Task ActivateWithAccess_ActivatesPendingUserAndSavesAccessAtomically()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "editor@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Editar));

@@ -10,8 +10,11 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class ComprasCafeEndpointTests
+public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public ComprasCafeEndpointTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     private static readonly (string Modulo, string Accion)[] AllComprasPermissions =
     [
         (Permissions.Modulos.ComprasCaficultores, Permissions.Actions.Ver),
@@ -39,7 +42,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task Caficultores_Crud_ReturnsPersistedValuesAndLogicalDelete()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-caficultores@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "1234567890", "María Caficultora");
@@ -83,7 +86,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task Catalogos_Crud_ReturnsPersistedValuesAndLogicalDelete()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-catalogos@test.local");
 
         var tipoId = await CreateTipoAsync(client, "LAVADO", "Café lavado", requiereSecado: true);
@@ -127,7 +130,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task Variedades_Crud_ReturnsPersistedValuesAndLogicalDelete()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-variedades@test.local");
 
         var create = await client.PostAsJsonAsync("/api/v1/compras/variedades", new
@@ -175,7 +178,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task CreateCompra_ReturnsCreatedWithSnapshotsAndTotals()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-crear@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "900123456", "Pedro Pérez");
@@ -228,7 +231,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task CreateCompra_SinIncentivo_ReturnsCreatedWithoutIncentivos()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-sin-incentivo@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "910123456", "Lucía Sin Incentivo");
@@ -248,7 +251,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task CreateCompra_ConIncentivoPorcentual_CalculaSobreElValorBase()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-incentivo-porcentual@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "920123456", "Mario Porcentual");
@@ -280,7 +283,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task CreateCompra_ConIncentivoInvalido_ReturnsValidationProblem()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-incentivo-invalido@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "930123456", "Inés Inválida");
@@ -312,7 +315,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task GetCompraDetail_ReturnsIncentivosSecadoNullAndEventoRegistro()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-detalle@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "800123456", "Ana Gómez");
@@ -349,7 +352,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task GetCompras_FiltersByFechaCaficultorTipoYNumero()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-filtros@test.local");
 
         var caficultorA = await CreateCaficultorAsync(client, "111", "Caficultor A");
@@ -412,7 +415,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task GetInventario_FiltroEstado_DerivaEstadoOperativo()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(
             factory,
             "compras-filtro-estado-derivado@test.local");
@@ -486,7 +489,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task GetCompras_ReturnsAscendingByFechaCompraThenNumero()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-orden@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "333", "Caficultor Orden");
@@ -516,7 +519,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task GetInventario_ReturnsAscendingByFechaCompraThenNumero()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(
             factory,
             "compras-inventario-orden@test.local");
@@ -547,7 +550,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task RegistrarSecado_ReturnsCreatedWithReductionAndFrozenPayment()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-secado@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "700123456", "Luis Ramírez");
@@ -597,7 +600,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task ActualizarSecado_ParcialYCompletar_BloqueaCambios()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-secado-editable@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "710123456", "Marta Editable");
@@ -683,7 +686,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task RegistrarSecado_SegundoRegistro_ReturnsBadRequest()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-secado-unico@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "720123456", "Nicolás Único");
@@ -716,7 +719,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task RegistrarSecado_EnTipoSeco_ReturnsBadRequest()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-secado-seco@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "600123456", "Sofía Torres");
@@ -749,7 +752,7 @@ public sealed class ComprasCafeEndpointTests
     public async Task CreateCompra_ConPrecioCargaInvalido_ReturnsValidationProblem(
         decimal? precioCarga)
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-precio-invalido@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "500123456", "Carlos Ruiz");
@@ -769,7 +772,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task CreateCompra_WithoutPermission_ReturnsForbidden()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "compras-sin-permiso@test.local",
             (Permissions.Modulos.ComprasCaficultores, Permissions.Actions.Ver));
@@ -788,7 +791,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task ComprasEndpoints_WithoutAuthentication_ReturnsUnauthorized()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = factory.CreateClient();
 
         var list = await client.GetAsync("/api/v1/compras/compras");
@@ -806,7 +809,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task PreciosEndpoints_NoLongerExist()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-sin-precios@test.local");
 
         var listado = await client.GetAsync("/api/v1/compras/precios");
@@ -820,7 +823,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task IncentivosEndpoints_NoLongerExist()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-sin-incentivos@test.local");
 
         var listado = await client.GetAsync("/api/v1/compras/incentivos");
@@ -839,7 +842,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task InventarioEndpoints_ReturnsSaldoYMovimientos()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-inventario@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "900123456", "Elena Inventario");
@@ -872,7 +875,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task InventarioCompra_ConsumosYReversion_ActualizanEstadoOperativo()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = AllComprasPermissions
             .Concat(
             [
@@ -967,7 +970,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task InventarioCompra_EnSecadoConConsumo_ConservaEstadoEnSecadoHastaCompletar()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = AllComprasPermissions
             .Concat(
             [
@@ -1060,7 +1063,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task ConsultaConSoloComprasVer_PermiteComprasEInventarioYMovimientos()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         int compraId;
         using (var setup = await CreateComprasClientAsync(factory, "compras-consulta-setup@test.local"))
         {
@@ -1094,7 +1097,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task ConsultaConSoloComprasInventarioVer_YaNoPermiteConsultar()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         int compraId;
         using (var setup = await CreateComprasClientAsync(factory, "compras-retirada-setup@test.local"))
         {
@@ -1127,7 +1130,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task ConsultaConSoloComprasInventarioCrear_YaNoPermiteConsultar()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var compra = await factory.SeedCompraCafeConSaldoAsync();
 
         await factory.SeedUserWithPermissionsAsync(
@@ -1154,7 +1157,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task CreateCompra_ConSoloPermisoCrear_SiguePermitido()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         int caficultorId;
         int tipoId;
         int variedadId;
@@ -1187,7 +1190,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task DeleteCompra_ConSoloPermisoEliminar_SiguePermitido()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var compra = await factory.SeedCompraCafeConSaldoAsync();
 
         await factory.SeedUserWithPermissionsAsync(
@@ -1204,7 +1207,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task RegistrarSecado_ConservaSuPermisoEspecifico()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         int compraId;
         using (var setup = await CreateComprasClientAsync(factory, "compras-secado-setup@test.local"))
         {
@@ -1246,7 +1249,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task DeleteCompra_ElegibleEliminaCascadaYReutilizaNumero()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-eliminar@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "940123456", "Elena Eliminar");
@@ -1280,7 +1283,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task DeleteCompra_ConSecadoSinLote_EliminaEnCascada()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-eliminar-secado@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "950123456", "Mateo Secado");
@@ -1313,7 +1316,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task UpdateCompra_ConPermisoEditar_ActualizaYDevuelveNoContent()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-editar@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "960123456", "Lucía Editar");
@@ -1355,7 +1358,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task UpdateCompra_SinPermisoEditar_ReturnsForbidden()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "compras-sin-editar@test.local",
             (Permissions.Modulos.ComprasCompras, Permissions.Actions.Ver),
@@ -1380,7 +1383,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task DeleteCompra_SinPermisoEliminar_ReturnsForbidden()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "compras-sin-eliminar@test.local",
             (Permissions.Modulos.ComprasCompras, Permissions.Actions.Ver),
@@ -1395,7 +1398,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task AjustarInventario_ConPermisoEditar_DevuelveDetalleActualizado()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-ajuste@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "970123456", "Camila Ajuste");
@@ -1444,7 +1447,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task AjustarInventario_SinObservacion_ReturnsValidationProblem()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-ajuste-invalido@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "971123456", "Camila Inválida");
@@ -1467,7 +1470,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task AjustarInventario_SinPermisoEditar_ReturnsForbidden()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var compra = await factory.SeedCompraCafeConSaldoAsync();
         await factory.SeedUserWithPermissionsAsync(
             "compras-ajuste-sin-permiso@test.local",
@@ -1490,7 +1493,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task AjustarInventario_ConLoteVigente_ReturnsValidationProblem()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-ajuste-lote@test.local");
 
         var caficultorId = await CreateCaficultorAsync(client, "972123456", "Camila Lote");
@@ -1535,7 +1538,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task AjustarInventario_Inexistente_ReturnsNotFound()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-ajuste-inexistente@test.local");
 
         var response = await client.PostAsJsonAsync(
@@ -1552,7 +1555,7 @@ public sealed class ComprasCafeEndpointTests
     [Fact]
     public async Task DeleteCompra_Inexistente_ReturnsNotFound()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = await CreateComprasClientAsync(factory, "compras-eliminar-inexistente@test.local");
 
         var response = await client.DeleteAsync("/api/v1/compras/compras/999");

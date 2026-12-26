@@ -9,12 +9,15 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class VentasEndpointTests
+public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public VentasEndpointTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     [Fact]
     public async Task Venta_CreateAndList_ReturnsPersistedValues()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -131,7 +134,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_CreateWithDeliveryAndPayments_PersistsSharedRules()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -332,7 +335,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_InsufficientStock_ReturnsBadRequest()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -416,7 +419,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_FifoDistribution_AcrossLots()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -548,7 +551,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_SecondSaleAfterStockDepleted_ReturnsBadRequest()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -650,7 +653,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_MissingLote_ReturnsBadRequest()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -731,7 +734,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_PartialFailure_DoesNotDiscount()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -848,7 +851,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_CancelEndpoint_Authorized_CancelsSale()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -939,7 +942,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_AnulateEndpoint_Authorized_AnulatesSale()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -1030,7 +1033,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_CancelEndpoint_WithoutPermission_ReturnsForbidden()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -1050,7 +1053,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_CancelEndpoint_EmptyMotivo_ReturnsBadRequest()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -1071,7 +1074,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_CancelEndpoint_NonExistent_ReturnsNotFound()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Cancelar),
@@ -1090,7 +1093,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_AnulateEndpoint_NonExistent_ReturnsNotFound()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Anular),
@@ -1109,7 +1112,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_CancelEndpoint_MotivoLongerThan250_ReturnsBadRequest()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -1148,7 +1151,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_AnulateEndpoint_MotivoLongerThan250_ReturnsBadRequest()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -1187,7 +1190,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_CancelEndpoint_DeliveredSale_ReturnsBadRequest()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -1233,7 +1236,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_AnulateEndpoint_DeliveredSale_ReturnsBadRequest()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -1279,7 +1282,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_DeliveryEndpoint_RemovedInPreparationStatus_ReturnsBadRequest()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -1318,7 +1321,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_AnulateEndpoint_WithoutPermission_ReturnsForbidden()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -1349,7 +1352,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_Previsualizacion_DevuelveCostoPrecioUtilidadYMargen()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -1423,7 +1426,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Venta_Previsualizacion_LoteSinCosteo_DevuelveAdvertencia()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
         {
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
@@ -1464,7 +1467,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task VentasVendedores_WithoutViewPermission_ReturnsForbidden()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "ventas-vendedores-forbidden@test.local",
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver));
@@ -1479,7 +1482,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task VentasComisiones_WithoutViewPermission_ReturnsForbidden()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "ventas-comisiones-forbidden@test.local",
             (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver));
@@ -1494,7 +1497,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task ReglasComision_CreateWithoutEditPermission_ReturnsForbidden()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "ventas-reglas-view@test.local",
             (Permissions.Modulos.VentasComisiones, Permissions.Actions.Ver));
@@ -1515,7 +1518,7 @@ public sealed class VentasEndpointTests
     [Fact]
     public async Task Comisiones_PagarYAnular_ActualizaEstadoYConservaMonto()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "ventas-comisiones-admin@test.local",
             (Permissions.Modulos.VentasComisiones, Permissions.Actions.Ver),

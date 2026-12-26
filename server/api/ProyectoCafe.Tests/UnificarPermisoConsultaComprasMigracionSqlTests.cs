@@ -10,7 +10,6 @@ namespace ProyectoCafe.Tests;
 /// Verifica la migración de permisos que unifica la consulta de compras e
 /// inventario de materia prima bajo <c>Compras.Compras:Ver</c>.
 /// </summary>
-[Collection("SqlIntegration")]
 public sealed class UnificarPermisoConsultaComprasMigracionSqlTests
 {
     private const string PreviousMigration = "20261222202607_AddWebSchema";

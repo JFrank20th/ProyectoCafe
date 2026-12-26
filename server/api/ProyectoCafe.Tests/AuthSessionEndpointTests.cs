@@ -13,14 +13,17 @@ using ProyectoCafe.Tests.Infrastructure;
 
 namespace ProyectoCafe.Tests;
 
-public sealed class AuthSessionEndpointTests
+public sealed class AuthSessionEndpointTests : ProyectoCafeApiTestBase, IClassFixture<ProyectoCafeApiFactory>
 {
+    public AuthSessionEndpointTests(ProyectoCafeApiFactory factory) : base(factory)
+    {
+    }
     private const string Password = ProyectoCafeApiFactory.DefaultPassword;
 
     [Fact]
     public async Task Login_WithInactiveUser_ReturnsForbiddenAndDoesNotSetAuthCookies()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserAsync("inactive@test.local", UsuarioEstado.Inactivo);
         using var client = factory.CreateClient();
 
@@ -42,7 +45,7 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task Login_WithPendingUser_ReturnsForbiddenWithActivationMessage()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserAsync("pending@test.local", UsuarioEstado.PendienteActivacion);
         using var client = factory.CreateClient();
 
@@ -63,7 +66,7 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task Login_WithUnknownUser_ReturnsGenericInvalidCredentials()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = factory.CreateClient();
 
         var response = await client.PostAsJsonAsync("/api/v1/auth/login", new
@@ -83,7 +86,7 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task Login_WithValidCredentials_ExposesOnlyActiveRolesAndPermissions()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedRoleAsync(
             "Admin",
             RolEstado.Activo,
@@ -115,7 +118,7 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task Me_WithoutAuthentication_ReturnsUnauthorized()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync("/api/v1/auth/me");
@@ -126,7 +129,7 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task Me_WithSession_ReturnsCurrentUserRolesAndPermissions()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "viewer@test.local",
             (Permissions.Modulos.AdministracionRoles, Permissions.Actions.Ver));
@@ -146,7 +149,7 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task DeactivatedUser_ExistingSessionIsRejected()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var userId = await factory.SeedUserAsync("session@test.local");
         using var client = await factory.CreateAuthenticatedClientAsync("session@test.local");
 
@@ -160,7 +163,7 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task Logout_InvalidatesSessionCookies()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserAsync("logout@test.local");
         using var client = await factory.CreateAuthenticatedClientAsync("logout@test.local");
 
@@ -174,7 +177,7 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task Me_WithOnlyAuthorizationHeader_ReturnsUnauthorized()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserAsync("cookie-only@test.local");
         using var client = factory.CreateClient();
 
@@ -199,7 +202,7 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task Refresh_RotatesSessionCookiesAndKeepsUserInfo()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "refresh@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver));
@@ -230,7 +233,7 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task Refresh_WithoutCsrfHeader_IsBlocked()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserAsync("refresh-csrf@test.local");
         using var client = await factory.CreateAuthenticatedClientAsync("refresh-csrf@test.local");
         client.DefaultRequestHeaders.Remove("X-CSRF");
@@ -245,7 +248,7 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task Logout_WithoutSession_ClearsCookies()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = factory.CreateClient();
 
         var logout = await client.PostAsync("/api/v1/auth/logout", content: null);
@@ -260,7 +263,7 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task Register_WithValidPayload_CreatesPendingUserWithHashedPassword()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = factory.CreateClient();
 
         var response = await client.PostAsJsonAsync("/api/v1/auth/register", new
@@ -283,7 +286,7 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task Register_WithInvalidPayload_ReturnsValidationProblem()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         using var client = factory.CreateClient();
 
         var response = await client.PostAsJsonAsync("/api/v1/auth/register", new
@@ -304,7 +307,7 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task Register_WithDuplicateEmail_ReturnsValidationProblem()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserAsync("duplicate@test.local");
         using var client = factory.CreateClient();
 
@@ -325,7 +328,7 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task AdminMutation_WithoutCsrfHeader_IsBlocked()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "editor@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Editar));
@@ -343,7 +346,7 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task AdminMutation_WithWrongCsrfHeader_IsBlocked()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "editor@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Editar));
@@ -360,7 +363,7 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task AdminRead_DoesNotRequireCsrfHeader()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserWithPermissionsAsync(
             "viewer@test.local",
             (Permissions.Modulos.AdministracionUsuarios, Permissions.Actions.Ver));
@@ -375,7 +378,7 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task Login_IssuedJwt_IsSignedWithConfiguredKeyAndRejectsOtherKeys()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         await factory.SeedUserAsync("jwt@test.local", roles: ["User"]);
         using var client = factory.CreateClient();
 
@@ -423,14 +426,14 @@ public sealed class AuthSessionEndpointTests
     [Fact]
     public async Task Login_WithLegacyHash_RehashesPasswordToRecommendedIterations()
     {
-        await using var factory = new ProyectoCafeApiFactory();
+        var factory = Factory;
         var userId = await factory.SeedUserAsync("legacy@test.local", password: Password);
 
         var before = await factory.GetUserAsync(userId);
         Assert.True(PasswordHasher.TryParse(before.PasswordHash, out var beforeIterations, out _, out _));
         Assert.Equal(10_000, beforeIterations);
 
-        using var client = await factory.CreateAuthenticatedClientAsync("legacy@test.local");
+        using var client = await factory.CreateAuthenticatedClientViaLoginAsync("legacy@test.local");
 
         var after = await factory.GetUserAsync(userId);
         Assert.True(PasswordHasher.TryParse(after.PasswordHash, out var afterIterations, out _, out _));

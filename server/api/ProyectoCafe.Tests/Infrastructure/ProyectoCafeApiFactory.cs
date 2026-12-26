@@ -1,13 +1,17 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using ProyectoCafe.API.Auth;
 using ProyectoCafe.Application.DTOs.Compras;
 using ProyectoCafe.Application.Security;
@@ -21,10 +25,19 @@ namespace ProyectoCafe.Tests.Infrastructure;
 /// Factory compartida por las pruebas de integración. Cada instancia usa una base de datos
 /// en memoria aislada para que las pruebas puedan ejecutarse en paralelo sin compartir estado.
 /// </summary>
-internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
+public sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
 {
     public const string DefaultPassword = "SuperSecret123!";
     public const string DefaultSigningKey = "tests-signing-key-with-32-bytes-minimum!!";
+
+    private static readonly IServiceProvider SharedInMemoryProvider = new ServiceCollection()
+        .AddEntityFrameworkInMemoryDatabase()
+        .BuildServiceProvider();
+
+    // Los usuarios de prueba usan un hash legado (10 000 iteraciones) para que las pruebas
+    // de rehash sigan siendo representativas. Se calcula una sola vez por proceso.
+    private static readonly string LegacyTestPasswordHash =
+        PasswordHasher.HashPassword(DefaultPassword, iterations: 10_000);
 
     private readonly string _databaseName = $"proyecto-cafe-tests-{Guid.NewGuid():N}";
     private readonly IReadOnlyDictionary<string, string?> _overrides;
@@ -32,7 +45,12 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
     private readonly bool _configureDefaultCorsOrigin;
     private readonly Action<IServiceCollection>? _configureServices;
 
-    public ProyectoCafeApiFactory(
+    public ProyectoCafeApiFactory()
+        : this(null, "Testing", true, null)
+    {
+    }
+
+    internal ProyectoCafeApiFactory(
         IReadOnlyDictionary<string, string?>? overrides = null,
         string environment = "Testing",
         bool configureDefaultCorsOrigin = true,
@@ -50,7 +68,7 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
             "Server=(localdb)\\mssqllocaldb;Database=ProyectoCafeTests;Trusted_Connection=True;TrustServerCertificate=True");
     }
 
-    public CapturingLoggerProvider Logs { get; } = new();
+    internal CapturingLoggerProvider Logs { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -86,15 +104,22 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
             configBuilder.AddInMemoryCollection(settings);
         });
 
-        builder.ConfigureLogging(logging => logging.AddProvider(Logs));
+        builder.ConfigureLogging(logging =>
+        {
+            // En pruebas se sustituye NLog/consola por el capturador en memoria para
+            // evitar E/S y ruido de logs; las pruebas que inspeccionan logs siguen viendo
+            // los mismos eventos a trav�s de Logs.
+            logging.ClearProviders();
+            logging.AddProvider(Logs);
+        });
 
         builder.ConfigureServices(services =>
         {
             RemoveHostedService<SecurityBootstrapHostedService>(services);
 
-            var inMemoryProvider = new ServiceCollection()
-                .AddEntityFrameworkInMemoryDatabase()
-                .BuildServiceProvider();
+            // Data Protection ef�mero evita leer/escribir el llavero del perfil de usuario
+            // (y el acceso a DPAPI en Windows) en cada host de pruebas.
+            services.AddDataProtection().UseEphemeralDataProtectionProvider();
 
             services.RemoveAll<DbContextOptions<ProyectoCafeDbContext>>();
             services.RemoveAll<ProyectoCafeDbContext>();
@@ -102,11 +127,23 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
             services.AddDbContext<ProyectoCafeDbContext>(options =>
             {
                 options.UseInMemoryDatabase(_databaseName);
-                options.UseInternalServiceProvider(inMemoryProvider);
+                options.UseInternalServiceProvider(SharedInMemoryProvider);
             });
 
             _configureServices?.Invoke(services);
         });
+    }
+
+    /// <summary>
+    /// Deja la base en memoria vac�a antes de cada prueba para que un mismo host pueda
+    /// reutilizarse dentro de una clase sin compartir estado entre pruebas.
+    /// </summary>
+    public async Task ResetAsync()
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        await db.Database.EnsureDeletedAsync();
+        Logs.Clear();
     }
 
     public async Task<int> SeedUserAsync(
@@ -124,7 +161,9 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
             Email = normalizedEmail,
             EmailNormalizado = normalizedEmail,
             Nombre = $"Test {normalizedEmail}",
-            PasswordHash = PasswordHasher.HashPassword(password ?? DefaultPassword, iterations: 10_000),
+            PasswordHash = password is null
+                ? LegacyTestPasswordHash
+                : PasswordHasher.HashPassword(password, iterations: 10_000),
             Estado = state,
             CreadoEn = DateTime.UtcNow,
         };
@@ -224,7 +263,30 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
         return role.RolId;
     }
 
-    public async Task<HttpClient> CreateAuthenticatedClientAsync(
+    /// <summary>
+    /// Crea un cliente autenticado emitiendo directamente la cookie JWT y la cookie CSRF
+    /// con la misma configuraci�n de la API, sin ejecutar PBKDF2 del endpoint de login.
+    /// Las pruebas que validan el flujo real de login deben usar
+    /// <see cref="CreateAuthenticatedClientViaLoginAsync"/>.
+    /// </summary>
+    public Task<HttpClient> CreateAuthenticatedClientAsync(
+        string email,
+        string? password = null,
+        string? csrfTokenOverride = null)
+    {
+        _ = password;
+        return ProyectoCafeTestAuthentication.CreateAuthenticatedClientAsync(
+            Services,
+            cookies => CreateDefaultClient(new CookieContainerHandler(cookies)),
+            email,
+            csrfTokenOverride);
+    }
+
+    /// <summary>
+    /// Flujo completo de login por HTTP. Se reserva para pruebas que verifican
+    /// autenticaci�n, rotaci�n de cookies, rate limiting o rehash de contrase�as.
+    /// </summary>
+    public async Task<HttpClient> CreateAuthenticatedClientViaLoginAsync(
         string email,
         string? password = null,
         string? csrfTokenOverride = null)
@@ -718,6 +780,13 @@ internal sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
         private readonly ConcurrentQueue<CapturedLog> _entries = new();
 
         public IReadOnlyCollection<CapturedLog> Entries => _entries;
+
+        public void Clear()
+        {
+            while (_entries.TryDequeue(out _))
+            {
+            }
+        }
 
         public ILogger CreateLogger(string categoryName) => new CapturingLogger(categoryName, _entries);
 
