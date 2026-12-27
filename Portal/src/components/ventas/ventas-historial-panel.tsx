@@ -13,6 +13,7 @@ import {
   estadoPagoVentaTranslationKey,
   type VentaHistorial,
 } from '@/lib/ventas/ventas';
+import { TABLE_CONTAINER_SX, tableSx } from '@/lib/ui/table-styles';
 
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
@@ -54,6 +55,12 @@ function estadoPagoChipIcon(estado: number, sinCobro = false) {
   if (estado === 2) return <IconCircleHalf2 size={14} aria-hidden="true" />;
   if (estado === 1) return <IconClockHour4 size={14} aria-hidden="true" />;
   return <IconHelpCircle size={14} aria-hidden="true" />;
+}
+
+function estadoEntregaChipColor(estado: number): 'warning' | 'info' | 'success' {
+  if (estado === 4) return 'success';
+  if (estado === 3) return 'info';
+  return 'warning';
 }
 
 export type VentasHistorialPanelProps = {
@@ -329,8 +336,8 @@ export function VentasHistorialPanel({
           ) : filteredItems.length === 0 ? (
             <Alert severity="info">{ts('noSalesHistory')}</Alert>
           ) : (
-            <TableContainer>
-              <Table size="small" sx={{ minWidth: 1180 }}>
+            <TableContainer sx={TABLE_CONTAINER_SX}>
+              <Table stickyHeader size="small" sx={tableSx(1180)}>
                 <TableHead>
                   <TableRow>
                     <SortableTableCell {...ventaSortProps('numero')}>{ts('saleNumberLabel')}</SortableTableCell>
@@ -349,7 +356,11 @@ export function VentasHistorialPanel({
                 <TableBody>
                   {sortedItems.map((venta) => (
                     <TableRow key={venta.ventaId} hover>
-                      <TableCell>{venta.numeroVenta}</TableCell>
+                      <TableCell>
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                          {venta.numeroVenta}
+                        </Typography>
+                      </TableCell>
                       <TableCell>{new Date(venta.fechaVenta).toLocaleString(locale)}</TableCell>
                       <TableCell>{venta.clienteNombre || ts('noCliente')}</TableCell>
                       <TableCell align="right">{venta.detalles.length}</TableCell>
@@ -396,7 +407,13 @@ export function VentasHistorialPanel({
                           sx={{ fontWeight: 600 }}
                         />
                       </TableCell>
-                      <TableCell>{estadoEntregaLabel(venta.estadoEntrega)}</TableCell>
+                      <TableCell>
+                        <Chip
+                          size="small"
+                          color={estadoEntregaChipColor(venta.estadoEntrega)}
+                          label={estadoEntregaLabel(venta.estadoEntrega)}
+                        />
+                      </TableCell>
                       <TableCell align="right">
                         <Button size="small" variant="outlined" onClick={() => openDetail(venta)}>
                           {ts('viewDetailLabel')}

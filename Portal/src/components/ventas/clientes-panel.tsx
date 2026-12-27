@@ -7,6 +7,7 @@ import { useTableSort } from '@/hooks/useTableSort';
 import { useTranslations } from '@/hooks/useTranslations';
 import { IconSearch } from '@tabler/icons-react';
 import { apiFetch } from '@/lib/api/client';
+import { TABLE_CONTAINER_SX, tableSx } from '@/lib/ui/table-styles';
 import { type Cliente, type ClienteSaved } from '@/lib/ventas/clientes';
 
 import Alert from '@mui/material/Alert';
@@ -95,8 +96,8 @@ export function ClientesPanel({ canView, canCreate, canEdit }: ClientesPanelProp
   const { sortedRows: sortedItems, sortProps: clienteSortProps } = useTableSort(
     filteredItems,
     {
-      tipoIdentificacion: (cliente) => cliente.tipoIdentificacion,
-      numeroIdentificacion: (cliente) => cliente.numeroIdentificacion,
+      identificacion: (cliente) =>
+        `${cliente.tipoIdentificacion}: ${cliente.numeroIdentificacion}`,
       nombre: (cliente) => cliente.nombre,
       telefono: (cliente) => cliente.telefono,
       email: (cliente) => cliente.email,
@@ -214,12 +215,13 @@ export function ClientesPanel({ canView, canCreate, canEdit }: ClientesPanelProp
           ) : filteredItems.length === 0 ? (
             <Alert severity="info">{ts('noClientes')}</Alert>
           ) : (
-            <TableContainer>
-              <Table size="small" sx={{ minWidth: 900 }}>
+            <TableContainer sx={TABLE_CONTAINER_SX}>
+              <Table stickyHeader size="small" sx={tableSx(900)}>
                 <TableHead>
                   <TableRow>
-                    <SortableTableCell {...clienteSortProps('tipoIdentificacion')}>{ts('idTypeLabel')}</SortableTableCell>
-                    <SortableTableCell {...clienteSortProps('numeroIdentificacion')}>{ts('idNumberLabel')}</SortableTableCell>
+                    <SortableTableCell {...clienteSortProps('identificacion')}>
+                      {ts('identificationLabel')}
+                    </SortableTableCell>
                     <SortableTableCell {...clienteSortProps('nombre')}>{tf('name')}</SortableTableCell>
                     <SortableTableCell {...clienteSortProps('telefono')}>{ts('phoneLabel')}</SortableTableCell>
                     <SortableTableCell {...clienteSortProps('email')}>{ts('emailLabel')}</SortableTableCell>
@@ -230,15 +232,16 @@ export function ClientesPanel({ canView, canCreate, canEdit }: ClientesPanelProp
                 <TableBody>
                   {sortedItems.map((cliente) => (
                     <TableRow key={cliente.clienteId} hover>
-                      <TableCell>{cliente.tipoIdentificacion}</TableCell>
-                      <TableCell>{cliente.numeroIdentificacion}</TableCell>
+                      <TableCell>
+                        {`${cliente.tipoIdentificacion}: ${cliente.numeroIdentificacion}`}
+                      </TableCell>
                       <TableCell>
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>
                           {cliente.nombre}
                         </Typography>
                       </TableCell>
-                      <TableCell>{cliente.telefono || '-'}</TableCell>
-                      <TableCell>{cliente.email || '-'}</TableCell>
+                      <TableCell>{cliente.telefono || '—'}</TableCell>
+                      <TableCell>{cliente.email || '—'}</TableCell>
                       <TableCell>
                         <Chip
                           size="small"

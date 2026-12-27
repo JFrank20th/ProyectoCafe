@@ -18,10 +18,8 @@ import MenuItem from '@mui/material/MenuItem';
 import Select, { type SelectChangeEvent } from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
 import Tab from '@mui/material/Tab';
-import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableFooter from '@mui/material/TableFooter';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
@@ -59,6 +57,7 @@ import { CaficultoresPanel } from '@/components/compras/caficultores-panel';
 import { CompraCafeDetalleUnificadoDialog } from '@/components/compras/compra-cafe-detalle-unificado-dialog';
 import { CompraCafeFormDialog } from '@/components/compras/compra-cafe-form-dialog';
 import { CompraCatalogoPanel } from '@/components/compras/compra-catalogo-panel';
+import { CompraTable } from '@/components/compras/compra-table';
 
 type ComprasTab = 'compras' | 'caficultores' | 'variedades' | 'tipos';
 
@@ -681,18 +680,7 @@ export default function ComprasCafePage() {
                     : tco('noFilteredComprasMateriaPrima')}
                 </Alert>
               ) : (
-                <TableContainer sx={{ maxHeight: '70vh' }}>
-                  <Table
-                    stickyHeader
-                    size="small"
-                    sx={{
-                      minWidth: 1320,
-                      '& .MuiTableCell-root': {
-                        px: 1.25,
-                        py: 0.75,
-                      },
-                    }}
-                  >
+                <CompraTable minWidth={1320}>
                     <TableHead>
                       <TableRow>
                         <SortableTableCell {...sortProps('numero')}>
@@ -964,8 +952,7 @@ export default function ComprasCafePage() {
                         <TableCell />
                       </TableRow>
                     </TableFooter>
-                  </Table>
-                </TableContainer>
+                </CompraTable>
               )}
             </CardContent>
           </Card>

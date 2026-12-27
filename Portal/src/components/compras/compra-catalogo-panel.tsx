@@ -9,10 +9,8 @@ import CardContent from '@mui/material/CardContent';
 import CardHeader from '@mui/material/CardHeader';
 import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
@@ -43,6 +41,7 @@ import {
   CompraCatalogoDialog,
   type CompraCatalogoSaved,
 } from './compra-catalogo-dialog';
+import { CompraTable } from './compra-table';
 
 export type CompraCatalogoPanelProps = {
   kind: Exclude<CatalogoCompraCafeKind, 'caficultor'>;
@@ -129,7 +128,15 @@ export function CompraCatalogoPanel({
   const emptyMessage = isTipo ? tco('noTiposCompra') : tco('noVariedades');
   const hasActions = canEdit || canDelete;
 
-  const { sortedRows: sortedItems, sortProps: catalogoSortProps } = useTableSort(
+  const { sortedRows: sortedItems, sortProps: catalogoSortProps } = useTableSort<
+    CatalogoCompraCafeRow,
+    | 'codigo'
+    | 'nombre'
+    | 'requiereSecado'
+    | 'porcentaje'
+    | 'estado'
+    | 'actualizadoEn'
+  >(
     items,
     {
       codigo: (item) => item.codigo,
@@ -139,6 +146,7 @@ export function CompraCatalogoPanel({
       estado: (item) => item.estado,
       actualizadoEn: (item) => item.actualizadoEn,
     },
+    { key: 'codigo', direction: 'asc' },
   );
 
   function openCreate() {
@@ -225,9 +233,8 @@ export function CompraCatalogoPanel({
           ) : items.length === 0 ? (
             <Alert severity="info">{emptyMessage}</Alert>
           ) : (
-            <TableContainer>
-              <Table size="small" sx={{ minWidth: isTipo ? 1100 : 860 }}>
-                <TableHead>
+            <CompraTable minWidth={isTipo ? 1100 : 860}>
+              <TableHead>
                   <TableRow>
                     <SortableTableCell {...catalogoSortProps('codigo')}>{tf('code')}</SortableTableCell>
                     <SortableTableCell {...catalogoSortProps('nombre')}>{tf('name')}</SortableTableCell>
@@ -235,8 +242,8 @@ export function CompraCatalogoPanel({
                       <SortableTableCell {...catalogoSortProps('requiereSecado')}>{tco('requiresDrying')}</SortableTableCell>
                     ) : null}
                     {isTipo ? (
-                      <SortableTableCell align="right" {...catalogoSortProps('porcentaje')}>
-                        {tco('porcentajePrecioCarga')}
+                      <SortableTableCell {...catalogoSortProps('porcentaje')}>
+                        {tco('porcentajePrecioCargaColumn')}
                       </SortableTableCell>
                     ) : null}
                     <SortableTableCell {...catalogoSortProps('estado')}>{tf('status')}</SortableTableCell>
@@ -254,22 +261,30 @@ export function CompraCatalogoPanel({
                           {item.codigo}
                         </Typography>
                       </TableCell>
-                      <TableCell>{item.nombre}</TableCell>
+                      <TableCell>
+                        <Typography variant="body2">
+                          {item.nombre}
+                        </Typography>
+                      </TableCell>
                       {isTipo ? (
                         <TableCell>
-                          {item.requiereSecado
-                            ? tco('requiresDryingYes')
-                            : tco('requiresDryingNo')}
+                          <Typography variant="body2">
+                            {item.requiereSecado
+                              ? tco('requiresDryingYes')
+                              : tco('requiresDryingNo')}
+                          </Typography>
                         </TableCell>
                       ) : null}
                       {isTipo ? (
-                        <TableCell align="right">
-                          {item.porcentajePrecioCarga != null
-                            ? formatPorcentaje(
-                                locale,
-                                item.porcentajePrecioCarga,
-                              )
-                            : '—'}
+                        <TableCell>
+                          <Typography variant="body2">
+                            {item.porcentajePrecioCarga != null
+                              ? formatPorcentaje(
+                                  locale,
+                                  item.porcentajePrecioCarga,
+                                )
+                              : '—'}
+                          </Typography>
                         </TableCell>
                       ) : null}
                       <TableCell>
@@ -279,7 +294,11 @@ export function CompraCatalogoPanel({
                           label={tco(estadoCatalogoCompraKey(item.estado))}
                         />
                       </TableCell>
-                      <TableCell>{formatFechaHora(locale, item.actualizadoEn)}</TableCell>
+                      <TableCell>
+                        <Typography variant="body2">
+                          {formatFechaHora(locale, item.actualizadoEn)}
+                        </Typography>
+                      </TableCell>
                       {hasActions ? (
                         <TableCell align="right">
                           <Stack
@@ -314,8 +333,7 @@ export function CompraCatalogoPanel({
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
-            </TableContainer>
+            </CompraTable>
           )}
         </Stack>
       </CardContent>

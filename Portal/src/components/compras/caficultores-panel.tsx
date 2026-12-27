@@ -16,10 +16,8 @@ import InputLabel from '@mui/material/InputLabel';
 import MenuItem from '@mui/material/MenuItem';
 import Select, { type SelectChangeEvent } from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
@@ -36,6 +34,7 @@ import { resolveInventoryError } from '@/lib/inventario/operations';
 
 import { CaficultorDialog, type CaficultorSaved } from './caficultor-dialog';
 import { CompraCatalogoDeleteDialog } from './compra-catalogo-delete-dialog';
+import { CompraTable } from './compra-table';
 
 export type CaficultoresPanelProps = {
   canView: boolean;
@@ -110,7 +109,9 @@ export function CaficultoresPanel({
 
       return (
         item.nombre.toLowerCase().includes(normalizedQuery) ||
-        item.numeroIdentificacion.toLowerCase().includes(normalizedQuery) ||
+        `${item.tipoIdentificacion}: ${item.numeroIdentificacion}`
+          .toLowerCase()
+          .includes(normalizedQuery) ||
         (item.telefono ?? '').toLowerCase().includes(normalizedQuery) ||
         (item.vereda ?? '').toLowerCase().includes(normalizedQuery) ||
         (item.finca ?? '').toLowerCase().includes(normalizedQuery)
@@ -118,17 +119,26 @@ export function CaficultoresPanel({
     });
   }, [items, query, estadoFiltro]);
 
-  const { sortedRows: sortedItems, sortProps: caficultorSortProps } = useTableSort(
+  const { sortedRows: sortedItems, sortProps: caficultorSortProps } = useTableSort<
+    Caficultor,
+    | 'identificacion'
+    | 'nombre'
+    | 'telefono'
+    | 'vereda'
+    | 'finca'
+    | 'estado'
+  >(
     filteredItems,
     {
-      tipoIdentificacion: (item) => item.tipoIdentificacion,
-      numeroIdentificacion: (item) => item.numeroIdentificacion,
+      identificacion: (item) =>
+        `${item.tipoIdentificacion}: ${item.numeroIdentificacion}`,
       nombre: (item) => item.nombre,
       telefono: (item) => item.telefono,
       vereda: (item) => item.vereda,
       finca: (item) => item.finca,
       estado: (item) => item.estado,
     },
+    { key: 'nombre', direction: 'asc' },
   );
 
   function openCreate() {
@@ -244,12 +254,10 @@ export function CaficultoresPanel({
               {items.length === 0 ? tco('noCaficultores') : tco('noFilteredCaficultores')}
             </Alert>
           ) : (
-            <TableContainer>
-              <Table size="small" sx={{ minWidth: 980 }}>
-                <TableHead>
+            <CompraTable minWidth={980}>
+              <TableHead>
                   <TableRow>
-                    <SortableTableCell {...caficultorSortProps('tipoIdentificacion')}>{tco('idType')}</SortableTableCell>
-                    <SortableTableCell {...caficultorSortProps('numeroIdentificacion')}>{tco('idNumber')}</SortableTableCell>
+                    <SortableTableCell {...caficultorSortProps('identificacion')}>{tco('identification')}</SortableTableCell>
                     <SortableTableCell {...caficultorSortProps('nombre')}>{tf('name')}</SortableTableCell>
                     <SortableTableCell {...caficultorSortProps('telefono')}>{tco('phone')}</SortableTableCell>
                     <SortableTableCell {...caficultorSortProps('vereda')}>{tco('vereda')}</SortableTableCell>
@@ -263,16 +271,31 @@ export function CaficultoresPanel({
                 <TableBody>
                   {sortedItems.map((item) => (
                     <TableRow key={item.caficultorId} hover>
-                      <TableCell>{item.tipoIdentificacion}</TableCell>
-                      <TableCell>{item.numeroIdentificacion}</TableCell>
+                      <TableCell>
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                          {`${item.tipoIdentificacion}: ${item.numeroIdentificacion}`}
+                        </Typography>
+                      </TableCell>
                       <TableCell>
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>
                           {item.nombre}
                         </Typography>
                       </TableCell>
-                      <TableCell>{item.telefono || '—'}</TableCell>
-                      <TableCell>{item.vereda || '—'}</TableCell>
-                      <TableCell>{item.finca || '—'}</TableCell>
+                      <TableCell>
+                        <Typography variant="body2">
+                          {item.telefono || '—'}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        <Typography variant="body2">
+                          {item.vereda || '—'}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        <Typography variant="body2">
+                          {item.finca || '—'}
+                        </Typography>
+                      </TableCell>
                       <TableCell>
                         <Chip
                           size="small"
@@ -314,8 +337,7 @@ export function CaficultoresPanel({
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
-            </TableContainer>
+            </CompraTable>
           )}
         </Stack>
       </CardContent>

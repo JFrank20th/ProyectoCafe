@@ -45,6 +45,10 @@ import {
   resolveInventoryError,
   type CreateLoteOperationResult,
 } from '@/lib/inventario/operations';
+import {
+  INVENTARIO_TABLE_CONTAINER_SX,
+  INVENTARIO_TABLE_SX,
+} from '@/lib/inventario/table-styles';
 import { costosLotePath } from '@/lib/routes';
 
 import { CatalogoCafeDeleteDialog } from '@/components/inventario/catalogo-cafe-delete-dialog';
@@ -982,6 +986,33 @@ export default function InventarioCafePage() {
               {ti('newLote')}
             </Button>
           ) : null}
+          {effectiveTab === 'presentaciones' ? (
+            <Button
+              variant="contained"
+              onClick={openPresentacionCreate}
+              disabled={!canCreatePresentaciones}
+            >
+              {ti('newPresentacion')}
+            </Button>
+          ) : null}
+          {effectiveTab === 'tiposCafe' ? (
+            <Button
+              variant="contained"
+              onClick={openTipoCafeCreate}
+              disabled={!canCreateTiposCafe}
+            >
+              {ti('newTipoCafe')}
+            </Button>
+          ) : null}
+          {effectiveTab === 'tiposTueste' ? (
+            <Button
+              variant="contained"
+              onClick={openTipoTuesteCreate}
+              disabled={!canCreateTiposTueste}
+            >
+              {ti('newTipoTueste')}
+            </Button>
+          ) : null}
         </Stack>
       </Stack>
 
@@ -1164,18 +1195,8 @@ export default function InventarioCafePage() {
               {items.length === 0 ? ti('noLots') : ti('noFilteredLots')}
             </Alert>
           ) : (
-            <TableContainer sx={{ maxHeight: '70vh' }}>
-              <Table
-                stickyHeader
-                size="small"
-                sx={{
-                  minWidth: 860,
-                  '& .MuiTableCell-root': {
-                    px: 1.25,
-                    py: 0.75,
-                  },
-                }}
-              >
+            <TableContainer sx={INVENTARIO_TABLE_CONTAINER_SX}>
+              <Table stickyHeader size="small" sx={INVENTARIO_TABLE_SX}>
                 <TableHead>
                   <TableRow>
                     <SortableTableCell {...loteSortProps('codigo')}>{tf('lotCode')}</SortableTableCell>
@@ -1263,10 +1284,8 @@ export default function InventarioCafePage() {
           items={presentacionRows}
           loading={presentacionesLoading}
           error={presentacionesError}
-          canCreate={canCreatePresentaciones}
           canEdit={canEditPresentaciones}
           canDelete={canDeletePresentaciones}
-          onCreate={openPresentacionCreate}
           onEdit={openPresentacionEdit}
           onDelete={(item) => openCatalogDelete('presentacion', item)}
         />
@@ -1278,10 +1297,8 @@ export default function InventarioCafePage() {
           items={tipoCafeRows}
           loading={tiposCafeLoading}
           error={tiposCafeError}
-          canCreate={canCreateTiposCafe}
           canEdit={canEditTiposCafe}
           canDelete={canDeleteTiposCafe}
-          onCreate={openTipoCafeCreate}
           onEdit={openTipoCafeEdit}
           onDelete={(item) => openCatalogDelete('tipoCafe', item)}
         />
@@ -1293,10 +1310,8 @@ export default function InventarioCafePage() {
           items={tipoTuesteRows}
           loading={tiposTuesteLoading}
           error={tiposTuesteError}
-          canCreate={canCreateTiposTueste}
           canEdit={canEditTiposTueste}
           canDelete={canDeleteTiposTueste}
-          onCreate={openTipoTuesteCreate}
           onEdit={openTipoTuesteEdit}
           onDelete={(item) => openCatalogDelete('tipoTueste', item)}
         />

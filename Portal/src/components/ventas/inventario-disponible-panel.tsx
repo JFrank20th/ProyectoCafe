@@ -2,9 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { SortableTableCell } from '@/components/ui/sortable-table-cell';
-import { useTableSort } from '@/hooks/useTableSort';
-import { useLocale, useTranslations } from '@/hooks/useTranslations';
+import { LoteInventarioCard } from '@/components/ventas/lote-inventario-card';
+import { useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import {
   type ExistenciaCafe,
@@ -13,13 +12,17 @@ import {
   type TipoCafe,
 } from '@/lib/inventario/cafe';
 import {
+  agruparExistenciasPorLote,
+  contarPresentacionesDisponibles,
+} from '@/lib/ventas/inventario-disponible';
+import {
   countLotesSinTrazabilidad,
   filterLotesVendibles,
 } from '@/lib/ventas/ventas';
 
-
 import Alert from '@mui/material/Alert';
 
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
@@ -29,16 +32,7 @@ import InputLabel from '@mui/material/InputLabel';
 import MenuItem from '@mui/material/MenuItem';
 import Select, { type SelectChangeEvent } from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
-
 import Typography from '@mui/material/Typography';
-
-type ConsolidatedExistencia = ExistenciaCafe & { loteCodigo: string };
 
 export type InventarioDisponiblePanelProps = {
   canQuery: boolean;
@@ -55,7 +49,6 @@ export function InventarioDisponiblePanel({
   const tf = useTranslations('fields');
   const ts = useTranslations('sales');
   const ti = useTranslations('inventory');
-  const locale = useLocale();
 
   const [lotes, setLotes] = useState<LoteCafeResumen[]>([]);
   const [presentaciones, setPresentaciones] = useState<PresentacionCafe[]>([]);
@@ -126,11 +119,6 @@ export function InventarioDisponiblePanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canLoadCatalogs]);
 
-  const loteCodigoById = useMemo(
-    () => new Map(lotes.map((lote) => [lote.loteCafeId, lote.codigoLote])),
-    [lotes],
-  );
-
   const blockedLotes = useMemo(
     () => lotes.filter((lote) => lote.trazabilidadCompleta === false),
     [lotes],
@@ -146,54 +134,48 @@ export function InventarioDisponiblePanel({
     [lotes],
   );
 
-  const filteredExistencias = useMemo<ConsolidatedExistencia[]>(() => {
+  const filteredExistencias = useMemo<ExistenciaCafe[]>(() => {
     const blockedIds = new Set(blockedLotes.map((lote) => lote.loteCafeId));
-    return existencias
-      .filter((existencia) => {
-        if (existencia.cantidadPaquetes <= 0) return false;
-        if (blockedIds.has(existencia.loteCafeId)) return false;
-        if (
-          loteFiltro !== 'all' &&
-          String(existencia.loteCafeId) !== loteFiltro
-        ) {
-          return false;
-        }
-        if (
-          presentacionFiltro !== 'all' &&
-          String(existencia.presentacionCafeId) !== presentacionFiltro
-        ) {
-          return false;
-        }
-        if (
-          tipoCafeFiltro !== 'all' &&
-          String(existencia.tipoCafeId) !== tipoCafeFiltro
-        ) {
-          return false;
-        }
-        return true;
-      })
-      .map((existencia) => ({
-        ...existencia,
-        loteCodigo:
-          loteCodigoById.get(existencia.loteCafeId) ?? String(existencia.loteCafeId),
-      }));
+    return existencias.filter((existencia) => {
+      if (existencia.cantidadPaquetes <= 0) return false;
+      if (blockedIds.has(existencia.loteCafeId)) return false;
+      if (
+        loteFiltro !== 'all' &&
+        String(existencia.loteCafeId) !== loteFiltro
+      ) {
+        return false;
+      }
+      if (
+        presentacionFiltro !== 'all' &&
+        String(existencia.presentacionCafeId) !== presentacionFiltro
+      ) {
+        return false;
+      }
+      if (
+        tipoCafeFiltro !== 'all' &&
+        String(existencia.tipoCafeId) !== tipoCafeFiltro
+      ) {
+        return false;
+      }
+      return true;
+    });
   }, [
     existencias,
     presentacionFiltro,
     tipoCafeFiltro,
     blockedLotes,
     loteFiltro,
-    loteCodigoById,
   ]);
 
-  const { sortedRows: sortedExistencias, sortProps: existenciaSortProps } =
-    useTableSort(filteredExistencias, {
-      lote: (existencia) => existencia.loteCodigo,
-      presentacion: (existencia) => existencia.presentacionNombre,
-      tipoCafe: (existencia) => existencia.tipoCafeNombre,
-      paquetes: (existencia) => existencia.cantidadPaquetes,
-      pesoNeto: (existencia) => existencia.pesoNetoKg,
-    });
+  const lotesDisponibles = useMemo(
+    () => agruparExistenciasPorLote(filteredExistencias, lotes),
+    [filteredExistencias, lotes],
+  );
+
+  const presentacionesDisponiblesCount = useMemo(
+    () => contarPresentacionesDisponibles(lotesDisponibles),
+    [lotesDisponibles],
+  );
 
   function clearFilters() {
     setLoteFiltro('all');
@@ -211,7 +193,10 @@ export function InventarioDisponiblePanel({
     <Card variant="outlined">
       <CardHeader
         title={ts('inventoryTitle')}
-        subheader={ts('inventoryCount', { count: filteredExistencias.length })}
+        subheader={ts('inventorySummary', {
+          lots: lotesDisponibles.length,
+          presentations: presentacionesDisponiblesCount,
+        })}
         action={
           <Button
             variant="outlined"
@@ -312,57 +297,27 @@ export function InventarioDisponiblePanel({
             <Typography variant="body2" color="text.secondary">
               {tc('loading')}
             </Typography>
-          ) : filteredExistencias.length === 0 ? (
+          ) : lotesDisponibles.length === 0 ? (
             <Alert severity="info">{ts('noAvailableInventory')}</Alert>
           ) : (
-            <TableContainer>
-              <Table size="small" sx={{ minWidth: 720 }}>
-                <TableHead>
-                  <TableRow>
-                    <SortableTableCell {...existenciaSortProps('lote')}>{tf('lotCode')}</SortableTableCell>
-                    <SortableTableCell {...existenciaSortProps('presentacion')}>{tf('presentation')}</SortableTableCell>
-                    <SortableTableCell {...existenciaSortProps('tipoCafe')}>{tf('coffeeType')}</SortableTableCell>
-                    <SortableTableCell align="right" {...existenciaSortProps('paquetes')}>{tf('packages')}</SortableTableCell>
-                    <SortableTableCell align="right" {...existenciaSortProps('pesoNeto')}>{tf('netWeight')}</SortableTableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {sortedExistencias.map((existencia) => (
-                    <TableRow key={existencia.loteCafeExistenciaId} hover>
-                      <TableCell>{existencia.loteCodigo}</TableCell>
-                      <TableCell>
-                        <Stack spacing={0.25}>
-                          <Typography variant="body2">{existencia.presentacionNombre}</Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            {existencia.presentacionCodigo}
-                          </Typography>
-                        </Stack>
-                      </TableCell>
-                      <TableCell>
-                        <Stack spacing={0.25}>
-                          <Typography variant="body2">{existencia.tipoCafeNombre}</Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            {existencia.tipoCafeCodigo}
-                          </Typography>
-                        </Stack>
-                      </TableCell>
-                      <TableCell align="right">
-                        {new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(
-                          existencia.cantidadPaquetes,
-                        )}
-                      </TableCell>
-                      <TableCell align="right">
-                        {new Intl.NumberFormat(locale, {
-                          minimumFractionDigits: 0,
-                          maximumFractionDigits: 3,
-                        }).format(existencia.pesoNetoKg)}{' '}
-                        kg
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
+            <Box
+              role="list"
+              aria-label={ts('inventoryTitle')}
+              sx={{
+                display: 'grid',
+                gap: 2,
+                alignItems: 'stretch',
+                gridTemplateColumns: {
+                  xs: 'minmax(0, 1fr)',
+                  sm: 'repeat(auto-fill, minmax(300px, 1fr))',
+                },
+                minWidth: 0,
+              }}
+            >
+              {lotesDisponibles.map((lote) => (
+                <LoteInventarioCard key={lote.loteCafeId} lote={lote} />
+              ))}
+            </Box>
           )}
         </Stack>
       </CardContent>

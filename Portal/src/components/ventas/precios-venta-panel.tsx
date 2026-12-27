@@ -11,6 +11,7 @@ import {
   type PrecioVenta,
   type PrecioVentaSaved,
 } from '@/lib/ventas/precios';
+import { TABLE_CONTAINER_SX, tableSx } from '@/lib/ui/table-styles';
 
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
@@ -161,13 +162,13 @@ export function PreciosVentaPanel({
           ) : items.length === 0 ? (
             <Alert severity="info">{ts('noPrecios')}</Alert>
           ) : (
-            <TableContainer>
-              <Table size="small" sx={{ minWidth: 720 }}>
+            <TableContainer sx={TABLE_CONTAINER_SX}>
+              <Table stickyHeader size="small" sx={tableSx()}>
                 <TableHead>
                   <TableRow>
                     <SortableTableCell {...precioSortProps('nombre')}>{tf('name')}</SortableTableCell>
                     <SortableTableCell {...precioSortProps('presentacion')}>{tf('presentation')}</SortableTableCell>
-                    <SortableTableCell align="right" {...precioSortProps('precio')}>{ts('priceLabel')}</SortableTableCell>
+                    <SortableTableCell {...precioSortProps('precio')}>{ts('priceLabel')}</SortableTableCell>
                     <SortableTableCell {...precioSortProps('estado')}>{tf('status')}</SortableTableCell>
                     <SortableTableCell {...precioSortProps('actualizadoEn')}>{tf('updatedAt')}</SortableTableCell>
                     {canEdit ? <TableCell align="right">{tf('actions')}</TableCell> : null}
@@ -189,7 +190,7 @@ export function PreciosVentaPanel({
                           </Typography>
                         </Stack>
                       </TableCell>
-                      <TableCell align="right">
+                      <TableCell>
                         {new Intl.NumberFormat(locale, {
                           style: 'currency',
                           currency: 'COP',
@@ -206,7 +207,7 @@ export function PreciosVentaPanel({
                       <TableCell>
                         {item.actualizadoEn
                           ? new Date(item.actualizadoEn).toLocaleString(locale)
-                          : '-'}
+                          : '—'}
                       </TableCell>
                       {canEdit ? (
                         <TableCell align="right">
