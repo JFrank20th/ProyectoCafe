@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -17,6 +17,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import Divider from '@mui/material/Divider';
 import FormControl from '@mui/material/FormControl';
 import FormHelperText from '@mui/material/FormHelperText';
+import IconButton from '@mui/material/IconButton';
 import InputLabel from '@mui/material/InputLabel';
 import MenuItem from '@mui/material/MenuItem';
 import Select, { type SelectChangeEvent } from '@mui/material/Select';
@@ -28,8 +29,8 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import { useTheme } from '@mui/material/styles';
 
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
@@ -51,7 +52,7 @@ import {
   type ReglaComision,
   type Vendedor,
 } from '@/lib/ventas/comisiones';
-import { formatCop, formatPercent } from '@/lib/costos/format';
+import { formatCop } from '@/lib/costos/format';
 import {
   getPrevisualizacionVenta,
   tieneCostoPrevisualizacion,
@@ -66,7 +67,6 @@ import {
   validatePagoVentaInput,
   type CreatePagoVentaPayload,
 } from '@/lib/ventas/ventas';
-import { withAlpha } from '@/theme/berry/color-utils';
 
 import { EstadoEntregaSelect } from './estado-entrega-select';
 import {
@@ -155,10 +155,6 @@ export function VentaFormDialog({
   const tf = useTranslations('fields');
   const ts = useTranslations('sales');
   const locale = useLocale();
-  const theme = useTheme();
-
-  const errorPalette = theme.vars?.palette.error ?? theme.palette.error;
-  const successPalette = theme.vars?.palette.success ?? theme.palette.success;
 
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [presentaciones, setPresentaciones] = useState<PresentacionCafe[]>([]);
@@ -785,9 +781,6 @@ export function VentaFormDialog({
       precio: (linea) =>
         activePrecios.find((item) => String(item.precioVentaId) === linea.precioVentaId)
           ?.nombre,
-      precioUnitario: (linea) =>
-        activePrecios.find((item) => String(item.precioVentaId) === linea.precioVentaId)
-          ?.precio,
       subtotal: (linea) => {
         if (canMarkObsequio && linea.esObsequio) return 0;
         const precio = activePrecios.find(
@@ -796,9 +789,6 @@ export function VentaFormDialog({
         const cantidad = Number(linea.cantidad.trim());
         return precio && Number.isFinite(cantidad) ? cantidad * precio.precio : null;
       },
-      costo: (linea) => previews[linea.id]?.data?.costoProduccionTotal,
-      utilidad: (linea) => previews[linea.id]?.data?.utilidad,
-      margen: (linea) => previews[linea.id]?.data?.margenPorcentaje,
     },
   );
 
@@ -820,8 +810,13 @@ export function VentaFormDialog({
     return activePrecios.filter((precio) => String(precio.presentacionCafeId) === presentacionId);
   }
 
+  const tableColumnWidths = canMarkObsequio
+    ? ['14%', '11%', '17%', '9%', '20%', '8%', '14%', '7%']
+    : ['16%', '13%', '20%', '9%', '22%', '13%', '7%'];
+  const tableColumnCount = tableColumnWidths.length;
+
   return (
-    <Dialog open={open} onClose={closeDialog} fullWidth maxWidth="lg">
+    <Dialog open={open} onClose={closeDialog} fullWidth maxWidth="xl">
       <DialogTitle>{ts('newVentaTitle')}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2} sx={{ pt: 1 }}>
@@ -929,7 +924,27 @@ export function VentaFormDialog({
           ) : noInventoryAvailable ? null : (
             <Stack spacing={2}>
               <TableContainer>
-                <Table size="small" sx={{ minWidth: canMarkObsequio ? 1400 : 1180 }}>
+                <Table
+                  size="small"
+                  sx={{
+                    width: '100%',
+                    minWidth: { xs: 960, lg: 0 },
+                    tableLayout: { xs: 'auto', lg: 'fixed' },
+                    '& .MuiTableCell-root': {
+                      px: 1,
+                      py: 0.75,
+                      verticalAlign: 'top',
+                    },
+                    '& .MuiTableCell-head': {
+                      py: 0.75,
+                    },
+                  }}
+                >
+                  <colgroup>
+                    {tableColumnWidths.map((width, index) => (
+                      <col key={index} style={{ width }} />
+                    ))}
+                  </colgroup>
                   <TableHead>
                     <TableRow>
                       <SortableTableCell {...lineaSortProps('presentacion')}>{tf('presentation')}</SortableTableCell>
@@ -938,13 +953,9 @@ export function VentaFormDialog({
                       <SortableTableCell {...lineaSortProps('cantidad')}>{ts('quantityLabel')}</SortableTableCell>
                       <SortableTableCell {...lineaSortProps('precio')}>{ts('priceLabel')}</SortableTableCell>
                       {canMarkObsequio ? (
-                        <TableCell>{ts('giftLabel')}</TableCell>
+                        <TableCell align="center">{ts('giftLabel')}</TableCell>
                       ) : null}
-                      <SortableTableCell align="right" {...lineaSortProps('precioUnitario')}>{ts('unitPriceLabel')}</SortableTableCell>
                       <SortableTableCell align="right" {...lineaSortProps('subtotal')}>{ts('subtotalLabel')}</SortableTableCell>
-                      <SortableTableCell align="right" {...lineaSortProps('costo')}>{ts('lineCostLabel')}</SortableTableCell>
-                      <SortableTableCell align="right" {...lineaSortProps('utilidad')}>{ts('lineProfitLabel')}</SortableTableCell>
-                      <SortableTableCell align="right" {...lineaSortProps('margen')}>{ts('lineMarginLabel')}</SortableTableCell>
                       <TableCell align="right">{tf('actions')}</TableCell>
                     </TableRow>
                   </TableHead>
@@ -966,19 +977,16 @@ export function VentaFormDialog({
                           : 0;
                       const preview = previews[linea.id];
                       const previewData = preview?.data ?? null;
-                      const sinCosteo = previewData
-                        ? !tieneCostoPrevisualizacion(previewData)
-                        : false;
-                      const margen = previewData?.margenPorcentaje ?? null;
 
                       return (
-                        <TableRow key={linea.id}>
-                          <TableCell sx={{ minWidth: 180 }}>
-                            <FormControl
-                              size="small"
-                              fullWidth
-                              error={Boolean(errors?.presentacion)}
-                            >
+                        <Fragment key={linea.id}>
+                          <TableRow>
+                            <TableCell>
+                              <FormControl
+                                size="small"
+                                fullWidth
+                                error={Boolean(errors?.presentacion)}
+                              >
                               <InputLabel id={`presentacion-${linea.id}`}>
                                 {tf('presentation')}
                               </InputLabel>
@@ -1010,7 +1018,7 @@ export function VentaFormDialog({
                             </FormControl>
                           </TableCell>
 
-                          <TableCell sx={{ minWidth: 160 }}>
+                          <TableCell>
                             <FormControl
                               size="small"
                               fullWidth
@@ -1038,7 +1046,7 @@ export function VentaFormDialog({
                             </FormControl>
                           </TableCell>
 
-                          <TableCell sx={{ minWidth: 200 }}>
+                          <TableCell>
                             <FormControl
                               size="small"
                               fullWidth
@@ -1068,38 +1076,30 @@ export function VentaFormDialog({
                                   const restante = disponible - solicitado;
                                   const cantidad = Number(linea.cantidad.trim());
                                   const excede = Number.isInteger(cantidad) && cantidad > 0 && solicitado > disponible;
-                                  const cantidadMostrada = Number.isInteger(cantidad) && cantidad > 0 ? cantidad : 0;
                                   return (
-                                    <Box sx={{ mt: 0.75, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1, width: '100%' }}>
-                                      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0.25, px: 1, py: 0.5, borderRadius: 1, bgcolor: 'action.hover', minHeight: 44 }}>
-                                        <Typography variant="caption" color="text.secondary">{ts('availableLabel')}</Typography>
-                                        <Typography variant="caption" fontWeight={600}>{disponible}</Typography>
-                                      </Box>
-                                      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0.25, px: 1, py: 0.5, borderRadius: 1, bgcolor: 'action.hover', minHeight: 44 }}>
-                                        <Typography variant="caption" color="text.secondary">{ts('quantityLabel')}</Typography>
-                                        <Typography variant="caption" fontWeight={600}>{cantidadMostrada}</Typography>
-                                      </Box>
-                                      <Box sx={{
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        gap: 0.25,
-                                        px: 1,
-                                        py: 0.5,
-                                        borderRadius: 1,
-                                        bgcolor: excede ? 'error.light' : 'success.light',
-                                        color: excede ? 'error.dark' : 'success.dark',
-                                        minHeight: 44,
-                                        ...theme.applyStyles('dark', {
-                                          bgcolor: withAlpha(excede ? errorPalette.main : successPalette.main, 0.2),
-                                          color: excede ? errorPalette.light : successPalette.light,
-                                        }),
-                                      }}>
-                                        <Typography variant="caption" sx={{ opacity: 0.9 }}>{ts('remainingLabel')}</Typography>
-                                        <Typography variant="caption" fontWeight={700}>{restante}</Typography>
-                                      </Box>
-                                    </Box>
+                                    <Stack
+                                      direction="row"
+                                      columnGap={1}
+                                      useFlexGap
+                                      flexWrap="wrap"
+                                      sx={{ mt: 0.5 }}
+                                    >
+                                      <Typography variant="caption" color="text.secondary">
+                                        {ts('availableLabel')}:{' '}
+                                        <Box component="span" sx={{ fontWeight: 600, color: 'text.primary' }}>
+                                          {disponible}
+                                        </Box>
+                                      </Typography>
+                                      <Typography
+                                        variant="caption"
+                                        sx={{ color: excede ? 'error.main' : 'success.main' }}
+                                      >
+                                        {ts('remainingLabel')}:{' '}
+                                        <Box component="span" sx={{ fontWeight: 700 }}>
+                                          {restante}
+                                        </Box>
+                                      </Typography>
+                                    </Stack>
                                   );
                                 })()
                               ) : null}
@@ -1109,7 +1109,7 @@ export function VentaFormDialog({
                             </FormControl>
                           </TableCell>
 
-                          <TableCell sx={{ minWidth: 120 }}>
+                          <TableCell>
                             <TextField
                               size="small"
                               type="number"
@@ -1133,7 +1133,7 @@ export function VentaFormDialog({
                             />
                           </TableCell>
 
-                          <TableCell sx={{ minWidth: 180 }}>
+                          <TableCell>
                             <FormControl
                               size="small"
                               fullWidth
@@ -1154,12 +1154,7 @@ export function VentaFormDialog({
                                     key={precio.precioVentaId}
                                     value={String(precio.precioVentaId)}
                                   >
-                                    {precio.nombre} -{' '}
-                                    {new Intl.NumberFormat(locale, {
-                                      style: 'currency',
-                                      currency: 'COP',
-                                      maximumFractionDigits: 0,
-                                    }).format(precio.precio)}
+                                    {precio.nombre} - {formatCop(locale, precio.precio, 0)}
                                   </MenuItem>
                                 ))}
                               </Select>
@@ -1173,170 +1168,105 @@ export function VentaFormDialog({
                                 </FormHelperText>
                               ) : null}
                             </FormControl>
-                          </TableCell>
-
-                          {canMarkObsequio ? (
-                            <TableCell sx={{ minWidth: 220 }}>
-                              <Stack spacing={0.5}>
-                                <Stack direction="row" alignItems="center" spacing={0.5}>
-                                  <Checkbox
-                                    size="small"
-                                    checked={linea.esObsequio}
-                                    onChange={(event) =>
-                                      updateLine(linea.id, {
-                                        esObsequio: event.target.checked,
-                                        motivoObsequio: event.target.checked
-                                          ? linea.motivoObsequio
-                                          : '',
-                                      })
-                                    }
-                                    inputProps={{ 'aria-label': ts('giftLabel') }}
-                                  />
-                                  <Typography variant="body2">{ts('giftLabel')}</Typography>
-                                </Stack>
-                                {linea.esObsequio ? (
-                                  <TextField
-                                    size="small"
-                                    label={ts('giftReasonLabel')}
-                                    value={linea.motivoObsequio}
-                                    onChange={(event) =>
-                                      updateLine(linea.id, {
-                                        motivoObsequio: event.target.value,
-                                      })
-                                    }
-                                    error={
-                                      motivoObsequioError === 'required' ||
-                                      motivoObsequioError === 'maxLength'
-                                    }
-                                    helperText={
-                                      motivoObsequioError === 'required'
-                                        ? ts('giftReasonRequired')
-                                        : motivoObsequioError === 'maxLength'
-                                          ? ts('giftReasonTooLong')
-                                          : `${linea.motivoObsequio.trim().length}/${MOTIVO_OBSEQUIO_MAX_LENGTH}`
-                                    }
-                                    fullWidth
-                                    slotProps={{
-                                      htmlInput: { maxLength: MOTIVO_OBSEQUIO_MAX_LENGTH },
-                                    }}
-                                  />
-                                ) : null}
-                              </Stack>
-                            </TableCell>
-                          ) : null}
-
-                          <TableCell align="right">
-                            {selectedPrecio
-                              ? new Intl.NumberFormat(locale, {
-                                  style: 'currency',
-                                  currency: 'COP',
-                                  maximumFractionDigits: 0,
-                                }).format(lineaEsObsequio ? 0 : selectedPrecio.precio)
-                              : '-'}
-                            {lineaEsObsequio ? (
-                              <Typography variant="caption" color="text.secondary" display="block">
-                                {`${ts('giftReferencePriceLabel')}: ${new Intl.NumberFormat(locale, {
-                                  style: 'currency',
-                                  currency: 'COP',
-                                  maximumFractionDigits: 0,
-                                }).format(
-                                  previewData?.precioReferenciaUnitario ?? selectedPrecio?.precio ?? 0,
-                                )}`}
-                              </Typography>
-                            ) : null}
-                          </TableCell>
-
-                          <TableCell align="right">
-                            {(selectedPrecio && Number.isFinite(cantidad)) || lineaEsObsequio
-                              ? new Intl.NumberFormat(locale, {
-                                  style: 'currency',
-                                  currency: 'COP',
-                                  maximumFractionDigits: 0,
-                                }).format(subtotal)
-                              : '-'}
-                          </TableCell>
-
-                          <TableCell align="right" sx={{ minWidth: 130 }}>
-                            {preview?.loading ? (
-                              <Typography variant="caption" color="text.secondary">
-                                {ts('lineCostLoading')}
-                              </Typography>
-                            ) : previewData ? (
-                              <Stack spacing={0.25} alignItems="flex-end">
-                                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                                  {formatCop(locale, previewData.costoProduccionTotal, 0)}
+                            {selectedPrecio ? (
+                              <Stack spacing={0} sx={{ mt: 0.25 }}>
+                                <Typography variant="caption" color="text.secondary" noWrap>
+                                  {`${ts('unitPriceLabel')}: ${formatCop(
+                                    locale,
+                                    lineaEsObsequio ? 0 : selectedPrecio.precio,
+                                    0,
+                                  )}`}
                                 </Typography>
-                                {previewData.costoUnitarioProduccion != null ? (
-                                  <Typography variant="caption" color="text.secondary">
-                                    {`${ts('lineUnitCostLabel')}: ${formatCop(
+                                {lineaEsObsequio ? (
+                                  <Typography variant="caption" color="text.secondary" noWrap>
+                                    {`${ts('giftReferencePriceLabel')}: ${formatCop(
                                       locale,
-                                      previewData.costoUnitarioProduccion,
+                                      previewData?.precioReferenciaUnitario ??
+                                        selectedPrecio.precio,
                                       0,
                                     )}`}
                                   </Typography>
                                 ) : null}
-                                {sinCosteo ? (
-                                  <Typography variant="caption" color="error.main">
-                                    {ts('lineNoCostWarning')}
-                                  </Typography>
-                                ) : null}
                               </Stack>
-                            ) : preview?.error ? (
-                              <Typography variant="caption" color="error.main">
-                                {ts('lineCostError')}
-                              </Typography>
-                            ) : (
-                              '-'
-                            )}
+                            ) : null}
+                          </TableCell>
+
+                          {canMarkObsequio ? (
+                            <TableCell align="center">
+                              <Tooltip title={ts('giftLabel')}>
+                                <Checkbox
+                                  size="small"
+                                  checked={linea.esObsequio}
+                                  onChange={(event) =>
+                                    updateLine(linea.id, {
+                                      esObsequio: event.target.checked,
+                                      motivoObsequio: event.target.checked
+                                        ? linea.motivoObsequio
+                                        : '',
+                                    })
+                                  }
+                                  inputProps={{ 'aria-label': ts('giftLabel') }}
+                                />
+                              </Tooltip>
+                            </TableCell>
+                          ) : null}
+
+                          <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                            {(selectedPrecio && Number.isFinite(cantidad)) || lineaEsObsequio
+                              ? formatCop(locale, subtotal, 0)
+                              : '-'}
                           </TableCell>
 
                           <TableCell align="right">
-                            {previewData ? (
-                              <Typography variant="body2">
-                                {formatCop(locale, previewData.utilidad ?? null, 0)}
-                              </Typography>
-                            ) : (
-                              '-'
-                            )}
-                          </TableCell>
-
-                          <TableCell align="right">
-                            {previewData ? (
-                              lineaEsObsequio || margen === null ? (
-                                <Typography variant="body2" color="text.secondary">
-                                  {ts('lineMarginUnavailable')}
-                                </Typography>
-                              ) : (
-                                <Typography
-                                  variant="body2"
-                                  sx={{
-                                    fontWeight: 600,
-                                    color:
-                                      margen < 0
-                                        ? 'error.main'
-                                        : 'text.primary',
-                                  }}
+                            <Tooltip title={tf('removeLine')}>
+                              <span>
+                                <IconButton
+                                  size="small"
+                                  color="error"
+                                  aria-label={tf('removeLine')}
+                                  onClick={() => removeLine(linea.id)}
+                                  disabled={lineas.length <= 1}
                                 >
-                                  {formatPercent(locale, margen)}
-                                </Typography>
-                              )
-                            ) : (
-                              '-'
-                            )}
-                          </TableCell>
-
-                          <TableCell align="right">
-                            <Button
-                              size="small"
-                              color="error"
-                              variant="outlined"
-                              onClick={() => removeLine(linea.id)}
-                              disabled={lineas.length <= 1}
-                            >
-                              <DeleteOutlineIcon fontSize="small" />
-                            </Button>
+                                  <DeleteOutlineIcon fontSize="small" />
+                                </IconButton>
+                              </span>
+                            </Tooltip>
                           </TableCell>
                         </TableRow>
+
+                        {lineaEsObsequio ? (
+                          <TableRow>
+                            <TableCell colSpan={tableColumnCount} sx={{ pt: 0, pb: 1 }}>
+                              <TextField
+                                size="small"
+                                label={ts('giftReasonLabel')}
+                                value={linea.motivoObsequio}
+                                onChange={(event) =>
+                                  updateLine(linea.id, {
+                                    motivoObsequio: event.target.value,
+                                  })
+                                }
+                                error={
+                                  motivoObsequioError === 'required' ||
+                                  motivoObsequioError === 'maxLength'
+                                }
+                                helperText={
+                                  motivoObsequioError === 'required'
+                                    ? ts('giftReasonRequired')
+                                    : motivoObsequioError === 'maxLength'
+                                      ? ts('giftReasonTooLong')
+                                      : `${linea.motivoObsequio.trim().length}/${MOTIVO_OBSEQUIO_MAX_LENGTH}`
+                                }
+                                fullWidth
+                                sx={{ maxWidth: 560 }}
+                                slotProps={{
+                                  htmlInput: { maxLength: MOTIVO_OBSEQUIO_MAX_LENGTH },
+                                }}
+                              />
+                            </TableCell>
+                          </TableRow>
+                        ) : null}
+                        </Fragment>
                       );
                     })}
                   </TableBody>

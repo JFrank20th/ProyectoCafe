@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 
 import { ApiError } from '@/lib/api/client';
@@ -307,6 +309,33 @@ test('preview query requests gift mode only when the line is a gift', () => {
   assert.equal(gift.includes('esObsequio=true'), true);
   assert.equal(gift.includes('precioVentaId=5'), true);
   assert.equal(gift.includes('cantidad=4'), true);
+});
+
+test('el modal de nueva venta oculta costo, utilidad y margen sin quitar la previsualización', () => {
+  const source = readFileSync(
+    join(process.cwd(), 'src', 'components', 'ventas', 'venta-form-dialog.tsx'),
+    'utf8',
+  );
+
+  assert.equal(source.includes('lineCostLabel'), false);
+  assert.equal(source.includes('lineProfitLabel'), false);
+  assert.equal(source.includes('lineMarginLabel'), false);
+  assert.match(source, /getPrevisualizacionVenta/);
+  assert.match(source, /costoPrevisualizado/);
+  assert.match(source, /precioReferenciaUnitario/);
+});
+
+test('la tabla de productos usa columnas fluidas y fila secundaria para el obsequio', () => {
+  const source = readFileSync(
+    join(process.cwd(), 'src', 'components', 'ventas', 'venta-form-dialog.tsx'),
+    'utf8',
+  );
+
+  assert.match(source, /tableLayout: \{ xs: 'auto', lg: 'fixed' \}/);
+  assert.match(source, /<colgroup>/);
+  assert.match(source, /maxWidth="xl"/);
+  assert.match(source, /colSpan=\{tableColumnCount\}/);
+  assert.equal(source.includes('minWidth: 220'), false);
 });
 
 test('sale creation sends gift flags and reasons per detail line', async () => {
