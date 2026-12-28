@@ -86,9 +86,8 @@ test('order query builder serializes filters and date boundaries', () => {
   assert.equal(query.codigo, 'ABC123');
   assert.equal(query.page, 2);
   assert.equal(query.pageSize, 50);
-  assert.ok(query.fechaDesde && query.fechaDesde.endsWith('Z'));
-  assert.ok(query.fechaHasta && query.fechaHasta.endsWith('Z'));
-  assert.ok(new Date(query.fechaHasta).getTime() > new Date(query.fechaDesde).getTime());
+  assert.equal(query.fechaDesde, '2026-12-01');
+  assert.equal(query.fechaHasta, '2026-12-22');
   assert.equal(hasActiveOrderFilters(filters), true);
 });
 

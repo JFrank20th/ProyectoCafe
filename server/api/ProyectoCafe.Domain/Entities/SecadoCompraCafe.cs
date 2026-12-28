@@ -8,12 +8,12 @@ public sealed class SecadoCompraCafe
 
     public CompraCafe? CompraCafe { get; set; }
 
-    public DateTime FechaRecoleccion { get; set; }
+    public DateOnly FechaRecoleccion { get; set; }
 
     /// <summary>Kilogramos secados acumulados para la compra.</summary>
     public decimal PesoFinalKg { get; set; }
 
-    public DateTime? FechaPesajeFinal { get; set; }
+    public DateOnly? FechaPesajeFinal { get; set; }
 
     public decimal ReduccionKg { get; set; }
 

@@ -62,13 +62,18 @@ public sealed class InventarioCafeEndpointTests : ProyectoCafeApiTestBase, IClas
 
         var detail = await GetLoteAsync(client, loteId);
         Assert.Equal("LOTE-001", detail.CodigoLote);
-        Assert.Equal(DateTime.UtcNow.AddDays(-1).AddMonths(3).Date, detail.FechaVencimiento!.Value.Date);
+        Assert.Equal(
+            ProyectoCafe.Application.Common.BusinessTime
+                .ToBusinessDate(DateTime.UtcNow)
+                .AddDays(-1)
+                .AddMonths(3),
+            detail.FechaVencimiento!.Value);
 
         var duplicateCompra = await factory.SeedCompraCafeConSaldoAsync();
         var duplicate = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-001",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Observación de prueba",
             tipoTuesteCafeId = duplicateCompra.TipoTuesteCafeId,
             consumos = new[]
@@ -402,17 +407,17 @@ public sealed class InventarioCafeEndpointTests : ProyectoCafeApiTestBase, IClas
         var produccionFutura = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-FUTURO",
-            fechaProduccion = DateTime.UtcNow.AddDays(1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(1).ToDateOnly(),
         });
         await AssertValidationProblemAsync(
             produccionFutura, nameof(CreateLoteCafeRequest.FechaProduccion));
 
-        var fechaProduccion = DateTime.UtcNow.AddDays(-10);
+        var fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-10);
         var envasadoInvalido = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-ENVASADO",
             fechaProduccion,
-            fechaEnvasado = fechaProduccion.AddDays(-1),
+            fechaEnvasado = fechaProduccion.AddDays(-1).ToDateOnly(),
         });
         await AssertValidationProblemAsync(
             envasadoInvalido, nameof(CreateLoteCafeRequest.FechaEnvasado));
@@ -558,7 +563,7 @@ public sealed class InventarioCafeEndpointTests : ProyectoCafeApiTestBase, IClas
         var forbiddenCreate = await viewer.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-SIN-PERMISO",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
         });
         Assert.Equal(HttpStatusCode.Forbidden, forbiddenCreate.StatusCode);
 
@@ -575,7 +580,7 @@ public sealed class InventarioCafeEndpointTests : ProyectoCafeApiTestBase, IClas
         var missingCsrf = await writerWithoutCsrf.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-SIN-CSRF",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
         });
         Assert.Equal(HttpStatusCode.Forbidden, missingCsrf.StatusCode);
     }
@@ -674,7 +679,7 @@ public sealed class InventarioCafeEndpointTests : ProyectoCafeApiTestBase, IClas
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-CATALOGOS",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Observación de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[]
@@ -708,7 +713,7 @@ public sealed class InventarioCafeEndpointTests : ProyectoCafeApiTestBase, IClas
         var sinConsumos = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-SIN-CONSUMOS",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Sin materia prima",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             ingresos = new[]
@@ -728,7 +733,7 @@ public sealed class InventarioCafeEndpointTests : ProyectoCafeApiTestBase, IClas
         var sinIngresos = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-SIN-INGRESOS",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Sin líneas de ingreso",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[]
@@ -762,7 +767,7 @@ public sealed class InventarioCafeEndpointTests : ProyectoCafeApiTestBase, IClas
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-PRODUCCION-INICIAL",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Lote con varias presentaciones",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[]
@@ -931,7 +936,7 @@ public sealed class InventarioCafeEndpointTests : ProyectoCafeApiTestBase, IClas
         var response = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote,
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Observación de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[]

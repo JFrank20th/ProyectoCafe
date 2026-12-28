@@ -107,6 +107,11 @@ export function calcularTotalesHistorial(
 }
 
 import { apiFetch } from '@/lib/api/client';
+import {
+  isDateOnlyAfter,
+  isValidDateOnly,
+  todayBusinessDate,
+} from '@/lib/fechas';
 import type { LoteCafeResumen } from '@/lib/inventario/cafe';
 
 export type EstadoEntregaVenta = 1 | 3 | 4;
@@ -232,13 +237,6 @@ export type PagoVentaValidationResult =
   | 'dateInvalid'
   | null;
 
-function todayIsoDate(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
 export function validatePagoVentaInput(
   montoInput: string,
   saldoPendiente: number,
@@ -252,10 +250,10 @@ export function validatePagoVentaInput(
     return 'exceeds';
   }
   const fecha = fechaInput.trim();
-  if (!fecha || Number.isNaN(new Date(fecha).getTime())) {
+  if (!fecha || !isValidDateOnly(fecha)) {
     return 'dateRequired';
   }
-  if (fecha > todayIsoDate()) {
+  if (isDateOnlyAfter(fecha, todayBusinessDate())) {
     return 'dateInvalid';
   }
   return null;

@@ -187,7 +187,7 @@ public sealed class SecadoCompraDashboardDto
 
     public int Numero { get; set; }
 
-    public DateTime Fecha { get; set; }
+    public DateOnly Fecha { get; set; }
 
     public required string Caficultor { get; set; }
 
@@ -226,7 +226,7 @@ public sealed class CompraRecienteDashboardDto
 
     public int Numero { get; set; }
 
-    public DateTime Fecha { get; set; }
+    public DateOnly Fecha { get; set; }
 
     public required string Caficultor { get; set; }
 
@@ -313,9 +313,9 @@ public sealed class LoteVencimientoDashboardDto
 
     public required string Codigo { get; set; }
 
-    public DateTime FechaProduccion { get; set; }
+    public DateOnly FechaProduccion { get; set; }
 
-    public DateTime FechaVencimiento { get; set; }
+    public DateOnly FechaVencimiento { get; set; }
 
     public int Dias { get; set; }
 
@@ -339,9 +339,9 @@ public sealed class LoteRecienteDashboardDto
 
     public required string Codigo { get; set; }
 
-    public DateTime FechaProduccion { get; set; }
+    public DateOnly FechaProduccion { get; set; }
 
-    public DateTime? FechaVencimiento { get; set; }
+    public DateOnly? FechaVencimiento { get; set; }
 
     public required EstadoLoteCafe Estado { get; set; }
 

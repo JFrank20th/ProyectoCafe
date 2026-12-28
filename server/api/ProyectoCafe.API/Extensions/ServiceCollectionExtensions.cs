@@ -12,6 +12,7 @@ using ProyectoCafe.Application.Extensions;
 using ProyectoCafe.API.Auth;
 using ProyectoCafe.API.Configuration;
 using ProyectoCafe.API.Health;
+using ProyectoCafe.API.Serialization;
 using ProyectoCafe.API.Web;
 using ProyectoCafe.Application.Web.Abstractions;
 using ProyectoCafe.Infrastructure.Extensions;
@@ -23,6 +24,12 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddProyectoCafeApi(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddProblemDetails();
+
+        services.ConfigureHttpJsonOptions(options =>
+        {
+            options.SerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
+            options.SerializerOptions.Converters.Add(new UtcNullableDateTimeJsonConverter());
+        });
 
         // La API puede ejecutarse detrás del ingress de Azure Container Apps u
         // otro proxy: acepta X-Forwarded-For y X-Forwarded-Proto para que

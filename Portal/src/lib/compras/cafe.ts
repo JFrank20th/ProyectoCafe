@@ -1,3 +1,9 @@
+import {
+  extractDateOnly,
+  formatBusinessDate,
+  formatInstant,
+  isValidDateOnly,
+} from '@/lib/fechas';
 import type { EstadoCatalogoCafe } from '@/lib/inventario/cafe';
 
 export type { EstadoCatalogoCafe };
@@ -412,35 +418,33 @@ export const formatCurrencyCop = formatCop;
 export function formatFecha(locale: string, value: string | null | undefined): string {
   if (!value) return '—';
 
-  const dateOnly = value.slice(0, 10);
-  if (isIsoDate(dateOnly)) {
-    const [year, month, day] = dateOnly.split('-').map(Number);
-    return new Intl.DateTimeFormat(locale, {
-      dateStyle: 'medium',
-      timeZone: 'UTC',
-    }).format(new Date(Date.UTC(year, month - 1, day)));
+  const trimmed = value.trim();
+  if (isIsoDate(trimmed)) {
+    return formatBusinessDate(locale, trimmed, { dateStyle: 'medium' }) || '—';
   }
 
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date);
+  const formatted = formatInstant(locale, value, { dateStyle: 'medium' });
+  return formatted || value;
 }
 
 export function formatFechaHora(locale: string, value: string | null | undefined): string {
   if (!value) return '—';
 
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
+  const trimmed = value.trim();
+  if (isIsoDate(trimmed)) {
+    return formatBusinessDate(locale, trimmed, { dateStyle: 'medium' }) || '—';
+  }
 
-  return new Intl.DateTimeFormat(locale, {
+  const formatted = formatInstant(locale, value, {
     dateStyle: 'medium',
     timeStyle: 'short',
-  }).format(date);
+    hourCycle: 'h23',
+  });
+  return formatted || value;
 }
 
 export function toDateOnly(value: string | null | undefined): string {
-  return value ? value.slice(0, 10) : '';
+  return extractDateOnly(value);
 }
 
 export function formatKg(locale: string, value: number): string {
@@ -648,16 +652,7 @@ export function ordenarEventosCompra(
 }
 
 export function isIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-
-  const [year, month, day] = value.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
+  return isValidDateOnly(value);
 }
 
 export function parseDecimalInput(value: string): number | null {

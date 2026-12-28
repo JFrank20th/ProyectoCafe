@@ -36,9 +36,9 @@ public sealed class UpsertReglaComisionRequest
 
     public decimal? Valor { get; set; }
 
-    public DateTime? VigenteDesde { get; set; }
+    public DateOnly? VigenteDesde { get; set; }
 
-    public DateTime? VigenteHasta { get; set; }
+    public DateOnly? VigenteHasta { get; set; }
 
     public EstadoCatalogoCafe? Estado { get; set; }
 
@@ -51,8 +51,8 @@ public sealed class ReglaComisionDto
     public required string Nombre { get; set; }
     public required ModalidadComision Modalidad { get; set; }
     public required decimal Valor { get; set; }
-    public required DateTime VigenteDesde { get; set; }
-    public DateTime? VigenteHasta { get; set; }
+    public required DateOnly VigenteDesde { get; set; }
+    public DateOnly? VigenteHasta { get; set; }
     public required EstadoCatalogoCafe Estado { get; set; }
     public string? Observacion { get; set; }
     public required DateTime CreadoEn { get; set; }
@@ -65,9 +65,9 @@ public sealed class ComisionVentaFiltro
 
     public int? EstadoComision { get; set; }
 
-    public DateTime? FechaDesde { get; set; }
+    public DateOnly? FechaDesde { get; set; }
 
-    public DateTime? FechaHasta { get; set; }
+    public DateOnly? FechaHasta { get; set; }
 }
 
 public sealed class ComisionVentaDto
@@ -85,7 +85,7 @@ public sealed class ComisionVentaDto
     public required decimal Monto { get; set; }
     public required EstadoComision EstadoComision { get; set; }
     public required DateTime FechaCalculo { get; set; }
-    public DateTime? FechaPago { get; set; }
+    public DateOnly? FechaPago { get; set; }
     public string? ReferenciaPago { get; set; }
     public DateTime? AnuladaEn { get; set; }
     public string? MotivoAnulacion { get; set; }
@@ -97,7 +97,7 @@ public sealed class ComisionVentaDto
 
 public sealed class PagarComisionVentaRequest
 {
-    public DateTime? FechaPago { get; set; }
+    public DateOnly? FechaPago { get; set; }
 
     public string? ReferenciaPago { get; set; }
 

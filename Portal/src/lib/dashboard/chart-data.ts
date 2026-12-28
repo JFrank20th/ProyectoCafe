@@ -6,6 +6,13 @@
  * presentación (barras y avance de cobro) a partir de valores ya recibidos.
  */
 
+import {
+  addDaysDateOnly,
+  dateOnlyDiffInDays,
+  extractDateOnly,
+  isValidDateOnly,
+} from '@/lib/fechas';
+
 import type {
   CompraTipoDashboard,
   DashboardPeriodo,
@@ -17,43 +24,18 @@ import type {
   VentaEstadoPagoDashboard,
 } from './types';
 
-const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})/;
 const MAX_PERIOD_DAYS = 1000;
-
-function parseDateKey(value: string): number | null {
-  const match = DATE_ONLY_PATTERN.exec(value);
-  if (!match) return null;
-
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
-    return null;
-  }
-
-  const timestamp = Date.UTC(year, month - 1, day);
-  const date = new Date(timestamp);
-  if (
-    date.getUTCFullYear() !== year ||
-    date.getUTCMonth() !== month - 1 ||
-    date.getUTCDate() !== day
-  ) {
-    return null;
-  }
-
-  return timestamp;
-}
 
 /** Devuelve la clave `YYYY-MM-DD` de una fecha de la API. */
 export function toDateKey(value: string): string | null {
-  const timestamp = parseDateKey(value);
-  if (timestamp === null) return null;
-  return new Date(timestamp).toISOString().slice(0, 10);
+  const key = extractDateOnly(value);
+  return key || null;
 }
 
 function keyToTimestamp(key: string): number {
-  const timestamp = parseDateKey(key);
-  return timestamp ?? Number.NaN;
+  if (!isValidDateOnly(key)) return Number.NaN;
+  const [year, month, day] = key.split('-').map(Number);
+  return Date.UTC(year, month - 1, day);
 }
 
 function safeAmount(value: number): number {
@@ -65,16 +47,18 @@ function safeAmount(value: number): number {
  * evitar desplazamientos por zona horaria o cambios de horario.
  */
 export function enumeratePeriodDates(desde: string, hasta: string): string[] {
-  const start = parseDateKey(desde);
-  const end = parseDateKey(hasta);
-  if (start === null || end === null || end < start) return [];
+  const startKey = toDateKey(desde);
+  const endKey = toDateKey(hasta);
+  if (!startKey || !endKey) return [];
 
-  const dayCount = Math.round((end - start) / 86_400_000) + 1;
-  if (dayCount > MAX_PERIOD_DAYS) return [];
+  const dayCount = dateOnlyDiffInDays(startKey, endKey);
+  if (dayCount === null || dayCount < 0) return [];
+  const totalDays = dayCount + 1;
+  if (totalDays > MAX_PERIOD_DAYS) return [];
 
   const dates: string[] = [];
-  for (let offset = 0; offset < dayCount; offset += 1) {
-    dates.push(new Date(start + offset * 86_400_000).toISOString().slice(0, 10));
+  for (let offset = 0; offset < totalDays; offset += 1) {
+    dates.push(addDaysDateOnly(startKey, offset));
   }
   return dates;
 }

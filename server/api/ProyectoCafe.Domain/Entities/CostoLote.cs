@@ -105,7 +105,7 @@ public sealed class CostoLote
 
     public decimal Monto { get; set; }
 
-    public DateTime FechaCosto { get; set; }
+    public DateOnly FechaCosto { get; set; }
 
     public EstadoCosto EstadoCosto { get; set; } = EstadoCosto.Activo;
 

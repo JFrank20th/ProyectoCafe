@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ProyectoCafe.Application.Abstractions.Persistence;
+using ProyectoCafe.Application.Common;
 using ProyectoCafe.Application.DTOs.Ventas;
 using ProyectoCafe.Domain.Entities;
 using ProyectoCafe.Infrastructure.Data;
@@ -30,12 +31,13 @@ public sealed class ComisionVentaRepository(ProyectoCafeDbContext db) : IComisio
 
         if (filtro.FechaDesde.HasValue)
         {
-            query = query.Where(x => x.FechaCalculo >= filtro.FechaDesde.Value);
+            var desde = BusinessTime.ToUtcStartOfBusinessDay(filtro.FechaDesde.Value);
+            query = query.Where(x => x.FechaCalculo >= desde);
         }
 
         if (filtro.FechaHasta.HasValue)
         {
-            var hasta = filtro.FechaHasta.Value.Date.AddDays(1);
+            var hasta = BusinessTime.ToUtcEndOfBusinessDayExclusive(filtro.FechaHasta.Value);
             query = query.Where(x => x.FechaCalculo < hasta);
         }
 

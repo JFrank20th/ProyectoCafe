@@ -90,7 +90,7 @@ public sealed class PublicCatalogService(
         UpsertProductRequest request,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         if (!TryNormalizeProduct(request, out var data, out var errors))
         {
             return OperationResult<int>.Validation(errors);
@@ -174,7 +174,7 @@ public sealed class PublicCatalogService(
         UpsertProductRequest request,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         if (!TryNormalizeProduct(request, out var data, out var errors))
         {
             return OperationResult.Validation(errors);
@@ -350,7 +350,7 @@ public sealed class PublicCatalogService(
                 WebValidation.Error(nameof(estado), "Un producto publicado debe tener al menos una variante activa."));
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         var wasPublished = producto.Estado == EstadoContenidoPublico.Publicado;
         producto.Estado = estado;
         producto.ActualizadoEn = now;
@@ -442,7 +442,7 @@ public sealed class PublicCatalogService(
             return OperationResult<AdminSiteSettingsDto>.Validation(errors);
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         var ajuste = await _ajustes.FindAsync(ct);
         if (ajuste is null)
         {

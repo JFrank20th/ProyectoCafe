@@ -161,7 +161,7 @@ public sealed class VentaConcurrenciaSqlTests
                     new CreatePagoVentaRequest
                     {
                         Monto = 10000m,
-                        FechaPago = DateTime.UtcNow.AddDays(-1),
+                        FechaPago = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                         MetodoPago = "Efectivo",
                     },
                     null,
@@ -323,7 +323,7 @@ public sealed class VentaConcurrenciaSqlTests
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = codigo,
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },

@@ -31,7 +31,8 @@ public sealed class ParametroCosteoService(
         CancellationToken ct,
         int? usuarioId = null)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
+        var today = BusinessTime.GetToday(_timeProvider);
         var parametros = await _catalogos.GetParametrosAsync(ct);
         var errors = new Dictionary<string, string[]>();
 
@@ -41,9 +42,9 @@ public sealed class ParametroCosteoService(
         var dias = request.DiasAlertaCostoPendiente
             ?? parametros?.DiasAlertaCostoPendiente
             ?? 7;
-        var fechaInicio = request.FechaInicioCosteo?.Date
-            ?? parametros?.FechaInicioCosteo.Date
-            ?? now.Date;
+        var fechaInicio = request.FechaInicioCosteo
+            ?? parametros?.FechaInicioCosteo
+            ?? today;
 
         if (margen < 0m || margen > 100m)
         {
@@ -115,8 +116,8 @@ public sealed class ParametroCosteoService(
             ParametroCosteoId = ParametroCosteo.FilaUnicaId,
             MargenObjetivoPorcentaje = 30m,
             DiasAlertaCostoPendiente = 7,
-            FechaInicioCosteo = _timeProvider.GetUtcNow().UtcDateTime.Date,
-            CreadoEn = _timeProvider.GetUtcNow().UtcDateTime,
+            FechaInicioCosteo = BusinessTime.GetToday(_timeProvider),
+            CreadoEn = BusinessTime.GetUtcNow(_timeProvider),
         };
 
     private static ParametroCosteoDto MapParametros(ParametroCosteo parametros) =>

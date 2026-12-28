@@ -7,9 +7,9 @@ public sealed class PeriodoRentabilidadDto
 {
     public required string Etiqueta { get; init; }
 
-    public DateTime? Desde { get; init; }
+    public DateOnly? Desde { get; init; }
 
-    public DateTime? Hasta { get; init; }
+    public DateOnly? Hasta { get; init; }
 }
 
 /// <summary>
@@ -22,7 +22,7 @@ public sealed class RentabilidadLoteDto
 
     public required string CodigoLote { get; init; }
 
-    public required DateTime FechaProduccion { get; init; }
+    public required DateOnly FechaProduccion { get; init; }
 
     public required EstadoLoteCafe EstadoLote { get; init; }
 
@@ -265,7 +265,7 @@ public sealed class RentabilidadLoteResumenDto
 
     public required string CodigoLote { get; init; }
 
-    public required DateTime FechaProduccion { get; init; }
+    public required DateOnly FechaProduccion { get; init; }
 
     public required int UnidadesProducidas { get; init; }
 
@@ -381,9 +381,9 @@ public sealed class SimulacionRequest
 
     public string? Periodo { get; set; }
 
-    public DateTime? Desde { get; set; }
+    public DateOnly? Desde { get; set; }
 
-    public DateTime? Hasta { get; set; }
+    public DateOnly? Hasta { get; set; }
 }
 
 public sealed class SimulacionEscenarioDto

@@ -1,4 +1,5 @@
 import { normalizeRoleName } from '@/lib/auth/roles';
+import { formatInstant } from '@/lib/fechas';
 
 export type UsuarioEstado = 0 | 1 | 2 | 3 | 4;
 
@@ -103,9 +104,12 @@ export function estadoColor(estado: UsuarioEstado): ChipColor {
 
 export function formatDateTime(locale: string, value?: string | null): string {
   if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(date);
+  const formatted = formatInstant(locale, value, {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    hourCycle: 'h23',
+  });
+  return formatted || value;
 }
 
 /**

@@ -1,3 +1,10 @@
+import {
+  formatBusinessDate,
+  formatInstant,
+  isValidDateOnly,
+  todayBusinessDate,
+} from '@/lib/fechas';
+
 const CURRENCY = 'COP';
 
 export function formatCop(
@@ -45,26 +52,26 @@ export const formatNumero = formatNumber;
 
 export function formatCostDate(locale: string, value?: string | null): string {
   if (!value) return '-';
-  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
-  const date = dateOnly
-    ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
-    : new Date(value);
-  if (Number.isNaN(date.getTime())) return '-';
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date);
+  const formatted = formatBusinessDate(locale, value, { dateStyle: 'medium' });
+  return formatted || '-';
 }
 
 export function todayIsoDate(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayBusinessDate();
 }
 
 export const formatFecha = formatCostDate;
 
 export function formatFechaHora(locale: string, value?: string | null): string {
   if (!value) return '-';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '-';
-  return new Intl.DateTimeFormat(locale, {
+  const trimmed = value.trim();
+  if (isValidDateOnly(trimmed)) {
+    return formatBusinessDate(locale, trimmed, { dateStyle: 'medium' }) || '-';
+  }
+  const formatted = formatInstant(locale, value, {
     dateStyle: 'medium',
     timeStyle: 'short',
-  }).format(date);
+    hourCycle: 'h23',
+  });
+  return formatted || '-';
 }

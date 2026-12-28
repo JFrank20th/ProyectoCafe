@@ -74,16 +74,24 @@ public sealed class ConsolidacionCostosMigracionSqlTests
             Assert.Equal(totalsBefore["LOTE-MIG-A"], totalsAfter["LOTE-MIG-A"]);
             Assert.Equal(totalsBefore["LOTE-MIG-B"], totalsAfter["LOTE-MIG-B"]);
 
-            var loteA = await db.LotesCafeTerminado
-                .AsNoTracking()
-                .SingleAsync(x => x.CodigoLote == "LOTE-MIG-A");
-            var loteB = await db.LotesCafeTerminado
-                .AsNoTracking()
-                .SingleAsync(x => x.CodigoLote == "LOTE-MIG-B");
+            var loteAId = await ScalarIntAsync(
+                testConnection.ConnectionString,
+                """
+                SELECT [LoteCafeId]
+                FROM [Inventario].[LotesCafeTerminado]
+                WHERE [CodigoLote] = N'LOTE-MIG-A';
+                """);
+            var loteBId = await ScalarIntAsync(
+                testConnection.ConnectionString,
+                """
+                SELECT [LoteCafeId]
+                FROM [Inventario].[LotesCafeTerminado]
+                WHERE [CodigoLote] = N'LOTE-MIG-B';
+                """);
 
             var rowsA = await db.CostosLote
                 .AsNoTracking()
-                .Where(x => x.LoteCafeId == loteA.LoteCafeId)
+                .Where(x => x.LoteCafeId == loteAId)
                 .OrderBy(x => x.CostoLoteId)
                 .ToListAsync();
             var activasMpA = rowsA.Where(x =>
@@ -150,7 +158,7 @@ public sealed class ConsolidacionCostosMigracionSqlTests
             // Lote vendido: estimado intacto y snapshot de venta intacto.
             var rowsB = await db.CostosLote
                 .AsNoTracking()
-                .Where(x => x.LoteCafeId == loteB.LoteCafeId)
+                .Where(x => x.LoteCafeId == loteBId)
                 .ToListAsync();
             var estimadoVendido = Assert.Single(rowsB, x =>
                 x.TipoCosteo == TipoCosteo.Estimado);
@@ -226,7 +234,7 @@ public sealed class ConsolidacionCostosMigracionSqlTests
                      [OrigenCosto], [PorcentajeDesperdicioAplicado], [Monto],
                      [FechaCosto], [EstadoCosto], [CreadoEn])
                 VALUES
-                    ({loteA.LoteCafeId}, 1, N'Duplicada', 2, 1, 0, 1,
+                    ({loteAId}, 1, N'Duplicada', 2, 1, 0, 1,
                      '2026-11-15', 1, SYSUTCDATETIME());
                 """));
 
@@ -246,7 +254,7 @@ public sealed class ConsolidacionCostosMigracionSqlTests
                     $"""
                     SELECT COUNT(*)
                     FROM [Costos].[CostosLote]
-                    WHERE [LoteCafeId] = {loteA.LoteCafeId}
+                    WHERE [LoteCafeId] = {loteAId}
                       AND [ClaseCostoLote] = 1
                       AND [EstadoCosto] = 1;
                     """));
@@ -257,7 +265,7 @@ public sealed class ConsolidacionCostosMigracionSqlTests
                     $"""
                     SELECT COUNT(*)
                     FROM [Costos].[CostosLote]
-                    WHERE [LoteCafeId] = {loteA.LoteCafeId}
+                    WHERE [LoteCafeId] = {loteAId}
                       AND [TipoCosteo] = 1
                       AND [EstadoCosto] = 1;
                     """));

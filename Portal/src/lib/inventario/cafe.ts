@@ -1,3 +1,11 @@
+import {
+  formatBusinessDate,
+  formatDateOnly,
+  formatInstant,
+  isDateOnlyInRange,
+  isValidDateOnly,
+} from '@/lib/fechas';
+
 export type EstadoLoteCafe = 1 | 2 | 3 | 4;
 
 export type EstadoLoteFiltro = 'all' | EstadoLoteCafe;
@@ -202,11 +210,12 @@ export function filterLotes(
     }
 
     const fechaProduccion = lote.fechaProduccion?.slice(0, 10) ?? '';
-    if (normalizedDesde && fechaProduccion < normalizedDesde) {
-      return false;
-    }
-
-    if (normalizedHasta && fechaProduccion > normalizedHasta) {
+    const desdeValid = normalizedDesde && isValidDateOnly(normalizedDesde) ? normalizedDesde : undefined;
+    const hastaValid = normalizedHasta && isValidDateOnly(normalizedHasta) ? normalizedHasta : undefined;
+    if (
+      (desdeValid || hastaValid) &&
+      !isDateOnlyInRange(fechaProduccion, desdeValid, hastaValid)
+    ) {
       return false;
     }
 
@@ -439,20 +448,26 @@ export function estadoCatalogoColor(estado: EstadoCatalogoCafe): ChipColor {
 }
 
 export function formatDate(locale: string, value?: string | null): string {
-  const date = parseDate(value);
-  if (!date) return '—';
+  if (!value) return '—';
 
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date);
+  const formatted = formatBusinessDate(locale, value, { dateStyle: 'medium' });
+  return formatted || '—';
 }
 
 export function formatDateTime(locale: string, value?: string | null): string {
-  const date = parseDate(value);
-  if (!date) return '—';
+  if (!value) return '—';
 
-  return new Intl.DateTimeFormat(locale, {
+  const trimmed = value.trim();
+  if (isValidDateOnly(trimmed)) {
+    return formatDateOnly(locale, trimmed, { dateStyle: 'short' }) || '—';
+  }
+
+  const formatted = formatInstant(locale, value, {
     dateStyle: 'short',
     timeStyle: 'short',
-  }).format(date);
+    hourCycle: 'h23',
+  });
+  return formatted || '—';
 }
 
 export function formatNumber(locale: string, value: number): string {
@@ -470,9 +485,4 @@ export function formatKg(locale: string, value: number): string {
   }).format(value)} kg`;
 }
 
-function parseDate(value?: string | null): Date | null {
-  if (!value) return null;
 
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-}

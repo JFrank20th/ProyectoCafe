@@ -203,7 +203,7 @@ public sealed class AdministrationService(
             excepciones = ToExceptionSnapshot(selectedExceptions),
         };
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         user.ActualizadoEn = now;
         await AddAuditAsync(
             "UsuarioAccesoActualizado",
@@ -260,7 +260,7 @@ public sealed class AdministrationService(
             ct);
         await _usuarios.ReplacePermissionExceptionsAsync(user.UsuarioId, selectedExceptions, ct);
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         user.Estado = UsuarioEstado.Activo;
         user.ActualizadoEn = now;
         var afterRoles = selectedRoles
@@ -331,7 +331,7 @@ public sealed class AdministrationService(
             errors[key] = value;
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         if (!errors.ContainsKey(nameof(CreateUserInvitationRequest.Email)))
         {
@@ -418,7 +418,7 @@ public sealed class AdministrationService(
 
     public async Task<IReadOnlyList<UserInvitationDto>> GetInvitationsAsync(CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         var rows = await _invitaciones.ListAsync(ct);
 
         return rows.Select(invitation => new UserInvitationDto
@@ -458,7 +458,7 @@ public sealed class AdministrationService(
             return OperationResult.Conflict("La invitación ya fue cancelada.");
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         if (invitation.ExpiraEn <= now)
         {
             return OperationResult.Conflict("La invitación está expirada.");
@@ -557,7 +557,7 @@ public sealed class AdministrationService(
 
         await _usuarios.ReplaceRolesAsync(user.UsuarioId, selectedRoleIds, ct);
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         user.ActualizadoEn = now;
         await AddAuditAsync(
             "UsuarioRolesActualizados",
@@ -639,7 +639,7 @@ public sealed class AdministrationService(
                 await _roles.AddAsync(role, txCt);
                 await _unitOfWork.SaveChangesAsync(txCt);
 
-                var now = _timeProvider.GetUtcNow().UtcDateTime;
+                var now = BusinessTime.GetUtcNow(_timeProvider);
                 await AddAuditAsync(
                     "RolCreado",
                     "Rol",
@@ -736,7 +736,7 @@ public sealed class AdministrationService(
                 await _roles.AddAsync(role, txCt);
                 await _unitOfWork.SaveChangesAsync(txCt);
 
-                var now = _timeProvider.GetUtcNow().UtcDateTime;
+                var now = BusinessTime.GetUtcNow(_timeProvider);
                 await AddAuditAsync(
                     "RolDuplicado",
                     "Rol",
@@ -806,7 +806,7 @@ public sealed class AdministrationService(
         role.Descripcion = descripcion;
         role.Estado = request.Estado ?? role.Estado;
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         await AddAuditAsync(
             "RolEditado",
             "Rol",
@@ -848,7 +848,7 @@ public sealed class AdministrationService(
         };
 
         role.Estado = RolEstado.Eliminado;
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         await AddAuditAsync(
             "RolEliminado",
             "Rol",
@@ -965,7 +965,7 @@ public sealed class AdministrationService(
 
         await _roles.ReplacePermissionsAsync(role.RolId, selected, ct);
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         await AddAuditAsync(
             "RolPermisosActualizados",
             "Rol",
@@ -1078,7 +1078,7 @@ public sealed class AdministrationService(
             .Select(p => new { modulo = p.Modulo, accion = p.Accion })
             .ToArray();
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         var updated = await _permisosCatalogo.MarkReviewedAsync(currentPermissions, now, ct);
 
         await AddAuditAsync(
@@ -1123,7 +1123,7 @@ public sealed class AdministrationService(
         }
 
         var beforeState = user.Estado;
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         user.Estado = estado;
         user.ActualizadoEn = now;
 
@@ -1341,7 +1341,7 @@ public sealed class AdministrationService(
                 DatosDespues = datosDespues is null
                     ? null
                     : JsonSerializer.Serialize(datosDespues, AuditJsonOptions),
-                CreadoEn = creadoEn ?? _timeProvider.GetUtcNow().UtcDateTime,
+                CreadoEn = creadoEn ?? BusinessTime.GetUtcNow(_timeProvider),
             },
             ct);
     }

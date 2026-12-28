@@ -14,11 +14,11 @@ public sealed class LoteCafeTerminado
 
     public required string CodigoLote { get; set; }
 
-    public DateTime FechaProduccion { get; set; }
+    public DateOnly FechaProduccion { get; set; }
 
-    public DateTime? FechaEnvasado { get; set; }
+    public DateOnly? FechaEnvasado { get; set; }
 
-    public DateTime? FechaVencimiento { get; set; }
+    public DateOnly? FechaVencimiento { get; set; }
 
     public EstadoLoteCafe Estado { get; set; } = EstadoLoteCafe.Activo;
 

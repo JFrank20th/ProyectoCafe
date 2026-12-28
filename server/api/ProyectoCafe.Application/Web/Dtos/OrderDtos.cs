@@ -140,9 +140,9 @@ public sealed class AdminOrderFilter
 
     public EstadoPagoPedidoPublico? EstadoPago { get; set; }
 
-    public DateTime? FechaDesde { get; set; }
+    public DateOnly? FechaDesde { get; set; }
 
-    public DateTime? FechaHasta { get; set; }
+    public DateOnly? FechaHasta { get; set; }
 
     public string? Codigo { get; set; }
 

@@ -8,7 +8,7 @@ import { Button, ButtonLink } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Container } from '@/components/ui/Container';
 import { Body, Heading, Overline } from '@/components/ui/typography';
-import { formatCop } from '@/lib/format';
+import { formatCop, formatDateTime } from '@/lib/format';
 import {
   buildWhatsAppOrderUrl,
   DELIVERY_METHOD_LABELS,
@@ -40,24 +40,6 @@ type OrderTrackerProps = {
 };
 
 type TrackerPhase = 'initializing' | 'loading' | 'ready' | 'missing' | 'error';
-
-function formatDateTime(value: string | null | undefined): string | null {
-  if (!value) {
-    return null;
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-  return new Intl.DateTimeFormat('es-CO', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'America/Bogota',
-  }).format(date);
-}
 
 function orderError(
   kind: OrderRequestError['kind'],

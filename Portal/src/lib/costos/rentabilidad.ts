@@ -8,8 +8,15 @@
  * recalculan métricas de negocio ni inventan valores cuando falta información.
  */
 
-import type { ClaseCostoLote, EstadoCosteoLote } from './lote';
+import {
+  addMonthsDateOnly,
+  businessDateFromInstant,
+  isValidDateOnly,
+  todayBusinessDate,
+} from '@/lib/fechas';
 import { COSTOS_ROUTE, VENTAS_ROUTE } from '@/lib/routes';
+
+import type { ClaseCostoLote, EstadoCosteoLote } from './lote';
 
 export type RentabilidadPeriodo = {
   etiqueta: string;
@@ -178,17 +185,20 @@ function pad2(value: number): string {
  */
 export function buildPeriodoRentabilidad(
   opcion: PeriodoRentabilidadOpcion,
-  now: Date = new Date(),
+  now?: Date,
 ): string | undefined {
+  const today = now ? businessDateFromInstant(now) : todayBusinessDate();
+  if (!isValidDateOnly(today)) return undefined;
+  const [year, month] = today.split('-');
   switch (opcion) {
     case 'mesActual':
-      return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}`;
+      return `${year}-${month}`;
     case 'mesAnterior': {
-      const previous = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      return `${previous.getFullYear()}-${pad2(previous.getMonth() + 1)}`;
+      const previous = addMonthsDateOnly(`${year}-${month}-01`, -1);
+      return previous ? previous.slice(0, 7) : undefined;
     }
     case 'anioActual':
-      return String(now.getFullYear());
+      return year;
     default:
       return undefined;
   }

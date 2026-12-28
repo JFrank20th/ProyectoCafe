@@ -15,7 +15,7 @@ public sealed class ComprasCafeServiceTests
     private static readonly DateTimeOffset Now =
         new(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
 
-    private static DateTime Today => Now.UtcDateTime.Date;
+    private static DateOnly Today => DateOnly.FromDateTime(Now.UtcDateTime);
 
     [Fact]
     public async Task CreateCompra_Lavado_CalculaValorBaseAl50PorCiento()
@@ -402,9 +402,9 @@ public sealed class ComprasCafeServiceTests
             compraId,
             new RegistrarSecadoCompraCafeRequest
             {
-                FechaRecoleccion = Today.AddDays(-2),
+                FechaRecoleccion = Today.AddDays(-2).ToDateOnly(),
                 PesoFinalKg = 200m,
-                FechaPesajeFinal = Today,
+                FechaPesajeFinal = Today.ToDateOnly(),
                 Completo = true,
                 Observacion = "Secado al sol",
             },
@@ -432,6 +432,35 @@ public sealed class ComprasCafeServiceTests
         Assert.Contains(
             detalle.Eventos,
             x => x.TipoEvento == TipoEventoCompraCafe.SecadoRegistrado);
+    }
+
+    [Fact]
+    public async Task RegistrarSecado_SinFechaRecoleccion_ReturnsValidationError()
+    {
+        await using var db = CreateDbContext();
+        var seed = await SeedCatalogosAsync(db);
+        var service = CreateCompraService(db);
+
+        var creada = await service.CreateCompraAsync(
+            CompraRequest(seed),
+            usuarioId: null,
+            CancellationToken.None);
+        var compraId = creada.Value!.CompraCafeId;
+
+        var result = await service.RegistrarSecadoAsync(
+            compraId,
+            new RegistrarSecadoCompraCafeRequest
+            {
+                FechaRecoleccion = default,
+                PesoFinalKg = 200m,
+                Completo = true,
+            },
+            usuarioId: null,
+            CancellationToken.None);
+
+        Assert.Equal(OperationStatus.ValidationFailed, result.Status);
+        Assert.True(result.Errors.ContainsKey(
+            nameof(RegistrarSecadoCompraCafeRequest.FechaRecoleccion)));
     }
 
     [Fact]
@@ -495,9 +524,9 @@ public sealed class ComprasCafeServiceTests
             compraId,
             new RegistrarSecadoCompraCafeRequest
             {
-                FechaRecoleccion = Today.AddDays(-2),
+                FechaRecoleccion = Today.AddDays(-2).ToDateOnly(),
                 PesoFinalKg = 200m,
-                FechaPesajeFinal = Today.AddDays(-5),
+                FechaPesajeFinal = Today.AddDays(-5).ToDateOnly(),
                 Completo = true,
                 Observacion = "Secado completo",
             },
@@ -513,7 +542,9 @@ public sealed class ComprasCafeServiceTests
             detalle.MovimientosInventario,
             x => x.TipoMovimiento ==
                  TipoMovimientoInventarioCompraCafe.EntradaSecado);
-        Assert.Equal(Today, movimiento.FechaMovimiento);
+        Assert.Equal(
+            BusinessTime.ToUtcStartOfBusinessDay(Today),
+            movimiento.FechaMovimiento);
     }
 
     [Fact]
@@ -541,9 +572,9 @@ public sealed class ComprasCafeServiceTests
             compraId,
             new RegistrarSecadoCompraCafeRequest
             {
-                FechaRecoleccion = Today.AddDays(-3),
+                FechaRecoleccion = Today.AddDays(-3).ToDateOnly(),
                 PesoFinalKg = 100m,
-                FechaPesajeFinal = Today.AddDays(-1),
+                FechaPesajeFinal = Today.AddDays(-1).ToDateOnly(),
                 Completo = false,
                 Observacion = "Ajuste parcial",
             },
@@ -715,9 +746,9 @@ public sealed class ComprasCafeServiceTests
             compraId,
             new RegistrarSecadoCompraCafeRequest
             {
-                FechaRecoleccion = Today.AddDays(-1),
+                FechaRecoleccion = Today.AddDays(-1).ToDateOnly(),
                 PesoFinalKg = 200m,
-                FechaPesajeFinal = Today,
+                FechaPesajeFinal = Today.ToDateOnly(),
                 Completo = true,
             },
             usuarioId: null,
@@ -899,7 +930,7 @@ public sealed class ComprasCafeServiceTests
             new UpdateCompraCafeRequest
             {
                 CaficultorId = otroCaficultor.CaficultorId,
-                FechaCompra = Today.AddDays(-2),
+                FechaCompra = Today.AddDays(-2).ToDateOnly(),
                 TipoCompraCafeId = otroTipo.TipoCompraCafeId,
                 VariedadCafeId = otraVariedad.VariedadCafeId,
                 PesoInicialKg = 300m,
@@ -1072,7 +1103,7 @@ public sealed class ComprasCafeServiceTests
         var lote = new LoteCafeTerminado
         {
             CodigoLote = "LOTE-COSTO-EDICION",
-            FechaProduccion = Today,
+            FechaProduccion = Today.ToDateOnly(),
             Estado = EstadoLoteCafe.Eliminado,
             CreadoEn = Now.UtcDateTime,
         };
@@ -1096,7 +1127,7 @@ public sealed class ComprasCafeServiceTests
             BaseCantidad = 10m,
             TarifaAplicada = 100m,
             Monto = 1_000m,
-            FechaCosto = Today,
+            FechaCosto = Today.ToDateOnly(),
             EstadoCosto = EstadoCosto.Activo,
             CreadoEn = Now.UtcDateTime,
             DetallesMateriaPrima =
@@ -1110,7 +1141,7 @@ public sealed class ComprasCafeServiceTests
                     CostoKg = 100m,
                     Monto = 1_000m,
                     NumeroCompra = 1,
-                    FechaCompra = Today,
+                    FechaCompra = Today.ToDateOnly(),
                     PesoInicialKg = 250m,
                     PesoFinalKg = 0m,
                     TotalPagar = 2_000_000m,
@@ -1175,7 +1206,7 @@ public sealed class ComprasCafeServiceTests
             new UpdateCompraCafeRequest
             {
                 CaficultorId = seed.Caficultor.CaficultorId,
-                FechaCompra = Today,
+                FechaCompra = Today.ToDateOnly(),
                 TipoCompraCafeId = tipoSinSecado.TipoCompraCafeId,
                 VariedadCafeId = seed.Variedad.VariedadCafeId,
                 PesoInicialKg = 250m,
@@ -1225,7 +1256,7 @@ public sealed class ComprasCafeServiceTests
             new UpdateCompraCafeRequest
             {
                 CaficultorId = seed.Caficultor.CaficultorId,
-                FechaCompra = Today,
+                FechaCompra = Today.ToDateOnly(),
                 TipoCompraCafeId = tipoConSecado.TipoCompraCafeId,
                 VariedadCafeId = seed.Variedad.VariedadCafeId,
                 PesoInicialKg = 250m,
@@ -1501,7 +1532,7 @@ public sealed class ComprasCafeServiceTests
         var lote = new LoteCafeTerminado
         {
             CodigoLote = "LOTE-REVERTIDO",
-            FechaProduccion = Today,
+            FechaProduccion = Today.ToDateOnly(),
             Estado = EstadoLoteCafe.Eliminado,
             CreadoEn = Now.UtcDateTime,
         };
@@ -1678,7 +1709,7 @@ public sealed class ComprasCafeServiceTests
         var lote = new LoteCafeTerminado
         {
             CodigoLote = "LOTE-COSTO-COMPRA",
-            FechaProduccion = Today,
+            FechaProduccion = Today.ToDateOnly(),
             CreadoEn = Now.UtcDateTime,
         };
         db.LotesCafeTerminado.Add(lote);
@@ -1700,7 +1731,7 @@ public sealed class ComprasCafeServiceTests
             BaseCantidad = 10m,
             TarifaAplicada = 100m,
             Monto = 1_000m,
-            FechaCosto = Today,
+            FechaCosto = Today.ToDateOnly(),
             EstadoCosto = EstadoCosto.Activo,
             CreadoEn = Now.UtcDateTime,
             DetallesMateriaPrima =
@@ -1714,7 +1745,7 @@ public sealed class ComprasCafeServiceTests
                     CostoKg = 100m,
                     Monto = 1_000m,
                     NumeroCompra = 1,
-                    FechaCompra = Today,
+                    FechaCompra = Today.ToDateOnly(),
                     PesoInicialKg = 100m,
                     PesoFinalKg = 0m,
                     TotalPagar = 1_000m,
@@ -1758,7 +1789,7 @@ public sealed class ComprasCafeServiceTests
         var lote = new LoteCafeTerminado
         {
             CodigoLote = "LOTE-COSTO-COMPRA-LEGADO",
-            FechaProduccion = Today,
+            FechaProduccion = Today.ToDateOnly(),
             CreadoEn = Now.UtcDateTime,
         };
         db.LotesCafeTerminado.Add(lote);
@@ -1781,7 +1812,7 @@ public sealed class ComprasCafeServiceTests
             BaseCantidad = 10m,
             TarifaAplicada = 100m,
             Monto = 1_000m,
-            FechaCosto = Today,
+            FechaCosto = Today.ToDateOnly(),
             EstadoCosto = EstadoCosto.Activo,
             CreadoEn = Now.UtcDateTime,
         });
@@ -1829,7 +1860,7 @@ public sealed class ComprasCafeServiceTests
         var lote = new LoteCafeTerminado
         {
             CodigoLote = "LOTE-CONSUMO-AJUSTE",
-            FechaProduccion = Today,
+            FechaProduccion = Today.ToDateOnly(),
             Estado = EstadoLoteCafe.Eliminado,
             CreadoEn = Now.UtcDateTime,
         };
@@ -2240,7 +2271,7 @@ public sealed class ComprasCafeServiceTests
         new()
         {
             CaficultorId = seed.Caficultor.CaficultorId,
-            FechaCompra = Today,
+            FechaCompra = Today.ToDateOnly(),
             TipoCompraCafeId = seed.Tipo.TipoCompraCafeId,
             VariedadCafeId = seed.Variedad.VariedadCafeId,
             PesoInicialKg = pesoKg,
@@ -2257,7 +2288,7 @@ public sealed class ComprasCafeServiceTests
         var lote = new LoteCafeTerminado
         {
             CodigoLote = $"LOTE-{Guid.NewGuid():N}"[..20],
-            FechaProduccion = Today,
+            FechaProduccion = Today.ToDateOnly(),
             Estado = estadoLote,
             CreadoEn = Now.UtcDateTime,
         };
@@ -2282,9 +2313,9 @@ public sealed class ComprasCafeServiceTests
         bool completo = false) =>
         new()
         {
-            FechaRecoleccion = Today.AddDays(-1),
+            FechaRecoleccion = Today.AddDays(-1).ToDateOnly(),
             PesoFinalKg = pesoFinalKg,
-            FechaPesajeFinal = Today,
+            FechaPesajeFinal = Today.ToDateOnly(),
             Completo = completo,
         };
 
@@ -2296,7 +2327,7 @@ public sealed class ComprasCafeServiceTests
         new()
         {
             CaficultorId = seed.Caficultor.CaficultorId,
-            FechaCompra = Today,
+            FechaCompra = Today.ToDateOnly(),
             TipoCompraCafeId = seed.Tipo.TipoCompraCafeId,
             VariedadCafeId = seed.Variedad.VariedadCafeId,
             PesoInicialKg = pesoKg,

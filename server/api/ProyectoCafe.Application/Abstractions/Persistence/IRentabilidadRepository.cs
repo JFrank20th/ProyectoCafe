@@ -5,15 +5,15 @@ namespace ProyectoCafe.Application.Abstractions.Persistence;
 /// <summary>Filtro común de los reportes de rentabilidad.</summary>
 public sealed class RentabilidadFiltro
 {
-    public DateTime? Desde { get; init; }
+    public DateOnly? Desde { get; init; }
 
     /// <summary>Fecha final inclusive.</summary>
-    public DateTime? Hasta { get; init; }
+    public DateOnly? Hasta { get; init; }
 
     public IReadOnlyList<int>? LoteCafeIds { get; init; }
 
     /// <summary>Los lotes anteriores a esta fecha no se recalculan ni alertan.</summary>
-    public DateTime FechaInicioCosteo { get; init; } = DateTime.MinValue;
+    public DateOnly FechaInicioCosteo { get; init; } = DateOnly.MinValue;
 }
 
 /// <summary>
@@ -27,7 +27,7 @@ public sealed class ParticipacionVentaRentabilidadRow
     public required DateTime FechaVenta { get; init; }
     public required int LoteCafeId { get; init; }
     public required string CodigoLote { get; init; }
-    public required DateTime FechaProduccion { get; init; }
+    public required DateOnly FechaProduccion { get; init; }
     public required decimal SubtotalLote { get; init; }
     public required decimal CostoLote { get; set; }
     /// <summary>Unidades vendidas en líneas pagadas (excluye obsequios).</summary>
@@ -127,7 +127,7 @@ public sealed class LoteCosteableRow
 {
     public required int LoteCafeId { get; init; }
     public required string CodigoLote { get; init; }
-    public required DateTime FechaProduccion { get; init; }
+    public required DateOnly FechaProduccion { get; init; }
 }
 
 public interface IRentabilidadRepository
@@ -146,8 +146,8 @@ public interface IRentabilidadRepository
     /// <summary>Líneas de venta de un lote para el detalle. Incluye históricos.</summary>
     Task<IReadOnlyList<VentaLineaRentabilidadRow>> ListVentasLineasAsync(
         int loteCafeId,
-        DateTime? desde,
-        DateTime? hasta,
+        DateOnly? desde,
+        DateOnly? hasta,
         CancellationToken ct);
 
     /// <summary>
@@ -156,7 +156,7 @@ public interface IRentabilidadRepository
     /// </summary>
     Task<IReadOnlyList<CostoConceptoRentabilidadRow>> ListCostosConceptoAsync(
         IReadOnlyList<int>? loteCafeIds,
-        DateTime fechaInicioCosteo,
+        DateOnly fechaInicioCosteo,
         CancellationToken ct);
 
     /// <summary>Producción neta y stock actual por lote, agregados en SQL.</summary>
@@ -170,9 +170,9 @@ public interface IRentabilidadRepository
     /// ventas junto a los vendidos.
     /// </summary>
     Task<IReadOnlyList<LoteCosteableRow>> ListLotesCosteablesAsync(
-        DateTime fechaInicioCosteo,
-        DateTime? desde,
-        DateTime? hasta,
+        DateOnly fechaInicioCosteo,
+        DateOnly? desde,
+        DateOnly? hasta,
         CancellationToken ct);
 
     /// <summary>Precio promedio realizado por SKU de los lotes indicados.</summary>

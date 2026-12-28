@@ -103,6 +103,7 @@ public sealed class ComisionVentaService(
             return OperationResult.Success();
         }
 
+        var fechaCalculoUtc = BusinessTime.NormalizeUtc(fechaCalculo);
         var comision = new ComisionVenta
         {
             VentaId = venta.VentaId,
@@ -116,9 +117,9 @@ public sealed class ComisionVentaService(
             BaseCalculo = baseCalculo,
             Monto = monto,
             EstadoComision = EstadoComision.Pendiente,
-            FechaCalculo = fechaCalculo,
+            FechaCalculo = fechaCalculoUtc,
             UsuarioId = usuarioId,
-            CreadoEn = fechaCalculo,
+            CreadoEn = fechaCalculoUtc,
         };
 
         venta.ComisionVenta = comision;
@@ -150,9 +151,10 @@ public sealed class ComisionVentaService(
                 "Una comisión anulada no se puede marcar como pagada."));
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
-        var fechaPago = (request.FechaPago ?? now).Date;
-        if (fechaPago > now.Date)
+        var now = BusinessTime.GetUtcNow(_timeProvider);
+        var today = BusinessTime.GetToday(_timeProvider);
+        var fechaPago = request.FechaPago ?? today;
+        if (fechaPago > today)
         {
             return OperationResult.Validation(Error(
                 nameof(PagarComisionVentaRequest.FechaPago),
@@ -229,7 +231,7 @@ public sealed class ComisionVentaService(
             return OperationResult.Success();
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         comision.EstadoComision = EstadoComision.Anulada;
         comision.AnuladaEn = now;
         comision.MotivoAnulacion = motivoNormalizado;

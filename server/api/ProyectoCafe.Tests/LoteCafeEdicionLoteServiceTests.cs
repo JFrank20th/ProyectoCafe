@@ -26,7 +26,7 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
         var loteId = await CreateLoteAsync(factory, "LOTE-EDITAR-ORIGEN", compra, catalogs);
-        var fechaTueste = DateTime.UtcNow.Date.AddDays(-2);
+        var fechaTueste = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-2);
 
         var result = await ActualizarLoteAsync(
             factory,
@@ -34,7 +34,7 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
             new ActualizarLoteCafeRequest
             {
                 CodigoLote = "  lote-editado-01  ",
-                FechaProduccion = fechaTueste,
+                FechaProduccion = fechaTueste.ToDateOnly(),
             });
 
         Assert.True(result.IsSuccess, ResultMessage(result));
@@ -73,7 +73,7 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
             new ActualizarLoteCafeRequest
             {
                 CodigoLote = "lote-propio",
-                FechaProduccion = DateTime.UtcNow.Date.AddDays(-3),
+                FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-3).ToDateOnly(),
             });
 
         Assert.True(result.IsSuccess, ResultMessage(result));
@@ -96,7 +96,7 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
             new ActualizarLoteCafeRequest
             {
                 CodigoLote = " lote-eliminado ",
-                FechaProduccion = DateTime.UtcNow.Date.AddDays(-2),
+                FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-2).ToDateOnly(),
             });
 
         Assert.Equal(OperationStatus.ValidationFailed, result.Status);
@@ -117,7 +117,7 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
             new ActualizarLoteCafeRequest
             {
                 CodigoLote = "   ",
-                FechaProduccion = DateTime.UtcNow.Date.AddDays(-2),
+                FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-2).ToDateOnly(),
             });
         Assert.Equal(OperationStatus.ValidationFailed, vacio.Status);
         Assert.Contains(nameof(ActualizarLoteCafeRequest.CodigoLote), vacio.Errors.Keys);
@@ -128,7 +128,7 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
             new ActualizarLoteCafeRequest
             {
                 CodigoLote = new string('A', 51),
-                FechaProduccion = DateTime.UtcNow.Date.AddDays(-2),
+                FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-2).ToDateOnly(),
             });
         Assert.Equal(OperationStatus.ValidationFailed, largo.Status);
         Assert.Contains(nameof(ActualizarLoteCafeRequest.CodigoLote), largo.Errors.Keys);
@@ -159,7 +159,7 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
             new ActualizarLoteCafeRequest
             {
                 CodigoLote = "LOTE-FECHA",
-                FechaProduccion = DateTime.UtcNow.AddDays(1),
+                FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(1).ToDateOnly(),
             });
         Assert.Equal(OperationStatus.ValidationFailed, futura.Status);
         Assert.Contains(nameof(ActualizarLoteCafeRequest.FechaProduccion), futura.Errors.Keys);
@@ -182,7 +182,7 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
             new ActualizarLoteCafeRequest
             {
                 CodigoLote = "LOTE-ESTADO-NUEVO",
-                FechaProduccion = DateTime.UtcNow.Date.AddDays(-2),
+                FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-2).ToDateOnly(),
             });
 
         Assert.Equal(OperationStatus.ValidationFailed, result.Status);
@@ -207,7 +207,7 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
             new ActualizarLoteCafeRequest
             {
                 CodigoLote = "LOTE-VENTA-BLOQUEADO",
-                FechaProduccion = DateTime.UtcNow.Date.AddDays(-2),
+                FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-2).ToDateOnly(),
             });
 
         Assert.Equal(OperationStatus.ValidationFailed, result.Status);
@@ -234,7 +234,7 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
             new ActualizarLoteCafeRequest
             {
                 CodigoLote = "LOTE-VENTA-PERMITIDA",
-                FechaProduccion = DateTime.UtcNow.Date.AddDays(-2),
+                FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-2).ToDateOnly(),
             });
 
         Assert.True(result.IsSuccess, ResultMessage(result));
@@ -249,7 +249,7 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
         var loteId = await CreateLoteAsync(factory, "LOTE-ENVASADO", compra, catalogs);
-        var fechaEnvasado = DateTime.UtcNow.Date.AddDays(-4);
+        var fechaEnvasado = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-4);
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
@@ -264,7 +264,7 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
             new ActualizarLoteCafeRequest
             {
                 CodigoLote = "LOTE-ENVASADO",
-                FechaProduccion = DateTime.UtcNow.Date.AddDays(-3),
+                FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-3).ToDateOnly(),
             });
 
         Assert.Equal(OperationStatus.ValidationFailed, result.Status);
@@ -278,7 +278,10 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
         var loteId = await CreateLoteAsync(factory, "LOTE-MOVIMIENTO", compra, catalogs);
-        var fechaMovimiento = DateTime.UtcNow.Date.AddDays(-4);
+        var fechaMovimiento = ProyectoCafe.Application.Common.BusinessTime
+            .ToBusinessDate(DateTime.UtcNow)
+            .AddDays(-4)
+            .ToUtcStartOfBusinessDay();
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
@@ -296,7 +299,7 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
             new ActualizarLoteCafeRequest
             {
                 CodigoLote = "LOTE-MOVIMIENTO",
-                FechaProduccion = DateTime.UtcNow.Date.AddDays(-3),
+                FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-3).ToDateOnly(),
             });
 
         Assert.Equal(OperationStatus.ValidationFailed, result.Status);
@@ -310,7 +313,7 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
         var loteId = await CreateLoteAsync(factory, "LOTE-COSTO", compra, catalogs);
-        var fechaCosto = DateTime.UtcNow.Date.AddDays(-4);
+        var fechaCosto = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-4);
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
@@ -328,7 +331,7 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
             new ActualizarLoteCafeRequest
             {
                 CodigoLote = "LOTE-COSTO",
-                FechaProduccion = DateTime.UtcNow.Date.AddDays(-3),
+                FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-3).ToDateOnly(),
             });
 
         Assert.Equal(OperationStatus.ValidationFailed, result.Status);
@@ -361,7 +364,7 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
             new ActualizarLoteCafeRequest
             {
                 CodigoLote = "LOTE-CONFLICTO-NUEVO",
-                FechaProduccion = DateTime.UtcNow.Date.AddDays(-2),
+                FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-2).ToDateOnly(),
             },
             CancellationToken.None);
 
@@ -412,7 +415,7 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
             new CreateLoteCafeRequest
             {
                 CodigoLote = codigoLote,
-                FechaProduccion = DateTime.UtcNow.AddDays(-1),
+                FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                 Observacion = "Lote de prueba de edición.",
                 TipoTuesteCafeId = compra.TipoTuesteCafeId,
                 Consumos =

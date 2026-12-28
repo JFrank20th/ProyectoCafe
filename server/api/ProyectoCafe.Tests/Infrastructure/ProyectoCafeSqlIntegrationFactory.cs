@@ -107,13 +107,13 @@ public class ProyectoCafeSqlIntegrationFactory : WebApplicationFactory<Program>,
         var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
         var parametros = await db.ParametrosCosteo.SingleOrDefaultAsync();
         if (parametros is not null &&
-            parametros.FechaInicioCosteo > new DateTime(2020, 1, 1))
+            parametros.FechaInicioCosteo > new DateOnly(2020, 1, 1))
         {
             // La migración inicial fija la fecha de inicio al día en que se crea
             // la base. Los lotes de prueba usan fechas relativas al día actual,
             // así que se habilita el costeo histórico para evitar pruebas
             // dependientes del día de ejecución.
-            parametros.FechaInicioCosteo = new DateTime(2020, 1, 1);
+            parametros.FechaInicioCosteo = new DateOnly(2020, 1, 1);
             await db.SaveChangesAsync();
         }
     }
@@ -182,7 +182,7 @@ public class ProyectoCafeSqlIntegrationFactory : WebApplicationFactory<Program>,
             new CreateCompraCafeRequest
             {
                 CaficultorId = caficultor.CaficultorId,
-                FechaCompra = now.Date,
+                FechaCompra = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(now),
                 TipoCompraCafeId = tipoCompra.TipoCompraCafeId,
                 VariedadCafeId = variedad.VariedadCafeId,
                 PesoInicialKg = pesoInicialKg,
@@ -204,9 +204,9 @@ public class ProyectoCafeSqlIntegrationFactory : WebApplicationFactory<Program>,
                 result.Value!.CompraCafeId,
                 new RegistrarSecadoCompraCafeRequest
                 {
-                    FechaRecoleccion = now.Date.AddDays(-2),
+                    FechaRecoleccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(now).AddDays(-2),
                     PesoFinalKg = pesoInicialKg,
-                    FechaPesajeFinal = now.Date.AddDays(-1),
+                    FechaPesajeFinal = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(now).AddDays(-1),
                     Completo = true,
                     Observacion = "Secado de prueba.",
                 },

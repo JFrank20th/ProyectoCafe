@@ -19,7 +19,8 @@ import Typography from '@mui/material/Typography';
 
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { pagarComision } from '@/lib/costos/api';
-import { formatCop, todayIsoDate } from '@/lib/costos/format';
+import { formatCop } from '@/lib/costos/format';
+import { todayBusinessDate } from '@/lib/fechas';
 import type { ComisionVenta } from '@/lib/ventas/comisiones';
 
 export type ComisionPagoDialogProps = {
@@ -39,7 +40,7 @@ export function ComisionPagoDialog({
   const t = useTranslations('costos');
   const locale = useLocale();
 
-  const [fechaPago, setFechaPago] = useState(todayIsoDate());
+  const [fechaPago, setFechaPago] = useState(todayBusinessDate());
   const [referenciaPago, setReferenciaPago] = useState('');
   const [observacion, setObservacion] = useState('');
   const [moreDetailsOpen, setMoreDetailsOpen] = useState(false);
@@ -49,7 +50,7 @@ export function ComisionPagoDialog({
 
   useEffect(() => {
     if (!open) return;
-    setFechaPago(todayIsoDate());
+    setFechaPago(todayBusinessDate());
     setReferenciaPago('');
     setObservacion('');
     setMoreDetailsOpen(false);
@@ -58,7 +59,7 @@ export function ComisionPagoDialog({
     setDialogError(null);
   }, [open, comision?.comisionVentaId]);
 
-  const dateInvalid = submitted && (!fechaPago || fechaPago > todayIsoDate());
+  const dateInvalid = submitted && (!fechaPago || fechaPago > todayBusinessDate());
 
   function closeDialog() {
     if (saving) return;
@@ -71,7 +72,7 @@ export function ComisionPagoDialog({
     setSubmitted(true);
     setDialogError(null);
 
-    if (!fechaPago || fechaPago > todayIsoDate()) {
+    if (!fechaPago || fechaPago > todayBusinessDate()) {
       setDialogError(t('fieldInvalid'));
       return;
     }

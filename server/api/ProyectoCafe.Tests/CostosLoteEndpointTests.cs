@@ -92,7 +92,7 @@ public sealed class CostosLoteEndpointTests : ProyectoCafeApiTestBase, IClassFix
         Assert.Null(created.TarifaAplicada);
         Assert.Equal(0m, created.PorcentajeDesperdicioAplicado);
         Assert.Equal(200_000m, created.Monto);
-        Assert.Equal(DateTime.UtcNow.Date, created.FechaCosto);
+        Assert.Equal(ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow), created.FechaCosto);
         Assert.Equal(EstadoCosto.Activo, created.EstadoCosto);
         Assert.Equal(1, created.UsuarioId);
 

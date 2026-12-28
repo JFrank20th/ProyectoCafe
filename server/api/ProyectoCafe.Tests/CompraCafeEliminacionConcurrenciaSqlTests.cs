@@ -292,7 +292,7 @@ public sealed class CompraCafeEliminacionConcurrenciaSqlTests
                 compraId,
                 new RegistrarSecadoCompraCafeRequest
                 {
-                    FechaRecoleccion = DateTime.UtcNow.Date.AddDays(-2),
+                    FechaRecoleccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-2).ToDateOnly(),
                     PesoFinalKg = 200m,
                     Completo = true,
                     Observacion = "Concurrencia con eliminación.",
@@ -388,7 +388,7 @@ public sealed class CompraCafeEliminacionConcurrenciaSqlTests
             new CreateCompraCafeRequest
             {
                 CaficultorId = caficultor.CaficultorId,
-                FechaCompra = now.Date,
+                FechaCompra = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(now).ToDateOnly(),
                 TipoCompraCafeId = tipo.TipoCompraCafeId,
                 VariedadCafeId = variedad.VariedadCafeId,
                 PesoInicialKg = 250m,
@@ -411,7 +411,7 @@ public sealed class CompraCafeEliminacionConcurrenciaSqlTests
         new()
         {
             CodigoLote = codigoLote,
-            FechaProduccion = DateTime.UtcNow.Date.AddDays(-1),
+            FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             Observacion = "Concurrencia de eliminación de compra.",
             TipoTuesteCafeId = tipoTuesteCafeId,
             Consumos =

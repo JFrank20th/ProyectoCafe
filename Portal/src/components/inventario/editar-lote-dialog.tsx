@@ -13,13 +13,13 @@ import TextField from '@mui/material/TextField';
 
 import { useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
+import { extractDateOnly, todayBusinessDate } from '@/lib/fechas';
 import type { LoteCafeDetalle } from '@/lib/inventario/cafe';
 import {
   LOTE_CODE_MAX_LENGTH,
   buildEditarLotePayload,
   calcularFechaVencimiento,
   resolveEditarLoteError,
-  todayIsoUtc,
   validateEditarLoteInput,
   type EditarLoteFieldErrors,
 } from '@/lib/inventario/operations';
@@ -32,7 +32,7 @@ export type EditarLoteDialogProps = {
 };
 
 function normalizarFecha(value: string | null | undefined): string {
-  return value ? value.trim().slice(0, 10) : '';
+  return extractDateOnly(value);
 }
 
 export function EditarLoteDialog({
@@ -51,7 +51,7 @@ export function EditarLoteDialog({
   const [saving, setSaving] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
 
-  const todayIso = todayIsoUtc();
+  const todayIso = todayBusinessDate();
 
   useEffect(() => {
     if (!open) return;

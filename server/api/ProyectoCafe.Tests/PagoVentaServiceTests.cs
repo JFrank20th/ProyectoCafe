@@ -7,6 +7,7 @@ namespace ProyectoCafe.Tests;
 public sealed class PagoVentaServiceTests
 {
     private static readonly DateTime Now = new(2026, 12, 20, 15, 0, 0, DateTimeKind.Utc);
+    private static readonly DateOnly Today = new(2026, 12, 20);
 
     [Fact]
     public void ValidarPago_FechaPagoNula_RechazaConErrorDeValidacion()
@@ -18,7 +19,7 @@ public sealed class PagoVentaServiceTests
                 FechaPago = null,
                 MetodoPago = "Efectivo",
             },
-            Now);
+            Today);
 
         Assert.Equal(OperationStatus.ValidationFailed, result.Status);
         Assert.True(result.Errors.ContainsKey(nameof(CreatePagoVentaRequest.FechaPago)));
@@ -34,7 +35,7 @@ public sealed class PagoVentaServiceTests
                 FechaPago = default,
                 MetodoPago = "Efectivo",
             },
-            Now);
+            Today);
 
         Assert.Equal(OperationStatus.ValidationFailed, result.Status);
         Assert.True(result.Errors.ContainsKey(nameof(CreatePagoVentaRequest.FechaPago)));
@@ -43,16 +44,16 @@ public sealed class PagoVentaServiceTests
     [Fact]
     public void ValidarPago_FechaPagoPasada_EsValida()
     {
-        var fechaPago = Now.AddDays(-2);
+        var fechaPago = Today.AddDays(-2);
         var result = PagoVentaService.ValidarPago(
             new CreatePagoVentaRequest
             {
                 Monto = 10000m,
-                FechaPago = fechaPago,
+                FechaPago = fechaPago.ToDateOnly(),
                 MetodoPago = "Efectivo",
                 Referencia = "  Caja 1  ",
             },
-            Now);
+            Today);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(fechaPago, result.Value!.FechaPago);
@@ -66,10 +67,10 @@ public sealed class PagoVentaServiceTests
             new CreatePagoVentaRequest
             {
                 Monto = 10000m,
-                FechaPago = Now.AddDays(1),
+                FechaPago = Today.AddDays(1).ToDateOnly(),
                 MetodoPago = "Efectivo",
             },
-            Now);
+            Today);
 
         Assert.Equal(OperationStatus.ValidationFailed, result.Status);
         Assert.True(result.Errors.ContainsKey(nameof(CreatePagoVentaRequest.FechaPago)));

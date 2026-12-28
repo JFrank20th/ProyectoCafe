@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
+import { formatInstant } from '@/lib/fechas';
 import { apiFetch } from '@/lib/api/client';
 import { type LoteCafeResumen } from '@/lib/inventario/cafe';
 import {
@@ -357,7 +358,7 @@ export function VentaDetalleDialog({
                 </Typography>
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3} useFlexGap flexWrap="wrap">
                   <BoxInfo label={ts('saleNumberLabel')} value={String(ventaActual.numeroVenta)} />
-                  <BoxInfo label={tf('date')} value={new Date(ventaActual.fechaVenta).toLocaleString(locale)} />
+                  <BoxInfo label={tf('date')} value={formatInstant(locale, ventaActual.fechaVenta)} />
                   <BoxInfo label={ts('clientLabel')} value={ventaActual.clienteNombre || ts('noCliente')} />
                   <Box sx={{ minWidth: 140 }}>
                     <Typography variant="caption" color="text.secondary">
@@ -456,12 +457,12 @@ export function VentaDetalleDialog({
 
             {ventaActual.estado === 2 && ventaActual.motivoCancelacion ? (
               <Alert severity="warning">
-                {`${ts('statusCancelled')}${ventaActual.canceladoEn ? ` ${new Date(ventaActual.canceladoEn).toLocaleString(locale)}` : ''}: ${ventaActual.motivoCancelacion}`}
+                {`${ts('statusCancelled')}${ventaActual.canceladoEn ? ` ${formatInstant(locale, ventaActual.canceladoEn)}` : ''}: ${ventaActual.motivoCancelacion}`}
               </Alert>
             ) : null}
             {ventaActual.estado === 3 && ventaActual.motivoAnulacion ? (
               <Alert severity="error">
-                {`${ts('statusAnnulled')}${ventaActual.anuladoEn ? ` ${new Date(ventaActual.anuladoEn).toLocaleString(locale)}` : ''}: ${ventaActual.motivoAnulacion}`}
+                {`${ts('statusAnnulled')}${ventaActual.anuladoEn ? ` ${formatInstant(locale, ventaActual.anuladoEn)}` : ''}: ${ventaActual.motivoAnulacion}`}
               </Alert>
             ) : null}
 
@@ -758,7 +759,7 @@ export function VentaDetalleDialog({
                               {movimiento.tipoMovimiento === 2 ? ts('movementOut') : movimiento.tipoMovimiento}
                             </TableCell>
                             <TableCell align="right">{movimiento.cantidadPaquetes}</TableCell>
-                            <TableCell>{new Date(movimiento.fechaMovimiento).toLocaleString(locale)}</TableCell>
+                            <TableCell>{formatInstant(locale, movimiento.fechaMovimiento)}</TableCell>
                             <TableCell>{movimiento.referencia || '-'}</TableCell>
                           </TableRow>
                         ))}

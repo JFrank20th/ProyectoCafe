@@ -52,7 +52,7 @@ public sealed class ParametrosCosteoEndpointTests : ProyectoCafeApiTestBase, ICl
         Assert.Equal(1, parametros.ParametroCosteoId);
         Assert.Equal(32.5m, parametros.MargenObjetivoPorcentaje);
         Assert.Equal(12, parametros.DiasAlertaCostoPendiente);
-        Assert.Equal(new DateTime(2026, 12, 1), parametros.FechaInicioCosteo);
+        Assert.Equal(new DateOnly(2026, 12, 1), parametros.FechaInicioCosteo);
     }
 
     [Fact]

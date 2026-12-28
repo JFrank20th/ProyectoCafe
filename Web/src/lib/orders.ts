@@ -1,5 +1,6 @@
 import type { MoliendaPublica, PublicProduct, PublicSite } from './api/types';
 import type { CartLine, CartLineView } from './cart';
+import { parseInstantDate } from './format';
 
 /**
  * Utilidades puras del flujo de pedidos públicos (checkout y seguimiento).
@@ -482,7 +483,7 @@ export function isStoredOrderTokenExpired(
   if (!entry?.expiresAt) {
     return false;
   }
-  const expiration = new Date(entry.expiresAt).getTime();
+  const expiration = parseInstantDate(entry.expiresAt)?.getTime() ?? Number.NaN;
   return Number.isFinite(expiration) && expiration <= now;
 }
 
@@ -626,7 +627,7 @@ function parseRetryAfter(value: string | null | undefined): number | null {
   if (Number.isFinite(seconds) && seconds >= 0) {
     return Math.ceil(seconds);
   }
-  const date = new Date(value).getTime();
+  const date = parseInstantDate(value)?.getTime() ?? Number.NaN;
   if (!Number.isFinite(date)) {
     return null;
   }

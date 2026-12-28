@@ -349,7 +349,7 @@ public sealed class ComprasCafeModelTests
         var compra = new CompraCafe
         {
             NumeroCompra = 1,
-            FechaCompra = new DateTime(2026, 11, 30),
+            FechaCompra = new DateOnly(2026, 11, 30),
             Caficultor = caficultor,
             TipoCompraCafe = tipo,
             PesoInicialKg = 250m,
@@ -374,8 +374,8 @@ public sealed class ComprasCafeModelTests
         });
         compra.Secados.Add(new SecadoCompraCafe
         {
-            FechaRecoleccion = new DateTime(2026, 11, 20),
-            FechaPesajeFinal = new DateTime(2026, 11, 30),
+            FechaRecoleccion = new DateOnly(2026, 11, 20),
+            FechaPesajeFinal = new DateOnly(2026, 11, 30),
             PesoFinalKg = 200m,
             Completo = true,
             ReduccionKg = 50m,
@@ -436,7 +436,7 @@ public sealed class ComprasCafeModelTests
         var compra = new CompraCafe
         {
             NumeroCompra = 1,
-            FechaCompra = new DateTime(2026, 11, 30),
+            FechaCompra = new DateOnly(2026, 11, 30),
             Caficultor = caficultor,
             TipoCompraCafe = tipo,
             PesoInicialKg = 250m,
@@ -464,8 +464,8 @@ public sealed class ComprasCafeModelTests
 
         compra.Secados.Add(new SecadoCompraCafe
         {
-            FechaRecoleccion = new DateTime(2026, 11, 20),
-            FechaPesajeFinal = new DateTime(2026, 11, 30),
+            FechaRecoleccion = new DateOnly(2026, 11, 20),
+            FechaPesajeFinal = new DateOnly(2026, 11, 30),
             PesoFinalKg = 200m,
             Completo = true,
             ReduccionKg = 50m,

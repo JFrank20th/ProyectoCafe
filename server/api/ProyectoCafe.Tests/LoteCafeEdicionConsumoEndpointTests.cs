@@ -479,7 +479,7 @@ public sealed class LoteCafeEdicionConsumoEndpointTests : ProyectoCafeApiTestBas
         {
             var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
             var parametros = await db.ParametrosCosteo.SingleAsync();
-            parametros.FechaInicioCosteo = DateTime.UtcNow.Date.AddDays(1);
+            parametros.FechaInicioCosteo = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(1);
             await db.SaveChangesAsync();
         }
 
@@ -660,7 +660,7 @@ public sealed class LoteCafeEdicionConsumoEndpointTests : ProyectoCafeApiTestBas
             new
             {
                 codigoLote,
-                fechaProduccion = DateTime.UtcNow.AddDays(-1),
+                fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                 observacion = "Lote de prueba de edición.",
                 tipoTuesteCafeId,
                 consumos = consumos.Select(x => new

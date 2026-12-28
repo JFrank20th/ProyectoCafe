@@ -107,7 +107,7 @@ BEGIN
         Estado int NOT NULL
             CONSTRAINT DF_Seguridad_Usuarios_Estado DEFAULT (1),
         CreadoEn datetime2(7) NOT NULL
-            CONSTRAINT DF_Seguridad_Usuarios_CreadoEn DEFAULT (sysdatetime()),
+            CONSTRAINT DF_Seguridad_Usuarios_CreadoEn DEFAULT (sysutcdatetime()),
         ActualizadoEn datetime2 NULL,
         UltimoLoginEn datetime2 NULL,
         IntentosFallidosLogin int NOT NULL
@@ -158,7 +158,7 @@ BEGIN
         Estado int NOT NULL
             CONSTRAINT DF_Inventario_PresentacionesCafe_Estado DEFAULT (1),
         CreadoEn datetime2(7) NOT NULL
-            CONSTRAINT DF_Inventario_PresentacionesCafe_CreadoEn DEFAULT (sysdatetime()),
+            CONSTRAINT DF_Inventario_PresentacionesCafe_CreadoEn DEFAULT (sysutcdatetime()),
         ActualizadoEn datetime2(7) NULL,
         RowVersion rowversion NOT NULL,
         CONSTRAINT PK_PresentacionesCafe PRIMARY KEY CLUSTERED (PresentacionCafeId),
@@ -177,7 +177,7 @@ BEGIN
         Estado int NOT NULL
             CONSTRAINT DF_Inventario_TiposCafe_Estado DEFAULT (1),
         CreadoEn datetime2(7) NOT NULL
-            CONSTRAINT DF_Inventario_TiposCafe_CreadoEn DEFAULT (sysdatetime()),
+            CONSTRAINT DF_Inventario_TiposCafe_CreadoEn DEFAULT (sysutcdatetime()),
         ActualizadoEn datetime2(7) NULL,
         RowVersion rowversion NOT NULL,
         CONSTRAINT PK_TiposCafe PRIMARY KEY CLUSTERED (TipoCafeId)
@@ -190,14 +190,14 @@ BEGIN
     (
         LoteCafeId int IDENTITY(1,1) NOT NULL,
         CodigoLote nvarchar(50) NOT NULL,
-        FechaProduccion datetime2(7) NOT NULL,
-        FechaEnvasado datetime2(7) NULL,
-        FechaVencimiento datetime2(7) NULL,
+        FechaProduccion date NOT NULL,
+        FechaEnvasado date NULL,
+        FechaVencimiento date NULL,
         Estado int NOT NULL
             CONSTRAINT DF_Inventario_LotesCafeTerminado_Estado DEFAULT (1),
         Observacion nvarchar(250) NULL,
         CreadoEn datetime2(7) NOT NULL
-            CONSTRAINT DF_Inventario_LotesCafeTerminado_CreadoEn DEFAULT (sysdatetime()),
+            CONSTRAINT DF_Inventario_LotesCafeTerminado_CreadoEn DEFAULT (sysutcdatetime()),
         ActualizadoEn datetime2(7) NULL,
         RowVersion rowversion NOT NULL,
         CONSTRAINT PK_LotesCafeTerminado PRIMARY KEY CLUSTERED (LoteCafeId),
@@ -222,7 +222,7 @@ BEGIN
             CAST((CAST(CantidadPaquetes AS decimal(18,3)) * PesoUnitarioGramos) / 1000.0 AS decimal(18,3))
         ) PERSISTED,
         CreadoEn datetime2(7) NOT NULL
-            CONSTRAINT DF_Inventario_LotesCafeExistencias_CreadoEn DEFAULT (sysdatetime()),
+            CONSTRAINT DF_Inventario_LotesCafeExistencias_CreadoEn DEFAULT (sysutcdatetime()),
         ActualizadoEn datetime2(7) NULL,
         RowVersion rowversion NOT NULL,
         CONSTRAINT PK_LotesCafeExistencias PRIMARY KEY CLUSTERED (LoteCafeExistenciaId),
@@ -252,12 +252,12 @@ BEGIN
         CantidadPaquetes int NOT NULL,
         PesoNetoKg decimal(18,3) NOT NULL,
         FechaMovimiento datetime2(7) NOT NULL
-            CONSTRAINT DF_Inventario_MovimientosLoteCafe_FechaMovimiento DEFAULT (sysdatetime()),
+            CONSTRAINT DF_Inventario_MovimientosLoteCafe_FechaMovimiento DEFAULT (sysutcdatetime()),
         Referencia nvarchar(100) NULL,
         Observacion nvarchar(250) NULL,
         UsuarioId int NULL,
         CreadoEn datetime2(7) NOT NULL
-            CONSTRAINT DF_Inventario_MovimientosLoteCafe_CreadoEn DEFAULT (sysdatetime()),
+            CONSTRAINT DF_Inventario_MovimientosLoteCafe_CreadoEn DEFAULT (sysutcdatetime()),
         CONSTRAINT PK_MovimientosLoteCafe PRIMARY KEY CLUSTERED (MovimientoLoteCafeId),
         CONSTRAINT CK_Inventario_MovimientosLoteCafe_CantidadPaquetes
             CHECK (CantidadPaquetes > 0),

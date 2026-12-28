@@ -36,9 +36,9 @@ public sealed class InventarioCompraCafeConcurrenciaSqlTests
 
         var request = new RegistrarSecadoCompraCafeRequest
         {
-            FechaRecoleccion = DateTime.UtcNow.Date.AddDays(-2),
+            FechaRecoleccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-2).ToDateOnly(),
             PesoFinalKg = 200m,
-            FechaPesajeFinal = DateTime.UtcNow.Date.AddDays(-1),
+            FechaPesajeFinal = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             Completo = true,
             Observacion = "Concurrencia de secado.",
         };
@@ -126,7 +126,7 @@ public sealed class InventarioCompraCafeConcurrenciaSqlTests
             new CreateCompraCafeRequest
             {
                 CaficultorId = caficultor.CaficultorId,
-                FechaCompra = DateTime.UtcNow.Date,
+                FechaCompra = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).ToDateOnly(),
                 TipoCompraCafeId = tipo.TipoCompraCafeId,
                 VariedadCafeId = variedad.VariedadCafeId,
                 PesoInicialKg = 250m,

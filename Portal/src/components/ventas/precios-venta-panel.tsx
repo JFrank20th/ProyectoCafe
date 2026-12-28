@@ -6,6 +6,7 @@ import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
+import { formatInstant } from '@/lib/fechas';
 import { type PresentacionCafe } from '@/lib/inventario/cafe';
 import {
   type PrecioVenta,
@@ -206,7 +207,7 @@ export function PreciosVentaPanel({
                       </TableCell>
                       <TableCell>
                         {item.actualizadoEn
-                          ? new Date(item.actualizadoEn).toLocaleString(locale)
+                          ? formatInstant(locale, item.actualizadoEn)
                           : '—'}
                       </TableCell>
                       {canEdit ? (

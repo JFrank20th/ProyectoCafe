@@ -5,6 +5,11 @@ import {
   type EstadoUnificadoCompraCafe,
   type InventarioCompraCafeResumen,
 } from '@/lib/compras/cafe';
+import {
+  compareDateOnly,
+  isDateOnlyBefore,
+  isValidDateOnly,
+} from '@/lib/fechas';
 
 export type FilaCompraUnificada = {
   compraCafeId: number;
@@ -125,8 +130,21 @@ export function filtrarFilas(
     if (filtros.fechaDesde || filtros.fechaHasta) {
       if (!fuente || !fuente.fechaCompra) return false;
       const fecha = toDateOnly(fuente.fechaCompra);
-      if (filtros.fechaDesde && fecha < filtros.fechaDesde) return false;
-      if (filtros.fechaHasta && fecha > filtros.fechaHasta) return false;
+      if (!isValidDateOnly(fecha)) return false;
+      if (
+        filtros.fechaDesde &&
+        isValidDateOnly(filtros.fechaDesde) &&
+        isDateOnlyBefore(fecha, filtros.fechaDesde)
+      ) {
+        return false;
+      }
+      if (
+        filtros.fechaHasta &&
+        isValidDateOnly(filtros.fechaHasta) &&
+        compareDateOnly(fecha, filtros.fechaHasta) > 0
+      ) {
+        return false;
+      }
     }
 
     if (filtros.soloDisponibles) {

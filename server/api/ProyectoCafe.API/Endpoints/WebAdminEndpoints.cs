@@ -229,8 +229,8 @@ public static class WebAdminEndpoints
         orders.MapGet("", async (
             string? estado,
             string? estadoPago,
-            DateTime? fechaDesde,
-            DateTime? fechaHasta,
+            DateOnly? fechaDesde,
+            DateOnly? fechaHasta,
             string? codigo,
             int? page,
             int? pageSize,

@@ -13,6 +13,7 @@ import TableRow from '@mui/material/TableRow';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
+import { formatBusinessDate } from '@/lib/fechas';
 
 export type VentaPagoRow = {
   id: string | number;
@@ -59,7 +60,7 @@ export function VentaPagosTable({ pagos, onRemove }: VentaPagosTableProps) {
         <TableBody>
           {sortedPagos.map((pago) => (
             <TableRow key={pago.id} hover>
-              <TableCell>{new Date(pago.fechaPago).toLocaleString(locale)}</TableCell>
+              <TableCell>{formatBusinessDate(locale, pago.fechaPago) || '—'}</TableCell>
               <TableCell>{pago.metodoPago}</TableCell>
               <TableCell>{pago.referencia || '-'}</TableCell>
               <TableCell align="right" sx={{ fontWeight: 600 }}>

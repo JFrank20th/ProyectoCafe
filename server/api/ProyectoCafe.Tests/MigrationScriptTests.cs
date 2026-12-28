@@ -34,6 +34,72 @@ public sealed class MigrationScriptTests
         }
     }
 
+    [Fact]
+    public void ScriptsSql_SoloUsanDefaultsUtc()
+    {
+        var script = File.ReadAllText(FindRepositoryFile(ScriptRelativePath));
+        var createScript = File.ReadAllText(
+            FindRepositoryFile("tools/sqlserver-create-current.sql"));
+
+        Assert.DoesNotContain("sysdatetime()", script, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(
+            "sysdatetime()",
+            createScript,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("sysutcdatetime()", script, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("sysutcdatetime()", createScript, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void OfficialScript_ContieneMigracionDeFechasYNormalizacionIdempotente()
+    {
+        var script = File.ReadAllText(FindRepositoryFile(ScriptRelativePath));
+
+        Assert.Contains(
+            "20261228004635_SepararInstantesUtcYFechasNegocio",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains("CAST([FechaPago] AS date)", script, StringComparison.Ordinal);
+        Assert.Contains("CAST([FechaProduccion] AS date)", script, StringComparison.Ordinal);
+        Assert.Contains("CAST([FechaEnvasado] AS date)", script, StringComparison.Ordinal);
+        Assert.Contains("CAST([FechaVencimiento] AS date)", script, StringComparison.Ordinal);
+        Assert.Contains(
+            "DATEADD(hour, 5, [FechaMovimiento])",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "WHERE [FechaMovimiento] = CAST(CAST([FechaMovimiento] AS date) AS datetime2(7))",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "DROP CONSTRAINT [CK_Inventario_LotesCafeTerminado_Fechas]",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "ADD CONSTRAINT [CK_Inventario_LotesCafeTerminado_Fechas]",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "ALTER TABLE [Ventas].[PagosVenta] ALTER COLUMN [FechaPago] date NOT NULL",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "ALTER TABLE [Inventario].[LotesCafeTerminado] ALTER COLUMN [FechaProduccion] date NOT NULL",
+            script,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CreateCurrentScript_UsaDateParaFechasDeNegocioDeLotes()
+    {
+        var createScript = File.ReadAllText(
+            FindRepositoryFile("tools/sqlserver-create-current.sql"));
+
+        Assert.Contains("FechaProduccion date NOT NULL", createScript, StringComparison.Ordinal);
+        Assert.Contains("FechaEnvasado date NULL", createScript, StringComparison.Ordinal);
+        Assert.Contains("FechaVencimiento date NULL", createScript, StringComparison.Ordinal);
+    }
+
     private static string FindRepositoryFile(string relativePath)
     {
         var normalized = relativePath.Replace('/', Path.DirectorySeparatorChar);

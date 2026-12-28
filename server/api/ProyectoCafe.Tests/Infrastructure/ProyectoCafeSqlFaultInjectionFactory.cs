@@ -127,7 +127,7 @@ public sealed class ThrowingLoteCafeRepository : ILoteCafeRepository
 
     public Task<bool> TieneFechasHistoricasAnterioresAsync(
         int loteCafeId,
-        DateTime fechaProduccion,
+        DateOnly fechaProduccion,
         CancellationToken ct) =>
         _inner.TieneFechasHistoricasAnterioresAsync(loteCafeId, fechaProduccion, ct);
 

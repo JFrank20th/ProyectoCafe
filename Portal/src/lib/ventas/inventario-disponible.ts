@@ -1,3 +1,8 @@
+import {
+  compareDateOnly,
+  isValidDateOnly,
+  toBusinessDateString,
+} from '@/lib/fechas';
 import type { ExistenciaCafe } from '@/lib/inventario/cafe';
 
 export type LoteReferenciaInventario = {
@@ -44,44 +49,29 @@ type LoteEnConstruccion = {
   loteCodigo: string;
   fechaProduccion: string | null;
   tipoTuesteCafeNombre: string | null;
-  fechaOrden: number | null;
+  fechaOrden: string | null;
   gramajes: Map<number, GramajeEnConstruccion>;
 };
 
 type FechaTuesteNormalizada = {
   valor: string | null;
-  timestamp: number | null;
+  orden: string | null;
 };
-
-const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 function normalizarFechaTueste(value?: string | null): FechaTuesteNormalizada {
   const raw = value?.trim();
   if (!raw) {
-    return { valor: null, timestamp: null };
+    return { valor: null, orden: null };
   }
 
-  const dateOnlyMatch = DATE_ONLY_PATTERN.exec(raw);
-  if (dateOnlyMatch) {
-    const year = Number(dateOnlyMatch[1]);
-    const month = Number(dateOnlyMatch[2]);
-    const day = Number(dateOnlyMatch[3]);
-    const timestamp = Date.UTC(year, month - 1, day);
-    const date = new Date(timestamp);
-    const isValidDate =
-      date.getUTCFullYear() === year &&
-      date.getUTCMonth() === month - 1 &&
-      date.getUTCDate() === day;
-
-    return isValidDate
-      ? { valor: raw, timestamp }
-      : { valor: null, timestamp: null };
+  if (isValidDateOnly(raw)) {
+    return { valor: raw, orden: raw };
   }
 
-  const timestamp = Date.parse(raw);
-  return Number.isNaN(timestamp)
-    ? { valor: null, timestamp: null }
-    : { valor: raw, timestamp };
+  const businessDate = toBusinessDateString(raw);
+  return businessDate
+    ? { valor: raw, orden: businessDate }
+    : { valor: null, orden: null };
 }
 
 export function normalizarTipoTueste(value?: string | null): string | null {
@@ -117,7 +107,7 @@ function compararLotesPorTueste(
     b.fechaOrden !== null &&
     a.fechaOrden !== b.fechaOrden
   ) {
-    return a.fechaOrden - b.fechaOrden;
+    return compareDateOnly(a.fechaOrden, b.fechaOrden);
   }
 
   return a.loteCodigo.localeCompare(b.loteCodigo, 'es', {
@@ -162,7 +152,7 @@ export function agruparExistenciasPorLote(
         tipoTuesteCafeNombre: normalizarTipoTueste(
           loteInfo?.tipoTuesteCafeNombre,
         ),
-        fechaOrden: fechaTueste.timestamp,
+        fechaOrden: fechaTueste.orden,
         gramajes: new Map<number, GramajeEnConstruccion>(),
       };
       lotes.set(existencia.loteCafeId, lote);

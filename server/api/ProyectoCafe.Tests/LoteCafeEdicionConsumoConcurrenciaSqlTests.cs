@@ -798,8 +798,8 @@ public sealed class LoteCafeEdicionConsumoConcurrenciaSqlTests
         var lote = new LoteCafeTerminado
         {
             CodigoLote = $"LOTE-CONC-HIST-{Suffix()}",
-            FechaProduccion = now.Date.AddDays(-10),
-            FechaVencimiento = now.Date.AddDays(-10).AddMonths(3),
+            FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(now).AddDays(-10).ToDateOnly(),
+            FechaVencimiento = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(now).AddDays(-10).AddMonths(3).ToDateOnly(),
             Estado = EstadoLoteCafe.Activo,
             Observacion = "Lote histórico para concurrencia de regularización.",
             EsMezcla = false,
@@ -829,7 +829,7 @@ public sealed class LoteCafeEdicionConsumoConcurrenciaSqlTests
             OrigenMovimiento = OrigenMovimientoLoteCafe.ProduccionInicial,
             CantidadPaquetes = 20,
             PesoNetoKg = 5m,
-            FechaMovimiento = lote.FechaProduccion,
+            FechaMovimiento = lote.FechaProduccion.ToUtcStartOfBusinessDay(),
             Observacion = "Producción inicial del lote histórico.",
             CreadoEn = now,
         });
@@ -895,7 +895,7 @@ public sealed class LoteCafeEdicionConsumoConcurrenciaSqlTests
         new()
         {
             CodigoLote = codigoLote,
-            FechaProduccion = DateTime.UtcNow.Date.AddDays(-1),
+            FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             Observacion = "Lote de prueba de concurrencia de edición.",
             TipoTuesteCafeId = compra.TipoTuesteCafeId,
             Consumos = consumos
@@ -1044,7 +1044,7 @@ public sealed class LoteCafeEdicionConsumoConcurrenciaSqlTests
                     detalle.PesoConsumidoKg * costoKgEsperado),
                 detalle.Monto);
             Assert.Equal(compra.NumeroCompra, detalle.NumeroCompra);
-            Assert.Equal(compra.FechaCompra.Date, detalle.FechaCompra.Date);
+            Assert.Equal(compra.FechaCompra, detalle.FechaCompra);
             Assert.Equal(compra.PesoInicialKg, detalle.PesoInicialKg);
             Assert.Equal(pesoFinalKg, detalle.PesoFinalKg);
             Assert.Equal(compra.TotalPagar, detalle.TotalPagar);

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 
 import { ApiError } from '@/lib/api/client';
+import { addDaysDateOnly, todayBusinessDate } from '@/lib/fechas';
 import type { LoteCafeResumen } from '@/lib/inventario/cafe';
 import {
   anulateVenta,
@@ -392,11 +393,8 @@ test('sale payment summary calculates pending balance from total and registered 
 });
 
 test('payment validation mirrors the sale detail rules', () => {
-  const today = new Date();
-  const pastDate = new Date(today.getTime() - 24 * 60 * 60 * 1000);
-  const past = `${pastDate.getFullYear()}-${String(pastDate.getMonth() + 1).padStart(2, '0')}-${String(pastDate.getDate()).padStart(2, '0')}`;
-  const future = new Date(today.getTime() + 24 * 60 * 60 * 1000);
-  const futureIso = `${future.getFullYear()}-${String(future.getMonth() + 1).padStart(2, '0')}-${String(future.getDate()).padStart(2, '0')}`;
+  const past = addDaysDateOnly(todayBusinessDate(), -1);
+  const futureIso = addDaysDateOnly(todayBusinessDate(), 1);
 
   assert.equal(validatePagoVentaInput('', 40000, past), 'invalid');
   assert.equal(validatePagoVentaInput('0', 40000, past), 'invalid');
@@ -422,7 +420,7 @@ test('sale creation and payment/delivery endpoints use the shared contracts', as
     pagos: [
       {
         monto: 10000,
-        fechaPago: '2026-12-19T00:00:00.000Z',
+        fechaPago: '2026-12-19',
         metodoPago: 'Efectivo',
         referencia: null,
       },
@@ -449,7 +447,7 @@ test('sale creation and payment/delivery endpoints use the shared contracts', as
   respond(201, { pagoVentaId: 9 });
   await registerPagoVenta(42, {
     monto: 5000,
-    fechaPago: '2026-12-19T00:00:00.000Z',
+    fechaPago: '2026-12-19',
     metodoPago: 'Transferencia',
     referencia: 'TRX-1',
   });
@@ -457,7 +455,7 @@ test('sale creation and payment/delivery endpoints use the shared contracts', as
   assert.equal(calls[0].init.method, 'POST');
   assert.deepEqual(JSON.parse(String(calls[0].init.body)), {
     monto: 5000,
-    fechaPago: '2026-12-19T00:00:00.000Z',
+    fechaPago: '2026-12-19',
     metodoPago: 'Transferencia',
     referencia: 'TRX-1',
   });

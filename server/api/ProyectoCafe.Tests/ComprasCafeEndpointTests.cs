@@ -37,7 +37,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
         (Permissions.Modulos.ComprasSecado, Permissions.Actions.Crear),
     ];
 
-    private static DateTime Today => DateTime.UtcNow.Date;
+    private static DateOnly Today => ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow);
 
     [Fact]
     public async Task Caficultores_Crud_ReturnsPersistedValuesAndLogicalDelete()
@@ -204,7 +204,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
         var compra = await response.Content.ReadFromJsonAsync<CompraCafeDetalleDto>();
         Assert.NotNull(compra);
         Assert.Equal(1, compra!.NumeroCompra);
-        Assert.Equal(Today, compra.FechaCompra.Date);
+        Assert.Equal(Today, compra!.FechaCompra);
         Assert.Equal("Pedro Pérez", compra.CaficultorNombreAplicado);
         Assert.Equal("900123456", compra.CaficultorIdentificacionAplicada);
         Assert.Equal("LAVADO", compra.TipoCompraCodigoAplicado);
@@ -368,9 +368,9 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             $"/api/v1/compras/compras/{compraLavadoA}/secado",
             new
             {
-                fechaRecoleccion = Today.AddDays(-2),
+                fechaRecoleccion = Today.AddDays(-2).ToDateOnly(),
                 pesoFinalKg = 200m,
-                fechaPesajeFinal = Today,
+                fechaPesajeFinal = Today.ToDateOnly(),
                 completo = true,
             });
         Assert.Equal(HttpStatusCode.Created, secado.StatusCode);
@@ -444,7 +444,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             $"/api/v1/compras/compras/{completa}/secado",
             new
             {
-                fechaRecoleccion = Today.AddDays(-2),
+                fechaRecoleccion = Today.AddDays(-2).ToDateOnly(),
                 pesoFinalKg = 200m,
                 completo = true,
             });
@@ -454,7 +454,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             $"/api/v1/compras/compras/{incompleta}/secado",
             new
             {
-                fechaRecoleccion = Today.AddDays(-2),
+                fechaRecoleccion = Today.AddDays(-2).ToDateOnly(),
                 pesoFinalKg = 100m,
                 completo = false,
             });
@@ -512,7 +512,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
         Assert.Equal(
             new[] { compraAntigua, compraAntigua2, compraIntermedia, compraReciente },
             list.Select(x => x.CompraCafeId));
-        Assert.Equal(Today.AddDays(-3), list[0].FechaCompra.Date);
+        Assert.Equal(Today.AddDays(-3), list[0].FechaCompra);
         Assert.True(list[0].NumeroCompra < list[1].NumeroCompra);
     }
 
@@ -543,7 +543,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
         Assert.Equal(
             new[] { compraAntigua, compraAntigua2, compraIntermedia, compraReciente },
             list.Select(x => x.CompraCafeId));
-        Assert.Equal(Today.AddDays(-3), list[0].FechaCompra.Date);
+        Assert.Equal(Today.AddDays(-3), list[0].FechaCompra);
         Assert.True(list[0].NumeroCompra < list[1].NumeroCompra);
     }
 
@@ -561,9 +561,9 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             $"/api/v1/compras/compras/{compraId}/secado",
             new
             {
-                fechaRecoleccion = Today.AddDays(-3),
+                fechaRecoleccion = Today.AddDays(-3).ToDateOnly(),
                 pesoFinalKg = 200m,
-                fechaPesajeFinal = Today.AddDays(-1),
+                fechaPesajeFinal = Today.AddDays(-1).ToDateOnly(),
                 completo = true,
                 observacion = "Secado de prueba",
             });
@@ -611,9 +611,9 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             $"/api/v1/compras/compras/{compraId}/secado",
             new
             {
-                fechaRecoleccion = Today.AddDays(-4),
+                fechaRecoleccion = Today.AddDays(-4).ToDateOnly(),
                 pesoFinalKg = 90m,
-                fechaPesajeFinal = Today.AddDays(-2),
+                fechaPesajeFinal = Today.AddDays(-2).ToDateOnly(),
                 completo = false,
                 observacion = "Primer corte",
             });
@@ -628,9 +628,9 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             $"/api/v1/compras/compras/{compraId}/secado",
             new
             {
-                fechaRecoleccion = Today.AddDays(-3),
+                fechaRecoleccion = Today.AddDays(-3).ToDateOnly(),
                 pesoFinalKg = 120m,
-                fechaPesajeFinal = Today.AddDays(-1),
+                fechaPesajeFinal = Today.AddDays(-1).ToDateOnly(),
                 completo = false,
                 observacion = "Segundo corte",
             });
@@ -652,9 +652,9 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             $"/api/v1/compras/compras/{compraId}/secado",
             new
             {
-                fechaRecoleccion = Today.AddDays(-3),
+                fechaRecoleccion = Today.AddDays(-3).ToDateOnly(),
                 pesoFinalKg = 200m,
-                fechaPesajeFinal = Today,
+                fechaPesajeFinal = Today.ToDateOnly(),
                 completo = true,
                 observacion = "Secado terminado",
             });
@@ -673,9 +673,9 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             $"/api/v1/compras/compras/{compraId}/secado",
             new
             {
-                fechaRecoleccion = Today.AddDays(-3),
+                fechaRecoleccion = Today.AddDays(-3).ToDateOnly(),
                 pesoFinalKg = 150m,
-                fechaPesajeFinal = Today,
+                fechaPesajeFinal = Today.ToDateOnly(),
                 completo = false,
             });
         await AssertValidationProblemAsync(
@@ -697,9 +697,9 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             $"/api/v1/compras/compras/{compraId}/secado",
             new
             {
-                fechaRecoleccion = Today.AddDays(-2),
+                fechaRecoleccion = Today.AddDays(-2).ToDateOnly(),
                 pesoFinalKg = 90m,
-                fechaPesajeFinal = Today.AddDays(-1),
+                fechaPesajeFinal = Today.AddDays(-1).ToDateOnly(),
                 completo = false,
             });
         Assert.Equal(HttpStatusCode.Created, primero.StatusCode);
@@ -708,9 +708,9 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             $"/api/v1/compras/compras/{compraId}/secado",
             new
             {
-                fechaRecoleccion = Today.AddDays(-2),
+                fechaRecoleccion = Today.AddDays(-2).ToDateOnly(),
                 pesoFinalKg = 100m,
-                fechaPesajeFinal = Today.AddDays(-1),
+                fechaPesajeFinal = Today.AddDays(-1).ToDateOnly(),
                 completo = false,
             });
         await AssertValidationProblemAsync(segundo, nameof(SecadoCompraCafe));
@@ -730,9 +730,9 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             $"/api/v1/compras/compras/{compraId}/secado",
             new
             {
-                fechaRecoleccion = Today.AddDays(-1),
+                fechaRecoleccion = Today.AddDays(-1).ToDateOnly(),
                 pesoFinalKg = 200m,
-                fechaPesajeFinal = Today,
+                fechaPesajeFinal = Today.ToDateOnly(),
                 completo = true,
             });
 
@@ -905,7 +905,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             var response = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
             {
                 codigoLote = $"LOTE-ESTADO-{Guid.NewGuid():N}"[..32],
-                fechaProduccion = DateTime.UtcNow.AddDays(-1),
+                fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                 observacion = "Consumo de prueba",
                 tipoTuesteCafeId = compra.TipoTuesteCafeId,
                 consumos = new[]
@@ -1000,7 +1000,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             $"/api/v1/compras/compras/{compraId}/secado",
             new
             {
-                fechaRecoleccion = Today.AddDays(-2),
+                fechaRecoleccion = Today.AddDays(-2).ToDateOnly(),
                 pesoFinalKg = 100m,
                 completo = false,
             });
@@ -1009,7 +1009,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
         var lote = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = $"LOTE-ENSECADO-{Guid.NewGuid():N}"[..32],
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Consumo durante secado parcial",
             tipoTuesteCafeId = catalogs.TipoTuesteCafeId,
             consumos = new[]
@@ -1044,7 +1044,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             $"/api/v1/compras/compras/{compraId}/secado",
             new
             {
-                fechaRecoleccion = Today.AddDays(-2),
+                fechaRecoleccion = Today.AddDays(-2).ToDateOnly(),
                 pesoFinalKg = 200m,
                 completo = true,
             });
@@ -1176,7 +1176,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
         var response = await creator.PostAsJsonAsync("/api/v1/compras/compras", new
         {
             caficultorId,
-            fechaCompra = Today,
+            fechaCompra = Today.ToDateOnly(),
             tipoCompraCafeId = tipoId,
             variedadCafeId = variedadId,
             pesoInicialKg = 250m,
@@ -1225,7 +1225,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             $"/api/v1/compras/compras/{compraId}/secado",
             new
             {
-                fechaRecoleccion = Today.AddDays(-2),
+                fechaRecoleccion = Today.AddDays(-2).ToDateOnly(),
                 pesoFinalKg = 200m,
                 completo = true,
             });
@@ -1239,7 +1239,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             $"/api/v1/compras/compras/{compraId}/secado",
             new
             {
-                fechaRecoleccion = Today.AddDays(-2),
+                fechaRecoleccion = Today.AddDays(-2).ToDateOnly(),
                 pesoFinalKg = 200m,
                 completo = true,
             });
@@ -1294,7 +1294,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             $"/api/v1/compras/compras/{compraId}/secado",
             new
             {
-                fechaRecoleccion = Today.AddDays(-2),
+                fechaRecoleccion = Today.AddDays(-2).ToDateOnly(),
                 pesoFinalKg = 90m,
                 completo = false,
             });
@@ -1328,7 +1328,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             new
             {
                 caficultorId,
-                fechaCompra = Today.AddDays(-1),
+                fechaCompra = Today.AddDays(-1).ToDateOnly(),
                 tipoCompraCafeId = tipoId,
                 variedadCafeId = await GetOrCreateVariedadAsync(client),
                 pesoInicialKg = 300m,
@@ -1370,7 +1370,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             new
             {
                 caficultorId = 1,
-                fechaCompra = Today,
+                fechaCompra = Today.ToDateOnly(),
                 tipoCompraCafeId = 1,
                 variedadCafeId = 1,
                 pesoInicialKg = 100m,
@@ -1506,7 +1506,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
             var lote = new LoteCafeTerminado
             {
                 CodigoLote = $"LOTE-AJUSTE-{Guid.NewGuid():N}"[..20],
-                FechaProduccion = Today,
+                FechaProduccion = Today.ToDateOnly(),
                 Estado = EstadoLoteCafe.Activo,
                 CreadoEn = DateTime.UtcNow,
             };
@@ -1620,7 +1620,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
         decimal pesoInicialKg = 250m,
         decimal? precioCarga = 1_000_000m,
         CreateCompraCafeIncentivoRequest? incentivo = null,
-        DateTime? fechaCompra = null)
+        DateOnly? fechaCompra = null)
     {
         var variedadCafeId = await GetOrCreateVariedadAsync(client);
 
@@ -1662,7 +1662,7 @@ public sealed class ComprasCafeEndpointTests : ProyectoCafeApiTestBase, IClassFi
         decimal pesoInicialKg = 250m,
         CreateCompraCafeIncentivoRequest? incentivo = null,
         decimal? precioCarga = 1_000_000m,
-        DateTime? fechaCompra = null)
+        DateOnly? fechaCompra = null)
     {
         var response = await PostCompraAsync(
             client,

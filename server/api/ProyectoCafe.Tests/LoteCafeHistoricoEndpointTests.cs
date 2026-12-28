@@ -365,7 +365,10 @@ public sealed class LoteCafeHistoricoEndpointTests : ProyectoCafeApiTestBase, IC
         using var client = await CreateClientAsync(factory, "historico-ventas@test.local");
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
         var historico = await factory.SeedLoteCafeHistoricoAsync("LOTE-HIST-VENTA-PREVIA");
-        var fechaVenta = DateTime.UtcNow.Date.AddDays(-5);
+        var fechaVenta = ProyectoCafe.Application.Common.BusinessTime
+            .ToBusinessDate(DateTime.UtcNow)
+            .AddDays(-5)
+            .ToUtcStartOfBusinessDay();
 
         int movimientoVentaId;
         using (var scope = factory.Services.CreateScope())
@@ -517,7 +520,7 @@ public sealed class LoteCafeHistoricoEndpointTests : ProyectoCafeApiTestBase, IC
             new
             {
                 codigoLote,
-                fechaProduccion = DateTime.UtcNow.Date.AddDays(-1),
+                fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                 observacion = "Lote de prueba de eliminación.",
                 tipoTuesteCafeId = compra.TipoTuesteCafeId,
                 consumos = new[]

@@ -437,28 +437,28 @@ public sealed class DashboardVentasEndpointTests
         await SeedVentaAsync(
             factory,
             null,
-            new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc),
+            new DateTime(2026, 11, 1, 5, 0, 0, DateTimeKind.Utc),
             100m,
             presentacionCafeId: catalogs.Presentacion250Id,
             tipoCafeId: catalogs.TipoGranoId);
         await SeedVentaAsync(
             factory,
             null,
-            new DateTime(2026, 11, 30, 23, 59, 59, DateTimeKind.Utc),
+            new DateTime(2026, 12, 1, 4, 59, 59, DateTimeKind.Utc),
             200m,
             presentacionCafeId: catalogs.Presentacion250Id,
             tipoCafeId: catalogs.TipoGranoId);
         await SeedVentaAsync(
             factory,
             null,
-            new DateTime(2026, 10, 31, 23, 59, 59, DateTimeKind.Utc),
+            new DateTime(2026, 11, 1, 4, 59, 59, DateTimeKind.Utc),
             400m,
             presentacionCafeId: catalogs.Presentacion250Id,
             tipoCafeId: catalogs.TipoGranoId);
         await SeedVentaAsync(
             factory,
             null,
-            new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc),
+            new DateTime(2026, 12, 1, 5, 0, 0, DateTimeKind.Utc),
             800m,
             presentacionCafeId: catalogs.Presentacion250Id,
             tipoCafeId: catalogs.TipoGranoId);
@@ -728,7 +728,9 @@ public sealed class DashboardVentasEndpointTests
             venta.Pagos.Add(new PagoVenta
             {
                 Monto = montoPagado,
-                FechaPago = fechaPago ?? fechaVenta,
+                FechaPago = fechaPago is { } fpago
+                    ? DateOnly.FromDateTime(fpago)
+                    : fechaVenta.ToDateOnly(),
                 MetodoPago = "Efectivo",
                 CreadoEn = Now.UtcDateTime,
             });

@@ -145,7 +145,7 @@ public sealed class InventarioCafeModelTests
         var lote = new LoteCafeTerminado
         {
             CodigoLote = "LC-2026-001",
-            FechaProduccion = new DateTime(2026, 10, 1),
+            FechaProduccion = new DateOnly(2026, 10, 1),
         };
 
         lote.Existencias.Add(CreateExistencia(presentacion250, grano, 120));

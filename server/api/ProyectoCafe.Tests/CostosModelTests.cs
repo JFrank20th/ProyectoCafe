@@ -204,7 +204,7 @@ public sealed class CostosModelTests
             ParametroCosteoId = ParametroCosteo.FilaUnicaId,
             MargenObjetivoPorcentaje = 30m,
             DiasAlertaCostoPendiente = 7,
-            FechaInicioCosteo = new DateTime(2026, 12, 1),
+            FechaInicioCosteo = new DateOnly(2026, 12, 1),
             CreadoEn = DateTime.UtcNow,
         });
         await db.SaveChangesAsync();
@@ -212,7 +212,7 @@ public sealed class CostosModelTests
         var saved = await db.ParametrosCosteo.SingleAsync();
         Assert.Equal(30m, saved.MargenObjetivoPorcentaje);
         Assert.Equal(7, saved.DiasAlertaCostoPendiente);
-        Assert.Equal(new DateTime(2026, 12, 1), saved.FechaInicioCosteo);
+        Assert.Equal(new DateOnly(2026, 12, 1), saved.FechaInicioCosteo);
     }
 
     [Fact]
@@ -292,7 +292,7 @@ public sealed class CostosModelTests
         var lote = new LoteCafeTerminado
         {
             CodigoLote = "LOTE-SIN-CATALOGO",
-            FechaProduccion = new DateTime(2026, 12, 1),
+            FechaProduccion = new DateOnly(2026, 12, 1),
             CreadoEn = DateTime.UtcNow,
         };
         db.LotesCafeTerminado.Add(lote);
@@ -306,7 +306,7 @@ public sealed class CostosModelTests
             Monto = 125.50m,
             TipoCosteo = TipoCosteo.Real,
             OrigenCosto = OrigenCosto.Manual,
-            FechaCosto = new DateTime(2026, 12, 2),
+            FechaCosto = new DateOnly(2026, 12, 2),
             CreadoEn = DateTime.UtcNow,
         };
         db.CostosLote.Add(gasto);
@@ -351,7 +351,7 @@ public sealed class CostosModelTests
             OrigenCosto = OrigenCosto.MateriaPrimaAutomatica,
             MovimientoInventarioCompraCafeId =
                 movimiento.MovimientoInventarioCompraCafeId,
-            FechaCosto = new DateTime(2026, 12, 1),
+            FechaCosto = new DateOnly(2026, 12, 1),
             CreadoEn = DateTime.UtcNow,
             DetallesMateriaPrima =
             [
@@ -364,7 +364,7 @@ public sealed class CostosModelTests
                     CostoKg = 1_250m,
                     Monto = 12_500m,
                     NumeroCompra = compra.NumeroCompra,
-                    FechaCompra = compra.FechaCompra,
+                    FechaCompra = compra.FechaCompra.ToDateOnly(),
                     PesoInicialKg = 100m,
                     PesoFinalKg = 80m,
                     TotalPagar = 100_000m,

@@ -1,3 +1,12 @@
+import {
+  addDaysDateOnly,
+  businessDateFromInstant,
+  compareDateOnly,
+  formatDateOnly,
+  isValidDateOnly,
+  todayBusinessDate,
+} from '@/lib/fechas';
+
 import type {
   DashboardFilter,
   DashboardPeriod,
@@ -48,35 +57,10 @@ export function isDashboardPeriod(value: unknown): value is DashboardPeriod {
 }
 
 /** Valida una fecha `YYYY-MM-DD` real, sin aceptar desbordes como 2026-02-31. */
-export function isValidDateOnly(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return false;
-
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
-    return false;
-  }
-
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return (
-    !Number.isNaN(date.getTime()) &&
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
-}
+export { isValidDateOnly };
 
 export function isCustomRangeValid(desde: string, hasta: string): boolean {
-  return isValidDateOnly(desde) && isValidDateOnly(hasta) && desde <= hasta;
-}
-
-function parseDateOnly(value: string): Date | null {
-  if (!isValidDateOnly(value)) return null;
-
-  const [year, month, day] = value.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, day));
+  return isValidDateOnly(desde) && isValidDateOnly(hasta) && compareDateOnly(desde, hasta) <= 0;
 }
 
 /**
@@ -104,47 +88,39 @@ export function dashboardFilterKey(filter: DashboardFilter): string {
   return buildDashboardQueryString(filter);
 }
 
-function formatDateInput(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 /** Rango inicial razonable para el modo personalizado: últimos 30 días inclusivos. */
-export function getDefaultCustomRange(today: Date = new Date()): {
+export function getDefaultCustomRange(today?: Date): {
   desde: string;
   hasta: string;
 } {
-  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 29);
-  return { desde: formatDateInput(start), hasta: formatDateInput(end) };
+  const hasta = today ? businessDateFromInstant(today) : todayBusinessDate();
+  const end = isValidDateOnly(hasta) ? hasta : todayBusinessDate();
+  const start = addDaysDateOnly(end, -29);
+  return { desde: start, hasta: end };
 }
 
 /**
  * Formatea el rango devuelto por la API. Las fechas son `DateOnly`, por lo que
- * se interpretan como UTC para evitar desplazamientos de zona horaria.
+ * se formatean sin conversión de zona horaria para evitar desplazamientos.
  */
 export function formatPeriodRange(
   periodo: Pick<DashboardPeriodo, 'desde' | 'hasta'>,
   locale: string,
 ): string {
-  const desde = parseDateOnly(periodo.desde);
-  const hasta = parseDateOnly(periodo.hasta);
-  if (!desde || !hasta) return '';
-
-  const formatter = new Intl.DateTimeFormat(locale, {
+  const options: Intl.DateTimeFormatOptions = {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-    timeZone: 'UTC',
-  });
+  };
+  const desde = formatDateOnly(locale, periodo.desde, options);
+  const hasta = formatDateOnly(locale, periodo.hasta, options);
+  if (!desde || !hasta) return '';
 
   if (periodo.desde === periodo.hasta) {
-    return formatter.format(desde);
+    return desde;
   }
 
-  return `${formatter.format(desde)} – ${formatter.format(hasta)}`;
+  return `${desde} – ${hasta}`;
 }
 
 /**

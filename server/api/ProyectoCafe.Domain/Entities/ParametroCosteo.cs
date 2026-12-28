@@ -18,7 +18,7 @@ public sealed class ParametroCosteo
     /// Fecha a partir de la cual aplican las alertas y márgenes. Excluye los
     /// históricos anteriores al inicio del costeo.
     /// </summary>
-    public DateTime FechaInicioCosteo { get; set; }
+    public DateOnly FechaInicioCosteo { get; set; }
 
     public int? CreadoPorUsuarioId { get; set; }
 

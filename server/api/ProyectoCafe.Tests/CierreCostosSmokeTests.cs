@@ -68,7 +68,7 @@ public sealed class CierreCostosSmokeTests : ProyectoCafeApiTestBase, IClassFixt
         using var client = await factory.CreateAuthenticatedClientAsync(email);
 
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
-        var hoy = DateTime.UtcNow.Date;
+        var hoy = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow);
 
         // 1. Catálogos operativos por API.
         var caficultorId = await CreateAsync(
@@ -140,7 +140,7 @@ public sealed class CierreCostosSmokeTests : ProyectoCafeApiTestBase, IClassFixt
             new
             {
                 caficultorId,
-                fechaCompra = hoy,
+                fechaCompra = hoy.ToDateOnly(),
                 tipoCompraCafeId = tipoCompraId,
                 variedadCafeId = variedadId,
                 pesoInicialKg = 500m,
@@ -156,7 +156,7 @@ public sealed class CierreCostosSmokeTests : ProyectoCafeApiTestBase, IClassFixt
             $"/api/v1/compras/compras/{compraAId}/secado",
             new
             {
-                fechaRecoleccion = hoy.AddDays(-5),
+                fechaRecoleccion = hoy.AddDays(-5).ToDateOnly(),
                 pesoFinalKg = 400m,
                 completo = true,
                 observacion = "Secado A smoke",
@@ -169,7 +169,7 @@ public sealed class CierreCostosSmokeTests : ProyectoCafeApiTestBase, IClassFixt
             new
             {
                 caficultorId,
-                fechaCompra = hoy,
+                fechaCompra = hoy.ToDateOnly(),
                 tipoCompraCafeId = tipoCompraId,
                 variedadCafeId = variedadId,
                 pesoInicialKg = 300m,
@@ -185,7 +185,7 @@ public sealed class CierreCostosSmokeTests : ProyectoCafeApiTestBase, IClassFixt
             $"/api/v1/compras/compras/{compraBId}/secado",
             new
             {
-                fechaRecoleccion = hoy.AddDays(-5),
+                fechaRecoleccion = hoy.AddDays(-5).ToDateOnly(),
                 pesoFinalKg = 250m,
                 completo = true,
                 observacion = "Secado B smoke",
@@ -200,7 +200,7 @@ public sealed class CierreCostosSmokeTests : ProyectoCafeApiTestBase, IClassFixt
             {
                 margenObjetivoPorcentaje = 30m,
                 diasAlertaCostoPendiente = 7,
-                fechaInicioCosteo = hoy.AddDays(-30),
+                fechaInicioCosteo = hoy.AddDays(-30).ToDateOnly(),
             });
 
         // 4. Lote de 60 kg A + 20 kg B con tres presentaciones.
@@ -210,8 +210,8 @@ public sealed class CierreCostosSmokeTests : ProyectoCafeApiTestBase, IClassFixt
             new
             {
                 codigoLote = $"SMOKE-{suffix}",
-                fechaProduccion = hoy,
-                fechaEnvasado = hoy,
+                fechaProduccion = hoy.ToDateOnly(),
+                fechaEnvasado = hoy.ToDateOnly(),
                 observacion = "Lote smoke de cierre",
                 tipoTuesteCafeId = tipoTuesteId,
                 consumos = new[]
@@ -314,7 +314,7 @@ public sealed class CierreCostosSmokeTests : ProyectoCafeApiTestBase, IClassFixt
                 nombre = $"Regla 5 % smoke {suffix}",
                 modalidad = (int)ModalidadComision.PorcentajeVenta,
                 valor = 5m,
-                vigenteDesde = hoy.AddDays(-30),
+                vigenteDesde = hoy.AddDays(-30).ToDateOnly(),
                 estado = (int)EstadoCatalogoCafe.Activo,
             },
             HttpStatusCode.Created);

@@ -70,7 +70,7 @@ public static class WebModelConfiguration
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
             entity.Property(x => x.ActualizadoEn).HasColumnType("datetime2(7)");
@@ -119,7 +119,7 @@ public static class WebModelConfiguration
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
             entity.Property(x => x.ActualizadoEn).HasColumnType("datetime2(7)");
@@ -171,7 +171,7 @@ public static class WebModelConfiguration
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
             entity.Property(x => x.ActualizadoEn).HasColumnType("datetime2(7)");
@@ -205,7 +205,7 @@ public static class WebModelConfiguration
             entity.Property(x => x.PuntoFocal).HasMaxLength(40);
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
         });
@@ -291,7 +291,7 @@ public static class WebModelConfiguration
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
             entity.Property(x => x.ActualizadoEn).HasColumnType("datetime2(7)");
@@ -345,7 +345,7 @@ public static class WebModelConfiguration
             entity.Property(x => x.LoteCafeId);
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -385,7 +385,7 @@ public static class WebModelConfiguration
             entity.Property(x => x.Nota).HasMaxLength(1000);
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -427,7 +427,7 @@ public static class WebModelConfiguration
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
             entity.Property(x => x.ActualizadoEn).HasColumnType("datetime2(7)");

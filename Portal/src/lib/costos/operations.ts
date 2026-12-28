@@ -1,3 +1,5 @@
+import { extractDateOnly, todayBusinessDate } from '@/lib/fechas';
+
 import type { EstadoCatalogoCafe } from './types';
 import type { EstadoComision } from '@/lib/ventas/comisiones';
 
@@ -18,13 +20,11 @@ export function hasMaxDecimals(value: number, decimals: number): boolean {
 }
 
 export function toDateInputValue(value?: string | null): string {
-  if (!value) return '';
-  const match = /^(\d{4}-\d{2}-\d{2})/.exec(value);
-  return match ? match[1] : '';
+  return extractDateOnly(value);
 }
 
 export function todayDateInput(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayBusinessDate();
 }
 
 export function estadoCatalogoKey(estado: EstadoCatalogoCafe): string {

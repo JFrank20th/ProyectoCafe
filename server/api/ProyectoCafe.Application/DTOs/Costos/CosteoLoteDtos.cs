@@ -10,7 +10,7 @@ public sealed class CosteoLoteDto
 {
     public required int LoteCafeId { get; init; }
     public required string CodigoLote { get; init; }
-    public required DateTime FechaProduccion { get; init; }
+    public required DateOnly FechaProduccion { get; init; }
     public required EstadoLoteCafe EstadoLote { get; init; }
     public required bool EsLoteHistorico { get; init; }
     public required EstadoCosteoLote EstadoCosteo { get; init; }

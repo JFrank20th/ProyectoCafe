@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ProyectoCafe.Application.Common;
 using ProyectoCafe.Application.Web.Abstractions;
 using ProyectoCafe.Application.Web.Dtos;
 using ProyectoCafe.Domain.Entities.Web;
@@ -68,12 +69,13 @@ public sealed class WebPedidoRepository(ProyectoCafeDbContext db) : IWebPedidoRe
 
         if (filter.FechaDesde.HasValue)
         {
-            query = query.Where(p => p.CreadoEn >= filter.FechaDesde.Value);
+            var desde = BusinessTime.ToUtcStartOfBusinessDay(filter.FechaDesde.Value);
+            query = query.Where(p => p.CreadoEn >= desde);
         }
 
         if (filter.FechaHasta.HasValue)
         {
-            var hasta = filter.FechaHasta.Value.Date.AddDays(1);
+            var hasta = BusinessTime.ToUtcEndOfBusinessDayExclusive(filter.FechaHasta.Value);
             query = query.Where(p => p.CreadoEn < hasta);
         }
 

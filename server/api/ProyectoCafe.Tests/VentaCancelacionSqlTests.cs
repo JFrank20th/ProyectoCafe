@@ -182,7 +182,7 @@ public sealed class VentaCancelacionSqlTests
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = codigo,
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },

@@ -11,7 +11,7 @@ public sealed class ConsumoLoteCostoRow
     public required int MovimientoInventarioCompraCafeId { get; set; }
     public required int CompraCafeId { get; set; }
     public required int NumeroCompra { get; set; }
-    public required DateTime FechaCompra { get; set; }
+    public required DateOnly FechaCompra { get; set; }
     public required int LoteCafeId { get; set; }
     public required decimal PesoConsumidoKg { get; set; }
     public required decimal TotalPagar { get; set; }

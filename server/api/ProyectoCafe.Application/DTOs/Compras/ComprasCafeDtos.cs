@@ -86,7 +86,7 @@ public sealed class CreateCompraCafeRequest
 {
     public int CaficultorId { get; set; }
 
-    public DateTime? FechaCompra { get; set; }
+    public DateOnly? FechaCompra { get; set; }
 
     public int TipoCompraCafeId { get; set; }
 
@@ -105,7 +105,7 @@ public sealed class UpdateCompraCafeRequest
 {
     public int CaficultorId { get; set; }
 
-    public DateTime? FechaCompra { get; set; }
+    public DateOnly? FechaCompra { get; set; }
 
     public int TipoCompraCafeId { get; set; }
 
@@ -122,7 +122,7 @@ public sealed class UpdateCompraCafeRequest
 
 public sealed class RegistrarSecadoCompraCafeRequest
 {
-    public DateTime FechaRecoleccion { get; set; }
+    public DateOnly FechaRecoleccion { get; set; }
 
     public decimal PesoFinalKg { get; set; }
 
@@ -132,7 +132,7 @@ public sealed class RegistrarSecadoCompraCafeRequest
     /// fecha actual cuando el secado se marca como completo y queda vacía en
     /// caso contrario.
     /// </summary>
-    public DateTime? FechaPesajeFinal { get; set; }
+    public DateOnly? FechaPesajeFinal { get; set; }
 
     public bool Completo { get; set; }
 
@@ -164,9 +164,9 @@ public sealed class CompraCafeFiltro
 
     public int? TipoCompraCafeId { get; set; }
 
-    public DateTime? FechaDesde { get; set; }
+    public DateOnly? FechaDesde { get; set; }
 
-    public DateTime? FechaHasta { get; set; }
+    public DateOnly? FechaHasta { get; set; }
 }
 
 public sealed class UpsertVariedadCafeRequest
@@ -200,9 +200,9 @@ public sealed class SecadoCompraCafeDto
 {
     public required int SecadoCompraCafeId { get; set; }
     public required int CompraCafeId { get; set; }
-    public required DateTime FechaRecoleccion { get; set; }
+    public required DateOnly FechaRecoleccion { get; set; }
     public required decimal PesoFinalKg { get; set; }
-    public DateTime? FechaPesajeFinal { get; set; }
+    public DateOnly? FechaPesajeFinal { get; set; }
     public required bool Completo { get; set; }
     public required decimal ReduccionKg { get; set; }
     public required decimal ReduccionPorcentaje { get; set; }
@@ -236,7 +236,7 @@ public sealed class CompraCafeResumenDto
 {
     public required int CompraCafeId { get; set; }
     public required int NumeroCompra { get; set; }
-    public required DateTime FechaCompra { get; set; }
+    public required DateOnly FechaCompra { get; set; }
     public required int CaficultorId { get; set; }
     public required string CaficultorNombreAplicado { get; set; }
     public required string CaficultorIdentificacionAplicada { get; set; }
@@ -268,7 +268,7 @@ public sealed class CompraCafeDetalleDto
 {
     public required int CompraCafeId { get; set; }
     public required int NumeroCompra { get; set; }
-    public required DateTime FechaCompra { get; set; }
+    public required DateOnly FechaCompra { get; set; }
     public required int CaficultorId { get; set; }
     public required string CaficultorNombreAplicado { get; set; }
     public required string CaficultorIdentificacionAplicada { get; set; }

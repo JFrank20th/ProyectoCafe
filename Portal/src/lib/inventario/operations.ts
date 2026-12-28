@@ -1,4 +1,11 @@
 import { ApiError } from '@/lib/api/client';
+import {
+  addMonthsDateOnly,
+  isDateOnlyAfter,
+  isDateOnlyBefore,
+  isValidDateOnly,
+  todayBusinessDate,
+} from '@/lib/fechas';
 import type { InventarioCompraCafeResumen } from '@/lib/compras/cafe';
 import {
   isCatalogoActivo,
@@ -303,7 +310,7 @@ export function validateEditarLoteInput(
     errors.fechaProduccion = 'required';
   } else if (!isIsoDate(produccion)) {
     errors.fechaProduccion = 'invalidDate';
-  } else if (produccion > todayIso) {
+  } else if (isDateOnlyAfter(produccion, todayIso)) {
     errors.fechaProduccion = 'futureDate';
   }
 
@@ -367,7 +374,7 @@ export function validateCreateLoteInput(
     errors.fechaProduccion = 'required';
   } else if (!isIsoDate(produccion)) {
     errors.fechaProduccion = 'invalidDate';
-  } else if (produccion > todayIso) {
+  } else if (isDateOnlyAfter(produccion, todayIso)) {
     errors.fechaProduccion = 'futureDate';
   }
 
@@ -375,7 +382,7 @@ export function validateCreateLoteInput(
   if (envasado) {
     if (!isIsoDate(envasado)) {
       errors.fechaEnvasado = 'invalidDate';
-    } else if (!errors.fechaProduccion && envasado < produccion) {
+    } else if (!errors.fechaProduccion && isDateOnlyBefore(envasado, produccion)) {
       errors.fechaEnvasado = 'beforeProduction';
     }
   }
@@ -384,9 +391,9 @@ export function validateCreateLoteInput(
   if (vencimiento) {
     if (!isIsoDate(vencimiento)) {
       errors.fechaVencimiento = 'invalidDate';
-    } else if (!errors.fechaProduccion && vencimiento < produccion) {
+    } else if (!errors.fechaProduccion && isDateOnlyBefore(vencimiento, produccion)) {
       errors.fechaVencimiento = 'beforeProduction';
-    } else if (!errors.fechaEnvasado && envasado && vencimiento < envasado) {
+    } else if (!errors.fechaEnvasado && envasado && isDateOnlyBefore(vencimiento, envasado)) {
       errors.fechaVencimiento = 'beforePackaging';
     }
   }
@@ -774,7 +781,7 @@ export function resolveInventoryError(
 }
 
 export function todayIsoUtc(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayBusinessDate();
 }
 
 export function calcularFechaVencimiento(
@@ -782,18 +789,7 @@ export function calcularFechaVencimiento(
   meses = 3,
 ): string {
   if (!isIsoDate(fechaTueste)) return '';
-
-  const [year, month, day] = fechaTueste.split('-').map(Number);
-  const fecha = new Date(Date.UTC(year, month - 1, day));
-  const mesDestino = fecha.getUTCMonth() + meses;
-  const anioDestino = fecha.getUTCFullYear() + Math.floor(mesDestino / 12);
-  const mesNormalizado = ((mesDestino % 12) + 12) % 12;
-  const ultimoDia = new Date(Date.UTC(anioDestino, mesNormalizado + 1, 0)).getUTCDate();
-  const diaFinal = Math.min(day, ultimoDia);
-
-  return new Date(Date.UTC(anioDestino, mesNormalizado, diaFinal))
-    .toISOString()
-    .slice(0, 10);
+  return addMonthsDateOnly(fechaTueste, meses);
 }
 
 export const addMonthsIso = calcularFechaVencimiento;
@@ -842,16 +838,7 @@ function parsePesoKg(value: string): number | null {
 }
 
 function isIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-
-  const [year, month, day] = value.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
+  return isValidDateOnly(value);
 }
 
 function round3(value: number): number {

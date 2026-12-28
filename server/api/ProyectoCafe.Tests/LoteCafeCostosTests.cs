@@ -40,7 +40,7 @@ public sealed class LoteCafeCostosTests : ProyectoCafeApiTestBase, IClassFixture
         using var client = await CreateClientAsync(factory, "lote-costos-alta@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
-        await SeedCostosAsync(factory, DateTime.UtcNow.Date.AddDays(-30));
+        await SeedCostosAsync(factory, ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-30));
 
         var loteId = await CreateLoteAsync(
             client,
@@ -95,7 +95,7 @@ public sealed class LoteCafeCostosTests : ProyectoCafeApiTestBase, IClassFixture
             cantidadPaquetes: 20,
             pesoUnitarioGramos: 250);
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
-        await SeedCostosAsync(factory, DateTime.UtcNow.Date.AddDays(-30));
+        await SeedCostosAsync(factory, ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-30));
 
         var response = await client.PostAsJsonAsync(
             $"/api/v1/inventario/lotes/{historico.LoteCafeId}/regularizar-trazabilidad",
@@ -141,7 +141,7 @@ public sealed class LoteCafeCostosTests : ProyectoCafeApiTestBase, IClassFixture
             cantidadPaquetes: 20,
             pesoUnitarioGramos: 250);
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
-        await SeedCostosAsync(factory, DateTime.UtcNow.Date.AddDays(-5));
+        await SeedCostosAsync(factory, ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-5));
 
         var response = await client.PostAsJsonAsync(
             $"/api/v1/inventario/lotes/{historico.LoteCafeId}/regularizar-trazabilidad",
@@ -166,7 +166,7 @@ public sealed class LoteCafeCostosTests : ProyectoCafeApiTestBase, IClassFixture
         using var client = await CreateClientAsync(factory, "lote-costos-elimina@test.local");
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
-        await SeedCostosAsync(factory, DateTime.UtcNow.Date.AddDays(-30));
+        await SeedCostosAsync(factory, ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-30));
 
         var loteId = await CreateLoteAsync(
             client,
@@ -202,7 +202,7 @@ public sealed class LoteCafeCostosTests : ProyectoCafeApiTestBase, IClassFixture
 
     private static async Task SeedCostosAsync(
         ProyectoCafeApiFactory factory,
-        DateTime fechaInicioCosteo)
+        DateOnly fechaInicioCosteo)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
@@ -215,13 +215,13 @@ public sealed class LoteCafeCostosTests : ProyectoCafeApiTestBase, IClassFixture
             db.ParametrosCosteo.Add(new ParametroCosteo
             {
                 ParametroCosteoId = ParametroCosteo.FilaUnicaId,
-                FechaInicioCosteo = fechaInicioCosteo.Date,
+                FechaInicioCosteo = fechaInicioCosteo.ToDateOnly(),
                 CreadoEn = now,
             });
         }
         else
         {
-            parametros.FechaInicioCosteo = fechaInicioCosteo.Date;
+            parametros.FechaInicioCosteo = fechaInicioCosteo.ToDateOnly();
         }
 
         await db.SaveChangesAsync();
@@ -263,7 +263,7 @@ public sealed class LoteCafeCostosTests : ProyectoCafeApiTestBase, IClassFixture
             new
             {
                 codigoLote,
-                fechaProduccion = DateTime.UtcNow.AddDays(-1),
+                fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                 observacion = "Lote de prueba de costos.",
                 tipoTuesteCafeId,
                 consumos = new[]

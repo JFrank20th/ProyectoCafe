@@ -39,7 +39,7 @@ public sealed class LoteCafeEdicionLoteConcurrenciaSqlTests
             catalogos,
             [(compra.CompraCafeId, 30m)]);
         var precioVentaId = await SeedPrecioVentaAsync(catalogos.PresentacionCafeId);
-        var fechaNueva = DateTime.UtcNow.Date.AddDays(-2);
+        var fechaNueva = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-2);
 
         using var editScope = _factory.Services.CreateScope();
         using var saleScope = _factory.Services.CreateScope();
@@ -52,7 +52,7 @@ public sealed class LoteCafeEdicionLoteConcurrenciaSqlTests
                 new ActualizarLoteCafeRequest
                 {
                     CodigoLote = codigoNuevo,
-                    FechaProduccion = fechaNueva,
+                    FechaProduccion = fechaNueva.ToDateOnly(),
                 },
                 CancellationToken.None),
             () => ventaService.CreateVentaAsync(
@@ -87,7 +87,7 @@ public sealed class LoteCafeEdicionLoteConcurrenciaSqlTests
         if (editResult.IsSuccess)
         {
             Assert.Equal(codigoNuevo, lote.CodigoLote);
-            Assert.Equal(fechaNueva, lote.FechaProduccion.Date);
+            Assert.Equal(fechaNueva, lote.FechaProduccion);
             Assert.Equal(fechaNueva.AddMonths(3), lote.FechaVencimiento);
         }
         else
@@ -113,8 +113,8 @@ public sealed class LoteCafeEdicionLoteConcurrenciaSqlTests
             [(compra.CompraCafeId, 25m)]);
         var codigo1 = $"LOTE-CONC-A-{Suffix()}";
         var codigo2 = $"LOTE-CONC-B-{Suffix()}";
-        var fecha1 = DateTime.UtcNow.Date.AddDays(-3);
-        var fecha2 = DateTime.UtcNow.Date.AddDays(-4);
+        var fecha1 = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-3);
+        var fecha2 = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-4);
 
         using var scope1 = _factory.Services.CreateScope();
         using var scope2 = _factory.Services.CreateScope();
@@ -127,7 +127,7 @@ public sealed class LoteCafeEdicionLoteConcurrenciaSqlTests
                 new ActualizarLoteCafeRequest
                 {
                     CodigoLote = codigo1,
-                    FechaProduccion = fecha1,
+                    FechaProduccion = fecha1.ToDateOnly(),
                 },
                 CancellationToken.None),
             () => service2.ActualizarLoteAsync(
@@ -135,7 +135,7 @@ public sealed class LoteCafeEdicionLoteConcurrenciaSqlTests
                 new ActualizarLoteCafeRequest
                 {
                     CodigoLote = codigo2,
-                    FechaProduccion = fecha2,
+                    FechaProduccion = fecha2.ToDateOnly(),
                 },
                 CancellationToken.None));
 
@@ -147,7 +147,7 @@ public sealed class LoteCafeEdicionLoteConcurrenciaSqlTests
         var lote = await db.LotesCafeTerminado.AsNoTracking()
             .SingleAsync(x => x.LoteCafeId == loteId);
         Assert.Contains(lote.CodigoLote, new[] { codigo1, codigo2 });
-        Assert.Contains(lote.FechaProduccion.Date, new[] { fecha1, fecha2 });
+        Assert.Contains(lote.FechaProduccion, new[] { fecha1, fecha2 });
         Assert.Equal(lote.FechaProduccion.AddMonths(3), lote.FechaVencimiento);
     }
 
@@ -176,7 +176,7 @@ public sealed class LoteCafeEdicionLoteConcurrenciaSqlTests
                 new ActualizarLoteCafeRequest
                 {
                     CodigoLote = codigoNuevo,
-                    FechaProduccion = DateTime.UtcNow.Date.AddDays(-2),
+                    FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-2).ToDateOnly(),
                 },
                 CancellationToken.None),
             () => deleteService.DeleteLoteAsync(
@@ -216,7 +216,8 @@ public sealed class LoteCafeEdicionLoteConcurrenciaSqlTests
             catalogos,
             [(compra.CompraCafeId, 10m)]);
         var codigoCompartido = $"LOTE-CONC-COMPARTIDO-{Suffix()}";
-        var fecha = DateTime.UtcNow.Date.AddDays(-2);
+        var fecha = ProyectoCafe.Application.Common.BusinessTime
+            .ToBusinessDate(DateTime.UtcNow).AddDays(-2);
 
         using var scope1 = _factory.Services.CreateScope();
         using var scope2 = _factory.Services.CreateScope();
@@ -229,7 +230,7 @@ public sealed class LoteCafeEdicionLoteConcurrenciaSqlTests
                 new ActualizarLoteCafeRequest
                 {
                     CodigoLote = codigoCompartido,
-                    FechaProduccion = fecha,
+                    FechaProduccion = fecha.ToDateOnly(),
                 },
                 CancellationToken.None),
             () => service2.ActualizarLoteAsync(
@@ -237,7 +238,7 @@ public sealed class LoteCafeEdicionLoteConcurrenciaSqlTests
                 new ActualizarLoteCafeRequest
                 {
                     CodigoLote = codigoCompartido,
-                    FechaProduccion = fecha,
+                    FechaProduccion = fecha.ToDateOnly(),
                 },
                 CancellationToken.None));
 
@@ -328,7 +329,7 @@ public sealed class LoteCafeEdicionLoteConcurrenciaSqlTests
             new CreateLoteCafeRequest
             {
                 CodigoLote = codigoLote,
-                FechaProduccion = DateTime.UtcNow.Date.AddDays(-1),
+                FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                 Observacion = "Lote de prueba de concurrencia de edición.",
                 TipoTuesteCafeId = compra.TipoTuesteCafeId,
                 Consumos = consumos

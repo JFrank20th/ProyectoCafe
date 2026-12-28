@@ -18,7 +18,7 @@ public sealed class PagoVentaService(
 
     public sealed record PagoVentaValidado(
         decimal Monto,
-        DateTime FechaPago,
+        DateOnly FechaPago,
         string MetodoPago,
         string? Referencia);
 
@@ -28,9 +28,10 @@ public sealed class PagoVentaService(
         int? usuarioId,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
+        var today = BusinessTime.GetToday(_timeProvider);
 
-        var validacion = ValidarPago(request, now);
+        var validacion = ValidarPago(request, today);
         if (!validacion.IsSuccess)
         {
             return OperationResult<PagoVentaDto>.Validation(
@@ -95,7 +96,7 @@ public sealed class PagoVentaService(
 
     public static OperationResult<PagoVentaValidado> ValidarPago(
         CreatePagoVentaRequest request,
-        DateTime now)
+        DateOnly today)
     {
         if (request.Monto <= 0m)
         {
@@ -133,7 +134,7 @@ public sealed class PagoVentaService(
                 "La fecha del pago es requerida."));
         }
 
-        if (fechaPago > now)
+        if (fechaPago > today)
         {
             return OperationResult<PagoVentaValidado>.Validation(Error(
                 nameof(CreatePagoVentaRequest.FechaPago),

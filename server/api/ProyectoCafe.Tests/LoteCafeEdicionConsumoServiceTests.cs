@@ -317,7 +317,7 @@ public sealed class LoteCafeEdicionConsumoServiceTests : ProyectoCafeApiTestBase
             new CreateLoteCafeRequest
             {
                 CodigoLote = codigoLote,
-                FechaProduccion = DateTime.UtcNow.AddDays(-1),
+                FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                 Observacion = "Lote de prueba de edición.",
                 TipoTuesteCafeId = compra.TipoTuesteCafeId,
                 Consumos = consumos.Select(x => new ConsumoLoteCafeRequest

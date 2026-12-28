@@ -36,6 +36,7 @@ import {
   formatFecha,
   type InventarioCompraCafeResumen,
 } from '@/lib/compras/cafe';
+import { todayBusinessDate } from '@/lib/fechas';
 import {
   formatGrams,
   formatKg,
@@ -55,7 +56,6 @@ import {
   resolveIngresoLineas,
   resolveInventoryError,
   tieneMateriaPrimaDisponible,
-  todayIsoUtc,
   validateCreateLoteInput,
   type ConsumoLineaFieldError,
   type ConsumoLineaInput,
@@ -140,7 +140,7 @@ export function CreateLoteDialog({
   const [saving, setSaving] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
 
-  const todayIso = todayIsoUtc();
+  const todayIso = todayBusinessDate();
 
   const activePresentaciones = useMemo(
     () => presentaciones.filter((presentacion) => isCatalogoActivo(presentacion.estado)),
@@ -249,7 +249,7 @@ export function CreateLoteDialog({
     if (!open) return;
 
     setCodigoLote('');
-    setFechaProduccion(todayIsoUtc());
+    setFechaProduccion(todayBusinessDate());
     // setFechaEnvasado('');
     // fechaVencimiento se calcula automáticamente.
     setObservacion('');

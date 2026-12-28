@@ -294,7 +294,7 @@ public sealed class ComisionVentaServiceTests
             comision.ComisionVentaId,
             new PagarComisionVentaRequest
             {
-                FechaPago = Now.UtcDateTime.AddDays(-1),
+                FechaPago = Now.UtcDateTime.AddDays(-1).ToDateOnly(),
                 ReferenciaPago = "TRF-001",
                 Observacion = "Pago quincenal",
             },
@@ -305,7 +305,7 @@ public sealed class ComisionVentaServiceTests
 
         var stored = await db.ComisionesVenta.AsNoTracking().SingleAsync();
         Assert.Equal(EstadoComision.Pagada, stored.EstadoComision);
-        Assert.Equal(Now.UtcDateTime.AddDays(-1).Date, stored.FechaPago);
+        Assert.Equal(DateOnly.FromDateTime(Now.UtcDateTime.AddDays(-1)), stored.FechaPago);
         Assert.Equal("TRF-001", stored.ReferenciaPago);
         Assert.Equal(9, stored.UsuarioId);
         Assert.Equal(comision.Monto, stored.Monto);
@@ -346,7 +346,7 @@ public sealed class ComisionVentaServiceTests
             comision.ComisionVentaId,
             new PagarComisionVentaRequest
             {
-                FechaPago = Now.UtcDateTime.AddDays(-1),
+                FechaPago = Now.UtcDateTime.AddDays(-1).ToDateOnly(),
                 ReferenciaPago = "TRF-002",
             },
             usuarioId: 9,
@@ -378,7 +378,7 @@ public sealed class ComisionVentaServiceTests
                 Nombre = "Comisión inválida",
                 Modalidad = ModalidadComision.PorcentajeVenta,
                 Valor = 101m,
-                VigenteDesde = Now.UtcDateTime.Date,
+                VigenteDesde = Now.UtcDateTime.Date.ToDateOnly(),
             },
             default);
 
@@ -398,8 +398,8 @@ public sealed class ComisionVentaServiceTests
                 Nombre = "Comisión estándar",
                 Modalidad = ModalidadComision.PorcentajeVenta,
                 Valor = 5m,
-                VigenteDesde = new DateTime(2026, 1, 1),
-                VigenteHasta = new DateTime(2026, 6, 30),
+                VigenteDesde = new DateOnly(2026, 1, 1),
+                VigenteHasta = new DateOnly(2026, 6, 30),
             },
             default);
         Assert.True(primera.IsSuccess);
@@ -410,8 +410,8 @@ public sealed class ComisionVentaServiceTests
                 Nombre = "Comisión estándar",
                 Modalidad = ModalidadComision.PorcentajeVenta,
                 Valor = 7m,
-                VigenteDesde = new DateTime(2026, 6, 1),
-                VigenteHasta = new DateTime(2026, 12, 31),
+                VigenteDesde = new DateOnly(2026, 6, 1),
+                VigenteHasta = new DateOnly(2026, 12, 31),
             },
             default);
 
@@ -457,7 +457,7 @@ public sealed class ComisionVentaServiceTests
             Nombre = $"Regla {Guid.NewGuid():N}",
             Modalidad = modalidad,
             Valor = valor,
-            VigenteDesde = new DateTime(2026, 1, 1),
+            VigenteDesde = new DateOnly(2026, 1, 1),
             Estado = EstadoCatalogoCafe.Activo,
             CreadoEn = now,
         };

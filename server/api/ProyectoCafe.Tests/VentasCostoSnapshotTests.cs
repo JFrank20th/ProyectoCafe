@@ -949,7 +949,7 @@ public sealed class VentasCostoSnapshotTests : ProyectoCafeApiTestBase, IClassFi
             var comision = await db.ComisionesVenta.SingleAsync(c =>
                 c.ComisionVentaId == comisionId);
             comision.EstadoComision = EstadoComision.Pagada;
-            comision.FechaPago = new DateTime(2026, 11, 20);
+            comision.FechaPago = new DateOnly(2026, 11, 20);
             comision.ReferenciaPago = "PAGO-COMISION-001";
             await db.SaveChangesAsync();
         }
@@ -1140,7 +1140,7 @@ public sealed class VentasCostoSnapshotTests : ProyectoCafeApiTestBase, IClassFi
                 Nombre = $"Regla {Guid.NewGuid():N}",
                 Modalidad = modalidad,
                 Valor = valorComision,
-                VigenteDesde = new DateTime(2020, 1, 1),
+                VigenteDesde = new DateOnly(2020, 1, 1),
                 Estado = EstadoCatalogoCafe.Activo,
                 CreadoEn = now,
             };

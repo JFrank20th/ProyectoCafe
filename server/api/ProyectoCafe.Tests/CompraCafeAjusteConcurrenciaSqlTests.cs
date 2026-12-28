@@ -191,7 +191,7 @@ public sealed class CompraCafeAjusteConcurrenciaSqlTests
             var lote = new LoteCafeTerminado
             {
                 CodigoLote = $"LOTE-ELIM-{Guid.NewGuid():N}"[..30],
-                FechaProduccion = DateTime.UtcNow.Date.AddDays(-1),
+                FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                 Estado = EstadoLoteCafe.Eliminado,
                 CreadoEn = DateTime.UtcNow,
             };
@@ -446,7 +446,7 @@ public sealed class CompraCafeAjusteConcurrenciaSqlTests
             var lote = new LoteCafeTerminado
             {
                 CodigoLote = $"LOTE-HIST-CONC-{suffix}",
-                FechaProduccion = DateTime.UtcNow.Date.AddDays(-1),
+                FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                 Estado = EstadoLoteCafe.Activo,
                 CreadoEn = DateTime.UtcNow,
             };
@@ -546,7 +546,7 @@ public sealed class CompraCafeAjusteConcurrenciaSqlTests
                 new UpdateCompraCafeRequest
                 {
                     CaficultorId = caficultorId,
-                    FechaCompra = DateTime.UtcNow.Date,
+                    FechaCompra = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).ToDateOnly(),
                     TipoCompraCafeId = compra.TipoCompraCafeId,
                     VariedadCafeId = compra.VariedadCafeId,
                     PesoInicialKg = 80m,
@@ -704,7 +704,7 @@ public sealed class CompraCafeAjusteConcurrenciaSqlTests
         new()
         {
             CodigoLote = codigoLote,
-            FechaProduccion = DateTime.UtcNow.Date.AddDays(-1),
+            FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             Observacion = "Concurrencia de ajuste de inventario.",
             TipoTuesteCafeId = tipoTuesteCafeId,
             Consumos =

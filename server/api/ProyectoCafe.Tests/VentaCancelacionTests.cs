@@ -54,7 +54,7 @@ public sealed class VentaCancelacionTests : ProyectoCafeApiTestBase, IClassFixtu
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-CANCEL",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
@@ -179,7 +179,7 @@ public sealed class VentaCancelacionTests : ProyectoCafeApiTestBase, IClassFixtu
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-ANULATE",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
@@ -291,7 +291,7 @@ public sealed class VentaCancelacionTests : ProyectoCafeApiTestBase, IClassFixtu
             new CreatePagoVentaRequest
             {
                 Monto = 1000m,
-                FechaPago = DateTime.UtcNow.AddDays(-1),
+                FechaPago = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                 MetodoPago = "Efectivo",
             },
             null,
@@ -319,7 +319,7 @@ public sealed class VentaCancelacionTests : ProyectoCafeApiTestBase, IClassFixtu
             new CreatePagoVentaRequest
             {
                 Monto = 1000m,
-                FechaPago = DateTime.UtcNow.AddDays(-1),
+                FechaPago = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                 MetodoPago = "Efectivo",
             },
             null,
@@ -592,7 +592,7 @@ public sealed class VentaCancelacionTests : ProyectoCafeApiTestBase, IClassFixtu
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = $"LOTE-{email}",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
@@ -660,7 +660,7 @@ public sealed class VentaCancelacionTests : ProyectoCafeApiTestBase, IClassFixtu
             new CreatePagoVentaRequest
             {
                 Monto = 20000m,
-                FechaPago = DateTime.UtcNow.AddDays(-1),
+                FechaPago = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                 MetodoPago = "Efectivo",
             },
             null,

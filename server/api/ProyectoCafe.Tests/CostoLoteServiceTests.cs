@@ -105,7 +105,7 @@ public sealed class CostoLoteServiceTests
 
         var detalleA = detalles.Single(d => d.CompraCafeId == compraA.CompraCafeId);
         Assert.Equal(compraA.NumeroCompra, detalleA.NumeroCompra);
-        Assert.Equal(compraA.FechaCompra.Date, detalleA.FechaCompra);
+        Assert.Equal(compraA.FechaCompra, detalleA.FechaCompra);
         Assert.Equal(60m, detalleA.PesoConsumidoKg);
         Assert.Equal(5_000m, detalleA.CostoKg);
         Assert.Equal(300_000m, detalleA.Monto);
@@ -302,7 +302,7 @@ public sealed class CostoLoteServiceTests
             LoteCafeId = lote.Lote.LoteCafeId,
             TipoMovimiento = TipoMovimientoInventarioCompraCafe.ConsumoLote,
             PesoKg = 10m,
-            FechaMovimiento = lote.Lote.FechaProduccion.AddDays(1),
+            FechaMovimiento = lote.Lote.FechaProduccion.AddDays(1).ToUtcStartOfBusinessDay(),
             Referencia = "LOTE-EDICION-CONSUMOS",
             CreadoEn = DateTime.UtcNow,
         });
@@ -490,7 +490,7 @@ public sealed class CostoLoteServiceTests
         Assert.Null(row.TarifaAplicada);
         Assert.Equal(0m, row.PorcentajeDesperdicioAplicado);
         Assert.Equal(200_000m, row.Monto);
-        Assert.Equal(Now.UtcDateTime.Date, row.FechaCosto);
+        Assert.Equal(DateOnly.FromDateTime(Now.UtcDateTime.Date), row.FechaCosto);
         Assert.Equal(EstadoCosto.Activo, row.EstadoCosto);
         Assert.Equal(7, row.UsuarioId);
 
@@ -659,7 +659,7 @@ public sealed class CostoLoteServiceTests
         Assert.Equal("Maquila corregida", actualizado.Value.ConceptoNombreAplicado);
         Assert.Equal(string.Empty, actualizado.Value.ConceptoCodigoAplicado);
         Assert.Equal(1_100.50m, actualizado.Value.Monto);
-        Assert.Equal(Now.UtcDateTime.Date, actualizado.Value.FechaCosto);
+        Assert.Equal(DateOnly.FromDateTime(Now.UtcDateTime.Date), actualizado.Value.FechaCosto);
 
         var anulable = await service.RegistrarCostoAsync(
             lote.Lote.LoteCafeId,
@@ -883,7 +883,7 @@ public sealed class CostoLoteServiceTests
             OrigenMovimiento = OrigenMovimientoLoteCafe.Ajuste,
             CantidadPaquetes = 1,
             PesoNetoKg = 0.25m,
-            FechaMovimiento = CostoLoteTestData.FechaProduccion.AddDays(1),
+            FechaMovimiento = CostoLoteTestData.FechaProduccion.AddDays(1).ToUtcStartOfBusinessDay(),
             Observacion = "Ajuste posterior.",
             CreadoEn = DateTime.UtcNow,
         });
@@ -958,7 +958,7 @@ public sealed class CostoLoteServiceTests
             EtapaAplicada = EtapaCosto.Produccion,
             CategoriaAplicada = CategoriaCosto.MateriaPrima,
             Monto = 1m,
-            FechaCosto = CostoLoteTestData.FechaProduccion,
+            FechaCosto = CostoLoteTestData.FechaProduccion.ToDateOnly(),
             EstadoCosto = EstadoCosto.Activo,
             CreadoEn = DateTime.UtcNow,
         };

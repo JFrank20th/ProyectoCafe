@@ -50,7 +50,7 @@ public sealed class CostoLoteDto
     public decimal? TarifaAplicada { get; set; }
     public required decimal PorcentajeDesperdicioAplicado { get; set; }
     public required decimal Monto { get; set; }
-    public required DateTime FechaCosto { get; set; }
+    public required DateOnly FechaCosto { get; set; }
     public required EstadoCosto EstadoCosto { get; set; }
     public string? ProveedorNombre { get; set; }
     public string? ReferenciaDocumento { get; set; }
@@ -68,7 +68,7 @@ public sealed class CostosLoteDto
 {
     public required int LoteCafeId { get; set; }
     public required string CodigoLote { get; set; }
-    public required DateTime FechaProduccion { get; set; }
+    public required DateOnly FechaProduccion { get; set; }
     public required bool LoteTieneVentas { get; set; }
     public required decimal TotalEstimado { get; set; }
     public required decimal TotalReal { get; set; }

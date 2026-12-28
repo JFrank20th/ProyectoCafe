@@ -43,8 +43,8 @@ public sealed class RentabilidadService(
         }
 
         var parametros = await _catalogosCosto.GetParametrosAsync(ct);
-        var fechaInicio = parametros?.FechaInicioCosteo.Date ?? DateTime.MinValue;
-        var esHistorico = lote.FechaProduccion.Date < fechaInicio;
+        var fechaInicio = parametros?.FechaInicioCosteo ?? DateOnly.MinValue;
+        var esHistorico = lote.FechaProduccion < fechaInicio;
 
         var lineas = await _rentabilidad.ListVentasLineasAsync(
             loteCafeId,
@@ -408,7 +408,7 @@ public sealed class RentabilidadService(
         }
 
         var parametros = await _catalogosCosto.GetParametrosAsync(ct);
-        var fechaInicio = parametros?.FechaInicioCosteo.Date ?? DateTime.MinValue;
+        var fechaInicio = parametros?.FechaInicioCosteo ?? DateOnly.MinValue;
         var filtro = new RentabilidadFiltro
         {
             Desde = rango.Desde,
@@ -626,7 +626,7 @@ public sealed class RentabilidadService(
         CancellationToken ct)
     {
         var parametros = await _catalogosCosto.GetParametrosAsync(ct);
-        var fechaInicio = parametros?.FechaInicioCosteo.Date ?? DateTime.MinValue;
+        var fechaInicio = parametros?.FechaInicioCosteo ?? DateOnly.MinValue;
         var filtro = new RentabilidadFiltro
         {
             Desde = rango.Desde,
@@ -801,7 +801,11 @@ public sealed class RentabilidadService(
             l => l.Ingresos);
 
         var series = participaciones
-            .GroupBy(p => new { p.FechaVenta.Year, p.FechaVenta.Month })
+            .GroupBy(p =>
+            {
+                var fechaNegocio = BusinessTime.ToBusinessDate(p.FechaVenta);
+                return new { fechaNegocio.Year, fechaNegocio.Month };
+            })
             .OrderBy(g => g.Key.Year)
             .ThenBy(g => g.Key.Month)
             .Select(g =>
@@ -1224,16 +1228,16 @@ public sealed class RentabilidadService(
 
     private static OperationResult<PeriodoRentabilidadDto> ParsePeriodo(
         string? periodo,
-        DateTime? desde,
-        DateTime? hasta)
+        DateOnly? desde,
+        DateOnly? hasta)
     {
         if (desde.HasValue || hasta.HasValue)
         {
             return OperationResult<PeriodoRentabilidadDto>.Success(new PeriodoRentabilidadDto
             {
                 Etiqueta = CrearEtiqueta(desde, hasta),
-                Desde = desde?.Date,
-                Hasta = hasta?.Date,
+                Desde = desde,
+                Hasta = hasta,
             });
         }
 
@@ -1252,8 +1256,8 @@ public sealed class RentabilidadService(
             return OperationResult<PeriodoRentabilidadDto>.Success(new PeriodoRentabilidadDto
             {
                 Etiqueta = texto,
-                Desde = new DateTime(anio, 1, 1),
-                Hasta = new DateTime(anio, 12, 31),
+                Desde = new DateOnly(anio, 1, 1),
+                Hasta = new DateOnly(anio, 12, 31),
             });
         }
 
@@ -1263,7 +1267,7 @@ public sealed class RentabilidadService(
             int.TryParse(texto[5..], NumberStyles.None, CultureInfo.InvariantCulture, out var mes) &&
             mes is >= 1 and <= 12)
         {
-            var inicio = new DateTime(anioMes, mes, 1);
+            var inicio = new DateOnly(anioMes, mes, 1);
             return OperationResult<PeriodoRentabilidadDto>.Success(new PeriodoRentabilidadDto
             {
                 Etiqueta = texto,
@@ -1281,13 +1285,13 @@ public sealed class RentabilidadService(
             if (partes.Length == 2 &&
                 TryParseFecha(partes[0], out var inicio) &&
                 TryParseFecha(partes[1], out var fin) &&
-                fin.Date >= inicio.Date)
+                fin >= inicio)
             {
                 return OperationResult<PeriodoRentabilidadDto>.Success(new PeriodoRentabilidadDto
                 {
                     Etiqueta = CrearEtiqueta(inicio, fin),
-                    Desde = inicio.Date,
-                    Hasta = fin.Date,
+                    Desde = inicio,
+                    Hasta = fin,
                 });
             }
         }
@@ -1296,8 +1300,8 @@ public sealed class RentabilidadService(
             return OperationResult<PeriodoRentabilidadDto>.Success(new PeriodoRentabilidadDto
             {
                 Etiqueta = dia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                Desde = dia.Date,
-                Hasta = dia.Date,
+                Desde = dia,
+                Hasta = dia,
             });
         }
 
@@ -1312,15 +1316,15 @@ public sealed class RentabilidadService(
             });
     }
 
-    private static bool TryParseFecha(string texto, out DateTime fecha) =>
-        DateTime.TryParseExact(
+    private static bool TryParseFecha(string texto, out DateOnly fecha) =>
+        DateOnly.TryParseExact(
             texto.Trim(),
             ["yyyy-MM-dd", "dd/MM/yyyy", "yyyy/MM/dd"],
             CultureInfo.InvariantCulture,
             DateTimeStyles.None,
             out fecha);
 
-    private static string CrearEtiqueta(DateTime? desde, DateTime? hasta)
+    private static string CrearEtiqueta(DateOnly? desde, DateOnly? hasta)
     {
         if (desde.HasValue && hasta.HasValue)
         {
@@ -1357,7 +1361,7 @@ public sealed class RentabilidadService(
     {
         public required int LoteCafeId { get; init; }
         public required string CodigoLote { get; init; }
-        public required DateTime FechaProduccion { get; init; }
+        public required DateOnly FechaProduccion { get; init; }
         public required decimal Ingresos { get; init; }
         public required decimal CostoVendido { get; init; }
         public required decimal Comision { get; init; }

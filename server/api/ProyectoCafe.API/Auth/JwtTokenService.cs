@@ -18,6 +18,7 @@ public sealed class JwtTokenService(IOptions<AuthOptions> options) : IJwtTokenSe
     public string CreateToken(JwtUser user)
     {
         var jwt = _options.Jwt;
+        var now = DateTime.UtcNow;
 
         var claims = new List<Claim>
         {
@@ -41,8 +42,8 @@ public sealed class JwtTokenService(IOptions<AuthOptions> options) : IJwtTokenSe
             issuer: jwt.Issuer,
             audience: jwt.Audience,
             claims: claims,
-            notBefore: DateTime.UtcNow,
-            expires: DateTime.UtcNow.AddMinutes(jwt.AccessTokenLifetimeMinutes),
+            notBefore: now,
+            expires: now.AddMinutes(jwt.AccessTokenLifetimeMinutes),
             signingCredentials: creds);
 
         return new JwtSecurityTokenHandler().WriteToken(token);

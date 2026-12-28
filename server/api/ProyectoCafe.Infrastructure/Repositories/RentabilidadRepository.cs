@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ProyectoCafe.Application.Abstractions.Persistence;
+using ProyectoCafe.Application.Common;
 using ProyectoCafe.Domain.Entities;
 using ProyectoCafe.Domain.Rules;
 using ProyectoCafe.Infrastructure.Data;
@@ -68,13 +69,13 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
 
         if (filtro.Desde.HasValue)
         {
-            var desde = filtro.Desde.Value;
+            var desde = BusinessTime.ToUtcStartOfBusinessDay(filtro.Desde.Value);
             query = query.Where(x => x.FechaVenta >= desde);
         }
 
         if (filtro.Hasta.HasValue)
         {
-            var limite = filtro.Hasta.Value.Date.AddDays(1);
+            var limite = BusinessTime.ToUtcEndOfBusinessDayExclusive(filtro.Hasta.Value);
             query = query.Where(x => x.FechaVenta < limite);
         }
 
@@ -212,13 +213,13 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
 
         if (filtro.Desde.HasValue)
         {
-            var desde = filtro.Desde.Value;
+            var desde = BusinessTime.ToUtcStartOfBusinessDay(filtro.Desde.Value);
             query = query.Where(x => x.FechaVenta >= desde);
         }
 
         if (filtro.Hasta.HasValue)
         {
-            var limite = filtro.Hasta.Value.Date.AddDays(1);
+            var limite = BusinessTime.ToUtcEndOfBusinessDayExclusive(filtro.Hasta.Value);
             query = query.Where(x => x.FechaVenta < limite);
         }
 
@@ -310,8 +311,8 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
 
     public async Task<IReadOnlyList<VentaLineaRentabilidadRow>> ListVentasLineasAsync(
         int loteCafeId,
-        DateTime? desde,
-        DateTime? hasta,
+        DateOnly? desde,
+        DateOnly? hasta,
         CancellationToken ct)
     {
         var totalesVenta = _db.VentaDetalles
@@ -372,12 +373,13 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
 
         if (desde.HasValue)
         {
-            query = query.Where(x => x.FechaVenta >= desde.Value);
+            var inicio = BusinessTime.ToUtcStartOfBusinessDay(desde.Value);
+            query = query.Where(x => x.FechaVenta >= inicio);
         }
 
         if (hasta.HasValue)
         {
-            var limite = hasta.Value.Date.AddDays(1);
+            var limite = BusinessTime.ToUtcEndOfBusinessDayExclusive(hasta.Value);
             query = query.Where(x => x.FechaVenta < limite);
         }
 
@@ -446,7 +448,7 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
 
     public async Task<IReadOnlyList<CostoConceptoRentabilidadRow>> ListCostosConceptoAsync(
         IReadOnlyList<int>? loteCafeIds,
-        DateTime fechaInicioCosteo,
+        DateOnly fechaInicioCosteo,
         CancellationToken ct)
     {
         if (loteCafeIds is { Count: 0 })
@@ -555,9 +557,9 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
     }
 
     public async Task<IReadOnlyList<LoteCosteableRow>> ListLotesCosteablesAsync(
-        DateTime fechaInicioCosteo,
-        DateTime? desde,
-        DateTime? hasta,
+        DateOnly fechaInicioCosteo,
+        DateOnly? desde,
+        DateOnly? hasta,
         CancellationToken ct)
     {
         var query = _db.LotesCafeTerminado
@@ -567,14 +569,14 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
 
         if (desde.HasValue)
         {
-            var inicio = desde.Value.Date;
+            var inicio = desde.Value;
             query = query.Where(l => l.FechaProduccion >= inicio);
         }
 
         if (hasta.HasValue)
         {
-            var limite = hasta.Value.Date.AddDays(1);
-            query = query.Where(l => l.FechaProduccion < limite);
+            var limite = hasta.Value;
+            query = query.Where(l => l.FechaProduccion <= limite);
         }
 
         return await query
@@ -626,9 +628,9 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
     private async Task<IReadOnlyList<AjusteRentabilidadRow>> ListAjustesRentabilidadAsync(
         int? loteCafeId,
         IReadOnlyList<int>? loteCafeIds,
-        DateTime? desde,
-        DateTime? hasta,
-        DateTime? fechaInicioCosteo,
+        DateOnly? desde,
+        DateOnly? hasta,
+        DateOnly? fechaInicioCosteo,
         CancellationToken ct)
     {
         var query =
@@ -665,12 +667,13 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
 
         if (desde.HasValue)
         {
-            query = query.Where(x => x.FechaVenta >= desde.Value);
+            var inicio = BusinessTime.ToUtcStartOfBusinessDay(desde.Value);
+            query = query.Where(x => x.FechaVenta >= inicio);
         }
 
         if (hasta.HasValue)
         {
-            var limite = hasta.Value.Date.AddDays(1);
+            var limite = BusinessTime.ToUtcEndOfBusinessDayExclusive(hasta.Value);
             query = query.Where(x => x.FechaVenta < limite);
         }
 
@@ -691,7 +694,7 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
         public required int TipoCafeId { get; init; }
         public required decimal Monto { get; init; }
         public required DateTime FechaVenta { get; init; }
-        public required DateTime FechaProduccion { get; init; }
+        public required DateOnly FechaProduccion { get; init; }
     }
 
 }

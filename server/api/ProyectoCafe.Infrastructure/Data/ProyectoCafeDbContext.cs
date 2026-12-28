@@ -89,6 +89,11 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
     public DbSet<PedidoPublicoEvento> PedidosPublicosEventos => Set<PedidoPublicoEvento>();
     public DbSet<AjusteSitio> AjustesSitio => Set<AjusteSitio>();
 
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Usuario>(entity =>
@@ -125,7 +130,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -252,7 +257,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -413,7 +418,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -454,7 +459,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -495,7 +500,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -536,7 +541,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -572,14 +577,14 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 .HasDatabaseName("UQ_Inventario_LotesCafeTerminado_CodigoLote");
 
             entity.Property(x => x.FechaProduccion)
-                .HasColumnType("datetime2(7)")
+                .HasColumnType("date")
                 .IsRequired();
 
             entity.Property(x => x.FechaEnvasado)
-                .HasColumnType("datetime2(7)");
+                .HasColumnType("date");
 
             entity.Property(x => x.FechaVencimiento)
-                .HasColumnType("datetime2(7)");
+                .HasColumnType("date");
 
             entity.Property(x => x.Estado)
                 .HasDefaultValue(EstadoLoteCafe.Activo)
@@ -603,7 +608,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -700,7 +705,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -748,7 +753,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.FechaMovimiento)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -765,7 +770,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -811,7 +816,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -868,7 +873,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -931,7 +936,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -985,7 +990,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -1105,7 +1110,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -1187,7 +1192,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -1302,7 +1307,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -1336,7 +1341,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 .IsRequired();
 
             entity.Property(x => x.FechaPago)
-                .HasColumnType("datetime2(7)")
+                .HasColumnType("date")
                 .IsRequired();
 
             entity.Property(x => x.MetodoPago)
@@ -1350,7 +1355,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -1400,7 +1405,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -1456,7 +1461,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -1598,7 +1603,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -1743,7 +1748,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -1789,7 +1794,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -1857,7 +1862,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.FechaMovimiento)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -1869,7 +1874,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -1917,7 +1922,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -1999,7 +2004,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -2051,7 +2056,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -2204,7 +2209,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
@@ -2412,7 +2417,7 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
 
             entity.Property(x => x.CreadoEn)
                 .HasColumnType("datetime2(7)")
-                .HasDefaultValueSql("sysdatetime()")
+                .HasDefaultValueSql("sysutcdatetime()")
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 

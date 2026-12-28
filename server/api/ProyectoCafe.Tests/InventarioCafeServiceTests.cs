@@ -39,7 +39,7 @@ public sealed class InventarioCafeServiceTests
         var lote = new LoteCafeTerminado
         {
             CodigoLote = "LOTE-CONFLICTO",
-            FechaProduccion = DateTime.UtcNow.AddDays(-1),
+            FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             Estado = EstadoLoteCafe.Activo,
             PesoMateriaPrimaKg = 1m,
             CreadoEn = DateTime.UtcNow,

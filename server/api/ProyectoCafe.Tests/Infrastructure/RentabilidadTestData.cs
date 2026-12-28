@@ -20,7 +20,7 @@ internal static class RentabilidadTestData
     public static readonly DateTimeOffset Now =
         new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
 
-    public static readonly DateTime FechaInicioCosteo = new(2026, 1, 1);
+    public static readonly DateOnly FechaInicioCosteo = new(2026, 1, 1);
 
     public static async Task<(LoteCafeTerminado Lote, PresentacionCafe Presentacion, TipoCafe Tipo)>
         SeedLoteConMateriaPrimaAsync(
@@ -45,7 +45,9 @@ internal static class RentabilidadTestData
         var lote = await CostoLoteTestData.SeedLoteAsync(
             db,
             codigoLote,
-            fechaProduccion ?? CostoLoteTestData.FechaProduccion,
+            fechaProduccion is { } fecha
+                ? DateOnly.FromDateTime(fecha)
+                : CostoLoteTestData.FechaProduccion,
             [new ConsumoCompraSeed(compra, 10m)],
             [new IngresoLoteSeed(presentacion, tipo, cantidadPaquetes)]);
 
@@ -182,7 +184,8 @@ internal static class RentabilidadTestData
     {
         var now = DateTime.UtcNow;
         var numeroVenta = Interlocked.Increment(ref _numeroVenta);
-        var fecha = fechaVenta ?? CostoLoteTestData.FechaProduccion.AddDays(1);
+        var fecha = fechaVenta ?? ProyectoCafe.Application.Common.BusinessTime
+            .ToUtcStartOfBusinessDay(CostoLoteTestData.FechaProduccion.AddDays(1));
         var precio = new PrecioVenta
         {
             Nombre = $"Precio rentabilidad {numeroVenta}",
@@ -253,7 +256,7 @@ internal static class RentabilidadTestData
                 Nombre = $"Regla {sufijo}",
                 Modalidad = modalidad.Value,
                 Valor = valorComision,
-                VigenteDesde = FechaInicioCosteo,
+                VigenteDesde = FechaInicioCosteo.ToDateOnly(),
                 Estado = EstadoCatalogoCafe.Activo,
                 CreadoEn = now,
             };
@@ -326,7 +329,8 @@ internal static class RentabilidadTestData
     {
         var now = DateTime.UtcNow;
         var numeroVenta = Interlocked.Increment(ref _numeroVenta);
-        var fecha = fechaVenta ?? CostoLoteTestData.FechaProduccion.AddDays(1);
+        var fecha = fechaVenta ?? ProyectoCafe.Application.Common.BusinessTime
+            .ToUtcStartOfBusinessDay(CostoLoteTestData.FechaProduccion.AddDays(1));
         var precio = new PrecioVenta
         {
             Nombre = $"Precio rentabilidad mixta {numeroVenta}",
@@ -475,7 +479,7 @@ internal static class RentabilidadTestData
             TarifaAplicada = null,
             PorcentajeDesperdicioAplicado = 0m,
             Monto = monto,
-            FechaCosto = CostoLoteTestData.FechaProduccion,
+            FechaCosto = CostoLoteTestData.FechaProduccion.ToDateOnly(),
             EstadoCosto = EstadoCosto.Activo,
             CreadoEn = Now.UtcDateTime,
         });

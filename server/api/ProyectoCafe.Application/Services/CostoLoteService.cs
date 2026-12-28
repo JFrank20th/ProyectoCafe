@@ -95,7 +95,7 @@ public sealed class CostoLoteService(
 
                 var parametros = await _catalogosCosto.GetParametrosAsync(token);
                 if (parametros is null ||
-                    lote.FechaProduccion.Date < parametros.FechaInicioCosteo.Date)
+                    lote.FechaProduccion < parametros.FechaInicioCosteo)
                 {
                     return 0;
                 }
@@ -179,7 +179,7 @@ public sealed class CostoLoteService(
         int? usuarioId,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         var lote = await _costos.FindLoteAsync(loteCafeId, ct);
         if (lote is null)
         {
@@ -195,8 +195,9 @@ public sealed class CostoLoteService(
             request.Monto,
             nameof(RegistrarCostoLoteRequest.Monto),
             errors);
-        var fechaCosto = now.Date;
-        ValidateFechaCosto(fechaCosto, lote, now, errors);
+        var today = BusinessTime.GetToday(_timeProvider);
+        var fechaCosto = today;
+        ValidateFechaCosto(fechaCosto, lote, today, errors);
 
         if (errors.Count > 0)
         {
@@ -262,7 +263,7 @@ public sealed class CostoLoteService(
         int? usuarioId,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         var lote = await _costos.FindLoteAsync(loteCafeId, ct);
         if (lote is null)
         {
@@ -314,8 +315,12 @@ public sealed class CostoLoteService(
                         nameof(ActualizarCostoLoteRequest.Monto),
                         errors);
                 }
-                var fechaCosto = costo.FechaCosto.Date;
-                ValidateFechaCosto(fechaCosto, lote, now, errors);
+                var fechaCosto = costo.FechaCosto;
+                ValidateFechaCosto(
+                    fechaCosto,
+                    lote,
+                    BusinessTime.GetToday(_timeProvider),
+                    errors);
 
                 if (errors.Count > 0)
                 {
@@ -388,7 +393,7 @@ public sealed class CostoLoteService(
                     return OperationResult.Success();
                 }
 
-                var now = _timeProvider.GetUtcNow().UtcDateTime;
+                var now = BusinessTime.GetUtcNow(_timeProvider);
                 costo.EstadoCosto = EstadoCosto.Anulado;
                 costo.UsuarioId = usuarioId;
                 costo.ActualizadoEn = now;
@@ -520,7 +525,7 @@ public sealed class CostoLoteService(
             return 0;
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         foreach (var row in rows)
         {
             row.EstadoCosto = EstadoCosto.Anulado;
@@ -538,7 +543,7 @@ public sealed class CostoLoteService(
         IReadOnlyList<ConsumoLoteCostoRow> consumos,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         var existentes = (await _costos.ListActivosMateriaPrimaByLoteAsync(
                 lote.LoteCafeId,
                 ct))
@@ -577,7 +582,8 @@ public sealed class CostoLoteService(
         var tarifaPromedio = kgTotal > 0m
             ? CosteoReglas.RedondearTarifa(montoTotal / kgTotal)
             : 0m;
-        var fechaCosto = consumos.Max(c => c.FechaMovimiento).Date;
+        var fechaCosto = BusinessTime.ToBusinessDate(
+            consumos.Max(c => c.FechaMovimiento));
 
         var filaCoincide = principal is not null &&
             CoincideFilaMateriaPrima(
@@ -682,7 +688,7 @@ public sealed class CostoLoteService(
             CostoKg = costoKg,
             Monto = monto,
             NumeroCompra = consumo.NumeroCompra,
-            FechaCompra = consumo.FechaCompra.Date,
+            FechaCompra = consumo.FechaCompra,
             PesoInicialKg = consumo.PesoInicialKg,
             PesoFinalKg = consumo.PesoFinalKg,
             TotalPagar = consumo.TotalPagar,
@@ -695,7 +701,7 @@ public sealed class CostoLoteService(
         decimal kgTotal,
         decimal tarifaPromedio,
         decimal montoTotal,
-        DateTime fechaCosto,
+        DateOnly fechaCosto,
         DateTime now)
     {
         costo.ClaseCostoLote = ClaseCostoLote.MateriaPrima;
@@ -725,7 +731,7 @@ public sealed class CostoLoteService(
         decimal kgTotal,
         decimal tarifaPromedio,
         decimal montoTotal,
-        DateTime fechaCosto) =>
+        DateOnly fechaCosto) =>
         costo.ClaseCostoLote == ClaseCostoLote.MateriaPrima &&
         costo.OrigenCosto == OrigenCosto.MateriaPrimaAutomatica &&
         costo.TipoCosteo == TipoCosteo.Real &&
@@ -747,7 +753,7 @@ public sealed class CostoLoteService(
         costo.BaseCantidad == kgTotal &&
         costo.TarifaAplicada == tarifaPromedio &&
         costo.Monto == montoTotal &&
-        costo.FechaCosto.Date == fechaCosto.Date &&
+        costo.FechaCosto == fechaCosto &&
         costo.EstadoCosto == EstadoCosto.Activo &&
         costo.PorcentajeDesperdicioAplicado == 0m &&
         string.Equals(
@@ -792,19 +798,19 @@ public sealed class CostoLoteService(
         actual.CostoKg == deseado.CostoKg &&
         actual.Monto == deseado.Monto &&
         actual.NumeroCompra == deseado.NumeroCompra &&
-        actual.FechaCompra.Date == deseado.FechaCompra.Date &&
+        actual.FechaCompra == deseado.FechaCompra &&
         actual.PesoInicialKg == deseado.PesoInicialKg &&
         actual.PesoFinalKg == deseado.PesoFinalKg &&
         actual.TotalPagar == deseado.TotalPagar &&
         actual.SecadoCompleto == deseado.SecadoCompleto;
 
     private static void ValidateFechaCosto(
-        DateTime fechaCosto,
+        DateOnly fechaCosto,
         LoteCafeTerminado lote,
-        DateTime now,
+        DateOnly today,
         Dictionary<string, string[]> errors)
     {
-        if (fechaCosto > now.Date)
+        if (fechaCosto > today)
         {
             AddError(
                 errors,
@@ -812,7 +818,7 @@ public sealed class CostoLoteService(
                 "La fecha del costo no puede ser futura.");
         }
 
-        if (fechaCosto < lote.FechaProduccion.Date)
+        if (fechaCosto < lote.FechaProduccion)
         {
             AddError(
                 errors,

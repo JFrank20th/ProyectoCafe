@@ -41,9 +41,13 @@ public sealed class ReglaComisionService(
         UpsertReglaComisionRequest request,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
-        if (!TryNormalize(request, out var data, out var errors))
+        if (!TryNormalize(
+                request,
+                BusinessTime.GetToday(_timeProvider),
+                out var data,
+                out var errors))
         {
             return OperationResult<int>.Validation(errors);
         }
@@ -89,7 +93,7 @@ public sealed class ReglaComisionService(
         UpsertReglaComisionRequest request,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         var regla = await _reglas.FindAsync(reglaComisionId, ct);
         if (regla is null)
@@ -110,7 +114,11 @@ public sealed class ReglaComisionService(
             Observacion = request.Observacion ?? regla.Observacion,
         };
 
-        if (!TryNormalize(effectiveRequest, out var data, out var errors))
+        if (!TryNormalize(
+                effectiveRequest,
+                BusinessTime.GetToday(_timeProvider),
+                out var data,
+                out var errors))
         {
             return OperationResult.Validation(errors);
         }
@@ -166,7 +174,7 @@ public sealed class ReglaComisionService(
         regla.Estado = await _vendedores.ReglaAsignadaAsync(reglaComisionId, ct)
             ? EstadoCatalogoCafe.Inactivo
             : EstadoCatalogoCafe.Eliminado;
-        regla.ActualizadoEn = _timeProvider.GetUtcNow().UtcDateTime;
+        regla.ActualizadoEn = BusinessTime.GetUtcNow(_timeProvider);
 
         try
         {
@@ -181,6 +189,7 @@ public sealed class ReglaComisionService(
 
     private static bool TryNormalize(
         UpsertReglaComisionRequest request,
+        DateOnly today,
         out ReglaNormalizada data,
         out Dictionary<string, string[]> errors)
     {
@@ -228,18 +237,18 @@ public sealed class ReglaComisionService(
             data.Valor = valor;
         }
 
-        var vigenteDesde = (request.VigenteDesde ?? DateTime.UtcNow).Date;
+        var vigenteDesde = request.VigenteDesde ?? today;
         data.VigenteDesde = vigenteDesde;
 
         if (request.VigenteHasta is { } vigenteHasta)
         {
-            if (vigenteHasta.Date < vigenteDesde)
+            if (vigenteHasta < vigenteDesde)
             {
                 AddError(errors, nameof(UpsertReglaComisionRequest.VigenteHasta), "La fecha final no puede ser anterior a la inicial.");
             }
             else
             {
-                data.VigenteHasta = vigenteHasta.Date;
+                data.VigenteHasta = vigenteHasta;
             }
         }
 
@@ -316,8 +325,8 @@ public sealed class ReglaComisionService(
         public string Nombre { get; set; } = string.Empty;
         public ModalidadComision Modalidad { get; set; }
         public decimal Valor { get; set; }
-        public DateTime VigenteDesde { get; set; }
-        public DateTime? VigenteHasta { get; set; }
+        public DateOnly VigenteDesde { get; set; }
+        public DateOnly? VigenteHasta { get; set; }
         public string? Observacion { get; set; }
         public EstadoCatalogoCafe? Estado { get; set; }
     }

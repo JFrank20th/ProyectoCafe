@@ -39,7 +39,7 @@ public sealed class ParametroCosteoServiceTests
             {
                 MargenObjetivoPorcentaje = 35.5m,
                 DiasAlertaCostoPendiente = 15,
-                FechaInicioCosteo = new DateTime(2026, 12, 1),
+                FechaInicioCosteo = new DateOnly(2026, 12, 1),
             },
             CancellationToken.None,
             usuarioId: 9);
@@ -50,7 +50,7 @@ public sealed class ParametroCosteoServiceTests
         var stored = await db.ParametrosCosteo.SingleAsync();
         Assert.Equal(35.5m, stored.MargenObjetivoPorcentaje);
         Assert.Equal(15, stored.DiasAlertaCostoPendiente);
-        Assert.Equal(new DateTime(2026, 12, 1), stored.FechaInicioCosteo);
+        Assert.Equal(new DateOnly(2026, 12, 1), stored.FechaInicioCosteo);
         Assert.Equal(9, stored.ActualizadoPorUsuarioId);
 
         var second = await service.UpdateParametrosAsync(

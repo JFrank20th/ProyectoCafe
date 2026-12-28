@@ -167,8 +167,8 @@ public static partial class VentasEndpoints
         comisiones.MapGet("", async (
             int? vendedorId,
             int? estado,
-            DateTime? fechaDesde,
-            DateTime? fechaHasta,
+            DateOnly? fechaDesde,
+            DateOnly? fechaHasta,
             [FromServices] ComisionVentaService service,
             CancellationToken ct) =>
         {

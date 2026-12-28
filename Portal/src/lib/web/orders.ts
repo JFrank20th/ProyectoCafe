@@ -9,6 +9,7 @@ import type {
   MetodoPagoPedido,
   TipoEventoPedidoPublico,
 } from '@/lib/web/types';
+import { formatInstant, isValidDateOnly } from '@/lib/fechas';
 import { ESTADOS_PEDIDO, ESTADOS_PAGO } from '@/lib/web/types';
 
 export type OrderStatusFilter = 'all' | EstadoPedidoPublico;
@@ -157,24 +158,18 @@ export function isOrderTerminal(estado: EstadoPedidoPublico): boolean {
   return estado === 'Cancelado' || estado === 'Entregado';
 }
 
-function toDateBoundaryIso(value: string, endOfDay: boolean): string | undefined {
+function toDateFilterValue(value: string): string | undefined {
   const normalized = (value ?? '').trim();
   if (!normalized) return undefined;
-
-  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(normalized);
-  const parsed = dateOnly
-    ? new Date(`${normalized}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}`)
-    : new Date(normalized);
-  if (Number.isNaN(parsed.getTime())) return undefined;
-  return parsed.toISOString();
+  return isValidDateOnly(normalized) ? normalized : undefined;
 }
 
 export function buildOrderQuery(filters: OrderFilters, page = 1, pageSize = 25): AdminOrderQuery {
   const query: AdminOrderQuery = { page, pageSize };
   if (filters.estado !== 'all') query.estado = filters.estado;
   if (filters.estadoPago !== 'all') query.estadoPago = filters.estadoPago;
-  const desde = toDateBoundaryIso(filters.fechaDesde, false);
-  const hasta = toDateBoundaryIso(filters.fechaHasta, true);
+  const desde = toDateFilterValue(filters.fechaDesde);
+  const hasta = toDateFilterValue(filters.fechaHasta);
   if (desde) query.fechaDesde = desde;
   if (hasta) query.fechaHasta = hasta;
   const codigo = (filters.codigo ?? '').trim();
@@ -225,19 +220,15 @@ export function parseSaleId(value: string): number | null {
 
 export function formatWebDateTime(locale: string, value: string | null | undefined): string {
   if (!value) return '—';
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return value;
-  try {
-    return new Intl.DateTimeFormat(locale || 'es-CO', {
-      year: 'numeric',
-      month: 'short',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(parsed);
-  } catch {
-    return parsed.toISOString().slice(0, 16).replace('T', ' ');
-  }
+  const formatted = formatInstant(locale || 'es-CO', value, {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+  return formatted || value;
 }
 
 export function paymentStatuses(): readonly EstadoPagoPedidoPublico[] {

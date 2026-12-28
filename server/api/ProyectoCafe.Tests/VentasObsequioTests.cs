@@ -182,7 +182,7 @@ public sealed class VentasObsequioTests : ProyectoCafeApiTestBase, IClassFixture
             new
             {
                 monto = 1_000m,
-                fechaPago = DateTime.UtcNow.AddDays(-1),
+                fechaPago = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                 metodoPago = "Efectivo",
             });
         Assert.Equal(HttpStatusCode.BadRequest, pago.StatusCode);
@@ -298,7 +298,7 @@ public sealed class VentasObsequioTests : ProyectoCafeApiTestBase, IClassFixture
                 new
                 {
                     monto = 1_000m,
-                    fechaPago = DateTime.UtcNow.AddDays(-1),
+                    fechaPago = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                     metodoPago = "Efectivo",
                 },
             },
@@ -392,7 +392,7 @@ public sealed class VentasObsequioTests : ProyectoCafeApiTestBase, IClassFixture
             Nombre = $"Regla {Guid.NewGuid():N}",
             Modalidad = modalidad,
             Valor = valorComision,
-            VigenteDesde = new DateTime(2020, 1, 1),
+            VigenteDesde = new DateOnly(2020, 1, 1),
             Estado = EstadoCatalogoCafe.Activo,
             CreadoEn = now,
         };

@@ -527,7 +527,7 @@ public sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
             db.ParametrosCosteo.Add(new ParametroCosteo
             {
                 ParametroCosteoId = ParametroCosteo.FilaUnicaId,
-                FechaInicioCosteo = new DateTime(2020, 1, 1),
+                FechaInicioCosteo = new DateOnly(2020, 1, 1),
                 CreadoEn = now,
             });
         }
@@ -596,7 +596,7 @@ public sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
             new CreateCompraCafeRequest
             {
                 CaficultorId = caficultor.CaficultorId,
-                FechaCompra = now.Date,
+                FechaCompra = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(now),
                 TipoCompraCafeId = tipoCompra.TipoCompraCafeId,
                 VariedadCafeId = variedad.VariedadCafeId,
                 PesoInicialKg = pesoInicialKg,
@@ -618,9 +618,9 @@ public sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
                 result.Value!.CompraCafeId,
                 new RegistrarSecadoCompraCafeRequest
                 {
-                    FechaRecoleccion = now.Date.AddDays(-2),
+                    FechaRecoleccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(now).AddDays(-2),
                     PesoFinalKg = pesoInicialKg,
-                    FechaPesajeFinal = now.Date.AddDays(-1),
+                    FechaPesajeFinal = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(now).AddDays(-1),
                     Completo = true,
                     Observacion = "Secado de prueba.",
                 },
@@ -688,11 +688,13 @@ public sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
         db.TiposCafe.Add(tipoCafe);
         await db.SaveChangesAsync();
 
+        var fechaProduccion = ProyectoCafe.Application.Common.BusinessTime
+            .ToBusinessDate(now).AddDays(-10);
         var lote = new LoteCafeTerminado
         {
             CodigoLote = codigoLote.Trim().ToUpperInvariant(),
-            FechaProduccion = now.Date.AddDays(-10),
-            FechaVencimiento = now.Date.AddDays(-10).AddMonths(3),
+            FechaProduccion = fechaProduccion.ToDateOnly(),
+            FechaVencimiento = fechaProduccion.AddMonths(3).ToDateOnly(),
             Estado = EstadoLoteCafe.Activo,
             Observacion = "Lote histórico sin trazabilidad.",
             EsMezcla = false,
@@ -727,7 +729,8 @@ public sealed class ProyectoCafeApiFactory : WebApplicationFactory<Program>
                 cantidadPaquetes * (decimal)pesoUnitarioGramos / 1000m,
                 3,
                 MidpointRounding.AwayFromZero),
-            FechaMovimiento = lote.FechaProduccion,
+            FechaMovimiento = ProyectoCafe.Application.Common.BusinessTime
+                .ToUtcStartOfBusinessDay(lote.FechaProduccion),
             Observacion = "Producción inicial del lote.",
             CreadoEn = now,
         });

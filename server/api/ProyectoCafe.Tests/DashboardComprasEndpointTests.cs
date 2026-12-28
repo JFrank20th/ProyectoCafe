@@ -128,9 +128,9 @@ public sealed class DashboardComprasEndpointTests
         Assert.Equal(EstadoInventarioCompraCafe.PendienteSecado, pendiente.Estado);
 
         Assert.Equal(3, dto.ComprasRecientes.Count);
-        Assert.Equal(new DateTime(2026, 11, 20), dto.ComprasRecientes[0].Fecha);
+        Assert.Equal(new DateOnly(2026, 11, 20), dto.ComprasRecientes[0].Fecha);
         Assert.Equal(EstadoInventarioCompraCafe.Disponible, dto.ComprasRecientes[0].Estado);
-        Assert.Equal(new DateTime(2026, 11, 15), dto.ComprasRecientes[1].Fecha);
+        Assert.Equal(new DateOnly(2026, 11, 15), dto.ComprasRecientes[1].Fecha);
         Assert.Equal(EstadoInventarioCompraCafe.Disponible, dto.ComprasRecientes[1].Estado);
         Assert.Equal(EstadoInventarioCompraCafe.PendienteSecado, dto.ComprasRecientes[2].Estado);
 
@@ -513,7 +513,7 @@ public sealed class DashboardComprasEndpointTests
         var compra = new CompraCafe
         {
             NumeroCompra = numero,
-            FechaCompra = fecha.Date,
+            FechaCompra = fecha.Date.ToDateOnly(),
             CaficultorId = caficultorId,
             TipoCompraCafeId = tipoCompraCafeId,
             PesoInicialKg = pesoKg,
@@ -541,8 +541,8 @@ public sealed class DashboardComprasEndpointTests
             var reduccion = Math.Max(0m, pesoKg - pesoFinal.Value);
             compra.Secados.Add(new SecadoCompraCafe
             {
-                FechaRecoleccion = fecha.Date.AddDays(-10),
-                FechaPesajeFinal = fecha.Date.AddDays(-1),
+                FechaRecoleccion = fecha.Date.AddDays(-10).ToDateOnly(),
+                FechaPesajeFinal = fecha.Date.AddDays(-1).ToDateOnly(),
                 PesoFinalKg = pesoFinal.Value,
                 Completo = completoSecado ??
                            (!pesoFinalSecado.HasValue &&

@@ -153,8 +153,8 @@ public static partial class VentasEndpoints
             int? estado,
             int? estadoEntrega,
             int? estadoPago,
-            DateTime? fechaDesde,
-            DateTime? fechaHasta,
+            DateOnly? fechaDesde,
+            DateOnly? fechaHasta,
             int? loteCafeId,
             [FromServices] VentaService service,
             CancellationToken ct) =>

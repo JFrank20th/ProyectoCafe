@@ -15,8 +15,8 @@ public interface IReglaComisionRepository
     /// </summary>
     Task<bool> ExisteSolapamientoAsync(
         string nombre,
-        DateTime vigenteDesde,
-        DateTime? vigenteHasta,
+        DateOnly vigenteDesde,
+        DateOnly? vigenteHasta,
         int? excludeReglaComisionId,
         CancellationToken ct);
 

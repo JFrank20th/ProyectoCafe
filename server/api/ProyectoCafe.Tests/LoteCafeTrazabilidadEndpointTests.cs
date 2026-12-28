@@ -117,7 +117,7 @@ public sealed class LoteCafeTrazabilidadEndpointTests : ProyectoCafeApiTestBase,
             new
             {
                 codigoLote = "LOTE-SIN-SALDO",
-                fechaProduccion = DateTime.UtcNow.AddDays(-1),
+                fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                 observacion = "Consumo mayor al saldo",
                 tipoTuesteCafeId = compra.TipoTuesteCafeId,
                 consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 11m } },
@@ -165,7 +165,7 @@ public sealed class LoteCafeTrazabilidadEndpointTests : ProyectoCafeApiTestBase,
             new
             {
                 codigoLote = "LOTE-SIN-INVENTARIO",
-                fechaProduccion = DateTime.UtcNow.AddDays(-1),
+                fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                 observacion = "Compra sin inventario de materia prima",
                 tipoTuesteCafeId = compra.TipoTuesteCafeId,
                 consumos = new[]
@@ -210,7 +210,7 @@ public sealed class LoteCafeTrazabilidadEndpointTests : ProyectoCafeApiTestBase,
             new
             {
                 codigoLote = "LOTE-COMPRA-REPETIDA",
-                fechaProduccion = DateTime.UtcNow.AddDays(-1),
+                fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                 observacion = "Compra repetida",
                 tipoTuesteCafeId = compra.TipoTuesteCafeId,
                 consumos = new[]
@@ -378,7 +378,7 @@ public sealed class LoteCafeTrazabilidadEndpointTests : ProyectoCafeApiTestBase,
         var response = await PostLoteAsync(client, new
         {
             codigoLote,
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Lote de prueba de trazabilidad",
             tipoTuesteCafeId,
             consumos = consumos.Select(x => new

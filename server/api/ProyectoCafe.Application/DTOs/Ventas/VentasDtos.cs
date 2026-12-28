@@ -14,9 +14,9 @@ public sealed class VentaFiltro
 
     public int? EstadoPago { get; set; }
 
-    public DateTime? FechaDesde { get; set; }
+    public DateOnly? FechaDesde { get; set; }
 
-    public DateTime? FechaHasta { get; set; }
+    public DateOnly? FechaHasta { get; set; }
 
     public int? LoteCafeId { get; set; }
 }
@@ -25,7 +25,7 @@ public sealed class LoteVentaOpcionDto
 {
     public required int LoteCafeId { get; set; }
     public required string CodigoLote { get; set; }
-    public required DateTime FechaProduccion { get; set; }
+    public required DateOnly FechaProduccion { get; set; }
 }
 
 public sealed class CreateVentaDetalleRequest
@@ -199,7 +199,7 @@ public sealed class CreatePagoVentaRequest
 {
     public decimal Monto { get; set; }
 
-    public DateTime? FechaPago { get; set; }
+    public DateOnly? FechaPago { get; set; }
 
     public string? MetodoPago { get; set; }
 
@@ -221,7 +221,7 @@ public sealed class PagoVentaDto
     public required int PagoVentaId { get; set; }
     public required int VentaId { get; set; }
     public required decimal Monto { get; set; }
-    public required DateTime FechaPago { get; set; }
+    public required DateOnly FechaPago { get; set; }
     public required string MetodoPago { get; set; }
     public string? Referencia { get; set; }
     public int? UsuarioId { get; set; }

@@ -1,4 +1,5 @@
 import { apiFetch } from '@/lib/api/client';
+import { compareDateOnly, isValidDateOnly, toBusinessDateString } from '@/lib/fechas';
 import type { EstadoCatalogoCafe } from '@/lib/inventario/cafe';
 
 import { hasMaxDecimals, parseDecimalInput, toDateInputValue, todayDateInput } from '@/lib/costos/operations';
@@ -186,17 +187,24 @@ export function calcularComisionVenta(input: {
   }
 }
 
-function isoDate(value: Date | string): string {
-  if (typeof value === 'string') return value.slice(0, 10);
-  return value.toISOString().slice(0, 10);
+function businessDate(value: Date | string): string {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (isValidDateOnly(trimmed)) return trimmed;
+    return toBusinessDateString(trimmed) ?? trimmed.slice(0, 10);
+  }
+  return toBusinessDateString(value) ?? '';
 }
 
 export function isReglaVigente(regla: ReglaComision, fecha: Date | string = new Date()): boolean {
   if (regla.estado !== 1) return false;
-  const day = isoDate(fecha);
-  const desde = isoDate(regla.vigenteDesde);
-  const hasta = regla.vigenteHasta ? isoDate(regla.vigenteHasta) : null;
-  return desde <= day && (hasta === null || hasta >= day);
+  const day = businessDate(fecha);
+  const desde = businessDate(regla.vigenteDesde);
+  const hasta = regla.vigenteHasta ? businessDate(regla.vigenteHasta) : null;
+  return (
+    compareDateOnly(desde, day) <= 0 &&
+    (hasta === null || compareDateOnly(hasta, day) >= 0)
+  );
 }
 
 export function findReglaVigente(
@@ -285,7 +293,11 @@ export function validateReglaComisionInput(
   }
 
   if (!values.vigenteDesde) errors.vigenteDesde = 'required';
-  if (values.vigenteHasta && values.vigenteDesde && values.vigenteHasta < values.vigenteDesde) {
+  if (
+    values.vigenteHasta &&
+    values.vigenteDesde &&
+    compareDateOnly(values.vigenteHasta, values.vigenteDesde) < 0
+  ) {
     errors.vigenteHasta = 'dateRange';
   }
 

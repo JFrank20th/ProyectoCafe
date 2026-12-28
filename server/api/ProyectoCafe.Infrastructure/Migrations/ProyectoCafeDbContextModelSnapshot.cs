@@ -45,7 +45,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<DateTime>("FechaAjuste")
                         .HasColumnType("datetime2(7)");
@@ -160,7 +160,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int>("Estado")
                         .ValueGeneratedOnAdd()
@@ -230,7 +230,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<string>("Direccion")
                         .HasMaxLength(200)
@@ -306,7 +306,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int>("EstadoComision")
                         .ValueGeneratedOnAdd()
@@ -316,7 +316,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("FechaCalculo")
                         .HasColumnType("datetime2(7)");
 
-                    b.Property<DateTime?>("FechaPago")
+                    b.Property<DateOnly?>("FechaPago")
                         .HasColumnType("date");
 
                     b.Property<int>("ModalidadAplicada")
@@ -421,9 +421,9 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
-                    b.Property<DateTime>("FechaCompra")
+                    b.Property<DateOnly>("FechaCompra")
                         .HasColumnType("date");
 
                     b.Property<int>("NumeroCompra")
@@ -544,7 +544,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<string>("Descripcion")
                         .HasMaxLength(250)
@@ -646,7 +646,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int>("EstadoCosto")
                         .ValueGeneratedOnAdd()
@@ -656,7 +656,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<int?>("EtapaAplicada")
                         .HasColumnType("int");
 
-                    b.Property<DateTime>("FechaCosto")
+                    b.Property<DateOnly>("FechaCosto")
                         .HasColumnType("date");
 
                     b.Property<int>("LoteCafeId")
@@ -777,7 +777,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<int>("CostoLoteId")
                         .HasColumnType("int");
 
-                    b.Property<DateTime>("FechaCompra")
+                    b.Property<DateOnly>("FechaCompra")
                         .HasColumnType("date");
 
                     b.Property<decimal>("Monto")
@@ -837,7 +837,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<DateTime>("FechaEdicion")
                         .HasColumnType("datetime2(7)");
@@ -937,7 +937,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<decimal>("PesoConsumidoKg")
                         .HasColumnType("decimal(18,3)");
@@ -979,7 +979,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<string>("Email")
                         .IsRequired()
@@ -1079,7 +1079,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int>("LoteCafeId")
                         .HasColumnType("int");
@@ -1142,7 +1142,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<bool>("EsMezcla")
                         .ValueGeneratedOnAdd()
@@ -1154,14 +1154,14 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(1);
 
-                    b.Property<DateTime?>("FechaEnvasado")
-                        .HasColumnType("datetime2(7)");
+                    b.Property<DateOnly?>("FechaEnvasado")
+                        .HasColumnType("date");
 
-                    b.Property<DateTime>("FechaProduccion")
-                        .HasColumnType("datetime2(7)");
+                    b.Property<DateOnly>("FechaProduccion")
+                        .HasColumnType("date");
 
-                    b.Property<DateTime?>("FechaVencimiento")
-                        .HasColumnType("datetime2(7)");
+                    b.Property<DateOnly?>("FechaVencimiento")
+                        .HasColumnType("date");
 
                     b.Property<string>("Observacion")
                         .HasMaxLength(250)
@@ -1241,7 +1241,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int?>("EdicionConsumoLoteId")
                         .HasColumnType("int");
@@ -1249,7 +1249,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("FechaMovimiento")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int?>("LoteCafeId")
                         .HasColumnType("int");
@@ -1318,12 +1318,12 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<DateTime>("FechaMovimiento")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int>("LoteCafeExistenciaId")
                         .HasColumnType("int");
@@ -1379,10 +1379,10 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
-                    b.Property<DateTime>("FechaPago")
-                        .HasColumnType("datetime2(7)");
+                    b.Property<DateOnly>("FechaPago")
+                        .HasColumnType("date");
 
                     b.Property<string>("MetodoPago")
                         .IsRequired()
@@ -1427,7 +1427,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int?>("CreadoPorUsuarioId")
                         .HasColumnType("int");
@@ -1437,7 +1437,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(7);
 
-                    b.Property<DateTime>("FechaInicioCosteo")
+                    b.Property<DateOnly>("FechaInicioCosteo")
                         .HasColumnType("date");
 
                     b.Property<decimal>("MargenObjetivoPorcentaje")
@@ -1502,7 +1502,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int>("Estado")
                         .ValueGeneratedOnAdd()
@@ -1557,7 +1557,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int>("Estado")
                         .ValueGeneratedOnAdd()
@@ -1608,7 +1608,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int>("Estado")
                         .ValueGeneratedOnAdd()
@@ -1636,10 +1636,10 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<decimal>("Valor")
                         .HasColumnType("decimal(18,4)");
 
-                    b.Property<DateTime>("VigenteDesde")
+                    b.Property<DateOnly>("VigenteDesde")
                         .HasColumnType("date");
 
-                    b.Property<DateTime?>("VigenteHasta")
+                    b.Property<DateOnly?>("VigenteHasta")
                         .HasColumnType("date");
 
                     b.HasKey("ReglaComisionId");
@@ -1733,12 +1733,12 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
-                    b.Property<DateTime?>("FechaPesajeFinal")
+                    b.Property<DateOnly?>("FechaPesajeFinal")
                         .HasColumnType("date");
 
-                    b.Property<DateTime>("FechaRecoleccion")
+                    b.Property<DateOnly>("FechaRecoleccion")
                         .HasColumnType("date");
 
                     b.Property<string>("Observacion")
@@ -1800,7 +1800,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int>("Estado")
                         .ValueGeneratedOnAdd()
@@ -1850,7 +1850,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int>("Estado")
                         .ValueGeneratedOnAdd()
@@ -1909,7 +1909,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int>("Estado")
                         .ValueGeneratedOnAdd()
@@ -1954,7 +1954,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<string>("Email")
                         .IsRequired()
@@ -2035,7 +2035,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int>("Estado")
                         .ValueGeneratedOnAdd()
@@ -2080,7 +2080,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<string>("Documento")
                         .HasMaxLength(30)
@@ -2156,7 +2156,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int>("Estado")
                         .ValueGeneratedOnAdd()
@@ -2248,7 +2248,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<bool>("EsObsequio")
                         .ValueGeneratedOnAdd()
@@ -2324,7 +2324,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<string>("FacebookUrl")
                         .HasMaxLength(300)
@@ -2416,7 +2416,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<bool>("Destacado")
                         .ValueGeneratedOnAdd()
@@ -2534,7 +2534,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<string>("Departamento")
                         .HasMaxLength(100)
@@ -2661,7 +2661,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int?>("EstadoAnterior")
                         .HasColumnType("int");
@@ -2720,7 +2720,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int?>("LoteCafeId")
                         .HasColumnType("int");
@@ -2793,7 +2793,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<bool>("Destacado")
                         .ValueGeneratedOnAdd()
@@ -2916,7 +2916,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<int>("Molienda")
                         .HasColumnType("int");
@@ -2994,7 +2994,7 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
-                        .HasDefaultValueSql("sysdatetime()");
+                        .HasDefaultValueSql("sysutcdatetime()");
 
                     b.Property<string>("Credito")
                         .HasMaxLength(200)

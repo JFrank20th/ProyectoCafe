@@ -702,7 +702,7 @@ export function VentaFormDialog({
 
       pagosPayload.push({
         monto: Number(paymentDraft.monto.trim()),
-        fechaPago: new Date(paymentDraft.fecha).toISOString(),
+        fechaPago: paymentDraft.fecha.trim(),
         metodoPago: paymentDraft.metodo,
         referencia: paymentDraft.referencia.trim() || null,
       });

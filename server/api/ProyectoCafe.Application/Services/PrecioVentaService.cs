@@ -34,7 +34,7 @@ public sealed class PrecioVentaService(
         UpsertPrecioVentaRequest request,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         if (!TryNormalize(request, out var data, out var errors))
         {
@@ -82,7 +82,7 @@ public sealed class PrecioVentaService(
         UpsertPrecioVentaRequest request,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         if (!TryNormalize(request, out var data, out var errors))
         {

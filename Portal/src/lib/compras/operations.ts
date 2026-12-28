@@ -11,6 +11,7 @@ import {
   type RegistrarSecadoCompraCafePayload,
   type UpdateCompraCafePayload,
 } from '@/lib/compras/cafe';
+import { isDateOnlyAfter, todayBusinessDate } from '@/lib/fechas';
 
 export { OBSERVACION_MAX_LENGTH };
 
@@ -256,7 +257,7 @@ export const validateSecadoCompraCafeInput = validateSecadoCafeInput;
 export const buildSecadoCompraCafePayload = buildSecadoCafePayload;
 
 export function todayIsoUtc(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayBusinessDate();
 }
 
 function assignRequiredId<T extends keyof CompraCafeFormValues>(
@@ -278,7 +279,7 @@ function dateFieldError(
   const normalized = value.trim();
   if (!normalized) return 'required';
   if (!isIsoDate(normalized)) return 'invalidDate';
-  if (futureNotAllowed && normalized > todayIso) return 'futureDate';
+  if (futureNotAllowed && isDateOnlyAfter(normalized, todayIso)) return 'futureDate';
 
   return null;
 }

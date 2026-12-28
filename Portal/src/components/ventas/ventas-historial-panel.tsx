@@ -18,6 +18,7 @@ import {
   type VentaHistorial,
 } from '@/lib/ventas/ventas';
 import { formatDate } from '@/lib/dashboard/format';
+import { formatInstant } from '@/lib/fechas';
 import { TABLE_CONTAINER_SX, tableSx } from '@/lib/ui/table-styles';
 
 import Alert from '@mui/material/Alert';
@@ -443,7 +444,7 @@ export function VentasHistorialPanel({
                             {venta.numeroVenta}
                           </Typography>
                         </TableCell>
-                        <TableCell>{new Date(venta.fechaVenta).toLocaleString(locale)}</TableCell>
+                        <TableCell>{formatInstant(locale, venta.fechaVenta)}</TableCell>
                         <TableCell>{venta.clienteNombre || ts('noCliente')}</TableCell>
                         <TableCell>
                           {(() => {

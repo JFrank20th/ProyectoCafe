@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 
 import type { PublicSite } from '@/lib/api/types';
+import { getBusinessYear } from '@/lib/format';
 import { Container } from './Container';
 import { Logo } from './Logo';
 
@@ -31,7 +32,7 @@ function whatsAppHref(whatsApp: string | null): string | null {
 }
 
 export function Footer({ site, appName }: { site: PublicSite; appName: string }) {
-  const year = new Date().getFullYear();
+  const year = getBusinessYear() ?? new Date().getFullYear();
   const waHref = whatsAppHref(site.whatsApp);
   const socialLinks = [
     site.instagramUrl ? { href: site.instagramUrl, label: 'Instagram' } : null,

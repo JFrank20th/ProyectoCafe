@@ -110,7 +110,7 @@ export function VentaPagoForm({
     try {
       await onRegister({
         monto: Number(monto.trim()),
-        fechaPago: new Date(fecha).toISOString(),
+        fechaPago: fecha.trim(),
         metodoPago: metodo,
         referencia: referencia.trim() || null,
       });

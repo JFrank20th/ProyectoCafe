@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ProyectoCafe.Application.Common;
 using ProyectoCafe.Domain.Entities;
 using ProyectoCafe.Domain.Rules;
 using ProyectoCafe.Infrastructure.Data;
@@ -42,7 +43,7 @@ internal static class CostoLoteTestData
 {
     private static int _numeroCompra = 10_000;
 
-    public static DateTime FechaProduccion { get; } = new(2026, 11, 15);
+    public static DateOnly FechaProduccion { get; } = new(2026, 11, 15);
 
     public static Task<ConceptoLegadoSeed> SeedConceptoAsync(
         ProyectoCafeDbContext db,
@@ -190,7 +191,7 @@ internal static class CostoLoteTestData
         var compra = new CompraCafe
         {
             NumeroCompra = Interlocked.Increment(ref _numeroCompra),
-            FechaCompra = FechaProduccion.AddDays(-20),
+            FechaCompra = FechaProduccion.AddDays(-20).ToDateOnly(),
             CaficultorId = caficultor.CaficultorId,
             TipoCompraCafeId = tipoCompra.TipoCompraCafeId,
             VariedadCafeId = variedad.VariedadCafeId,
@@ -222,9 +223,9 @@ internal static class CostoLoteTestData
             var reduccion = pesoInicialKg - final;
             compra.Secados.Add(new SecadoCompraCafe
             {
-                FechaRecoleccion = FechaProduccion.AddDays(-22),
+                FechaRecoleccion = FechaProduccion.AddDays(-22).ToDateOnly(),
                 PesoFinalKg = final,
-                FechaPesajeFinal = FechaProduccion.AddDays(-21),
+                FechaPesajeFinal = FechaProduccion.AddDays(-21).ToDateOnly(),
                 ReduccionKg = reduccion,
                 ReduccionPorcentaje = pesoInicialKg > 0m
                     ? Math.Round(
@@ -242,10 +243,31 @@ internal static class CostoLoteTestData
         return compra;
     }
 
-    public static async Task<LoteSeedResult> SeedLoteAsync(
+    public static Task<LoteSeedResult> SeedLoteAsync(
+        ProyectoCafeDbContext db,
+        string codigoLote,
+        DateOnly? fechaProduccion,
+        IReadOnlyList<ConsumoCompraSeed>? consumos,
+        IReadOnlyList<IngresoLoteSeed> ingresos) =>
+        SeedLoteCoreAsync(db, codigoLote, fechaProduccion, consumos, ingresos);
+
+    public static Task<LoteSeedResult> SeedLoteAsync(
         ProyectoCafeDbContext db,
         string codigoLote,
         DateTime? fechaProduccion,
+        IReadOnlyList<ConsumoCompraSeed>? consumos,
+        IReadOnlyList<IngresoLoteSeed> ingresos) =>
+        SeedLoteCoreAsync(
+            db,
+            codigoLote,
+            fechaProduccion is { } fecha ? DateOnly.FromDateTime(fecha) : null,
+            consumos,
+            ingresos);
+
+    private static async Task<LoteSeedResult> SeedLoteCoreAsync(
+        ProyectoCafeDbContext db,
+        string codigoLote,
+        DateOnly? fechaProduccion,
         IReadOnlyList<ConsumoCompraSeed>? consumos,
         IReadOnlyList<IngresoLoteSeed> ingresos)
     {
@@ -261,8 +283,8 @@ internal static class CostoLoteTestData
         var lote = new LoteCafeTerminado
         {
             CodigoLote = codigoLote,
-            FechaProduccion = fecha,
-            FechaVencimiento = fecha.AddMonths(3),
+            FechaProduccion = fecha.ToDateOnly(),
+            FechaVencimiento = fecha.AddMonths(3).ToDateOnly(),
             Estado = EstadoLoteCafe.Activo,
             EsMezcla = consumosList.Count > 1,
             PesoMateriaPrimaKg = consumosList.Count > 0 ? pesoMateriaPrima : null,
@@ -282,7 +304,7 @@ internal static class CostoLoteTestData
                 LoteCafeId = lote.LoteCafeId,
                 TipoMovimiento = TipoMovimientoInventarioCompraCafe.ConsumoLote,
                 PesoKg = consumo.PesoKg,
-                FechaMovimiento = fecha,
+                FechaMovimiento = BusinessTime.ToUtcStartOfBusinessDay(fecha),
                 Referencia = $"LOTE-{codigoLote}",
                 CreadoEn = now,
             });
@@ -313,7 +335,7 @@ internal static class CostoLoteTestData
                 PesoNetoKg = CosteoReglas.RedondearKg(
                     (decimal)ingreso.CantidadPaquetes *
                     ingreso.Presentacion.PesoUnitarioGramos / 1000m),
-                FechaMovimiento = fecha,
+                FechaMovimiento = BusinessTime.ToUtcStartOfBusinessDay(fecha),
                 CreadoEn = now,
             });
 
@@ -360,7 +382,8 @@ internal static class CostoLoteTestData
         var venta = new Venta
         {
             NumeroVenta = numero,
-            FechaVenta = lote.Lote.FechaProduccion.AddDays(1),
+            FechaVenta = BusinessTime.ToUtcStartOfBusinessDay(
+                lote.Lote.FechaProduccion.AddDays(1)),
             Estado = EstadoVenta.Registrada,
             EstadoEntrega = EstadoEntregaVenta.PendientePreparacion,
             Total = CosteoReglas.RedondearMoneda(cantidadPaquetes * precioUnitario),
@@ -405,13 +428,47 @@ internal static class CostoLoteTestData
     /// la edición/eliminación lógica y la trazabilidad de ventas la conservan
     /// después de retirar el alta de ajustes manuales.
     /// </summary>
-    public static async Task<CostoLote> SeedAjusteHistoricoAsync(
+    public static Task<CostoLote> SeedAjusteHistoricoAsync(
         ProyectoCafeDbContext db,
         int loteCafeId,
         int costoRelacionadoId,
         decimal monto,
         string motivo,
         DateTime? fechaCosto = null,
+        int? usuarioId = null) =>
+        SeedAjusteHistoricoCoreAsync(
+            db,
+            loteCafeId,
+            costoRelacionadoId,
+            monto,
+            motivo,
+            fechaCosto is { } fecha ? DateOnly.FromDateTime(fecha) : null,
+            usuarioId);
+
+    public static Task<CostoLote> SeedAjusteHistoricoAsync(
+        ProyectoCafeDbContext db,
+        int loteCafeId,
+        int costoRelacionadoId,
+        decimal monto,
+        string motivo,
+        DateOnly? fechaCosto,
+        int? usuarioId = null) =>
+        SeedAjusteHistoricoCoreAsync(
+            db,
+            loteCafeId,
+            costoRelacionadoId,
+            monto,
+            motivo,
+            fechaCosto,
+            usuarioId);
+
+    public static async Task<CostoLote> SeedAjusteHistoricoCoreAsync(
+        ProyectoCafeDbContext db,
+        int loteCafeId,
+        int costoRelacionadoId,
+        decimal monto,
+        string motivo,
+        DateOnly? fechaCosto = null,
         int? usuarioId = null)
     {
         var relacionado = await db.CostosLote
@@ -445,7 +502,7 @@ internal static class CostoLoteTestData
             TarifaAplicada = null,
             PorcentajeDesperdicioAplicado = 0m,
             Monto = CosteoReglas.RedondearMoneda(monto),
-            FechaCosto = (fechaCosto ?? relacionado.FechaCosto).Date,
+            FechaCosto = fechaCosto ?? relacionado.FechaCosto,
             EstadoCosto = EstadoCosto.Activo,
             Observacion = motivo,
             UsuarioId = usuarioId,
@@ -457,14 +514,19 @@ internal static class CostoLoteTestData
         return ajuste;
     }
 
+    public static Task<ParametroCosteo> SeedParametrosAsync(
+        ProyectoCafeDbContext db,
+        DateTime fechaInicioCosteo) =>
+        SeedParametrosAsync(db, DateOnly.FromDateTime(fechaInicioCosteo));
+
     public static async Task<ParametroCosteo> SeedParametrosAsync(
         ProyectoCafeDbContext db,
-        DateTime fechaInicioCosteo)
+        DateOnly fechaInicioCosteo)
     {
         var parametros = new ParametroCosteo
         {
             ParametroCosteoId = ParametroCosteo.FilaUnicaId,
-            FechaInicioCosteo = fechaInicioCosteo,
+            FechaInicioCosteo = fechaInicioCosteo.ToDateOnly(),
             CreadoEn = DateTime.UtcNow,
         };
 

@@ -214,7 +214,8 @@ public sealed class VentaService(
         int? usuarioId,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
+        var today = BusinessTime.GetToday(_timeProvider);
 
         if (request.Detalles is null || request.Detalles.Count == 0)
         {
@@ -249,7 +250,9 @@ public sealed class VentaService(
             }
         }
 
-        var fechaVenta = request.FechaVenta ?? now;
+        var fechaVenta = request.FechaVenta is { } fechaSolicitada
+            ? BusinessTime.NormalizeUtc(fechaSolicitada)
+            : now;
         if (fechaVenta > now)
         {
             return OperationResult<int>.Validation(Error(
@@ -435,7 +438,9 @@ public sealed class VentaService(
                     "El pago no es válido."));
             }
 
-            var validacionPago = PagoVentaService.ValidarPago(pagoRequest, now);
+            var validacionPago = PagoVentaService.ValidarPago(
+                pagoRequest,
+                today);
             if (!validacionPago.IsSuccess)
             {
                 return OperationResult<int>.Validation(
@@ -705,7 +710,7 @@ public sealed class VentaService(
                 "El estado de entrega no es válido."));
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         try
         {
@@ -790,7 +795,7 @@ public sealed class VentaService(
                 "El motivo no puede exceder 250 caracteres."));
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         try
         {
@@ -941,9 +946,12 @@ public sealed class VentaService(
         consumos.Count > 0 ||
         (pesoMateriaPrimaKg.HasValue && pesoMateriaPrimaKg.Value > 0m);
 
-    private static bool EstaVigente(ReglaComision regla, DateTime fecha) =>
-        regla.VigenteDesde.Date <= fecha.Date &&
-        (regla.VigenteHasta is null || regla.VigenteHasta.Value.Date >= fecha.Date);
+    private static bool EstaVigente(ReglaComision regla, DateTime fecha)
+    {
+        var fechaNegocio = BusinessTime.ToBusinessDate(fecha);
+        return regla.VigenteDesde <= fechaNegocio &&
+            (regla.VigenteHasta is null || regla.VigenteHasta.Value >= fechaNegocio);
+    }
 
     private static VentaDto Map(Venta venta)
     {

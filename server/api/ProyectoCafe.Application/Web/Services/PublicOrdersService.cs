@@ -109,7 +109,7 @@ public sealed class PublicOrdersService(
             resolvedItems.Add(new ResolvedOrderItem(item, variant.ProductoPublicoVarianteId));
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         var codigo = await GenerateUniqueCodeAsync(ct);
         var rawToken = OrderTokens.GenerateQueryToken();
         var tokenHash = OrderTokens.HashQueryToken(rawToken);
@@ -272,7 +272,7 @@ public sealed class PublicOrdersService(
             return OperationResult<PublicOrderStatusDto>.NotFound();
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         if (pedido.TokenConsultaExpiraEn <= now)
         {
             return OperationResult<PublicOrderStatusDto>.NotFound();
@@ -381,7 +381,7 @@ public sealed class PublicOrdersService(
                     return OperationResult.Conflict("Transición de estado no permitida.");
                 }
 
-                var now = _timeProvider.GetUtcNow().UtcDateTime;
+                var now = BusinessTime.GetUtcNow(_timeProvider);
                 var previous = pedido.Estado;
 
                 if (nuevoEstado == EstadoPedidoPublico.Cancelado)
@@ -468,7 +468,7 @@ public sealed class PublicOrdersService(
             return OperationResult.Conflict("El pedido ya tiene ese estado de pago.");
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         var previous = pedido.EstadoPago;
         pedido.EstadoPago = nuevoEstadoPago;
         pedido.ActualizadoEn = now;
@@ -520,7 +520,7 @@ public sealed class PublicOrdersService(
             return OperationResult.NotFound();
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         pedido.Eventos.Add(new PedidoPublicoEvento
         {
             TipoEvento = TipoEventoPedidoPublico.NotaInterna,
@@ -583,7 +583,7 @@ public sealed class PublicOrdersService(
             return OperationResult.Conflict("La venta ya está asociada a otro pedido.");
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         pedido.VentaId = ventaId;
         pedido.ActualizadoEn = now;
         pedido.Eventos.Add(new PedidoPublicoEvento

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ProyectoCafe.Application.Abstractions.Persistence;
+using ProyectoCafe.Application.Common;
 using ProyectoCafe.Domain.Entities;
 using ProyectoCafe.Domain.Rules;
 using ProyectoCafe.Infrastructure.Data;
@@ -19,7 +20,6 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
         var hastaExclusivo = FinExclusivo(query.Hasta);
         var comparativoDesde = InicioDia(query.ComparativoDesde);
         var comparativoHastaExclusivo = FinExclusivo(query.ComparativoHasta);
-        var hoyExclusivo = FinExclusivo(query.Hoy);
         var corteMayor30 = InicioDia(query.Hoy.AddDays(-30));
 
         var ventasRegistradas = db.Set<Venta>()
@@ -74,8 +74,8 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
         var cobrosPeriodo = await db.Set<PagoVenta>()
             .AsNoTracking()
             .Where(pago =>
-                pago.FechaPago >= desde &&
-                pago.FechaPago < hastaExclusivo &&
+                pago.FechaPago >= query.Desde &&
+                pago.FechaPago <= query.Hasta &&
                 pago.Venta != null &&
                 pago.Venta.Estado == EstadoVenta.Registrada)
             .SumAsync(pago => (decimal?)pago.Monto, ct) ?? 0m;
@@ -84,7 +84,7 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
         var cobradoAcumuladoPeriodo = await db.Set<PagoVenta>()
             .AsNoTracking()
             .Where(pago =>
-                pago.FechaPago < hoyExclusivo &&
+                pago.FechaPago <= query.Hoy &&
                 pago.Venta != null &&
                 pago.Venta.Estado == EstadoVenta.Registrada &&
                 pago.Venta.FechaVenta >= desde &&
@@ -157,19 +157,17 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
         var entregasAbiertas = await ventasPeriodo
             .CountAsync(venta => venta.EstadoEntrega != EstadoEntregaVenta.Entregada, ct);
 
-        // Serie diaria agregada en SQL; el servicio rellena los días sin datos.
-        var serie = await ventasPeriodo
-            .GroupBy(venta => venta.FechaVenta.Date)
-            .Select(group => new
-            {
-                Fecha = group.Key,
-                Monto = group.Sum(venta => venta.Total),
-                Cantidad = group.Count(),
-            })
+        // Serie diaria agrupada por día calendario de negocio (America/Bogota);
+        // el servicio rellena los días sin datos.
+        var ventasSerie = await ventasPeriodo
+            .Select(venta => new { venta.FechaVenta, venta.Total })
             .ToListAsync(ct);
-
-        var serieRows = serie
-            .Select(row => new DashboardSerieRow(row.Fecha, row.Monto, row.Cantidad))
+        var serieRows = ventasSerie
+            .GroupBy(venta => BusinessTime.ToBusinessDate(venta.FechaVenta))
+            .Select(group => new DashboardSerieRow(
+                group.Key,
+                group.Sum(venta => venta.Total),
+                group.Count()))
             .ToArray();
 
         var topClientes = await ventasPeriodo
@@ -311,17 +309,15 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
     {
         var desde = InicioDia(query.Desde);
         var hastaExclusivo = FinExclusivo(query.Hasta);
-        var comparativoDesde = InicioDia(query.ComparativoDesde);
-        var comparativoHastaExclusivo = FinExclusivo(query.ComparativoHasta);
 
         // Las compras son un hecho inmutable: ambos estados cuentan.
         var compras = db.Set<CompraCafe>().AsNoTracking();
         var comprasPeriodo = compras
-            .Where(compra => compra.FechaCompra >= desde && compra.FechaCompra < hastaExclusivo);
+            .Where(compra => compra.FechaCompra >= query.Desde && compra.FechaCompra <= query.Hasta);
         var comprasComparativo = compras
             .Where(compra =>
-                compra.FechaCompra >= comparativoDesde &&
-                compra.FechaCompra < comparativoHastaExclusivo);
+                compra.FechaCompra >= query.ComparativoDesde &&
+                compra.FechaCompra <= query.ComparativoHasta);
 
         var totalComprado = await comprasPeriodo
             .SumAsync(compra => (decimal?)compra.TotalPagar, ct) ?? 0m;
@@ -540,12 +536,12 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 secado.Completo &&
                 secado.CompraCafe != null &&
                 secado.CompraCafe.RequiereSecadoAplicado &&
-                secado.CompraCafe.FechaCompra >= desde &&
-                secado.CompraCafe.FechaCompra < hastaExclusivo)
+                secado.CompraCafe.FechaCompra >= query.Desde &&
+                secado.CompraCafe.FechaCompra <= query.Hasta)
             .SumAsync(secado => (decimal?)secado.PesoFinalKg, ct) ?? 0m;
 
         var serie = await comprasPeriodo
-            .GroupBy(compra => compra.FechaCompra.Date)
+            .GroupBy(compra => compra.FechaCompra)
             .Select(group => new
             {
                 Fecha = group.Key,
@@ -812,10 +808,8 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
     }
 
     private static DateTime InicioDia(DateOnly fecha) =>
-        fecha.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        BusinessTime.ToUtcStartOfBusinessDay(fecha);
 
     private static DateTime FinExclusivo(DateOnly fecha) =>
-        fecha == DateOnly.MaxValue
-            ? DateTime.MaxValue
-            : fecha.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        BusinessTime.ToUtcEndOfBusinessDayExclusive(fecha);
 }

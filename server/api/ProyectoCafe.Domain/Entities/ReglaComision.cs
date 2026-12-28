@@ -23,9 +23,9 @@ public sealed class ReglaComision
 
     public decimal Valor { get; set; }
 
-    public DateTime VigenteDesde { get; set; }
+    public DateOnly VigenteDesde { get; set; }
 
-    public DateTime? VigenteHasta { get; set; }
+    public DateOnly? VigenteHasta { get; set; }
 
     public EstadoCatalogoCafe Estado { get; set; } = EstadoCatalogoCafe.Activo;
 

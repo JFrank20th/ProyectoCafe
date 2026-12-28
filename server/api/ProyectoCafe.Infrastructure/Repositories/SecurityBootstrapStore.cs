@@ -1,3 +1,4 @@
+using ProyectoCafe.Application.Common;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using ProyectoCafe.Application.Abstractions.Persistence;
@@ -256,7 +257,7 @@ public sealed class SecurityBootstrapStore(
                     Nombre = (seed.Name ?? email).Trim(),
                     PasswordHash = seed.PasswordHash.Trim(),
                     Estado = UsuarioEstado.Activo,
-                    CreadoEn = DateTime.UtcNow,
+                    CreadoEn = BusinessTime.GetUtcNow(_timeProvider),
                 };
 
                 _db.Usuarios.Add(existing);
@@ -267,7 +268,7 @@ public sealed class SecurityBootstrapStore(
                 // Mantiene sincronizadas las credenciales de desarrollo cuando
                 // se rota el hash en appsettings.Development.json.
                 existing.PasswordHash = seed.PasswordHash.Trim();
-                existing.ActualizadoEn = DateTime.UtcNow;
+                existing.ActualizadoEn = BusinessTime.GetUtcNow(_timeProvider);
                 await _db.SaveChangesAsync(ct);
             }
 
@@ -350,7 +351,7 @@ public sealed class SecurityBootstrapStore(
             .Select(p => new { p.Modulo, p.Accion })
             .ToListAsync(ct);
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         var isBaseline = existing.Count == 0;
         var existingKeys = existing
             .Select(p => PermissionKey.Build(p.Modulo, p.Accion))

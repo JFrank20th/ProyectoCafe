@@ -34,7 +34,7 @@ public sealed class CaficultorService(
         UpsertCaficultorRequest request,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         if (!TryNormalize(request, out var data, out var errors))
         {
@@ -81,7 +81,7 @@ public sealed class CaficultorService(
         UpsertCaficultorRequest request,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         if (!TryNormalize(request, out var data, out var errors))
         {
@@ -139,7 +139,7 @@ public sealed class CaficultorService(
         }
 
         caficultor.Estado = EstadoCatalogoCafe.Eliminado;
-        caficultor.ActualizadoEn = _timeProvider.GetUtcNow().UtcDateTime;
+        caficultor.ActualizadoEn = BusinessTime.GetUtcNow(_timeProvider);
 
         try
         {

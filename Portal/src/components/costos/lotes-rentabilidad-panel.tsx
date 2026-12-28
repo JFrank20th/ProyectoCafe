@@ -23,6 +23,7 @@ import {
   estadosCosteoDisponibles,
 } from '@/lib/costos/lote';
 import { formatInteger } from '@/lib/dashboard/format';
+import { extractDateOnly, isDateOnlyInRange } from '@/lib/fechas';
 import type { LoteCafeResumen } from '@/lib/inventario/cafe';
 import type {
   RentabilidadLoteResumen,
@@ -149,9 +150,10 @@ export function LotesRentabilidadPanel({
     const queryNormalized = normalizar(query.trim());
 
     return rows.filter((row) => {
-      const fecha = row.fechaProduccion.slice(0, 10);
-      if (fechaDesde && fecha < fechaDesde) return false;
-      if (fechaHasta && fecha > fechaHasta) return false;
+      const fecha = extractDateOnly(row.fechaProduccion);
+      if (!isDateOnlyInRange(fecha, fechaDesde || undefined, fechaHasta || undefined)) {
+        return false;
+      }
       if (estadoCosteo && String(row.estadoCosteo) !== estadoCosteo) return false;
 
       if (variedadFiltro) {

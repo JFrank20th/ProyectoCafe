@@ -381,24 +381,26 @@ public sealed class LoteCafeRepository(ProyectoCafeDbContext db) : ILoteCafeRepo
 
     public async Task<bool> TieneFechasHistoricasAnterioresAsync(
         int loteCafeId,
-        DateTime fechaProduccion,
+        DateOnly fechaProduccion,
         CancellationToken ct)
     {
-        var fecha = fechaProduccion.Date;
+        var fecha = fechaProduccion;
+        var inicioDiaNegocioUtc =
+            ProyectoCafe.Application.Common.BusinessTime.ToUtcStartOfBusinessDay(fecha);
 
         var fechaEnvasado = await _db.LotesCafeTerminado
             .AsNoTracking()
             .Where(l => l.LoteCafeId == loteCafeId)
             .Select(l => l.FechaEnvasado)
             .FirstOrDefaultAsync(ct);
-        if (fechaEnvasado.HasValue && fechaEnvasado.Value.Date < fecha)
+        if (fechaEnvasado.HasValue && fechaEnvasado.Value < fecha)
         {
             return true;
         }
 
         if (await _db.MovimientosLoteCafe.AnyAsync(
                 m => m.LoteCafeExistencia!.LoteCafeId == loteCafeId &&
-                     m.FechaMovimiento < fecha,
+                     m.FechaMovimiento < inicioDiaNegocioUtc,
                 ct))
         {
             return true;

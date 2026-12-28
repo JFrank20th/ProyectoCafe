@@ -309,7 +309,7 @@ public sealed class DashboardService(
         };
 
         var seriePorFecha = data.Serie
-            .GroupBy(row => DateOnly.FromDateTime(row.Fecha))
+            .GroupBy(row => row.Fecha)
             .ToDictionary(
                 group => group.Key,
                 group => new
@@ -472,7 +472,7 @@ public sealed class DashboardService(
             .ToList();
 
         var seriePorFecha = data.Serie
-            .GroupBy(row => DateOnly.FromDateTime(row.Fecha))
+            .GroupBy(row => row.Fecha)
             .ToDictionary(
                 group => group.Key,
                 group => new
@@ -562,7 +562,7 @@ public sealed class DashboardService(
         dto.LotesVencidos = lotes
             .Where(lote =>
                 lote.FechaVencimiento.HasValue &&
-                DateOnly.FromDateTime(lote.FechaVencimiento.Value) < hoy &&
+                lote.FechaVencimiento.Value < hoy &&
                 lote.Paquetes > 0)
             .OrderBy(lote => lote.FechaVencimiento)
             .ThenBy(lote => lote.Codigo)
@@ -572,8 +572,8 @@ public sealed class DashboardService(
         dto.LotesPorVencer = lotes
             .Where(lote =>
                 lote.FechaVencimiento.HasValue &&
-                DateOnly.FromDateTime(lote.FechaVencimiento.Value) >= hoy &&
-                DateOnly.FromDateTime(lote.FechaVencimiento.Value) <= limitePorVencer &&
+                lote.FechaVencimiento.Value >= hoy &&
+                lote.FechaVencimiento.Value <= limitePorVencer &&
                 lote.Paquetes > 0)
             .OrderBy(lote => lote.FechaVencimiento)
             .ThenBy(lote => lote.Codigo)
@@ -582,12 +582,12 @@ public sealed class DashboardService(
 
         dto.LotesProducidosPeriodo = lotes.Count(lote =>
         {
-            var fechaProduccion = DateOnly.FromDateTime(lote.FechaProduccion);
+            var fechaProduccion = lote.FechaProduccion;
             return fechaProduccion >= rango.Desde && fechaProduccion <= rango.Hasta;
         });
 
         var producidosPorFecha = lotes
-            .Select(lote => DateOnly.FromDateTime(lote.FechaProduccion))
+            .Select(lote => lote.FechaProduccion)
             .Where(fecha => fecha >= rango.Desde && fecha <= rango.Hasta)
             .GroupBy(fecha => fecha)
             .ToDictionary(group => group.Key, group => group.Count());
@@ -726,7 +726,7 @@ public sealed class DashboardService(
             Codigo = row.Codigo,
             FechaProduccion = row.FechaProduccion,
             FechaVencimiento = row.FechaVencimiento!.Value,
-            Dias = DateOnly.FromDateTime(row.FechaVencimiento.Value).DayNumber - hoy.DayNumber,
+            Dias = row.FechaVencimiento.Value.DayNumber - hoy.DayNumber,
             Paquetes = row.Paquetes,
             Kg = Round3(row.Kg),
             Estado = row.Estado,
@@ -740,7 +740,7 @@ public sealed class DashboardService(
         [NotNullWhen(true)] out DashboardPeriodo? rango,
         out Dictionary<string, string[]> errores)
     {
-        hoy = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
+        hoy = BusinessTime.GetToday(_timeProvider);
         return DashboardPeriodos.TryResolver(periodo, desde, hasta, hoy, out rango, out errores);
     }
 

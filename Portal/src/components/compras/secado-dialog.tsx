@@ -31,11 +31,11 @@ import {
 } from '@/lib/compras/cafe';
 import {
   buildSecadoCafePayload,
-  todayIsoUtc,
   validateSecadoCafeInput,
   type SecadoCafeFieldError,
   type SecadoCafeFormValues,
 } from '@/lib/compras/operations';
+import { todayBusinessDate } from '@/lib/fechas';
 import { resolveInventoryError } from '@/lib/inventario/operations';
 
 export type SecadoDialogCompra = Pick<
@@ -86,7 +86,7 @@ export function SecadoDialog({
   const fechaPesajeMostrada = completo
     ? secado?.fechaPesajeFinal
       ? toDateOnly(secado.fechaPesajeFinal)
-      : todayIsoUtc()
+      : todayBusinessDate()
     : '';
 
   useEffect(() => {

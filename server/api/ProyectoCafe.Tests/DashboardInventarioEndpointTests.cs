@@ -569,8 +569,8 @@ public sealed class DashboardInventarioEndpointTests
         var lote = new LoteCafeTerminado
         {
             CodigoLote = codigo,
-            FechaProduccion = fechaProduccion.Date,
-            FechaVencimiento = fechaVencimiento?.Date,
+            FechaProduccion = fechaProduccion.Date.ToDateOnly(),
+            FechaVencimiento = fechaVencimiento?.Date.ToDateOnly(),
             Estado = estado,
             CreadoEn = creadoEn ?? Now.UtcDateTime,
         };

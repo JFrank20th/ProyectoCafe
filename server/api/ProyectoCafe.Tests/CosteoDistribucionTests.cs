@@ -863,7 +863,7 @@ public sealed class CosteoDistribucionTests
             TarifaAplicada = null,
             PorcentajeDesperdicioAplicado = 0m,
             Monto = monto,
-            FechaCosto = CostoLoteTestData.FechaProduccion,
+            FechaCosto = CostoLoteTestData.FechaProduccion.ToDateOnly(),
             EstadoCosto = EstadoCosto.Activo,
             CreadoEn = Now.UtcDateTime,
         });

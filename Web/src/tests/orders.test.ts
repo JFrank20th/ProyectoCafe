@@ -298,6 +298,34 @@ test('token de consulta se guarda en sessionStorage, valida y expira', () => {
   assert.equal(loadOrderToken(storage, 'GRT-0123456789ABCDEF'), null);
 });
 
+test('isStoredOrderTokenExpired interpreta instantes ISO con Z u offset', () => {
+  const zEntry = { expiresAt: '2026-12-23T12:00:00Z' };
+  assert.equal(
+    isStoredOrderTokenExpired(zEntry, new Date('2026-12-23T11:59:59Z').getTime()),
+    false,
+  );
+  assert.equal(
+    isStoredOrderTokenExpired(zEntry, new Date('2026-12-23T12:00:00Z').getTime()),
+    true,
+  );
+
+  const offsetEntry = { expiresAt: '2026-12-23T07:00:00-05:00' };
+  assert.equal(
+    isStoredOrderTokenExpired(offsetEntry, new Date('2026-12-23T11:59:59Z').getTime()),
+    false,
+  );
+  assert.equal(
+    isStoredOrderTokenExpired(offsetEntry, new Date('2026-12-23T12:00:00Z').getTime()),
+    true,
+  );
+
+  assert.equal(
+    isStoredOrderTokenExpired({ expiresAt: 'no-es-fecha' }, Date.now()),
+    false,
+  );
+  assert.equal(isStoredOrderTokenExpired(null, Date.now()), false);
+});
+
 test('el enlace de WhatsApp solo incluye el código público y no el token', () => {
   assert.equal(normalizeWhatsAppNumber('300 000 0000'), '573000000000');
   assert.equal(normalizeWhatsAppNumber('+57 300 000 0000'), '573000000000');

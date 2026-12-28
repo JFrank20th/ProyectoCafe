@@ -29,7 +29,7 @@ public sealed class CostoLoteMateriaPrimaDetalle
 
     public int NumeroCompra { get; set; }
 
-    public DateTime FechaCompra { get; set; }
+    public DateOnly FechaCompra { get; set; }
 
     public decimal PesoInicialKg { get; set; }
 

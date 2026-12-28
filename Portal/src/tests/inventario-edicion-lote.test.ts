@@ -148,7 +148,7 @@ test('el diálogo de edición de lote precarga, valida, previsualiza vencimiento
   assert.match(source, /buildEditarLotePayload/);
   assert.match(source, /validateEditarLoteInput/);
   assert.match(source, /calcularFechaVencimiento/);
-  assert.match(source, /todayIsoUtc/);
+  assert.match(source, /todayBusinessDate/);
   assert.match(source, /LOTE_CODE_MAX_LENGTH/);
   assert.match(source, /readOnly:\s*true/);
   assert.match(source, /resolveEditarLoteError/);

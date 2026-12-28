@@ -95,7 +95,7 @@ public sealed class AuthenticationService(
         var nombre = string.IsNullOrWhiteSpace(nameRaw) ? email : nameRaw;
         if (nombre.Length > 150) nombre = nombre[..150];
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         var user = new Usuario
         {
@@ -122,7 +122,7 @@ public sealed class AuthenticationService(
     {
         var tokenHash = InvitationToken.Hash((token ?? string.Empty).Trim());
         var invitation = await _invitaciones.FindByTokenHashAsync(tokenHash, ct);
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         if (!IsInvitationPending(invitation, now))
         {
@@ -171,7 +171,7 @@ public sealed class AuthenticationService(
                 async txCt =>
                 {
                     var invitation = await _invitaciones.FindByTokenHashAsync(tokenHash, txCt);
-                    var now = _timeProvider.GetUtcNow().UtcDateTime;
+                    var now = BusinessTime.GetUtcNow(_timeProvider);
 
                     if (!IsInvitationPending(invitation, now))
                     {
@@ -337,7 +337,7 @@ public sealed class AuthenticationService(
             return InvalidCredentials();
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         if (user.LockoutFin is not null && user.LockoutFin > now)
         {
             var retryAfter = user.LockoutFin.Value - now;

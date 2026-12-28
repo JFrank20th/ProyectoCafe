@@ -35,7 +35,7 @@ public sealed class PublicStoriesService(
             Tag = string.IsNullOrWhiteSpace(filter.Tag) ? null : filter.Tag.Trim(),
         };
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         var (items, total) = await _historias.ListPublicAsync(sanitized, now, ct);
         return new PagedResult<PublicStorySummaryDto>
         {
@@ -56,7 +56,7 @@ public sealed class PublicStoriesService(
             return OperationResult<PublicStoryDto>.NotFound();
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         var historia = await _historias.FindPublicBySlugAsync(normalizedSlug, now, ct);
         return historia is null
             ? OperationResult<PublicStoryDto>.NotFound()
@@ -101,7 +101,7 @@ public sealed class PublicStoriesService(
                 WebValidation.Error(nameof(UpsertStoryRequest.Slug), "Ya existe una historia con ese slug."));
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         var historia = new ArticuloHistoria
         {
             Slug = data.Slug,
@@ -165,7 +165,7 @@ public sealed class PublicStoriesService(
                 WebValidation.Error(nameof(UpsertStoryRequest.Slug), "Ya existe una historia con ese slug."));
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         var oldSlug = historia.Slug;
         historia.Slug = data.Slug;
         historia.Titulo = data.Titulo;
@@ -219,7 +219,7 @@ public sealed class PublicStoriesService(
             return OperationResult.NotFound();
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         var wasPublished = historia.Estado == EstadoContenidoPublico.Publicado;
         historia.Estado = estado;
         historia.PublicadoEn = estado == EstadoContenidoPublico.Publicado

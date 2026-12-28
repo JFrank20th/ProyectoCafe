@@ -82,7 +82,7 @@ public sealed class LoteCafeEliminacionConcurrenciaSqlTests
                 new CreateLoteCafeRequest
                 {
                     CodigoLote = codigoLote,
-                    FechaProduccion = DateTime.UtcNow.Date.AddDays(-1),
+                    FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                     Observacion = "Concurrencia de eliminación y venta.",
                     TipoTuesteCafeId = compra.TipoTuesteCafeId,
                     Consumos =

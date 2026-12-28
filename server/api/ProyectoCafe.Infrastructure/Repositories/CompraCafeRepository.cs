@@ -33,14 +33,14 @@ public sealed class CompraCafeRepository(ProyectoCafeDbContext db) : ICompraCafe
 
             if (filtro.FechaDesde.HasValue)
             {
-                var desde = filtro.FechaDesde.Value.Date;
+                var desde = filtro.FechaDesde.Value;
                 query = query.Where(x => x.FechaCompra >= desde);
             }
 
             if (filtro.FechaHasta.HasValue)
             {
-                var hasta = filtro.FechaHasta.Value.Date.AddDays(1);
-                query = query.Where(x => x.FechaCompra < hasta);
+                var hasta = filtro.FechaHasta.Value;
+                query = query.Where(x => x.FechaCompra <= hasta);
             }
         }
 

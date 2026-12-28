@@ -10,9 +10,9 @@ public sealed class LoteCafeResumenRow
 {
     public required int LoteCafeId { get; set; }
     public required string CodigoLote { get; set; }
-    public required DateTime FechaProduccion { get; set; }
-    public DateTime? FechaEnvasado { get; set; }
-    public DateTime? FechaVencimiento { get; set; }
+    public required DateOnly FechaProduccion { get; set; }
+    public DateOnly? FechaEnvasado { get; set; }
+    public DateOnly? FechaVencimiento { get; set; }
     public required EstadoLoteCafe Estado { get; set; }
     public string? Observacion { get; set; }
     public required DateTime CreadoEn { get; set; }
@@ -202,7 +202,7 @@ public interface ILoteCafeRepository
     /// </summary>
     Task<bool> TieneFechasHistoricasAnterioresAsync(
         int loteCafeId,
-        DateTime fechaProduccion,
+        DateOnly fechaProduccion,
         CancellationToken ct);
 
     /// <summary>

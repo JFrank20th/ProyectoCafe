@@ -45,9 +45,9 @@ public sealed class CompraCafeService(
         int? usuarioId,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
-        if (!TryNormalizeCreate(request, now, out var data, out var errors))
+        if (!TryNormalizeCreate(request, BusinessTime.GetToday(_timeProvider), out var data, out var errors))
         {
             return OperationResult<CompraCafeDetalleDto>.Validation(errors);
         }
@@ -238,7 +238,7 @@ public sealed class CompraCafeService(
         int? usuarioId,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         try
         {
@@ -252,7 +252,7 @@ public sealed class CompraCafeService(
                     return OperationResult<CompraCafeDetalleDto>.NotFound();
                 }
 
-                if (!TryNormalizeCreate(request, now, out var data, out var errors))
+                if (!TryNormalizeCreate(request, BusinessTime.GetToday(_timeProvider), out var data, out var errors))
                 {
                     return OperationResult<CompraCafeDetalleDto>.Validation(errors);
                 }
@@ -439,7 +439,7 @@ public sealed class CompraCafeService(
         int? usuarioId,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         try
         {
@@ -537,7 +537,7 @@ public sealed class CompraCafeService(
         int? usuarioId,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         try
         {
@@ -575,7 +575,7 @@ public sealed class CompraCafeService(
                 if (!TryNormalizeSecado(
                         request,
                         compra.PesoInicialKg,
-                        now,
+                        BusinessTime.GetToday(_timeProvider),
                         out var data,
                         out var errors))
                 {
@@ -618,7 +618,9 @@ public sealed class CompraCafeService(
                     SecadoCompraCafe = secado,
                     TipoMovimiento = TipoMovimientoInventarioCompraCafe.EntradaSecado,
                     PesoKg = data.PesoFinalKg,
-                    FechaMovimiento = data.FechaPesajeFinal ?? now.Date,
+                    FechaMovimiento = data.FechaPesajeFinal is { } fechaPesaje
+                        ? BusinessTime.ToUtcStartOfBusinessDay(fechaPesaje)
+                        : now,
                     Referencia = $"SECADO-{compra.NumeroCompra}",
                     Observacion = data.Observacion,
                     UsuarioId = usuarioId,
@@ -655,7 +657,7 @@ public sealed class CompraCafeService(
         int? usuarioId,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         try
         {
@@ -694,7 +696,7 @@ public sealed class CompraCafeService(
                 if (!TryNormalizeSecado(
                         request,
                         compra.PesoInicialKg,
-                        now,
+                        BusinessTime.GetToday(_timeProvider),
                         out var data,
                         out var errors))
                 {
@@ -749,13 +751,17 @@ public sealed class CompraCafeService(
 
                 if (movimiento is null)
                 {
+                    var fechaMovimientoSecado = data.FechaPesajeFinal is { } fechaPesajeNueva
+                        ? BusinessTime.ToUtcStartOfBusinessDay(fechaPesajeNueva)
+                        : now;
+
                     compra.MovimientosInventario.Add(new MovimientoInventarioCompraCafe
                     {
                         CompraCafeId = compra.CompraCafeId,
                         SecadoCompraCafeId = secado.SecadoCompraCafeId,
                         TipoMovimiento = TipoMovimientoInventarioCompraCafe.EntradaSecado,
                         PesoKg = data.PesoFinalKg,
-                        FechaMovimiento = data.FechaPesajeFinal ?? now.Date,
+                        FechaMovimiento = fechaMovimientoSecado,
                         Referencia = $"SECADO-{compra.NumeroCompra}",
                         Observacion = data.Observacion,
                         UsuarioId = usuarioId,
@@ -765,7 +771,9 @@ public sealed class CompraCafeService(
                 else
                 {
                     movimiento.PesoKg = data.PesoFinalKg;
-                    movimiento.FechaMovimiento = data.FechaPesajeFinal ?? now.Date;
+                    movimiento.FechaMovimiento = data.FechaPesajeFinal is { } fechaPesajeExistente
+                        ? BusinessTime.ToUtcStartOfBusinessDay(fechaPesajeExistente)
+                        : now;
                     movimiento.Observacion = data.Observacion;
                 }
 
@@ -855,7 +863,7 @@ public sealed class CompraCafeService(
 
     private static bool TryNormalizeCreate(
         CreateCompraCafeRequest request,
-        DateTime now,
+        DateOnly today,
         out CompraNormalizada data,
         out Dictionary<string, string[]> errors)
     {
@@ -898,8 +906,8 @@ public sealed class CompraCafeService(
             data.VariedadCafeId = request.VariedadCafeId;
         }
 
-        var fechaCompra = (request.FechaCompra ?? now).Date;
-        if (fechaCompra > now.Date)
+        var fechaCompra = request.FechaCompra ?? today;
+        if (fechaCompra > today)
         {
             AddError(
                 errors,
@@ -1033,14 +1041,14 @@ public sealed class CompraCafeService(
     private static bool TryNormalizeSecado(
         RegistrarSecadoCompraCafeRequest request,
         decimal pesoInicialKg,
-        DateTime now,
+        DateOnly today,
         out SecadoNormalizado data,
         out Dictionary<string, string[]> errors)
     {
         data = new SecadoNormalizado();
         errors = new Dictionary<string, string[]>();
 
-        var fechaRecoleccion = request.FechaRecoleccion.Date;
+        var fechaRecoleccion = request.FechaRecoleccion;
         if (fechaRecoleccion == default)
         {
             AddError(
@@ -1048,7 +1056,7 @@ public sealed class CompraCafeService(
                 nameof(RegistrarSecadoCompraCafeRequest.FechaRecoleccion),
                 "La fecha de recolección es requerida.");
         }
-        else if (fechaRecoleccion > now.Date)
+        else if (fechaRecoleccion > today)
         {
             AddError(
                 errors,
@@ -1092,7 +1100,7 @@ public sealed class CompraCafeService(
         // La fecha de pesaje final ya no la envía el cliente. Se registra
         // automáticamente con la fecha actual al completar el secado y queda
         // vacía mientras el secado permanezca parcial.
-        data.FechaPesajeFinal = request.Completo ? now.Date : null;
+        data.FechaPesajeFinal = request.Completo ? today : null;
 
         var observacion = NormalizeOptional(request.Observacion);
         if (observacion is { Length: > 250 })
@@ -1283,7 +1291,9 @@ public sealed class CompraCafeService(
                     SecadoCompraCafeId = secado.SecadoCompraCafeId,
                     TipoMovimiento = TipoMovimientoInventarioCompraCafe.EntradaSecado,
                     PesoKg = secado.PesoFinalKg,
-                    FechaMovimiento = secado.FechaPesajeFinal ?? now.Date,
+                    FechaMovimiento = secado.FechaPesajeFinal is { } fechaPesaje
+                        ? BusinessTime.ToUtcStartOfBusinessDay(fechaPesaje)
+                        : now,
                     Referencia = $"SECADO-{compra.NumeroCompra}",
                     Observacion = secado.Observacion,
                     UsuarioId = usuarioId,
@@ -1470,7 +1480,7 @@ public sealed class CompraCafeService(
         public int CaficultorId { get; set; }
         public int TipoCompraCafeId { get; set; }
         public int VariedadCafeId { get; set; }
-        public DateTime FechaCompra { get; set; }
+        public DateOnly FechaCompra { get; set; }
         public decimal PesoInicialKg { get; set; }
         public decimal PrecioCarga { get; set; }
         public IncentivoNormalizado? Incentivo { get; set; }
@@ -1491,9 +1501,9 @@ public sealed class CompraCafeService(
 
     private sealed class SecadoNormalizado
     {
-        public DateTime FechaRecoleccion { get; set; }
+        public DateOnly FechaRecoleccion { get; set; }
         public decimal PesoFinalKg { get; set; }
-        public DateTime? FechaPesajeFinal { get; set; }
+        public DateOnly? FechaPesajeFinal { get; set; }
         public bool Completo { get; set; }
         public string? Observacion { get; set; }
     }

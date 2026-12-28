@@ -67,7 +67,7 @@ public sealed class CostoLoteConcurrenciaSqlTests
                 new CreateLoteCafeRequest
                 {
                     CodigoLote = $"LOTE-CONCURRENTE-{suffix}",
-                    FechaProduccion = DateTime.UtcNow.AddDays(-1),
+                    FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                     Observacion = "Lote de prueba de concurrencia de costos.",
                     TipoTuesteCafeId = compra.TipoTuesteCafeId,
                     Consumos =
@@ -176,7 +176,7 @@ public sealed class CostoLoteConcurrenciaSqlTests
             var parametros = await db.ParametrosCosteo.SingleOrDefaultAsync();
             if (parametros is not null)
             {
-                parametros.FechaInicioCosteo = new DateTime(2020, 1, 1);
+                parametros.FechaInicioCosteo = new DateOnly(2020, 1, 1);
                 await db.SaveChangesAsync();
             }
         }
@@ -189,7 +189,7 @@ public sealed class CostoLoteConcurrenciaSqlTests
                 new CreateLoteCafeRequest
                 {
                     CodigoLote = $"LOTE-CONC-MP-{suffix}",
-                    FechaProduccion = DateTime.UtcNow.AddDays(-1),
+                    FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                     Observacion = "Lote de prueba de concurrencia de materia prima.",
                     TipoTuesteCafeId = compra.TipoTuesteCafeId,
                     Consumos =

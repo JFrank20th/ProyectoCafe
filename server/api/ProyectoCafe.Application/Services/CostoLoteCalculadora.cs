@@ -522,8 +522,8 @@ public sealed class CostoLoteCalculadora(
         var costoMerma = CosteoReglas.RedondearMoneda(
             costoMateriaPrimaPorKgConsumido * kgMerma);
         var esLoteHistorico = parametros is not null &&
-                              lote.FechaProduccion.Date <
-                              parametros.FechaInicioCosteo.Date;
+        lote.FechaProduccion <
+        parametros.FechaInicioCosteo;
 
         if (esLoteHistorico)
         {

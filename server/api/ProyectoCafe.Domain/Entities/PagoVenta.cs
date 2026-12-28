@@ -10,7 +10,7 @@ public sealed class PagoVenta
 
     public decimal Monto { get; set; }
 
-    public DateTime FechaPago { get; set; }
+    public DateOnly FechaPago { get; set; }
 
     public required string MetodoPago { get; set; }
 

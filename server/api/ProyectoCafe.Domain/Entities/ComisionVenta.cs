@@ -44,7 +44,7 @@ public sealed class ComisionVenta
 
     public DateTime FechaCalculo { get; set; }
 
-    public DateTime? FechaPago { get; set; }
+    public DateOnly? FechaPago { get; set; }
 
     public string? ReferenciaPago { get; set; }
 

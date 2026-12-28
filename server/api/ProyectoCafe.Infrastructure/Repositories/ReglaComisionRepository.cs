@@ -24,13 +24,13 @@ public sealed class ReglaComisionRepository(ProyectoCafeDbContext db) : IReglaCo
 
     public async Task<bool> ExisteSolapamientoAsync(
         string nombre,
-        DateTime vigenteDesde,
-        DateTime? vigenteHasta,
+        DateOnly vigenteDesde,
+        DateOnly? vigenteHasta,
         int? excludeReglaComisionId,
         CancellationToken ct)
     {
-        var desde = vigenteDesde.Date;
-        var hasta = vigenteHasta?.Date;
+        var desde = vigenteDesde;
+        var hasta = vigenteHasta;
 
         var reglas = await db.Set<ReglaComision>()
             .AsNoTracking()
@@ -42,8 +42,8 @@ public sealed class ReglaComisionRepository(ProyectoCafeDbContext db) : IReglaCo
 
         return reglas.Any(regla =>
         {
-            var otraDesde = regla.VigenteDesde.Date;
-            var otraHasta = regla.VigenteHasta?.Date;
+            var otraDesde = regla.VigenteDesde;
+            var otraHasta = regla.VigenteHasta;
 
             // Dos intervalos se cruzan cuando cada uno empieza antes de que
             // termine el otro. Un extremo nulo representa vigencia abierta.

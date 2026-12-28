@@ -248,8 +248,8 @@ public static class ComprasCafeEndpoints
             int? numeroCompra,
             int? caficultorId,
             int? tipoCompraCafeId,
-            DateTime? fechaDesde,
-            DateTime? fechaHasta,
+            DateOnly? fechaDesde,
+            DateOnly? fechaHasta,
             [FromServices] CompraCafeService service,
             CancellationToken ct) =>
         {

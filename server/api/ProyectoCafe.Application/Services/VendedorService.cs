@@ -40,7 +40,7 @@ public sealed class VendedorService(
         UpsertVendedorRequest request,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         if (!TryNormalize(request, out var data, out var errors))
         {
@@ -92,7 +92,7 @@ public sealed class VendedorService(
         UpsertVendedorRequest request,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         var vendedor = await _vendedores.FindAsync(vendedorId, ct);
         if (vendedor is null)
@@ -160,7 +160,7 @@ public sealed class VendedorService(
         vendedor.Estado = await _vendedores.TieneVentasAsync(vendedorId, ct)
             ? EstadoCatalogoCafe.Inactivo
             : EstadoCatalogoCafe.Eliminado;
-        vendedor.ActualizadoEn = _timeProvider.GetUtcNow().UtcDateTime;
+        vendedor.ActualizadoEn = BusinessTime.GetUtcNow(_timeProvider);
 
         try
         {

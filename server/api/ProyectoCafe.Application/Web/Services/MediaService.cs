@@ -97,7 +97,7 @@ public sealed class MediaService(
         }
 
         var hash = Convert.ToHexString(SHA256.HashData(content.Span))[..16].ToLowerInvariant();
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         var pendingUploads = new List<(string BlobName, RecursoMultimedia Recurso)>();
         var uploadedBlobs = new List<string>();
 

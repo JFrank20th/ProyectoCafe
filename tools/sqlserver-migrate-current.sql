@@ -1,4 +1,4 @@
-﻿IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
+IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
 BEGIN
     CREATE TABLE [__EFMigrationsHistory] (
         [MigrationId] nvarchar(150) NOT NULL,
@@ -43,7 +43,7 @@ BEGIN
         [Nombre] nvarchar(150) NOT NULL,
         [PasswordHash] nvarchar(500) NOT NULL,
         [Estado] int NOT NULL DEFAULT 1,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2 NULL,
         [UltimoLoginEn] datetime2 NULL,
         [IntentosFallidosLogin] int NOT NULL DEFAULT 0,
@@ -138,7 +138,7 @@ BEGIN
         [FechaVencimiento] datetime2(7) NULL,
         [Estado] int NOT NULL DEFAULT 1,
         [Observacion] nvarchar(250) NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_LotesCafeTerminado] PRIMARY KEY ([LoteCafeId]),
@@ -157,7 +157,7 @@ BEGIN
         [Nombre] nvarchar(80) NOT NULL,
         [PesoUnitarioGramos] int NOT NULL,
         [Estado] int NOT NULL DEFAULT 1,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_PresentacionesCafe] PRIMARY KEY ([PresentacionCafeId]),
@@ -175,7 +175,7 @@ BEGIN
         [Codigo] nvarchar(20) NOT NULL,
         [Nombre] nvarchar(80) NOT NULL,
         [Estado] int NOT NULL DEFAULT 1,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_TiposCafe] PRIMARY KEY ([TipoCafeId])
@@ -195,7 +195,7 @@ BEGIN
         [CantidadPaquetes] int NOT NULL DEFAULT 0,
         [PesoUnitarioGramos] int NOT NULL,
         [PesoNetoKg] AS CAST((CAST([CantidadPaquetes] AS decimal(18,3)) * [PesoUnitarioGramos]) / 1000.0 AS decimal(18,3)) PERSISTED,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_LotesCafeExistencias] PRIMARY KEY ([LoteCafeExistenciaId]),
@@ -218,11 +218,11 @@ BEGIN
         [TipoMovimiento] int NOT NULL,
         [CantidadPaquetes] int NOT NULL,
         [PesoNetoKg] decimal(18,3) NOT NULL,
-        [FechaMovimiento] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [FechaMovimiento] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [Referencia] nvarchar(100) NULL,
         [Observacion] nvarchar(250) NULL,
         [UsuarioId] int NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         CONSTRAINT [PK_MovimientosLoteCafe] PRIMARY KEY ([MovimientoLoteCafeId]),
         CONSTRAINT [CK_Inventario_MovimientosLoteCafe_CantidadPaquetes] CHECK ([CantidadPaquetes] > 0),
         CONSTRAINT [CK_Inventario_MovimientosLoteCafe_PesoNetoKg] CHECK ([PesoNetoKg] > 0),
@@ -381,7 +381,7 @@ BEGIN
         [PresentacionCafeId] int NOT NULL,
         [Precio] decimal(18,2) NOT NULL,
         [Estado] int NOT NULL DEFAULT 1,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_PreciosVenta] PRIMARY KEY ([PrecioVentaId]),
@@ -425,7 +425,7 @@ BEGIN
         [Direccion] nvarchar(200) NULL,
         [Observacion] nvarchar(250) NULL,
         [Estado] int NOT NULL DEFAULT 1,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_Clientes] PRIMARY KEY ([ClienteId])
@@ -474,7 +474,7 @@ BEGIN
         [Estado] int NOT NULL DEFAULT 1,
         [Observacion] nvarchar(250) NULL,
         [Total] decimal(18,2) NOT NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_Ventas] PRIMARY KEY ([VentaId]),
@@ -496,7 +496,7 @@ BEGIN
         [CantidadPaquetes] int NOT NULL,
         [PrecioUnitario] decimal(18,2) NOT NULL,
         [Subtotal] decimal(18,2) NOT NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         CONSTRAINT [PK_VentaDetalles] PRIMARY KEY ([VentaDetalleId]),
         CONSTRAINT [FK_VentaDetalles_PreciosVenta_PrecioVentaId] FOREIGN KEY ([PrecioVentaId]) REFERENCES [Ventas].[PreciosVenta] ([PrecioVentaId]) ON DELETE NO ACTION,
         CONSTRAINT [FK_VentaDetalles_PresentacionesCafe_PresentacionCafeId] FOREIGN KEY ([PresentacionCafeId]) REFERENCES [Inventario].[PresentacionesCafe] ([PresentacionCafeId]) ON DELETE NO ACTION,
@@ -584,7 +584,7 @@ BEGIN
         [Codigo] nvarchar(20) NOT NULL,
         [Nombre] nvarchar(80) NOT NULL,
         [Estado] int NOT NULL DEFAULT 1,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_VariedadesCafe] PRIMARY KEY ([VariedadCafeId])
@@ -630,7 +630,7 @@ BEGIN
         [Codigo] nvarchar(20) NOT NULL,
         [Nombre] nvarchar(80) NOT NULL,
         [Estado] int NOT NULL DEFAULT 1,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_TiposTuesteCafe] PRIMARY KEY ([TipoTuesteCafeId])
@@ -676,7 +676,7 @@ BEGIN
         [Codigo] nvarchar(20) NOT NULL,
         [Nombre] nvarchar(80) NOT NULL,
         [Estado] int NOT NULL DEFAULT 1,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_TiposProcesoCafe] PRIMARY KEY ([TipoProcesoCafeId])
@@ -818,7 +818,7 @@ BEGIN
         [MetodoPago] nvarchar(50) NOT NULL,
         [Referencia] nvarchar(100) NULL,
         [UsuarioId] int NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         CONSTRAINT [PK_PagosVenta] PRIMARY KEY ([PagoVentaId]),
         CONSTRAINT [CK_Ventas_PagosVenta_Monto] CHECK ([Monto] > 0),
         CONSTRAINT [FK_PagosVenta_Ventas_VentaId] FOREIGN KEY ([VentaId]) REFERENCES [Ventas].[Ventas] ([VentaId]) ON DELETE NO ACTION
@@ -962,7 +962,7 @@ BEGIN
         [Finca] nvarchar(120) NULL,
         [Observacion] nvarchar(250) NULL,
         [Estado] int NOT NULL DEFAULT 1,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_Caficultores] PRIMARY KEY ([CaficultorId])
@@ -981,7 +981,7 @@ BEGIN
         [Modalidad] int NOT NULL,
         [Valor] decimal(18,4) NOT NULL,
         [Estado] int NOT NULL DEFAULT 1,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_IncentivosCompraCafe] PRIMARY KEY ([IncentivoCompraCafeId]),
@@ -999,7 +999,7 @@ BEGIN
         [FechaVigencia] date NOT NULL,
         [PrecioCarga] decimal(18,2) NOT NULL,
         [Estado] int NOT NULL DEFAULT 1,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_PreciosCompraCafe] PRIMARY KEY ([PrecioCompraCafeId]),
@@ -1018,7 +1018,7 @@ BEGIN
         [Nombre] nvarchar(80) NOT NULL,
         [RequiereSecado] bit NOT NULL,
         [Estado] int NOT NULL DEFAULT 1,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_TiposCompraCafe] PRIMARY KEY ([TipoCompraCafeId])
@@ -1051,7 +1051,7 @@ BEGIN
         [Estado] int NOT NULL DEFAULT 1,
         [Observacion] nvarchar(250) NULL,
         [RegistradoPorUsuarioId] int NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_ComprasCafe] PRIMARY KEY ([CompraCafeId]),
@@ -1103,7 +1103,7 @@ BEGIN
         [FechaEvento] datetime2(7) NOT NULL,
         [Descripcion] nvarchar(250) NULL,
         [UsuarioId] int NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         CONSTRAINT [PK_EventosCompraCafe] PRIMARY KEY ([CompraCafeEventoId]),
         CONSTRAINT [FK_EventosCompraCafe_ComprasCafe_CompraCafeId] FOREIGN KEY ([CompraCafeId]) REFERENCES [Compras].[ComprasCafe] ([CompraCafeId]) ON DELETE CASCADE,
         CONSTRAINT [FK_EventosCompraCafe_Usuarios_UsuarioId] FOREIGN KEY ([UsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION
@@ -1125,7 +1125,7 @@ BEGIN
         [ReduccionPorcentaje] decimal(9,4) NOT NULL,
         [Observacion] nvarchar(250) NULL,
         [RegistradoPorUsuarioId] int NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_SecadosCompraCafe] PRIMARY KEY ([SecadoCompraCafeId]),
@@ -1752,7 +1752,7 @@ BEGIN
         [CompraCafeId] int NOT NULL,
         [PesoDisponibleKg] decimal(18,3) NOT NULL,
         [PesoConsumidoKg] decimal(18,3) NOT NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_InventarioCompraCafe] PRIMARY KEY ([InventarioCompraCafeId]),
@@ -1780,13 +1780,13 @@ BEGIN
         [CompraCafeId] int NOT NULL,
         [TipoMovimiento] int NOT NULL,
         [PesoKg] decimal(18,3) NOT NULL,
-        [FechaMovimiento] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [FechaMovimiento] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [SecadoCompraCafeId] int NULL,
         [LoteCafeId] int NULL,
         [Referencia] nvarchar(100) NULL,
         [Observacion] nvarchar(250) NULL,
         [UsuarioId] int NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         CONSTRAINT [PK_MovimientosInventarioCompraCafe] PRIMARY KEY ([MovimientoInventarioCompraCafeId]),
         CONSTRAINT [CK_Compras_MovimientosInventarioCompraCafe_ConsumoLote] CHECK ([TipoMovimiento] NOT IN (3, 4) OR [LoteCafeId] IS NOT NULL),
         CONSTRAINT [CK_Compras_MovimientosInventarioCompraCafe_EntradaSecado] CHECK ([TipoMovimiento] <> 2 OR [SecadoCompraCafeId] IS NOT NULL),
@@ -2538,7 +2538,7 @@ BEGIN
         [Orden] int NOT NULL DEFAULT 0,
         [CreadoPorUsuarioId] int NULL,
         [ActualizadoPorUsuarioId] int NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_ConceptosCosto] PRIMARY KEY ([ConceptoCostoId]),
@@ -2566,7 +2566,7 @@ BEGIN
         [FechaInicioCosteo] date NOT NULL,
         [CreadoPorUsuarioId] int NULL,
         [ActualizadoPorUsuarioId] int NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_ParametrosCosteo] PRIMARY KEY ([ParametroCosteoId]),
@@ -2596,7 +2596,7 @@ BEGIN
         [Observacion] nvarchar(250) NULL,
         [CreadoPorUsuarioId] int NULL,
         [ActualizadoPorUsuarioId] int NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_TarifasConcepto] PRIMARY KEY ([TarifaConceptoId]),
@@ -2777,7 +2777,7 @@ BEGIN
         [ReferenciaDocumento] nvarchar(100) NULL,
         [Observacion] nvarchar(250) NULL,
         [UsuarioId] int NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_CostosLote] PRIMARY KEY ([CostoLoteId]),
@@ -2947,7 +2947,7 @@ BEGIN
         [VigenteHasta] date NULL,
         [Estado] int NOT NULL DEFAULT 1,
         [Observacion] nvarchar(250) NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_ReglasComision] PRIMARY KEY ([ReglaComisionId]),
@@ -2970,7 +2970,7 @@ BEGIN
         [UsuarioId] int NULL,
         [ReglaComisionId] int NULL,
         [Estado] int NOT NULL DEFAULT 1,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_Vendedores] PRIMARY KEY ([VendedorId]),
@@ -3003,7 +3003,7 @@ BEGIN
         [MotivoAnulacion] nvarchar(250) NULL,
         [UsuarioId] int NULL,
         [Observacion] nvarchar(250) NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_ComisionesVenta] PRIMARY KEY ([ComisionVentaId]),
@@ -3819,7 +3819,7 @@ BEGIN
         [FechaAjuste] datetime2(7) NOT NULL,
         [UsuarioId] int NULL,
         [Observacion] nvarchar(250) NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_AjustesCostoVenta] PRIMARY KEY ([AjusteCostoVentaId]),
         CONSTRAINT [CK_Costos_AjustesCostoVenta_CantidadPaquetes] CHECK ([CantidadPaquetes] > 0),
@@ -3966,7 +3966,7 @@ BEGIN
         [EmailNormalizado] nvarchar(100) NOT NULL,
         [Nombre] nvarchar(150) NOT NULL,
         [TokenHash] nvarchar(64) NOT NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ExpiraEn] datetime2(7) NOT NULL,
         [UsadoEn] datetime2(7) NULL,
         [CanceladaEn] datetime2(7) NULL,
@@ -4142,7 +4142,7 @@ BEGIN
         [TextoLegalEnvios] nvarchar(max) NULL,
         [SeoTituloGlobal] nvarchar(200) NULL,
         [SeoDescripcionGlobal] nvarchar(400) NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_AjustesSitio] PRIMARY KEY ([AjusteSitioId]),
@@ -4184,7 +4184,7 @@ BEGIN
         [UtmMedium] nvarchar(100) NULL,
         [UtmCampaign] nvarchar(100) NULL,
         [VentaId] int NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_PedidosPublicos] PRIMARY KEY ([PedidoPublicoId]),
@@ -4224,7 +4224,7 @@ BEGIN
         [Orden] int NOT NULL DEFAULT 0,
         [SeoTitle] nvarchar(200) NULL,
         [SeoDescription] nvarchar(400) NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_ProductosPublicos] PRIMARY KEY ([ProductoPublicoId]),
@@ -4251,7 +4251,7 @@ BEGIN
         [Credito] nvarchar(200) NULL,
         [BlurHash] nvarchar(100) NULL,
         [PuntoFocal] nvarchar(40) NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         CONSTRAINT [PK_RecursosMultimedia] PRIMARY KEY ([RecursoMultimediaId])
     );
 END;
@@ -4273,7 +4273,7 @@ BEGIN
         [VentaId] int NULL,
         [FechaEvento] datetime2(7) NOT NULL,
         [Nota] nvarchar(1000) NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         CONSTRAINT [PK_PedidosPublicosEventos] PRIMARY KEY ([PedidoPublicoEventoId]),
         CONSTRAINT [FK_PedidosPublicosEventos_PedidosPublicos_PedidoPublicoId] FOREIGN KEY ([PedidoPublicoId]) REFERENCES [Web].[PedidosPublicos] ([PedidoPublicoId]) ON DELETE CASCADE,
         CONSTRAINT [FK_PedidosPublicosEventos_Usuarios_UsuarioId] FOREIGN KEY ([UsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION,
@@ -4295,7 +4295,7 @@ BEGIN
         [SKU] nvarchar(60) NOT NULL,
         [Activo] bit NOT NULL DEFAULT CAST(1 AS bit),
         [StockPublico] int NOT NULL DEFAULT 0,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_ProductosPublicoVariantes] PRIMARY KEY ([ProductoPublicoVarianteId]),
@@ -4327,7 +4327,7 @@ BEGIN
         [PublicadoEn] datetime2(7) NULL,
         [SeoTitle] nvarchar(200) NULL,
         [SeoDescription] nvarchar(400) NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         [ActualizadoEn] datetime2(7) NULL,
         [RowVersion] rowversion NOT NULL,
         CONSTRAINT [PK_ArticulosHistoria] PRIMARY KEY ([ArticuloHistoriaId]),
@@ -4353,7 +4353,7 @@ BEGIN
         [Cantidad] int NOT NULL,
         [Subtotal] decimal(18,2) NOT NULL,
         [LoteCafeId] int NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         CONSTRAINT [PK_PedidosPublicosItems] PRIMARY KEY ([PedidoPublicoItemId]),
         CONSTRAINT [CK_Web_PedidosPublicosItems_Cantidad] CHECK ([Cantidad] > 0),
         CONSTRAINT [CK_Web_PedidosPublicosItems_Montos] CHECK ([PrecioUnitario] >= 0 AND [Subtotal] >= 0),
@@ -4728,7 +4728,7 @@ BEGIN
         [UsuarioId] int NOT NULL,
         [FechaEdicion] datetime2(7) NOT NULL,
         [Observacion] nvarchar(250) NULL,
-        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysdatetime()),
+        [CreadoEn] datetime2(7) NOT NULL DEFAULT (sysutcdatetime()),
         CONSTRAINT [PK_EdicionesConsumoLote] PRIMARY KEY ([EdicionConsumoLoteId]),
         CONSTRAINT [FK_EdicionesConsumoLote_LotesCafeTerminado_LoteCafeId] FOREIGN KEY ([LoteCafeId]) REFERENCES [Inventario].[LotesCafeTerminado] ([LoteCafeId]) ON DELETE NO ACTION,
         CONSTRAINT [FK_EdicionesConsumoLote_Usuarios_UsuarioId] FOREIGN KEY ([UsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION
@@ -4901,6 +4901,653 @@ IF NOT EXISTS (
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261226120000_CorregirLotesCafeAgotados', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    UPDATE [Ventas].[PagosVenta]
+    SET [FechaPago] = CAST([FechaPago] AS date);
+
+    UPDATE [Inventario].[LotesCafeTerminado]
+    SET [FechaProduccion] = CAST([FechaProduccion] AS date),
+        [FechaEnvasado] = CAST([FechaEnvasado] AS date),
+        [FechaVencimiento] = CAST([FechaVencimiento] AS date);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    ALTER TABLE [Inventario].[LotesCafeTerminado] DROP CONSTRAINT [CK_Inventario_LotesCafeTerminado_Fechas];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    UPDATE [Compras].[MovimientosInventarioCompraCafe]
+    SET [FechaMovimiento] = DATEADD(hour, 5, [FechaMovimiento])
+    WHERE [FechaMovimiento] = CAST(CAST([FechaMovimiento] AS date) AS datetime2(7));
+
+    UPDATE [Inventario].[MovimientosLoteCafe]
+    SET [FechaMovimiento] = DATEADD(hour, 5, [FechaMovimiento])
+    WHERE [FechaMovimiento] = CAST(CAST([FechaMovimiento] AS date) AS datetime2(7));
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var14 nvarchar(max);
+    SELECT @var14 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Ventas].[Ventas]') AND [c].[name] = N'CreadoEn');
+    IF @var14 IS NOT NULL EXEC(N'ALTER TABLE [Ventas].[Ventas] DROP CONSTRAINT ' + @var14 + ';');
+    ALTER TABLE [Ventas].[Ventas] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var15 nvarchar(max);
+    SELECT @var15 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Ventas].[VentaDetalles]') AND [c].[name] = N'CreadoEn');
+    IF @var15 IS NOT NULL EXEC(N'ALTER TABLE [Ventas].[VentaDetalles] DROP CONSTRAINT ' + @var15 + ';');
+    ALTER TABLE [Ventas].[VentaDetalles] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var16 nvarchar(max);
+    SELECT @var16 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Ventas].[Vendedores]') AND [c].[name] = N'CreadoEn');
+    IF @var16 IS NOT NULL EXEC(N'ALTER TABLE [Ventas].[Vendedores] DROP CONSTRAINT ' + @var16 + ';');
+    ALTER TABLE [Ventas].[Vendedores] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var17 nvarchar(max);
+    SELECT @var17 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[VariedadesCafe]') AND [c].[name] = N'CreadoEn');
+    IF @var17 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[VariedadesCafe] DROP CONSTRAINT ' + @var17 + ';');
+    ALTER TABLE [Compras].[VariedadesCafe] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var18 nvarchar(max);
+    SELECT @var18 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Seguridad].[Usuarios]') AND [c].[name] = N'CreadoEn');
+    IF @var18 IS NOT NULL EXEC(N'ALTER TABLE [Seguridad].[Usuarios] DROP CONSTRAINT ' + @var18 + ';');
+    ALTER TABLE [Seguridad].[Usuarios] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var19 nvarchar(max);
+    SELECT @var19 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Inventario].[TiposTuesteCafe]') AND [c].[name] = N'CreadoEn');
+    IF @var19 IS NOT NULL EXEC(N'ALTER TABLE [Inventario].[TiposTuesteCafe] DROP CONSTRAINT ' + @var19 + ';');
+    ALTER TABLE [Inventario].[TiposTuesteCafe] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var20 nvarchar(max);
+    SELECT @var20 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[TiposCompraCafe]') AND [c].[name] = N'CreadoEn');
+    IF @var20 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[TiposCompraCafe] DROP CONSTRAINT ' + @var20 + ';');
+    ALTER TABLE [Compras].[TiposCompraCafe] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var21 nvarchar(max);
+    SELECT @var21 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Inventario].[TiposCafe]') AND [c].[name] = N'CreadoEn');
+    IF @var21 IS NOT NULL EXEC(N'ALTER TABLE [Inventario].[TiposCafe] DROP CONSTRAINT ' + @var21 + ';');
+    ALTER TABLE [Inventario].[TiposCafe] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var22 nvarchar(max);
+    SELECT @var22 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[SecadosCompraCafe]') AND [c].[name] = N'CreadoEn');
+    IF @var22 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[SecadosCompraCafe] DROP CONSTRAINT ' + @var22 + ';');
+    ALTER TABLE [Compras].[SecadosCompraCafe] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var23 nvarchar(max);
+    SELECT @var23 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Ventas].[ReglasComision]') AND [c].[name] = N'CreadoEn');
+    IF @var23 IS NOT NULL EXEC(N'ALTER TABLE [Ventas].[ReglasComision] DROP CONSTRAINT ' + @var23 + ';');
+    ALTER TABLE [Ventas].[ReglasComision] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var24 nvarchar(max);
+    SELECT @var24 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Web].[RecursosMultimedia]') AND [c].[name] = N'CreadoEn');
+    IF @var24 IS NOT NULL EXEC(N'ALTER TABLE [Web].[RecursosMultimedia] DROP CONSTRAINT ' + @var24 + ';');
+    ALTER TABLE [Web].[RecursosMultimedia] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var25 nvarchar(max);
+    SELECT @var25 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Web].[ProductosPublicoVariantes]') AND [c].[name] = N'CreadoEn');
+    IF @var25 IS NOT NULL EXEC(N'ALTER TABLE [Web].[ProductosPublicoVariantes] DROP CONSTRAINT ' + @var25 + ';');
+    ALTER TABLE [Web].[ProductosPublicoVariantes] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var26 nvarchar(max);
+    SELECT @var26 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Web].[ProductosPublicos]') AND [c].[name] = N'CreadoEn');
+    IF @var26 IS NOT NULL EXEC(N'ALTER TABLE [Web].[ProductosPublicos] DROP CONSTRAINT ' + @var26 + ';');
+    ALTER TABLE [Web].[ProductosPublicos] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var27 nvarchar(max);
+    SELECT @var27 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Inventario].[PresentacionesCafe]') AND [c].[name] = N'CreadoEn');
+    IF @var27 IS NOT NULL EXEC(N'ALTER TABLE [Inventario].[PresentacionesCafe] DROP CONSTRAINT ' + @var27 + ';');
+    ALTER TABLE [Inventario].[PresentacionesCafe] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var28 nvarchar(max);
+    SELECT @var28 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Ventas].[PreciosVenta]') AND [c].[name] = N'CreadoEn');
+    IF @var28 IS NOT NULL EXEC(N'ALTER TABLE [Ventas].[PreciosVenta] DROP CONSTRAINT ' + @var28 + ';');
+    ALTER TABLE [Ventas].[PreciosVenta] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var29 nvarchar(max);
+    SELECT @var29 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Web].[PedidosPublicosItems]') AND [c].[name] = N'CreadoEn');
+    IF @var29 IS NOT NULL EXEC(N'ALTER TABLE [Web].[PedidosPublicosItems] DROP CONSTRAINT ' + @var29 + ';');
+    ALTER TABLE [Web].[PedidosPublicosItems] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var30 nvarchar(max);
+    SELECT @var30 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Web].[PedidosPublicosEventos]') AND [c].[name] = N'CreadoEn');
+    IF @var30 IS NOT NULL EXEC(N'ALTER TABLE [Web].[PedidosPublicosEventos] DROP CONSTRAINT ' + @var30 + ';');
+    ALTER TABLE [Web].[PedidosPublicosEventos] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var31 nvarchar(max);
+    SELECT @var31 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Web].[PedidosPublicos]') AND [c].[name] = N'CreadoEn');
+    IF @var31 IS NOT NULL EXEC(N'ALTER TABLE [Web].[PedidosPublicos] DROP CONSTRAINT ' + @var31 + ';');
+    ALTER TABLE [Web].[PedidosPublicos] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var32 nvarchar(max);
+    SELECT @var32 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Costos].[ParametrosCosteo]') AND [c].[name] = N'CreadoEn');
+    IF @var32 IS NOT NULL EXEC(N'ALTER TABLE [Costos].[ParametrosCosteo] DROP CONSTRAINT ' + @var32 + ';');
+    ALTER TABLE [Costos].[ParametrosCosteo] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var33 nvarchar(max);
+    SELECT @var33 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Ventas].[PagosVenta]') AND [c].[name] = N'FechaPago');
+    IF @var33 IS NOT NULL EXEC(N'ALTER TABLE [Ventas].[PagosVenta] DROP CONSTRAINT ' + @var33 + ';');
+    ALTER TABLE [Ventas].[PagosVenta] ALTER COLUMN [FechaPago] date NOT NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var34 nvarchar(max);
+    SELECT @var34 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Ventas].[PagosVenta]') AND [c].[name] = N'CreadoEn');
+    IF @var34 IS NOT NULL EXEC(N'ALTER TABLE [Ventas].[PagosVenta] DROP CONSTRAINT ' + @var34 + ';');
+    ALTER TABLE [Ventas].[PagosVenta] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var35 nvarchar(max);
+    SELECT @var35 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Inventario].[MovimientosLoteCafe]') AND [c].[name] = N'FechaMovimiento');
+    IF @var35 IS NOT NULL EXEC(N'ALTER TABLE [Inventario].[MovimientosLoteCafe] DROP CONSTRAINT ' + @var35 + ';');
+    ALTER TABLE [Inventario].[MovimientosLoteCafe] ADD DEFAULT (sysutcdatetime()) FOR [FechaMovimiento];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var36 nvarchar(max);
+    SELECT @var36 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Inventario].[MovimientosLoteCafe]') AND [c].[name] = N'CreadoEn');
+    IF @var36 IS NOT NULL EXEC(N'ALTER TABLE [Inventario].[MovimientosLoteCafe] DROP CONSTRAINT ' + @var36 + ';');
+    ALTER TABLE [Inventario].[MovimientosLoteCafe] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var37 nvarchar(max);
+    SELECT @var37 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[MovimientosInventarioCompraCafe]') AND [c].[name] = N'FechaMovimiento');
+    IF @var37 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[MovimientosInventarioCompraCafe] DROP CONSTRAINT ' + @var37 + ';');
+    ALTER TABLE [Compras].[MovimientosInventarioCompraCafe] ADD DEFAULT (sysutcdatetime()) FOR [FechaMovimiento];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var38 nvarchar(max);
+    SELECT @var38 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[MovimientosInventarioCompraCafe]') AND [c].[name] = N'CreadoEn');
+    IF @var38 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[MovimientosInventarioCompraCafe] DROP CONSTRAINT ' + @var38 + ';');
+    ALTER TABLE [Compras].[MovimientosInventarioCompraCafe] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var39 nvarchar(max);
+    SELECT @var39 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Inventario].[LotesCafeTerminado]') AND [c].[name] = N'FechaVencimiento');
+    IF @var39 IS NOT NULL EXEC(N'ALTER TABLE [Inventario].[LotesCafeTerminado] DROP CONSTRAINT ' + @var39 + ';');
+    ALTER TABLE [Inventario].[LotesCafeTerminado] ALTER COLUMN [FechaVencimiento] date NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DROP INDEX [IX_Inventario_LotesCafeTerminado_Estado_FechaProduccion] ON [Inventario].[LotesCafeTerminado];
+    DECLARE @var40 nvarchar(max);
+    SELECT @var40 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Inventario].[LotesCafeTerminado]') AND [c].[name] = N'FechaProduccion');
+    IF @var40 IS NOT NULL EXEC(N'ALTER TABLE [Inventario].[LotesCafeTerminado] DROP CONSTRAINT ' + @var40 + ';');
+    ALTER TABLE [Inventario].[LotesCafeTerminado] ALTER COLUMN [FechaProduccion] date NOT NULL;
+    CREATE INDEX [IX_Inventario_LotesCafeTerminado_Estado_FechaProduccion] ON [Inventario].[LotesCafeTerminado] ([Estado], [FechaProduccion]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var41 nvarchar(max);
+    SELECT @var41 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Inventario].[LotesCafeTerminado]') AND [c].[name] = N'FechaEnvasado');
+    IF @var41 IS NOT NULL EXEC(N'ALTER TABLE [Inventario].[LotesCafeTerminado] DROP CONSTRAINT ' + @var41 + ';');
+    ALTER TABLE [Inventario].[LotesCafeTerminado] ALTER COLUMN [FechaEnvasado] date NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var42 nvarchar(max);
+    SELECT @var42 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Inventario].[LotesCafeTerminado]') AND [c].[name] = N'CreadoEn');
+    IF @var42 IS NOT NULL EXEC(N'ALTER TABLE [Inventario].[LotesCafeTerminado] DROP CONSTRAINT ' + @var42 + ';');
+    ALTER TABLE [Inventario].[LotesCafeTerminado] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var43 nvarchar(max);
+    SELECT @var43 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Inventario].[LotesCafeExistencias]') AND [c].[name] = N'CreadoEn');
+    IF @var43 IS NOT NULL EXEC(N'ALTER TABLE [Inventario].[LotesCafeExistencias] DROP CONSTRAINT ' + @var43 + ';');
+    ALTER TABLE [Inventario].[LotesCafeExistencias] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var44 nvarchar(max);
+    SELECT @var44 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Seguridad].[InvitacionesUsuarios]') AND [c].[name] = N'CreadoEn');
+    IF @var44 IS NOT NULL EXEC(N'ALTER TABLE [Seguridad].[InvitacionesUsuarios] DROP CONSTRAINT ' + @var44 + ';');
+    ALTER TABLE [Seguridad].[InvitacionesUsuarios] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var45 nvarchar(max);
+    SELECT @var45 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[InventarioCompraCafe]') AND [c].[name] = N'CreadoEn');
+    IF @var45 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[InventarioCompraCafe] DROP CONSTRAINT ' + @var45 + ';');
+    ALTER TABLE [Compras].[InventarioCompraCafe] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var46 nvarchar(max);
+    SELECT @var46 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[EventosCompraCafe]') AND [c].[name] = N'CreadoEn');
+    IF @var46 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[EventosCompraCafe] DROP CONSTRAINT ' + @var46 + ';');
+    ALTER TABLE [Compras].[EventosCompraCafe] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var47 nvarchar(max);
+    SELECT @var47 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[EdicionesConsumoLote]') AND [c].[name] = N'CreadoEn');
+    IF @var47 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[EdicionesConsumoLote] DROP CONSTRAINT ' + @var47 + ';');
+    ALTER TABLE [Compras].[EdicionesConsumoLote] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var48 nvarchar(max);
+    SELECT @var48 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Costos].[CostosLote]') AND [c].[name] = N'CreadoEn');
+    IF @var48 IS NOT NULL EXEC(N'ALTER TABLE [Costos].[CostosLote] DROP CONSTRAINT ' + @var48 + ';');
+    ALTER TABLE [Costos].[CostosLote] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var49 nvarchar(max);
+    SELECT @var49 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[ComprasCafe]') AND [c].[name] = N'CreadoEn');
+    IF @var49 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[ComprasCafe] DROP CONSTRAINT ' + @var49 + ';');
+    ALTER TABLE [Compras].[ComprasCafe] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var50 nvarchar(max);
+    SELECT @var50 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Ventas].[ComisionesVenta]') AND [c].[name] = N'CreadoEn');
+    IF @var50 IS NOT NULL EXEC(N'ALTER TABLE [Ventas].[ComisionesVenta] DROP CONSTRAINT ' + @var50 + ';');
+    ALTER TABLE [Ventas].[ComisionesVenta] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var51 nvarchar(max);
+    SELECT @var51 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Ventas].[Clientes]') AND [c].[name] = N'CreadoEn');
+    IF @var51 IS NOT NULL EXEC(N'ALTER TABLE [Ventas].[Clientes] DROP CONSTRAINT ' + @var51 + ';');
+    ALTER TABLE [Ventas].[Clientes] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var52 nvarchar(max);
+    SELECT @var52 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Compras].[Caficultores]') AND [c].[name] = N'CreadoEn');
+    IF @var52 IS NOT NULL EXEC(N'ALTER TABLE [Compras].[Caficultores] DROP CONSTRAINT ' + @var52 + ';');
+    ALTER TABLE [Compras].[Caficultores] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var53 nvarchar(max);
+    SELECT @var53 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Web].[ArticulosHistoria]') AND [c].[name] = N'CreadoEn');
+    IF @var53 IS NOT NULL EXEC(N'ALTER TABLE [Web].[ArticulosHistoria] DROP CONSTRAINT ' + @var53 + ';');
+    ALTER TABLE [Web].[ArticulosHistoria] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var54 nvarchar(max);
+    SELECT @var54 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Web].[AjustesSitio]') AND [c].[name] = N'CreadoEn');
+    IF @var54 IS NOT NULL EXEC(N'ALTER TABLE [Web].[AjustesSitio] DROP CONSTRAINT ' + @var54 + ';');
+    ALTER TABLE [Web].[AjustesSitio] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    DECLARE @var55 nvarchar(max);
+    SELECT @var55 = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[Costos].[AjustesCostoVenta]') AND [c].[name] = N'CreadoEn');
+    IF @var55 IS NOT NULL EXEC(N'ALTER TABLE [Costos].[AjustesCostoVenta] DROP CONSTRAINT ' + @var55 + ';');
+    ALTER TABLE [Costos].[AjustesCostoVenta] ADD DEFAULT (sysutcdatetime()) FOR [CreadoEn];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    ALTER TABLE [Inventario].[LotesCafeTerminado] ADD CONSTRAINT [CK_Inventario_LotesCafeTerminado_Fechas] CHECK ([FechaVencimiento] IS NULL OR [FechaVencimiento] >= [FechaProduccion]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261228004635_SepararInstantesUtcYFechasNegocio'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261228004635_SepararInstantesUtcYFechasNegocio', N'10.0.15');
 END;
 
 COMMIT;

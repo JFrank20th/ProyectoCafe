@@ -18,6 +18,7 @@ import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { formatCop, formatKg, formatNumber, formatPercent } from '@/lib/costos/format';
 import { estadoCosteoColor, estadoCosteoKey } from '@/lib/costos/lote';
+import { formatBusinessDate } from '@/lib/fechas';
 import type { RentabilidadLoteResumen } from '@/lib/costos/rentabilidad';
 import { costosLotePath } from '@/lib/routes';
 
@@ -178,19 +179,10 @@ export function TablaLotesRentabilidad({
 }
 
 /**
- * Fecha `DateOnly` (YYYY-MM-DD) interpretada en UTC para no desplazar el día.
- * Las marcas de tiempo completas se muestran en la zona local.
+ * Fecha `DateOnly` (YYYY-MM-DD) formateada sin desplazamiento de zona.
  */
 export function formatDateOnly(locale: string, value: string | null | undefined): string {
   if (!value) return '-';
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
-  if (!match) {
-    const fallback = new Date(value);
-    return Number.isNaN(fallback.getTime())
-      ? '-'
-      : new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(fallback);
-  }
-
-  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(date);
+  const formatted = formatBusinessDate(locale, value, { dateStyle: 'medium' });
+  return formatted || '-';
 }

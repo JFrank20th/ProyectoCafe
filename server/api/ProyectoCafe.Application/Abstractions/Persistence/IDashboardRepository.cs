@@ -13,7 +13,7 @@ public sealed record DashboardEstadoPagoRow(EstadoPagoVenta Estado, int Cantidad
 
 public sealed record DashboardEstadoEntregaRow(EstadoEntregaVenta Estado, int Cantidad);
 
-public sealed record DashboardSerieRow(DateTime Fecha, decimal Monto, int Cantidad);
+public sealed record DashboardSerieRow(DateOnly Fecha, decimal Monto, int Cantidad);
 
 public sealed record DashboardTopClienteRow(int? ClienteId, string Nombre, int Ventas, decimal Total);
 
@@ -115,13 +115,13 @@ public sealed record DashboardTopCaficultorRow(
 public sealed record DashboardSecadoItemRow(
     int CompraId,
     int Numero,
-    DateTime Fecha,
+    DateOnly Fecha,
     string Caficultor,
     decimal Kg,
     EstadoInventarioCompraCafe Estado);
 
 public sealed record DashboardSerieComprasRow(
-    DateTime Fecha,
+    DateOnly Fecha,
     decimal Total,
     decimal Kg,
     int Compras);
@@ -129,7 +129,7 @@ public sealed record DashboardSerieComprasRow(
 public sealed record DashboardCompraRecienteRow(
     int CompraId,
     int Numero,
-    DateTime Fecha,
+    DateOnly Fecha,
     string Caficultor,
     decimal Kg,
     decimal Total,
@@ -208,9 +208,9 @@ public sealed class DashboardLoteStockRow
 
     public required string Codigo { get; init; }
 
-    public required DateTime FechaProduccion { get; init; }
+    public required DateOnly FechaProduccion { get; init; }
 
-    public DateTime? FechaVencimiento { get; init; }
+    public DateOnly? FechaVencimiento { get; init; }
 
     public required EstadoLoteCafe Estado { get; init; }
 

@@ -46,11 +46,11 @@ import {
   buildCompraCafePayload as buildPayload,
   buildUpdateCompraCafePayload as buildUpdatePayload,
   compraCafeFormValuesFromDetalle,
-  todayIsoUtc,
   validateCompraCafeInput,
   type CompraCafeFieldError,
   type CompraCafeFormValues,
 } from '@/lib/compras/operations';
+import { todayBusinessDate } from '@/lib/fechas';
 import { resolveInventoryError } from '@/lib/inventario/operations';
 
 export type CompraCafeFormDialogProps = {
@@ -87,7 +87,7 @@ export function CompraCafeFormDialog({
   const [catalogError, setCatalogError] = useState<string | null>(null);
 
   const [caficultorId, setCaficultorId] = useState('');
-  const [fechaCompra, setFechaCompra] = useState(todayIsoUtc());
+  const [fechaCompra, setFechaCompra] = useState(todayBusinessDate());
   const [tipoCompraCafeId, setTipoCompraCafeId] = useState('');
   const [variedadCafeId, setVariedadCafeId] = useState('');
   const [pesoInicialKg, setPesoInicialKg] = useState('');
@@ -210,7 +210,7 @@ export function CompraCafeFormDialog({
       ? compraCafeFormValuesFromDetalle(compra)
       : {
           caficultorId: '',
-          fechaCompra: todayIsoUtc(),
+          fechaCompra: todayBusinessDate(),
           tipoCompraCafeId: '',
           variedadCafeId: '',
           pesoInicialKg: '',

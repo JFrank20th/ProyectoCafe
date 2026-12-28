@@ -1,3 +1,8 @@
+import {
+  formatDateTimeLocalValue,
+  formatInstant,
+  fromBusinessDateTimeLocalValue,
+} from '@/lib/fechas';
 import type {
   AdminProductDto,
   AdminStoryDto,
@@ -90,34 +95,20 @@ export function formatCop(locale: string, value: number): string {
 
 export function formatWebDate(locale: string, value: string | null | undefined): string {
   if (!value) return '—';
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return value;
-  try {
-    return new Intl.DateTimeFormat(locale || 'es-CO', {
-      year: 'numeric',
-      month: 'short',
-      day: '2-digit',
-    }).format(parsed);
-  } catch {
-    return parsed.toISOString().slice(0, 10);
-  }
+  const formatted = formatInstant(locale || 'es-CO', value, {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+  });
+  return formatted || value;
 }
 
 export function toDateTimeLocalValue(value: string | null | undefined): string {
-  if (!value) return '';
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}T${pad(
-    parsed.getHours(),
-  )}:${pad(parsed.getMinutes())}`;
+  return formatDateTimeLocalValue(value);
 }
 
 export function fromDateTimeLocalValue(value: string): string | null {
-  const normalized = (value ?? '').trim();
-  if (!normalized) return null;
-  const parsed = new Date(normalized);
-  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+  return fromBusinessDateTimeLocalValue(value);
 }
 
 /* -------------------------------------------------------------------------- */

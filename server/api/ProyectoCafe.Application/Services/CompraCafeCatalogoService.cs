@@ -37,7 +37,7 @@ public sealed class CompraCafeCatalogoService(
         UpsertTipoCompraCafeRequest request,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         if (!TryNormalizeTipo(request, out var data, out var errors))
         {
@@ -85,7 +85,7 @@ public sealed class CompraCafeCatalogoService(
         UpsertTipoCompraCafeRequest request,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         if (!TryNormalizeTipo(request, out var data, out var errors))
         {
@@ -144,7 +144,7 @@ public sealed class CompraCafeCatalogoService(
         }
 
         tipo.Estado = EstadoCatalogoCafe.Eliminado;
-        tipo.ActualizadoEn = _timeProvider.GetUtcNow().UtcDateTime;
+        tipo.ActualizadoEn = BusinessTime.GetUtcNow(_timeProvider);
 
         try
         {
@@ -177,7 +177,7 @@ public sealed class CompraCafeCatalogoService(
         UpsertVariedadCafeRequest request,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         if (!TryNormalizeVariedad(request, out var data, out var errors))
         {
@@ -223,7 +223,7 @@ public sealed class CompraCafeCatalogoService(
         UpsertVariedadCafeRequest request,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         if (!TryNormalizeVariedad(request, out var data, out var errors))
         {
@@ -280,7 +280,7 @@ public sealed class CompraCafeCatalogoService(
         }
 
         variedad.Estado = EstadoCatalogoCafe.Eliminado;
-        variedad.ActualizadoEn = _timeProvider.GetUtcNow().UtcDateTime;
+        variedad.ActualizadoEn = BusinessTime.GetUtcNow(_timeProvider);
 
         try
         {

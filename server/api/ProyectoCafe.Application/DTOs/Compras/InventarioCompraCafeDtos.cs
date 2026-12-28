@@ -23,7 +23,7 @@ public sealed class InventarioCompraCafeResumenDto
 {
     public required int CompraCafeId { get; set; }
     public required int NumeroCompra { get; set; }
-    public required DateTime FechaCompra { get; set; }
+    public required DateOnly FechaCompra { get; set; }
     public required int CaficultorId { get; set; }
     public required string CaficultorNombreAplicado { get; set; }
     public required string CaficultorIdentificacionAplicada { get; set; }

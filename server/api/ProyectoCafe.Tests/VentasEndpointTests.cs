@@ -41,7 +41,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-VENTA",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
@@ -157,7 +157,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-VENTA-PAGO",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
@@ -204,14 +204,14 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
                 new
                 {
                     monto = 15000m,
-                    fechaPago = DateTime.UtcNow.AddDays(-1),
+                    fechaPago = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                     metodoPago = "Efectivo",
                     referencia = (string?)"Caja 1",
                 },
                 new
                 {
                     monto = 25000m,
-                    fechaPago = DateTime.UtcNow.AddDays(-1),
+                    fechaPago = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                     metodoPago = "Transferencia",
                     referencia = (string?)null,
                 },
@@ -266,7 +266,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
                 new
                 {
                     monto = 25000m,
-                    fechaPago = DateTime.UtcNow.AddDays(-1),
+                    fechaPago = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                     metodoPago = "Efectivo",
                 },
             },
@@ -358,7 +358,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-INSUF",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
@@ -443,7 +443,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         var lote1Response = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-FIFO-1",
-            fechaProduccion = DateTime.UtcNow.AddDays(-2),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-2).ToDateOnly(),
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
@@ -462,7 +462,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         var lote2Response = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-FIFO-2",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
@@ -575,7 +575,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-SECOND",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
@@ -676,7 +676,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-MISSING",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
@@ -758,7 +758,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         var lote1Response = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-PARTIAL-1",
-            fechaProduccion = DateTime.UtcNow.AddDays(-2),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-2).ToDateOnly(),
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
@@ -777,7 +777,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         var lote2Response = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-PARTIAL-2",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
@@ -875,7 +875,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-CANCEL-ENDPOINT",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
@@ -966,7 +966,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = "LOTE-ANULATE-ENDPOINT",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
@@ -1373,7 +1373,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = $"LOTE-PREV-{Guid.NewGuid():N}"[..20],
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Lote de previsualización",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },
@@ -1509,7 +1509,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
             nombre = "Regla sin permiso",
             modalidad = (int)ModalidadComision.PorcentajeVenta,
             valor = 5m,
-            vigenteDesde = DateTime.UtcNow.Date,
+            vigenteDesde = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).ToDateOnly(),
         });
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
@@ -1539,7 +1539,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
             $"/api/v1/ventas/comisiones/{comisionId}/pagar",
             new
             {
-                fechaPago = DateTime.UtcNow.AddDays(-1),
+                fechaPago = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
                 referenciaPago = "TRF-ENDPOINT",
             });
         Assert.Equal(HttpStatusCode.NoContent, pagar.StatusCode);
@@ -1677,7 +1677,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         var lote = new LoteCafeTerminado
         {
             CodigoLote = codigoLote,
-            FechaProduccion = fechaProduccion,
+            FechaProduccion = fechaProduccion.ToDateOnly(),
             Estado = EstadoLoteCafe.Activo,
             CreadoEn = DateTime.UtcNow,
         };
@@ -1778,7 +1778,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
             Nombre = "Regla endpoint",
             Modalidad = ModalidadComision.PorcentajeVenta,
             Valor = 5m,
-            VigenteDesde = new DateTime(2020, 1, 1),
+            VigenteDesde = new DateOnly(2020, 1, 1),
             Estado = EstadoCatalogoCafe.Activo,
             CreadoEn = now,
         };
@@ -1836,7 +1836,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         var loteResponse = await client.PostAsJsonAsync("/api/v1/inventario/lotes", new
         {
             codigoLote = $"LC{Guid.NewGuid():N}",
-            fechaProduccion = DateTime.UtcNow.AddDays(-1),
+            fechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-1).ToDateOnly(),
             observacion = "Lote de prueba",
             tipoTuesteCafeId = compra.TipoTuesteCafeId,
             consumos = new[] { new { compraCafeId = compra.CompraCafeId, pesoKg = 1m } },

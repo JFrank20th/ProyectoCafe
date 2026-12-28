@@ -34,9 +34,13 @@ public sealed class LoteCafeService(
         CreateLoteCafeRequest request,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
-        if (!TryNormalizeLote(request, now, out var data, out var errors))
+        if (!TryNormalizeLote(
+                request,
+                BusinessTime.GetToday(_timeProvider),
+                out var data,
+                out var errors))
         {
             return OperationResult<int>.Validation(errors);
         }
@@ -460,7 +464,7 @@ public sealed class LoteCafeService(
         int? usuarioId,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         if (!TryNormalizeMovement(request, now, out var data, out var errors))
         {
@@ -485,7 +489,7 @@ public sealed class LoteCafeService(
         int? usuarioId,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
         var errors = new Dictionary<string, string[]>();
 
         var lote = await _lotes.FindLoteAsync(loteCafeId, ct);
@@ -508,7 +512,7 @@ public sealed class LoteCafeService(
             AddError(errors, "Estado", "El lote está bloqueado y no admite movimientos.");
         }
 
-        if (data.FechaMovimiento < lote.FechaProduccion)
+        if (BusinessTime.ToBusinessDate(data.FechaMovimiento) < lote.FechaProduccion)
         {
             AddError(errors, nameof(RegistrarMovimientoRequest.FechaMovimiento),
                 "La fecha del movimiento no puede ser anterior a la fecha de tueste del lote.");
@@ -659,7 +663,7 @@ public sealed class LoteCafeService(
         int? usuarioId,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         if (!TryNormalizeConsumos(request.Consumos, out var consumos, out var errors))
         {
@@ -795,7 +799,7 @@ public sealed class LoteCafeService(
                 LoteCafeId = loteCafeId,
                 TipoMovimiento = TipoMovimientoInventarioCompraCafe.ConsumoLote,
                 PesoKg = consumo.PesoKg,
-                FechaMovimiento = lote.FechaProduccion,
+                FechaMovimiento = BusinessTime.ToUtcStartOfBusinessDay(lote.FechaProduccion),
                 Referencia = $"REGULARIZACION-LOTE-{lote.CodigoLote}",
                 Observacion = "Regularización de trazabilidad del lote histórico.",
                 UsuarioId = usuarioId,
@@ -838,7 +842,7 @@ public sealed class LoteCafeService(
         int usuarioId,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         if (!TryNormalizeActualizacionConsumos(
                 request,
@@ -1130,9 +1134,13 @@ public sealed class LoteCafeService(
         ActualizarLoteCafeRequest request,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
-        if (!TryNormalizeLoteEdicion(request, now, out var data, out var validationErrors))
+        if (!TryNormalizeLoteEdicion(
+                request,
+                BusinessTime.GetToday(_timeProvider),
+                out var data,
+                out var validationErrors))
         {
             return OperationResult<LoteCafeDetalleDto>.Validation(validationErrors);
         }
@@ -1231,7 +1239,7 @@ public sealed class LoteCafeService(
         int? usuarioId,
         CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = BusinessTime.GetUtcNow(_timeProvider);
 
         try
         {
@@ -1451,7 +1459,7 @@ public sealed class LoteCafeService(
 
     private static bool TryNormalizeLoteEdicion(
         ActualizarLoteCafeRequest request,
-        DateTime now,
+        DateOnly today,
         out LoteEdicionNormalizado data,
         out Dictionary<string, string[]> errors)
     {
@@ -1485,7 +1493,7 @@ public sealed class LoteCafeService(
                 nameof(ActualizarLoteCafeRequest.FechaProduccion),
                 "La fecha de tueste es requerida.");
         }
-        else if (request.FechaProduccion > now)
+        else if (request.FechaProduccion > today)
         {
             AddError(
                 errors,
@@ -1508,7 +1516,7 @@ public sealed class LoteCafeService(
 
     private static bool TryNormalizeLote(
         CreateLoteCafeRequest request,
-        DateTime now,
+        DateOnly today,
         out LoteNormalizado data,
         out Dictionary<string, string[]> errors)
     {
@@ -1535,7 +1543,7 @@ public sealed class LoteCafeService(
             AddError(errors, nameof(CreateLoteCafeRequest.FechaProduccion),
                 "La fecha de tueste es requerida.");
         }
-        else if (request.FechaProduccion > now)
+        else if (request.FechaProduccion > today)
         {
             AddError(errors, nameof(CreateLoteCafeRequest.FechaProduccion),
                 "La fecha de tueste no puede ser futura.");
@@ -1743,7 +1751,9 @@ public sealed class LoteCafeService(
             data.CantidadPaquetes = request.CantidadPaquetes;
         }
 
-        var fechaMovimiento = request.FechaMovimiento ?? now;
+        var fechaMovimiento = request.FechaMovimiento is { } fechaSolicitada
+            ? BusinessTime.NormalizeUtc(fechaSolicitada)
+            : now;
         if (fechaMovimiento > now)
         {
             AddError(errors, nameof(RegistrarMovimientoRequest.FechaMovimiento),
@@ -1788,7 +1798,7 @@ public sealed class LoteCafeService(
 
     private static void EvaluarElegibilidadMateriaPrima(
         EstadoLoteCafe estado,
-        DateTime fechaProduccion,
+        DateOnly fechaProduccion,
         bool trazabilidadCompleta,
         bool tieneVentas,
         bool tieneMovimientosNoProduccionInicial,
@@ -1834,7 +1844,7 @@ public sealed class LoteCafeService(
                 "Costeo",
                 "No hay parámetros de costeo configurados para editar la materia prima.");
         }
-        else if (fechaProduccion.Date < parametros.FechaInicioCosteo.Date)
+        else if (fechaProduccion < parametros.FechaInicioCosteo)
         {
             AddError(
                 errors,
@@ -2112,16 +2122,16 @@ public sealed class LoteCafeService(
     private sealed class LoteEdicionNormalizado
     {
         public string CodigoLote { get; set; } = string.Empty;
-        public DateTime FechaProduccion { get; set; }
-        public DateTime FechaVencimiento { get; set; }
+        public DateOnly FechaProduccion { get; set; }
+        public DateOnly FechaVencimiento { get; set; }
     }
 
     private sealed class LoteNormalizado
     {
         public string CodigoLote { get; set; } = string.Empty;
-        public DateTime FechaProduccion { get; set; }
-        public DateTime? FechaEnvasado { get; set; }
-        public DateTime? FechaVencimiento { get; set; }
+        public DateOnly FechaProduccion { get; set; }
+        public DateOnly? FechaEnvasado { get; set; }
+        public DateOnly? FechaVencimiento { get; set; }
         public string? Observacion { get; set; }
         public int? TipoTuesteCafeId { get; set; }
         public List<ConsumoNormalizado> Consumos { get; } = new();

@@ -8,13 +8,14 @@ import { useTheme } from '@mui/material/styles';
 
 import { BRAND } from '@/brand/tokens';
 import { useTranslations } from '@/hooks/useTranslations';
+import { todayBusinessDate } from '@/lib/fechas';
 import { getRuntimeConfig } from '@/lib/runtime-config';
 
 export function Footer() {
   const t = useTranslations('footer');
   const theme = useTheme();
   const { APP_VERSION } = getRuntimeConfig();
-  const year = new Date().getFullYear();
+  const year = todayBusinessDate().slice(0, 4);
 
   return (
     <Box component="footer" sx={{ mt: 'auto', pt: 2 }}>

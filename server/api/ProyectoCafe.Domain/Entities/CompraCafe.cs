@@ -19,8 +19,8 @@ public sealed class CompraCafe
 
     public int NumeroCompra { get; set; }
 
-    /// <summary>Fecha de la compra normalizada a fecha (sin hora).</summary>
-    public DateTime FechaCompra { get; set; }
+    /// <summary>Fecha de la compra (día calendario de negocio).</summary>
+    public DateOnly FechaCompra { get; set; }
 
     public int CaficultorId { get; set; }
 
