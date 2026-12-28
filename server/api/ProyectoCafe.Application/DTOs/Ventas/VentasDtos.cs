@@ -17,6 +17,15 @@ public sealed class VentaFiltro
     public DateTime? FechaDesde { get; set; }
 
     public DateTime? FechaHasta { get; set; }
+
+    public int? LoteCafeId { get; set; }
+}
+
+public sealed class LoteVentaOpcionDto
+{
+    public required int LoteCafeId { get; set; }
+    public required string CodigoLote { get; set; }
+    public required DateTime FechaProduccion { get; set; }
 }
 
 public sealed class CreateVentaDetalleRequest

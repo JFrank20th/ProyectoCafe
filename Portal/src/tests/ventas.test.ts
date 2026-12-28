@@ -7,6 +7,7 @@ import { ApiError } from '@/lib/api/client';
 import type { LoteCafeResumen } from '@/lib/inventario/cafe';
 import {
   anulateVenta,
+  calcularTotalesHistorial,
   calculateVentaPaymentSummary,
   cancelVenta,
   countLotesSinTrazabilidad,
@@ -15,8 +16,10 @@ import {
   estadoPagoBorradorTranslationKey,
   estadoPagoTranslationKey,
   estadoPagoVentaTranslationKey,
+  esVentaRegistrada,
   esVentaSinCobro,
   filterLotesVendibles,
+  getCodigosLoteVenta,
   isLoteVendible,
   MOTIVO_OBSEQUIO_MAX_LENGTH,
   registerPagoVenta,
@@ -118,6 +121,7 @@ test('anulateVenta propagates backend validation errors', async () => {
     },
   );
 });
+
 test('only lots with complete traceability are sellable', () => {
   const lotes = [
     { ...({} as LoteCafeResumen), loteCafeId: 1, trazabilidadCompleta: true },
@@ -133,6 +137,237 @@ test('only lots with complete traceability are sellable', () => {
     [1, 3],
   );
   assert.equal(countLotesSinTrazabilidad(lotes), 1);
+});
+
+test('unique lot codes from sale details keep order and ignore empty or duplicate values', () => {
+  assert.deepEqual(getCodigosLoteVenta(undefined), []);
+  assert.deepEqual(getCodigosLoteVenta([]), []);
+  assert.deepEqual(
+    getCodigosLoteVenta([
+      { codigoLote: 'L-2026-01' },
+      { codigoLote: ' L-2026-02 ' },
+      { codigoLote: 'L-2026-01' },
+      { codigoLote: null },
+      { codigoLote: '   ' },
+      { codigoLote: 'L-2026-03' },
+    ]),
+    ['L-2026-01', 'L-2026-02', 'L-2026-03'],
+  );
+});
+
+function ventaHistorialBase(
+  overrides: Partial<{
+    estado: number;
+    detalles: { ventaDetalleId: number }[];
+    total: number;
+    totalNeto: number | null;
+    montoPagado: number;
+    saldoPendiente: number;
+  }> = {},
+) {
+  return {
+    estado: 1,
+    detalles: [],
+    total: 0,
+    montoPagado: 0,
+    saldoPendiente: 0,
+    ...overrides,
+  } as Parameters<typeof calcularTotalesHistorial>[number][number];
+}
+
+test('esVentaRegistrada only accepts registered sales and tolerates missing values', () => {
+  assert.equal(esVentaRegistrada({ estado: 1 }), true);
+  assert.equal(esVentaRegistrada({ estado: 2 }), false);
+  assert.equal(esVentaRegistrada({ estado: 3 }), false);
+  assert.equal(esVentaRegistrada({ estado: null }), false);
+  assert.equal(esVentaRegistrada(null), false);
+  assert.equal(esVentaRegistrada(undefined), false);
+});
+
+test('calcularTotalesHistorial sums products, total, paid and balance', () => {
+  const ventas = [
+    ventaHistorialBase({
+      detalles: [{ ventaDetalleId: 1 }, { ventaDetalleId: 2 }],
+      total: 120000,
+      montoPagado: 100000,
+      saldoPendiente: 20000,
+    }),
+    ventaHistorialBase({
+      detalles: [{ ventaDetalleId: 3 }],
+      total: 80000,
+      montoPagado: 80000,
+      saldoPendiente: 0,
+    }),
+  ];
+
+  assert.deepEqual(calcularTotalesHistorial(ventas), {
+    productos: 3,
+    total: 200000,
+    pagado: 180000,
+    saldo: 20000,
+  });
+});
+
+test('calcularTotalesHistorial returns zeroes for an empty list', () => {
+  assert.deepEqual(calcularTotalesHistorial([]), {
+    productos: 0,
+    total: 0,
+    pagado: 0,
+    saldo: 0,
+  });
+});
+
+test('calcularTotalesHistorial handles sales with different numbers of details', () => {
+  const ventas = [
+    ventaHistorialBase({
+      detalles: [],
+      total: 0,
+      montoPagado: 0,
+      saldoPendiente: 0,
+    }),
+    ventaHistorialBase({
+      detalles: [{ ventaDetalleId: 1 }],
+      total: 30000,
+      montoPagado: 10000,
+      saldoPendiente: 20000,
+    }),
+    ventaHistorialBase({
+      detalles: [
+        { ventaDetalleId: 2 },
+        { ventaDetalleId: 3 },
+        { ventaDetalleId: 4 },
+        { ventaDetalleId: 5 },
+      ],
+      total: 90000,
+      montoPagado: 45000,
+      saldoPendiente: 45000,
+    }),
+  ];
+
+  assert.deepEqual(calcularTotalesHistorial(ventas), {
+    productos: 5,
+    total: 120000,
+    pagado: 55000,
+    saldo: 65000,
+  });
+});
+
+test('calcularTotalesHistorial reflects only the filtered subset', () => {
+  const ventas = [
+    ventaHistorialBase({
+      detalles: [{ ventaDetalleId: 1 }, { ventaDetalleId: 2 }],
+      total: 50000,
+      montoPagado: 50000,
+      saldoPendiente: 0,
+    }),
+    ventaHistorialBase({
+      detalles: [{ ventaDetalleId: 3 }],
+      total: 0,
+      montoPagado: 0,
+      saldoPendiente: 0,
+    }),
+    ventaHistorialBase({
+      detalles: [{ ventaDetalleId: 4 }],
+      total: 75000,
+      montoPagado: 25000,
+      saldoPendiente: 50000,
+    }),
+  ];
+
+  const soloSinCobro = ventas.filter((venta) => venta.total <= 0);
+  assert.deepEqual(calcularTotalesHistorial(soloSinCobro), {
+    productos: 1,
+    total: 0,
+    pagado: 0,
+    saldo: 0,
+  });
+
+  const subconjunto = ventas.slice(0, 2);
+  assert.deepEqual(calcularTotalesHistorial(subconjunto), {
+    productos: 3,
+    total: 50000,
+    pagado: 50000,
+    saldo: 0,
+  });
+});
+
+test('calcularTotalesHistorial excluye ventas canceladas y anuladas de todos los totales', () => {
+  const ventas = [
+    ventaHistorialBase({
+      estado: 1,
+      detalles: [{ ventaDetalleId: 1 }, { ventaDetalleId: 2 }],
+      total: 100000,
+      montoPagado: 60000,
+      saldoPendiente: 40000,
+    }),
+    ventaHistorialBase({
+      estado: 2,
+      detalles: [{ ventaDetalleId: 3 }],
+      total: 50000,
+      montoPagado: 20000,
+      saldoPendiente: 30000,
+    }),
+    ventaHistorialBase({
+      estado: 3,
+      detalles: [{ ventaDetalleId: 4 }, { ventaDetalleId: 5 }],
+      total: 70000,
+      montoPagado: 70000,
+      saldoPendiente: 0,
+    }),
+  ];
+
+  assert.deepEqual(calcularTotalesHistorial(ventas), {
+    productos: 2,
+    total: 100000,
+    pagado: 60000,
+    saldo: 40000,
+  });
+});
+
+test('calcularTotalesHistorial returns zeroes when all sales are cancelled or annulled', () => {
+  const ventas = [
+    ventaHistorialBase({
+      estado: 2,
+      detalles: [{ ventaDetalleId: 1 }],
+      total: 50000,
+      montoPagado: 20000,
+      saldoPendiente: 30000,
+    }),
+    ventaHistorialBase({
+      estado: 3,
+      detalles: [{ ventaDetalleId: 2 }, { ventaDetalleId: 3 }],
+      total: 70000,
+      montoPagado: 70000,
+      saldoPendiente: 0,
+    }),
+  ];
+
+  assert.deepEqual(calcularTotalesHistorial(ventas), {
+    productos: 0,
+    total: 0,
+    pagado: 0,
+    saldo: 0,
+  });
+});
+
+test('calcularTotalesHistorial prefers totalNeto over total when present', () => {
+  const ventas = [
+    ventaHistorialBase({
+      estado: 1,
+      detalles: [{ ventaDetalleId: 1 }],
+      total: 120000,
+      totalNeto: 100000,
+      montoPagado: 100000,
+      saldoPendiente: 0,
+    }),
+  ];
+
+  assert.deepEqual(calcularTotalesHistorial(ventas), {
+    productos: 1,
+    total: 100000,
+    pagado: 100000,
+    saldo: 0,
+  });
 });
 
 test('sale payment summary calculates pending balance from total and registered payments', () => {

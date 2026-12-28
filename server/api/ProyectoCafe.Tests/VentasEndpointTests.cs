@@ -1560,6 +1560,213 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         Assert.Equal("Reverso desde endpoint", anulada.MotivoAnulacion);
     }
 
+    [Fact]
+    public async Task Ventas_LotesEndpoint_DevuelveCodigoYFechaOrdenadosPorFechaDescendente()
+    {
+        var factory = Factory;
+        await factory.SeedUserWithPermissionsAsync(
+            "ventas-lotes-opciones@test.local",
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver));
+        using var client = await factory.CreateAuthenticatedClientAsync(
+            "ventas-lotes-opciones@test.local");
+
+        var fechaAntigua = new DateTime(2024, 1, 10);
+        var fechaMedia = new DateTime(2024, 2, 15);
+        var fechaReciente = new DateTime(2024, 3, 20);
+        var loteAntiguo = await SeedLoteParaVentaAsync(factory, "LOTE-OPC-ANTIGUO", fechaAntigua);
+        var loteMedio = await SeedLoteParaVentaAsync(factory, "LOTE-OPC-MEDIO", fechaMedia);
+        var loteReciente = await SeedLoteParaVentaAsync(factory, "LOTE-OPC-RECIENTE", fechaReciente);
+
+        var response = await client.GetAsync("/api/v1/ventas/ventas/lotes");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var lotes = await response.Content.ReadFromJsonAsync<LoteOpcionResponse[]>();
+
+        Assert.NotNull(lotes);
+        Assert.Equal(
+            new[] { loteReciente, loteMedio, loteAntiguo },
+            lotes!.Select(lote => lote.LoteCafeId).ToArray());
+        Assert.Equal("LOTE-OPC-RECIENTE", lotes[0].CodigoLote);
+        Assert.Equal(fechaReciente, lotes[0].FechaProduccion);
+        Assert.Equal("LOTE-OPC-ANTIGUO", lotes[2].CodigoLote);
+        Assert.Equal(fechaAntigua, lotes[2].FechaProduccion);
+    }
+
+    [Fact]
+    public async Task Ventas_FiltroLoteCafeId_DevuelveSoloVentasConDetalleDeEseLote()
+    {
+        var factory = Factory;
+        await factory.SeedUserWithPermissionsAsync(
+            "ventas-filtro-lote@test.local",
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver));
+        using var client = await factory.CreateAuthenticatedClientAsync(
+            "ventas-filtro-lote@test.local");
+
+        var lote1 = await SeedLoteParaVentaAsync(factory, "LOTE-FILTRO-1", new DateTime(2024, 1, 1));
+        var lote2 = await SeedLoteParaVentaAsync(factory, "LOTE-FILTRO-2", new DateTime(2024, 2, 1));
+        var ventaLote1 = await SeedVentaParaFiltroAsync(factory, 10_001, lote1);
+        await SeedVentaParaFiltroAsync(factory, 10_002, lote2);
+        var ventaMixta = await SeedVentaParaFiltroAsync(factory, 10_003, lote1, lote2);
+
+        var ventas = await client.GetFromJsonAsync<VentaResponse[]>(
+            $"/api/v1/ventas/ventas?loteCafeId={lote1}");
+
+        Assert.NotNull(ventas);
+        Assert.Equal(2, ventas!.Length);
+        Assert.Contains(ventas, venta => venta.VentaId == ventaLote1);
+        Assert.Contains(ventas, venta => venta.VentaId == ventaMixta);
+        Assert.All(
+            ventas,
+            venta => Assert.Contains(
+                venta.Detalles,
+                detalle => detalle.LoteCafeId == lote1));
+    }
+
+    [Fact]
+    public async Task Ventas_FiltroLoteCafeId_SinVentas_DevuelveListaVacia()
+    {
+        var factory = Factory;
+        await factory.SeedUserWithPermissionsAsync(
+            "ventas-filtro-lote-vacio@test.local",
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver));
+        using var client = await factory.CreateAuthenticatedClientAsync(
+            "ventas-filtro-lote-vacio@test.local");
+
+        var loteConVenta = await SeedLoteParaVentaAsync(factory, "LOTE-FILTRO-CON", new DateTime(2024, 1, 1));
+        var loteSinVentas = await SeedLoteParaVentaAsync(factory, "LOTE-FILTRO-SIN", new DateTime(2024, 2, 1));
+        await SeedVentaParaFiltroAsync(factory, 10_101, loteConVenta);
+
+        var ventas = await client.GetFromJsonAsync<VentaResponse[]>(
+            $"/api/v1/ventas/ventas?loteCafeId={loteSinVentas}");
+
+        Assert.NotNull(ventas);
+        Assert.Empty(ventas!);
+    }
+
+    [Fact]
+    public async Task Ventas_FiltroLoteCafeId_ExcluyeVentasConDetallesDeLoteNulo()
+    {
+        var factory = Factory;
+        await factory.SeedUserWithPermissionsAsync(
+            "ventas-filtro-lote-nulo@test.local",
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver));
+        using var client = await factory.CreateAuthenticatedClientAsync(
+            "ventas-filtro-lote-nulo@test.local");
+
+        var lote = await SeedLoteParaVentaAsync(factory, "LOTE-FILTRO-NULO", new DateTime(2024, 1, 1));
+        var ventaConLote = await SeedVentaParaFiltroAsync(factory, 10_201, lote);
+        await SeedVentaParaFiltroAsync(factory, 10_202, (int?)null);
+
+        var ventas = await client.GetFromJsonAsync<VentaResponse[]>(
+            $"/api/v1/ventas/ventas?loteCafeId={lote}");
+
+        Assert.NotNull(ventas);
+        var venta = Assert.Single(ventas!);
+        Assert.Equal(ventaConLote, venta.VentaId);
+        Assert.All(
+            venta.Detalles,
+            detalle => Assert.Equal(lote, detalle.LoteCafeId));
+    }
+
+    private static async Task<int> SeedLoteParaVentaAsync(
+        ProyectoCafeApiFactory factory,
+        string codigoLote,
+        DateTime fechaProduccion)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var lote = new LoteCafeTerminado
+        {
+            CodigoLote = codigoLote,
+            FechaProduccion = fechaProduccion,
+            Estado = EstadoLoteCafe.Activo,
+            CreadoEn = DateTime.UtcNow,
+        };
+        db.LotesCafeTerminado.Add(lote);
+        await db.SaveChangesAsync();
+        return lote.LoteCafeId;
+    }
+
+    private static async Task<int> SeedVentaParaFiltroAsync(
+        ProyectoCafeApiFactory factory,
+        int numeroVenta,
+        params int?[] loteCafeIds)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var now = DateTime.UtcNow;
+
+        var presentacion = await db.PresentacionesCafe.FirstOrDefaultAsync();
+        if (presentacion is null)
+        {
+            presentacion = new PresentacionCafe
+            {
+                Codigo = "FILTRO-250",
+                Nombre = "Presentación filtro",
+                PesoUnitarioGramos = 250,
+                Estado = EstadoCatalogoCafe.Activo,
+                CreadoEn = now,
+            };
+            db.PresentacionesCafe.Add(presentacion);
+        }
+
+        var tipoCafe = await db.TiposCafe.FirstOrDefaultAsync();
+        if (tipoCafe is null)
+        {
+            tipoCafe = new TipoCafe
+            {
+                Codigo = "FILTRO-GRANO",
+                Nombre = "Café filtro",
+                Estado = EstadoCatalogoCafe.Activo,
+                CreadoEn = now,
+            };
+            db.TiposCafe.Add(tipoCafe);
+        }
+
+        await db.SaveChangesAsync();
+
+        var precio = await db.PreciosVenta
+            .FirstOrDefaultAsync(p => p.PresentacionCafeId == presentacion.PresentacionCafeId);
+        if (precio is null)
+        {
+            precio = new PrecioVenta
+            {
+                Nombre = "Precio filtro",
+                PresentacionCafeId = presentacion.PresentacionCafeId,
+                Precio = 100m,
+                Estado = EstadoCatalogoCafe.Activo,
+                CreadoEn = now,
+            };
+            db.PreciosVenta.Add(precio);
+            await db.SaveChangesAsync();
+        }
+
+        var venta = new Venta
+        {
+            NumeroVenta = numeroVenta,
+            FechaVenta = now,
+            Total = loteCafeIds.Length * 100m,
+            Estado = EstadoVenta.Registrada,
+            EstadoEntrega = EstadoEntregaVenta.PendientePreparacion,
+            CreadoEn = now,
+            Detalles = loteCafeIds
+                .Select(loteCafeId => new VentaDetalle
+                {
+                    PresentacionCafeId = presentacion.PresentacionCafeId,
+                    TipoCafeId = tipoCafe.TipoCafeId,
+                    PrecioVentaId = precio.PrecioVentaId,
+                    LoteCafeId = loteCafeId,
+                    CantidadPaquetes = 1,
+                    PrecioUnitario = 100m,
+                    Subtotal = 100m,
+                    CreadoEn = now,
+                })
+                .ToList(),
+        };
+        db.Ventas.Add(venta);
+        await db.SaveChangesAsync();
+        return venta.VentaId;
+    }
+
     private static async Task<int> SeedComisionAsync(ProyectoCafeApiFactory factory)
     {
         using var scope = factory.Services.CreateScope();
@@ -1755,6 +1962,11 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         decimal? MargenPorcentaje,
         int TipoCosteoAplicado,
         string? Advertencia);
+
+    private sealed record LoteOpcionResponse(
+        int LoteCafeId,
+        string CodigoLote,
+        DateTime FechaProduccion);
 
     private sealed record ExistenciaResponse(int CantidadPaquetes);
     private sealed record MovimientoResponse(int TipoMovimiento, int CantidadPaquetes, string? Referencia, int? UsuarioId);

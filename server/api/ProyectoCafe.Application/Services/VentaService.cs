@@ -47,6 +47,19 @@ public sealed class VentaService(
         return list.Select(Map).ToArray();
     }
 
+    public async Task<IReadOnlyList<LoteVentaOpcionDto>> GetLotesVentaAsync(CancellationToken ct)
+    {
+        var rows = await _lotes.ListLotesAsync(ct);
+        return rows
+            .Select(row => new LoteVentaOpcionDto
+            {
+                LoteCafeId = row.LoteCafeId,
+                CodigoLote = row.CodigoLote,
+                FechaProduccion = row.FechaProduccion,
+            })
+            .ToArray();
+    }
+
     public async Task<OperationResult<VentaDto>> GetVentaAsync(int ventaId, CancellationToken ct)
     {
         var venta = await _ventas.FindAsync(ventaId, ct);

@@ -11,6 +11,7 @@ import {
   anulateVenta,
   calculateVentaPaymentSummary,
   cancelVenta,
+  esVentaRegistrada,
   esVentaSinCobro,
   estadoEntregaTranslationKey,
   estadoPagoVentaTranslationKey,
@@ -200,7 +201,7 @@ export function VentaDetalleDialog({
 
   if (!ventaActual) return null;
 
-  const isCancelledOrAnnulled = ventaActual.estado === 2 || ventaActual.estado === 3;
+  const isCancelledOrAnnulled = !esVentaRegistrada(ventaActual);
 
   async function refreshVenta() {
     if (!ventaActual) return;
@@ -303,7 +304,7 @@ export function VentaDetalleDialog({
 
   const ventaSinCobro = esVentaSinCobro(ventaActual);
   const estadoPagoColor =
-    ventaSinCobro
+    isCancelledOrAnnulled || ventaSinCobro
       ? 'default'
       : ventaActual.estadoPago === 3
         ? 'success'
@@ -373,6 +374,7 @@ export function VentaDetalleDialog({
                       currency: 'COP',
                       maximumFractionDigits: 0,
                     }).format(ventaActual.total)}
+                    hint={isCancelledOrAnnulled ? ts('historicalAmountLabel') : undefined}
                     bold
                   />
                 </Stack>
@@ -392,19 +394,27 @@ export function VentaDetalleDialog({
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3} useFlexGap flexWrap="wrap">
                   <BoxInfo
                     label={ts('totalPaidLabel')}
-                    value={new Intl.NumberFormat(locale, {
-                      style: 'currency',
-                      currency: 'COP',
-                      maximumFractionDigits: 0,
-                    }).format(ventaActual.montoPagado)}
+                    value={
+                      isCancelledOrAnnulled
+                        ? '—'
+                        : new Intl.NumberFormat(locale, {
+                            style: 'currency',
+                            currency: 'COP',
+                            maximumFractionDigits: 0,
+                          }).format(ventaActual.montoPagado)
+                    }
                   />
                   <BoxInfo
                     label={ts('pendingBalanceLabel')}
-                    value={new Intl.NumberFormat(locale, {
-                      style: 'currency',
-                      currency: 'COP',
-                      maximumFractionDigits: 0,
-                    }).format(ventaActual.saldoPendiente)}
+                    value={
+                      isCancelledOrAnnulled
+                        ? '—'
+                        : new Intl.NumberFormat(locale, {
+                            style: 'currency',
+                            currency: 'COP',
+                            maximumFractionDigits: 0,
+                          }).format(ventaActual.saldoPendiente)
+                    }
                   />
                   <Box sx={{ minWidth: 140 }}>
                     <Typography variant="caption" color="text.secondary">
@@ -412,7 +422,11 @@ export function VentaDetalleDialog({
                     </Typography>
                     <Box sx={{ mt: 0.5 }}>
                       <Chip
-                        label={ts(estadoPagoVentaTranslationKey(ventaActual))}
+                        label={ts(
+                          isCancelledOrAnnulled
+                            ? 'paymentStatusNotApplicable'
+                            : estadoPagoVentaTranslationKey(ventaActual),
+                        )}
                         color={estadoPagoColor}
                         size="small"
                         variant="outlined"
@@ -424,7 +438,16 @@ export function VentaDetalleDialog({
                       {ts('deliveryStatusLabel')}
                     </Typography>
                     <Box sx={{ mt: 0.5 }}>
-                      <Chip label={estadoEntregaLabel(ventaActual.estadoEntrega)} color="default" size="small" variant="outlined" />
+                      <Chip
+                        label={
+                          isCancelledOrAnnulled
+                            ? ts('paymentStatusNotApplicable')
+                            : estadoEntregaLabel(ventaActual.estadoEntrega)
+                        }
+                        color="default"
+                        size="small"
+                        variant="outlined"
+                      />
                     </Box>
                   </Box>
                 </Stack>
@@ -571,15 +594,20 @@ export function VentaDetalleDialog({
                       currency: 'COP',
                       maximumFractionDigits: 0,
                     }).format(resumenPagos.totalVenta)}
+                    hint={isCancelledOrAnnulled ? ts('historicalAmountLabel') : undefined}
                     bold
                   />
                   <BoxInfo
                     label={ts('pendingBalanceLabel')}
-                    value={new Intl.NumberFormat(locale, {
-                      style: 'currency',
-                      currency: 'COP',
-                      maximumFractionDigits: 0,
-                    }).format(resumenPagos.saldoPendiente)}
+                    value={
+                      isCancelledOrAnnulled
+                        ? '—'
+                        : new Intl.NumberFormat(locale, {
+                            style: 'currency',
+                            currency: 'COP',
+                            maximumFractionDigits: 0,
+                          }).format(resumenPagos.saldoPendiente)
+                    }
                     bold
                   />
                 </Stack>
@@ -600,7 +628,9 @@ export function VentaDetalleDialog({
                 </CardContent>
               </Card>
             ) : null}
-            {ventaSinCobro ? (
+            {isCancelledOrAnnulled ? (
+              <Alert severity="info">{ts('paymentNonCollectibleHint')}</Alert>
+            ) : ventaSinCobro ? (
               <Alert severity="info">{ts('paymentNoChargeHint')}</Alert>
             ) : null}
 
@@ -750,15 +780,37 @@ export function VentaDetalleDialog({
   );
 }
 
-function BoxInfo({ label, value, bold = false }: { label: string; value: string; bold?: boolean }) {
+function BoxInfo({
+  label,
+  value,
+  hint,
+  bold = false,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  bold?: boolean;
+}) {
   return (
     <Box sx={{ minWidth: 140 }}>
       <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: 0.4 }}>
         {label}
       </Typography>
-      <Typography variant="body2" sx={{ mt: 0.5, fontWeight: bold ? 700 : 500 }}>
+      <Typography
+        variant="body2"
+        sx={{
+          mt: 0.5,
+          fontWeight: bold ? 700 : 500,
+          ...(hint ? { color: 'text.secondary', fontStyle: 'italic' } : {}),
+        }}
+      >
         {value}
       </Typography>
+      {hint ? (
+        <Typography variant="caption" color="text.secondary" display="block">
+          {hint}
+        </Typography>
+      ) : null}
     </Box>
   );
 }

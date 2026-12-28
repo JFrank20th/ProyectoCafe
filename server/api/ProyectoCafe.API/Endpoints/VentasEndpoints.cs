@@ -155,6 +155,7 @@ public static partial class VentasEndpoints
             int? estadoPago,
             DateTime? fechaDesde,
             DateTime? fechaHasta,
+            int? loteCafeId,
             [FromServices] VentaService service,
             CancellationToken ct) =>
         {
@@ -167,9 +168,21 @@ public static partial class VentasEndpoints
                 EstadoPago = estadoPago,
                 FechaDesde = fechaDesde,
                 FechaHasta = fechaHasta,
+                LoteCafeId = loteCafeId,
             };
 
             var list = await service.GetVentasAsync(filtro, ct);
+            return Results.Ok(list);
+        })
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.VentasVentas,
+            Permissions.Actions.Ver));
+
+        ventas.MapGet("/lotes", async (
+            [FromServices] VentaService service,
+            CancellationToken ct) =>
+        {
+            var list = await service.GetLotesVentaAsync(ct);
             return Results.Ok(list);
         })
         .RequireAuthorization(Permissions.Policy(

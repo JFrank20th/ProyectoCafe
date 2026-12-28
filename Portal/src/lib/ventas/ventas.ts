@@ -15,7 +15,30 @@ export type VentaDetalleHistorial = {
   esObsequio?: boolean;
   motivoObsequio?: string | null;
   precioReferenciaUnitario?: number | null;
+  loteCafeId?: number | null;
+  codigoLote?: string | null;
 };
+
+export type LoteVentaOpcion = {
+  loteCafeId: number;
+  codigoLote: string;
+  fechaProduccion: string;
+};
+
+/** Códigos de lote únicos de los detalles de una venta, en el orden en que aparecen. */
+export function getCodigosLoteVenta(
+  detalles: readonly Pick<VentaDetalleHistorial, 'codigoLote'>[] | null | undefined,
+): string[] {
+  const codigos: string[] = [];
+  const vistos = new Set<string>();
+  for (const detalle of detalles ?? []) {
+    const codigo = detalle.codigoLote?.trim();
+    if (!codigo || vistos.has(codigo)) continue;
+    vistos.add(codigo);
+    codigos.push(codigo);
+  }
+  return codigos;
+}
 
 export type PagoVentaHistorial = {
   pagoVentaId: number;
@@ -49,6 +72,39 @@ export type VentaHistorial = {
   detalles: VentaDetalleHistorial[];
   pagos: PagoVentaHistorial[];
 };
+
+export type TotalesHistorial = {
+  productos: number;
+  total: number;
+  pagado: number;
+  saldo: number;
+};
+
+/** Indica si una venta está registrada (estado 1) y, por tanto, computa en totales. */
+export function esVentaRegistrada(
+  venta: { estado?: VentaEstado | number | null } | null | undefined,
+): boolean {
+  return venta?.estado === 1;
+}
+
+/** Consolida los totales de las ventas visibles en el historial. */
+export function calcularTotalesHistorial(
+  ventas: readonly (Pick<
+    VentaHistorial,
+    'detalles' | 'total' | 'montoPagado' | 'saldoPendiente' | 'estado'
+  > & { totalNeto?: number | null })[],
+): TotalesHistorial {
+  return ventas.reduce<TotalesHistorial>((acumulado, venta) => {
+    if (!esVentaRegistrada(venta)) return acumulado;
+    const totalVenta = venta.totalNeto ?? venta.total;
+    return {
+      productos: acumulado.productos + venta.detalles.length,
+      total: acumulado.total + totalVenta,
+      pagado: acumulado.pagado + venta.montoPagado,
+      saldo: acumulado.saldo + venta.saldoPendiente,
+    };
+  }, { productos: 0, total: 0, pagado: 0, saldo: 0 });
+}
 
 import { apiFetch } from '@/lib/api/client';
 import type { LoteCafeResumen } from '@/lib/inventario/cafe';

@@ -5,6 +5,8 @@ import type { ExistenciaCafe } from '@/lib/inventario/cafe';
 import {
   agruparExistenciasPorLote,
   contarPresentacionesDisponibles,
+  listarTiposTuesteDisponibles,
+  normalizarTipoTueste,
 } from '@/lib/ventas/inventario-disponible';
 
 function existenciaCafe(overrides: Partial<ExistenciaCafe>): ExistenciaCafe {
@@ -64,6 +66,7 @@ test('agrupa existencias por lote y gramaje ordenando por peso unitario', () => 
       loteCafeId: 1,
       codigoLote: 'L-2026-0001',
       fechaProduccion: '2026-01-15',
+      tipoTuesteCafeNombre: '  Tueste medio  ',
     },
   ];
 
@@ -72,6 +75,7 @@ test('agrupa existencias por lote y gramaje ordenando por peso unitario', () => 
   assert.equal(resultado.length, 1);
   assert.equal(resultado[0].loteCodigo, 'L-2026-0001');
   assert.equal(resultado[0].fechaProduccion, '2026-01-15');
+  assert.equal(resultado[0].tipoTuesteCafeNombre, 'Tueste medio');
   assert.deepEqual(
     resultado[0].gramajes.map((gramaje) => gramaje.presentacionNombre),
     ['250 g', '2.500 g'],
@@ -141,6 +145,7 @@ test('ordena las tarjetas por fecha de tueste ascendente y deja los lotes sin fe
   );
   assert.equal(resultado[4].fechaProduccion, null);
   assert.equal(resultado[5].fechaProduccion, null);
+  assert.equal(resultado[4].tipoTuesteCafeNombre, null);
 });
 
 test('mantiene el orden por fecha de tueste al filtrar existencias', () => {
@@ -179,4 +184,23 @@ test('suma cantidades si se repite la combinación lote, gramaje y presentación
 
   assert.equal(resultado[0].gramajes[0].presentaciones.length, 1);
   assert.equal(resultado[0].gramajes[0].presentaciones[0].cantidadPaquetes, 7);
+});
+
+test('lista los tipos de tueste disponibles sin duplicados ni valores vacíos', () => {
+  const lotesReferencia = [
+    { loteCafeId: 1, codigoLote: 'L-1', tipoTuesteCafeNombre: '  Oscuro  ' },
+    { loteCafeId: 2, codigoLote: 'L-2', tipoTuesteCafeNombre: 'Medio' },
+    { loteCafeId: 3, codigoLote: 'L-3', tipoTuesteCafeNombre: 'Oscuro' },
+    { loteCafeId: 4, codigoLote: 'L-4', tipoTuesteCafeNombre: '   ' },
+    { loteCafeId: 5, codigoLote: 'L-5', tipoTuesteCafeNombre: null },
+    { loteCafeId: 6, codigoLote: 'L-6', tipoTuesteCafeNombre: 'Claro' },
+  ];
+
+  assert.deepEqual(listarTiposTuesteDisponibles(lotesReferencia), [
+    'Claro',
+    'Medio',
+    'Oscuro',
+  ]);
+  assert.equal(normalizarTipoTueste('  Medio '), 'Medio');
+  assert.equal(normalizarTipoTueste('  '), null);
 });

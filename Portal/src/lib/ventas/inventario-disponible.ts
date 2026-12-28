@@ -4,6 +4,7 @@ export type LoteReferenciaInventario = {
   loteCafeId: number;
   codigoLote: string;
   fechaProduccion?: string | null;
+  tipoTuesteCafeNombre?: string | null;
 };
 
 export type PresentacionDisponible = {
@@ -26,6 +27,7 @@ export type LoteDisponible = {
   loteCafeId: number;
   loteCodigo: string;
   fechaProduccion: string | null;
+  tipoTuesteCafeNombre: string | null;
   gramajes: GramajeDisponible[];
 };
 
@@ -41,6 +43,7 @@ type LoteEnConstruccion = {
   loteCafeId: number;
   loteCodigo: string;
   fechaProduccion: string | null;
+  tipoTuesteCafeNombre: string | null;
   fechaOrden: number | null;
   gramajes: Map<number, GramajeEnConstruccion>;
 };
@@ -79,6 +82,28 @@ function normalizarFechaTueste(value?: string | null): FechaTuesteNormalizada {
   return Number.isNaN(timestamp)
     ? { valor: null, timestamp: null }
     : { valor: raw, timestamp };
+}
+
+export function normalizarTipoTueste(value?: string | null): string | null {
+  const raw = value?.trim();
+  return raw ? raw : null;
+}
+
+export function listarTiposTuesteDisponibles(
+  lotesReferencia: readonly LoteReferenciaInventario[],
+): string[] {
+  const nombres = new Set<string>();
+
+  for (const lote of lotesReferencia) {
+    const nombre = normalizarTipoTueste(lote.tipoTuesteCafeNombre);
+    if (nombre) {
+      nombres.add(nombre);
+    }
+  }
+
+  return Array.from(nombres).sort((a, b) =>
+    a.localeCompare(b, 'es', { sensitivity: 'base' }),
+  );
 }
 
 function compararLotesPorTueste(
@@ -134,6 +159,9 @@ export function agruparExistenciasPorLote(
         loteCafeId: existencia.loteCafeId,
         loteCodigo: loteInfo?.codigoLote ?? String(existencia.loteCafeId),
         fechaProduccion: fechaTueste.valor,
+        tipoTuesteCafeNombre: normalizarTipoTueste(
+          loteInfo?.tipoTuesteCafeNombre,
+        ),
         fechaOrden: fechaTueste.timestamp,
         gramajes: new Map<number, GramajeEnConstruccion>(),
       };
@@ -172,6 +200,7 @@ export function agruparExistenciasPorLote(
       loteCafeId: lote.loteCafeId,
       loteCodigo: lote.loteCodigo,
       fechaProduccion: lote.fechaProduccion,
+      tipoTuesteCafeNombre: lote.tipoTuesteCafeNombre,
       gramajes: Array.from(lote.gramajes.values())
         .map<GramajeDisponible>((gramaje) => ({
           presentacionCafeId: gramaje.presentacionCafeId,

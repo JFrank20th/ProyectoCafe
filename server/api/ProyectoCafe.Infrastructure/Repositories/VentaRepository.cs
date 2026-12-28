@@ -130,6 +130,12 @@ public sealed class VentaRepository(ProyectoCafeDbContext db) : IVentaRepository
             query = query.Where(x => x.FechaVenta < hasta);
         }
 
+        if (filtro.LoteCafeId.HasValue)
+        {
+            var loteCafeId = filtro.LoteCafeId.Value;
+            query = query.Where(x => x.Detalles.Any(d => d.LoteCafeId == loteCafeId));
+        }
+
         if (filtro.EstadoPago.HasValue)
         {
             if (filtro.EstadoPago.Value == (int)EstadoPagoVenta.PendientePago)

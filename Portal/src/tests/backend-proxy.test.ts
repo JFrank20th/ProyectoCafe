@@ -224,6 +224,9 @@ test('backend proxy rejects paths and methods outside the allowlist before calli
   assert.equal(isAllowedBackendRoute('/api/v1/inventario/lotes/12/consumos', 'POST'), false);
   assert.equal(isAllowedBackendRoute('/api/v1/admin/roles', 'GET'), true);
   assert.equal(isAllowedBackendRoute('/api/v1/admin/roles', 'PATCH'), false);
+  assert.equal(isAllowedBackendRoute('/api/v1/ventas/ventas/lotes', 'GET'), true);
+  assert.equal(isAllowedBackendRoute('/api/v1/ventas/ventas/lotes', 'POST'), false);
+  assert.equal(isAllowedBackendRoute('/api/v1/ventas/ventas/lotes/1', 'GET'), false);
   assert.equal(isAllowedBackendRoute('/api/public/v1/products', 'GET'), false);
 });
 

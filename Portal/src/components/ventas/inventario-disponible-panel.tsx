@@ -14,6 +14,8 @@ import {
 import {
   agruparExistenciasPorLote,
   contarPresentacionesDisponibles,
+  listarTiposTuesteDisponibles,
+  normalizarTipoTueste,
 } from '@/lib/ventas/inventario-disponible';
 import {
   countLotesSinTrazabilidad,
@@ -60,6 +62,7 @@ export function InventarioDisponiblePanel({
   const [loteFiltro, setLoteFiltro] = useState<string>('all');
   const [presentacionFiltro, setPresentacionFiltro] = useState<string>('all');
   const [tipoCafeFiltro, setTipoCafeFiltro] = useState<string>('all');
+  const [tipoTuesteFiltro, setTipoTuesteFiltro] = useState<string>('all');
 
   async function loadAll(force = false) {
     if (!canQuery) {
@@ -134,6 +137,22 @@ export function InventarioDisponiblePanel({
     [lotes],
   );
 
+  const tiposTuesteDisponibles = useMemo(
+    () => listarTiposTuesteDisponibles(traceableLotes),
+    [traceableLotes],
+  );
+
+  const tipoTuestePorLoteId = useMemo(
+    () =>
+      new Map(
+        lotes.map((lote) => [
+          lote.loteCafeId,
+          normalizarTipoTueste(lote.tipoTuesteCafeNombre),
+        ]),
+      ),
+    [lotes],
+  );
+
   const filteredExistencias = useMemo<ExistenciaCafe[]>(() => {
     const blockedIds = new Set(blockedLotes.map((lote) => lote.loteCafeId));
     return existencias.filter((existencia) => {
@@ -157,12 +176,20 @@ export function InventarioDisponiblePanel({
       ) {
         return false;
       }
+      if (
+        tipoTuesteFiltro !== 'all' &&
+        tipoTuestePorLoteId.get(existencia.loteCafeId) !== tipoTuesteFiltro
+      ) {
+        return false;
+      }
       return true;
     });
   }, [
     existencias,
     presentacionFiltro,
     tipoCafeFiltro,
+    tipoTuesteFiltro,
+    tipoTuestePorLoteId,
     blockedLotes,
     loteFiltro,
   ]);
@@ -181,6 +208,7 @@ export function InventarioDisponiblePanel({
     setLoteFiltro('all');
     setPresentacionFiltro('all');
     setTipoCafeFiltro('all');
+    setTipoTuesteFiltro('all');
   }
 
   if (!canQuery) {
@@ -280,13 +308,33 @@ export function InventarioDisponiblePanel({
               </Select>
             </FormControl>
 
+            <FormControl size="small" sx={{ minWidth: { xs: '100%', md: 220 } }}>
+              <InputLabel id="ventas-tipo-tueste-filter-label">
+                {ti('tipoTuesteLabel')}
+              </InputLabel>
+              <Select
+                labelId="ventas-tipo-tueste-filter-label"
+                label={ti('tipoTuesteLabel')}
+                value={tipoTuesteFiltro}
+                onChange={(event: SelectChangeEvent) => setTipoTuesteFiltro(event.target.value)}
+              >
+                <MenuItem value="all">{ts('allRoastTypes')}</MenuItem>
+                {tiposTuesteDisponibles.map((tipoTueste) => (
+                  <MenuItem key={tipoTueste} value={tipoTueste}>
+                    {tipoTueste}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
             <Button
               variant="text"
               onClick={clearFilters}
               disabled={
                 loteFiltro === 'all' &&
                 presentacionFiltro === 'all' &&
-                tipoCafeFiltro === 'all'
+                tipoCafeFiltro === 'all' &&
+                tipoTuesteFiltro === 'all'
               }
             >
               {ti('clearFilters')}
