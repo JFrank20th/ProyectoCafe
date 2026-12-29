@@ -247,6 +247,11 @@ public sealed class AnulateVentaRequest
     public string? Motivo { get; set; }
 }
 
+public sealed class AnularPagoVentaRequest
+{
+    public string? Motivo { get; set; }
+}
+
 public sealed class CreatePagoVentaRequest
 {
     public decimal Monto { get; set; }
@@ -278,4 +283,7 @@ public sealed class PagoVentaDto
     public string? Referencia { get; set; }
     public int? UsuarioId { get; set; }
     public required DateTime CreadoEn { get; set; }
+    public DateTime? AnuladoEn { get; set; }
+    public int? AnuladoPorUsuarioId { get; set; }
+    public string? MotivoAnulacion { get; set; }
 }

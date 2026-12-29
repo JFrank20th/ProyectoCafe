@@ -137,14 +137,14 @@ public sealed class VentaRepository(ProyectoCafeDbContext db) : IVentaRepository
                     EstadoPago = x.Estado == EstadoVenta.Registrada
                         ? x.Total == 0m
                             ? EstadoPagoVenta.Pagada
-                            : (x.Pagos.Sum(p => (decimal?)p.Monto) ?? 0m) <= 0m
+                            : (x.Pagos.Where(p => p.AnuladoEn == null).Sum(p => (decimal?)p.Monto) ?? 0m) <= 0m
                                 ? EstadoPagoVenta.PendientePago
-                                : (x.Pagos.Sum(p => (decimal?)p.Monto) ?? 0m) >= x.Total
+                                : (x.Pagos.Where(p => p.AnuladoEn == null).Sum(p => (decimal?)p.Monto) ?? 0m) >= x.Total
                                     ? EstadoPagoVenta.Pagada
                                     : EstadoPagoVenta.AbonoParcial
                         : null,
-                    MontoPagado = x.Pagos.Sum(p => (decimal?)p.Monto) ?? 0m,
-                    SaldoPendiente = x.Total - (x.Pagos.Sum(p => (decimal?)p.Monto) ?? 0m),
+                    MontoPagado = x.Pagos.Where(p => p.AnuladoEn == null).Sum(p => (decimal?)p.Monto) ?? 0m,
+                    SaldoPendiente = x.Total - (x.Pagos.Where(p => p.AnuladoEn == null).Sum(p => (decimal?)p.Monto) ?? 0m),
                     Total = x.Total,
                     Unidades = x.Detalles.Sum(d => (int?)d.CantidadPaquetes) ?? 0,
                     CodigosLote = x.Detalles
@@ -209,6 +209,7 @@ public sealed class VentaRepository(ProyectoCafeDbContext db) : IVentaRepository
             .SumAsync(x => (decimal?)x.Total, ct) ?? 0m;
         var pagado = await registradas
             .SelectMany(x => x.Pagos)
+            .Where(p => p.AnuladoEn == null)
             .SumAsync(p => (decimal?)p.Monto, ct) ?? 0m;
 
         return new VentaListadoResultado
@@ -290,14 +291,14 @@ public sealed class VentaRepository(ProyectoCafeDbContext db) : IVentaRepository
             {
                 query = query.Where(x =>
                     x.Estado == EstadoVenta.Registrada &&
-                    ((pendiente && x.Total > 0m && !x.Pagos.Any()) ||
+                    ((pendiente && x.Total > 0m && !x.Pagos.Any(p => p.AnuladoEn == null)) ||
                         (abonoParcial &&
                             x.Total > 0m &&
-                            x.Pagos.Any() &&
-                            x.Pagos.Sum(p => p.Monto) < x.Total) ||
+                            x.Pagos.Any(p => p.AnuladoEn == null) &&
+                            x.Pagos.Where(p => p.AnuladoEn == null).Sum(p => p.Monto) < x.Total) ||
                         (pagada &&
                             x.Total > 0m &&
-                            x.Pagos.Sum(p => p.Monto) >= x.Total) ||
+                            x.Pagos.Where(p => p.AnuladoEn == null).Sum(p => p.Monto) >= x.Total) ||
                         (sinCobro && x.Total <= 0m)));
             }
         }

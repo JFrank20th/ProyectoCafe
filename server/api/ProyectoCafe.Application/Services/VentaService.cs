@@ -1113,6 +1113,9 @@ public sealed class VentaService(
                 Referencia = pago.Referencia,
                 UsuarioId = pago.UsuarioId,
                 CreadoEn = pago.CreadoEn,
+                AnuladoEn = pago.AnuladoEn,
+                AnuladoPorUsuarioId = pago.AnuladoPorUsuarioId,
+                MotivoAnulacion = pago.MotivoAnulacion,
             }).ToList(),
         };
     }

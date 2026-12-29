@@ -227,7 +227,48 @@ test('backend proxy rejects paths and methods outside the allowlist before calli
   assert.equal(isAllowedBackendRoute('/api/v1/ventas/ventas/lotes', 'GET'), true);
   assert.equal(isAllowedBackendRoute('/api/v1/ventas/ventas/lotes', 'POST'), false);
   assert.equal(isAllowedBackendRoute('/api/v1/ventas/ventas/lotes/1', 'GET'), false);
+  assert.equal(
+    isAllowedBackendRoute('/api/v1/ventas/ventas/42/pagos/9/anular', 'POST'),
+    true,
+  );
+  assert.equal(
+    isAllowedBackendRoute('/api/v1/ventas/ventas/42/pagos/9/anular', 'GET'),
+    false,
+  );
   assert.equal(isAllowedBackendRoute('/api/public/v1/products', 'GET'), false);
+});
+
+test('POST /api/backend/api/v1/ventas/ventas/42/pagos/9/anular forwards the annulment request', async () => {
+  installBackendEnv();
+  mockFetch(() => new Response(null, { status: 204 }));
+
+  const response = await POST(
+    request('api/v1/ventas/ventas/42/pagos/9/anular', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: 'pc_at=session-token; pc_csrf=csrf-token',
+        'x-csrf': 'csrf-token',
+      },
+      body: JSON.stringify({ motivo: 'Pago duplicado' }),
+    }),
+    context(['api', 'v1', 'ventas', 'ventas', '42', 'pagos', '9', 'anular']),
+  );
+
+  assert.equal(response.status, 204);
+  assert.equal(calls.length, 1);
+  assert.equal(
+    calls[0].url,
+    'http://api.internal:8080/api/v1/ventas/ventas/42/pagos/9/anular',
+  );
+  assert.equal(calls[0].init.method, 'POST');
+  const upstream = new Headers(calls[0].init.headers);
+  assert.equal(upstream.get('cookie'), 'pc_at=session-token; pc_csrf=csrf-token');
+  assert.equal(upstream.get('x-csrf'), 'csrf-token');
+  assert.deepEqual(
+    JSON.parse(new TextDecoder().decode(calls[0].init.body as Uint8Array)),
+    { motivo: 'Pago duplicado' },
+  );
 });
 
 test('backend proxy rejects cross-origin requests without emitting CORS', async () => {

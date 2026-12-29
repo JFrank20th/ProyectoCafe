@@ -41,7 +41,9 @@ public sealed class Venta
 
     public string? MotivoAnulacion { get; set; }
 
-    public decimal MontoPagado => Pagos.Sum(pago => pago.Monto);
+    public decimal MontoPagado => Pagos
+        .Where(pago => pago.AnuladoEn == null)
+        .Sum(pago => pago.Monto);
 
     public decimal SaldoPendiente => Total - MontoPagado;
 

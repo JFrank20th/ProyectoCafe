@@ -53,6 +53,7 @@ export default function VentasPage() {
   const canUpdateDelivery = has('Ventas.Ventas', 'Editar');
   const canCancelSale = has('Ventas.Ventas', 'Cancelar');
   const canAnulateSale = has('Ventas.Ventas', 'Anular');
+  const canAnularPayments = has('Ventas.Ventas', 'Eliminar');
 
   const canAccessVentas = canViewVentas || canViewPrecios || canViewClientes;
 
@@ -160,6 +161,7 @@ export default function VentasPage() {
           canUpdateDelivery={canUpdateDelivery}
           canCancelSale={canCancelSale}
           canAnulateSale={canAnulateSale}
+          canAnularPayments={canAnularPayments}
           refreshToken={refreshToken}
         />
       ) : null}

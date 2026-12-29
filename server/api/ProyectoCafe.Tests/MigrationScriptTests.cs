@@ -90,6 +90,33 @@ public sealed class MigrationScriptTests
     }
 
     [Fact]
+    public void OfficialScript_ContieneMigracionDeAnulacionPagosVenta()
+    {
+        var script = File.ReadAllText(FindRepositoryFile(ScriptRelativePath));
+
+        Assert.Contains(
+            "AgregarAnulacionPagosVenta",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "ALTER TABLE [Ventas].[PagosVenta] ADD [AnuladoEn] datetime2(7) NULL;",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "ALTER TABLE [Ventas].[PagosVenta] ADD [AnuladoPorUsuarioId] int NULL;",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "ALTER TABLE [Ventas].[PagosVenta] ADD [MotivoAnulacion] nvarchar(250) NULL;",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "FK_PagosVenta_Usuarios_AnuladoPorUsuarioId",
+            script,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void CreateCurrentScript_UsaDateParaFechasDeNegocioDeLotes()
     {
         var createScript = File.ReadAllText(

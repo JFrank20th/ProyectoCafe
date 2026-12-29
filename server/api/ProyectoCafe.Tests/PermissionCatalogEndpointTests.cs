@@ -92,7 +92,7 @@ public sealed class PermissionCatalogEndpointTests : ProyectoCafeApiTestBase, IC
         Assert.Equal(new[] { "Ver", "Crear", "Editar" }, byModule["Ventas.Clientes"]);
         Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Ventas.Vendedores"]);
         Assert.Equal(new[] { "Ver", "Editar", "Anular" }, byModule["Ventas.Comisiones"]);
-        Assert.Equal(new[] { "Ver", "Crear", "Editar", "Anular", "Cancelar", "Obsequio" }, byModule["Ventas.Ventas"]);
+        Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar", "Anular", "Cancelar", "Obsequio" }, byModule["Ventas.Ventas"]);
         Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Web.Productos"]);
         Assert.Equal(new[] { "Ver", "Crear", "Editar", "Eliminar" }, byModule["Web.Historias"]);
         Assert.Equal(new[] { "Ver", "Editar" }, byModule["Web.Pedidos"]);

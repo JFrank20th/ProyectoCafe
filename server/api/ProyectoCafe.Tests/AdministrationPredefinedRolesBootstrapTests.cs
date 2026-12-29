@@ -36,7 +36,7 @@ public sealed class AdministrationPredefinedRolesBootstrapTests : ProyectoCafeAp
         var allPermissions = catalog
             .SelectMany(module => module.Acciones.Select(accion => (Modulo: module.Modulo, Accion: accion)))
             .ToArray();
-        Assert.Equal(86, allPermissions.Length);
+        Assert.Equal(87, allPermissions.Length);
 
         var expectedByRole = new Dictionary<string, HashSet<(string Modulo, string Accion)>>
         {
@@ -61,9 +61,9 @@ public sealed class AdministrationPredefinedRolesBootstrapTests : ProyectoCafeAp
                 .ToHashSet(),
         };
 
-        Assert.Equal(86, expectedByRole["Admin"].Count);
+        Assert.Equal(87, expectedByRole["Admin"].Count);
         Assert.Equal(63, expectedByRole["Supervisor"].Count);
-        Assert.Equal(19, expectedByRole["Ventas"].Count);
+        Assert.Equal(20, expectedByRole["Ventas"].Count);
         Assert.Equal(18, expectedByRole["Compras"].Count);
         Assert.Equal(24, expectedByRole["Inventario y costos"].Count);
         Assert.Equal(22, expectedByRole["Consulta"].Count);
@@ -134,7 +134,7 @@ public sealed class AdministrationPredefinedRolesBootstrapTests : ProyectoCafeAp
         var roles = await LoadRolesAsync(factory);
         var admin = Assert.Single(roles, r => r.Nombre == "Admin");
         Assert.True(admin.EsPredefinido);
-        Assert.Equal(86, admin.Permisos.Count);
+        Assert.Equal(87, admin.Permisos.Count);
 
         var customVentas = Assert.Single(roles, r => r.Nombre == "Ventas");
         Assert.False(customVentas.EsPredefinido);

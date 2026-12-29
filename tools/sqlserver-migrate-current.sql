@@ -5553,3 +5553,55 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261229171637_AgregarAnulacionPagosVenta'
+)
+BEGIN
+    ALTER TABLE [Ventas].[PagosVenta] ADD [AnuladoEn] datetime2(7) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261229171637_AgregarAnulacionPagosVenta'
+)
+BEGIN
+    ALTER TABLE [Ventas].[PagosVenta] ADD [AnuladoPorUsuarioId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261229171637_AgregarAnulacionPagosVenta'
+)
+BEGIN
+    ALTER TABLE [Ventas].[PagosVenta] ADD [MotivoAnulacion] nvarchar(250) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261229171637_AgregarAnulacionPagosVenta'
+)
+BEGIN
+    CREATE INDEX [IX_PagosVenta_AnuladoPorUsuarioId] ON [Ventas].[PagosVenta] ([AnuladoPorUsuarioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261229171637_AgregarAnulacionPagosVenta'
+)
+BEGIN
+    ALTER TABLE [Ventas].[PagosVenta] ADD CONSTRAINT [FK_PagosVenta_Usuarios_AnuladoPorUsuarioId] FOREIGN KEY ([AnuladoPorUsuarioId]) REFERENCES [Seguridad].[Usuarios] ([UsuarioId]) ON DELETE NO ACTION;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261229171637_AgregarAnulacionPagosVenta'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261229171637_AgregarAnulacionPagosVenta', N'10.0.15');
+END;
+
+COMMIT;
+GO

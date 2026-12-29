@@ -224,6 +224,7 @@ export type VentasHistorialPanelProps = {
   canUpdateDelivery?: boolean;
   canCancelSale?: boolean;
   canAnulateSale?: boolean;
+  canAnularPayments?: boolean;
   refreshToken?: number;
 };
 
@@ -234,6 +235,7 @@ export function VentasHistorialPanel({
   canUpdateDelivery = false,
   canCancelSale = false,
   canAnulateSale = false,
+  canAnularPayments = false,
   refreshToken = 0,
 }: VentasHistorialPanelProps) {
   const tc = useTranslations('common');
@@ -1249,6 +1251,7 @@ export function VentasHistorialPanel({
         canUpdateDelivery={canUpdateDelivery}
         canCancelSale={canCancelSale}
         canAnulateSale={canAnulateSale}
+        canAnularPayments={canAnularPayments}
         onUpdated={handleDetailUpdated}
         onClose={() => setDetailOpen(false)}
       />

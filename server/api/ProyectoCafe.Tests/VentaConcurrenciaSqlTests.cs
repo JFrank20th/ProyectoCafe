@@ -209,6 +209,206 @@ public sealed class VentaConcurrenciaSqlTests
         }
     }
 
+    [Fact]
+    public async Task TwoPaymentAnnulments_OnlyOneSucceeds()
+    {
+        var (ventaId, total) = await SeedSaleWithBalanceAsync(
+            $"conc-payment-annul-{Guid.NewGuid():N}@test.local");
+        var now = DateTime.UtcNow;
+        var pagoId = 0;
+        using (var seedScope = _factory.Services.CreateScope())
+        {
+            var db = seedScope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+            var pago = new PagoVenta
+            {
+                VentaId = ventaId,
+                Monto = total,
+                FechaPago = ProyectoCafe.Application.Common.BusinessTime
+                    .ToBusinessDate(now),
+                MetodoPago = "Efectivo",
+                CreadoEn = now,
+            };
+            db.PagosVenta.Add(pago);
+            await db.SaveChangesAsync();
+            pagoId = pago.PagoVentaId;
+        }
+
+        using var scope1 = _factory.Services.CreateScope();
+        using var scope2 = _factory.Services.CreateScope();
+        var service1 = scope1.ServiceProvider.GetRequiredService<PagoVentaService>();
+        var service2 = scope2.ServiceProvider.GetRequiredService<PagoVentaService>();
+
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var task1 = Task.Run<object>(async () =>
+        {
+            await start.Task;
+            try
+            {
+                return await service1.AnularPagoAsync(
+                    ventaId,
+                    pagoId,
+                    "Anulación concurrente 1",
+                    null,
+                    CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                return ex;
+            }
+        });
+        var task2 = Task.Run<object>(async () =>
+        {
+            await start.Task;
+            try
+            {
+                return await service2.AnularPagoAsync(
+                    ventaId,
+                    pagoId,
+                    "Anulación concurrente 2",
+                    null,
+                    CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                return ex;
+            }
+        });
+
+        start.SetResult();
+        var results = await Task.WhenAll(task1, task2);
+
+        Assert.Equal(1, results.Count(result => result is OperationResult op && op.IsSuccess));
+        foreach (var result in results.Where(result => result is not OperationResult { IsSuccess: true }))
+        {
+            var operation = Assert.IsType<OperationResult>(result);
+            Assert.Contains(
+                operation.Status,
+                new[] { OperationStatus.ValidationFailed, OperationStatus.Conflict });
+        }
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var pagoPersistido = await verifyDb.PagosVenta.AsNoTracking()
+            .SingleAsync(pago => pago.PagoVentaId == pagoId);
+        Assert.NotNull(pagoPersistido.AnuladoEn);
+        Assert.Contains(
+            pagoPersistido.MotivoAnulacion,
+            new[] { "Anulación concurrente 1", "Anulación concurrente 2" });
+    }
+
+    [Fact]
+    public async Task PaymentAnnul_Sql_RecalculatesListadoFiltrosYDashboard()
+    {
+        var email = $"sql-annul-{Guid.NewGuid():N}@test.local";
+        var (ventaId, total) = await SeedSaleWithBalanceAsync(email);
+        Assert.Equal(40_000m, total);
+        var fechaPago = BusinessTime.ToBusinessDate(DateTime.UtcNow)
+            .AddDays(-1)
+            .ToDateOnly();
+
+        int pagoAnularId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var pagoService = scope.ServiceProvider.GetRequiredService<PagoVentaService>();
+            var first = await pagoService.RegisterPagoAsync(
+                ventaId,
+                new CreatePagoVentaRequest
+                {
+                    Monto = 15_000m,
+                    FechaPago = fechaPago,
+                    MetodoPago = "Efectivo",
+                },
+                null,
+                CancellationToken.None);
+            Assert.True(first.IsSuccess);
+
+            var second = await pagoService.RegisterPagoAsync(
+                ventaId,
+                new CreatePagoVentaRequest
+                {
+                    Monto = 25_000m,
+                    FechaPago = fechaPago,
+                    MetodoPago = "Transferencia",
+                },
+                null,
+                CancellationToken.None);
+            Assert.True(second.IsSuccess);
+            pagoAnularId = second.Value!.PagoVentaId;
+        }
+
+        ProyectoCafe.Application.DTOs.Dashboard.VentasDashboardDto before;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var dashboard = scope.ServiceProvider.GetRequiredService<DashboardService>();
+            var result = await dashboard.GetVentasAsync(null, null, null, CancellationToken.None);
+            Assert.True(result.IsSuccess);
+            before = result.Value!;
+        }
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var pagoService = scope.ServiceProvider.GetRequiredService<PagoVentaService>();
+            var annul = await pagoService.AnularPagoAsync(
+                ventaId,
+                pagoAnularId,
+                "Duplicado SQL",
+                null,
+                CancellationToken.None);
+            Assert.True(annul.IsSuccess);
+        }
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var ventaService = scope.ServiceProvider.GetRequiredService<VentaService>();
+            var ventaResult = await ventaService.GetVentaAsync(ventaId, CancellationToken.None);
+            Assert.True(ventaResult.IsSuccess);
+            var numeroVenta = ventaResult.Value!.NumeroVenta;
+
+            var abonoParcial = await ventaService.GetVentasAsync(
+                new VentaFiltro
+                {
+                    NumeroVenta = numeroVenta,
+                    EstadoPago = [(int)EstadoPagoVenta.AbonoParcial],
+                },
+                1,
+                25,
+                CancellationToken.None);
+            Assert.True(abonoParcial.IsSuccess);
+            var item = Assert.Single(abonoParcial.Value!.Items);
+            Assert.Equal(15_000m, item.MontoPagado);
+            Assert.Equal(25_000m, item.SaldoPendiente);
+            Assert.Equal(EstadoPagoVenta.AbonoParcial, item.EstadoPago);
+            Assert.Equal(15_000m, abonoParcial.Value.Resumen.Pagado);
+            Assert.Equal(25_000m, abonoParcial.Value.Resumen.Saldo);
+
+            var pagada = await ventaService.GetVentasAsync(
+                new VentaFiltro
+                {
+                    NumeroVenta = numeroVenta,
+                    EstadoPago = [(int)EstadoPagoVenta.Pagada],
+                },
+                1,
+                25,
+                CancellationToken.None);
+            Assert.True(pagada.IsSuccess);
+            Assert.Empty(pagada.Value!.Items);
+        }
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var dashboard = scope.ServiceProvider.GetRequiredService<DashboardService>();
+            var result = await dashboard.GetVentasAsync(null, null, null, CancellationToken.None);
+            Assert.True(result.IsSuccess);
+            var after = result.Value!;
+            Assert.Equal(before.CobrosPeriodo - 25_000m, after.CobrosPeriodo);
+            Assert.Equal(
+                before.CobradoAcumuladoPeriodo - 25_000m,
+                after.CobradoAcumuladoPeriodo);
+            Assert.Equal(before.Cartera.Monto + 25_000m, after.Cartera.Monto);
+            Assert.Equal(before.Cartera.VentasConSaldo + 1, after.Cartera.VentasConSaldo);
+        }
+    }
+
     private async Task<int> SeedSaleAsync(string email)
     {
         using var client = await CreateAuthenticatedClientAsync(email);

@@ -1376,6 +1376,12 @@ namespace ProyectoCafe.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PagoVentaId"));
 
+                    b.Property<DateTime?>("AnuladoEn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<int?>("AnuladoPorUsuarioId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreadoEn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2(7)")
@@ -1392,6 +1398,10 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.Property<decimal>("Monto")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("MotivoAnulacion")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
                     b.Property<string>("Referencia")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -1403,6 +1413,8 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("PagoVentaId");
+
+                    b.HasIndex("AnuladoPorUsuarioId");
 
                     b.HasIndex("VentaId")
                         .HasDatabaseName("IX_Ventas_PagosVenta_VentaId");
@@ -3436,6 +3448,11 @@ namespace ProyectoCafe.Infrastructure.Migrations
 
             modelBuilder.Entity("ProyectoCafe.Domain.Entities.PagoVenta", b =>
                 {
+                    b.HasOne("ProyectoCafe.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("AnuladoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ProyectoCafe.Domain.Entities.Venta", "Venta")
                         .WithMany("Pagos")
                         .HasForeignKey("VentaId")

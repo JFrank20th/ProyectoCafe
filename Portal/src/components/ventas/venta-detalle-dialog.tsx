@@ -5,10 +5,11 @@ import { useEffect, useState } from 'react';
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
-import { formatInstant } from '@/lib/fechas';
+import { formatBusinessDate, formatInstant } from '@/lib/fechas';
 import { apiFetch } from '@/lib/api/client';
 import { type LoteCafeResumen } from '@/lib/inventario/cafe';
 import {
+  anularPagoVenta,
   anulateVenta,
   calculateVentaPaymentSummary,
   cancelVenta,
@@ -18,8 +19,10 @@ import {
   estadoPagoVentaTranslationKey,
   registerPagoVenta,
   updateEstadoEntregaVenta,
+  validateMotivoAnulacionPago,
   type CreatePagoVentaPayload,
   type MovimientoAsociado,
+  type PagoVentaHistorial,
   type VentaHistorial,
   type VentaHistorialItem,
 } from '@/lib/ventas/ventas';
@@ -66,6 +69,7 @@ export type VentaDetalleDialogProps = {
   canUpdateDelivery?: boolean;
   canCancelSale?: boolean;
   canAnulateSale?: boolean;
+  canAnularPayments?: boolean;
   onUpdated?: () => void;
   onClose: () => void;
 };
@@ -78,6 +82,7 @@ export function VentaDetalleDialog({
   canUpdateDelivery = false,
   canCancelSale = false,
   canAnulateSale = false,
+  canAnularPayments = false,
   onUpdated,
   onClose,
 }: VentaDetalleDialogProps) {
@@ -109,6 +114,12 @@ export function VentaDetalleDialog({
   const [cancelSuccess, setCancelSuccess] = useState<string | null>(null);
   const [anulateError, setAnulateError] = useState<string | null>(null);
   const [anulateSuccess, setAnulateSuccess] = useState<string | null>(null);
+
+  const [pagoAnular, setPagoAnular] = useState<PagoVentaHistorial | null>(null);
+  const [anularPagoMotivo, setAnularPagoMotivo] = useState('');
+  const [savingAnularPago, setSavingAnularPago] = useState(false);
+  const [anularPagoError, setAnularPagoError] = useState<string | null>(null);
+  const [anularPagoSuccess, setAnularPagoSuccess] = useState<string | null>(null);
 
   const { sortedRows: sortedDetalles, sortProps: detalleSortProps } = useTableSort(
     ventaActual?.detalles ?? [],
@@ -143,6 +154,11 @@ export function VentaDetalleDialog({
     setCancelSuccess(null);
     setAnulateError(null);
     setAnulateSuccess(null);
+    setPagoAnular(null);
+    setAnularPagoMotivo('');
+    setSavingAnularPago(false);
+    setAnularPagoError(null);
+    setAnularPagoSuccess(null);
   }, [venta, open]);
 
   useEffect(() => {
@@ -308,6 +324,52 @@ export function VentaDetalleDialog({
     onUpdated?.();
   }
 
+  function openAnularPagoDialog(pago: PagoVentaHistorial) {
+    setPagoAnular(pago);
+    setAnularPagoMotivo('');
+    setAnularPagoError(null);
+    setAnularPagoSuccess(null);
+  }
+
+  function closeAnularPagoDialog() {
+    if (savingAnularPago) return;
+    setPagoAnular(null);
+    setAnularPagoMotivo('');
+    setAnularPagoError(null);
+  }
+
+  async function submitAnularPago() {
+    if (!ventaActual || !pagoAnular || savingAnularPago) return;
+    setAnularPagoError(null);
+    const validation = validateMotivoAnulacionPago(anularPagoMotivo);
+    if (validation === 'required') {
+      setAnularPagoError(ts('reasonRequired'));
+      return;
+    }
+    if (validation === 'maxLength') {
+      setAnularPagoError(ts('reasonTooLong'));
+      return;
+    }
+    setSavingAnularPago(true);
+    try {
+      await anularPagoVenta(ventaActual.ventaId, pagoAnular.pagoVentaId, {
+        motivo: anularPagoMotivo.trim(),
+      });
+      setPagoAnular(null);
+      setAnularPagoMotivo('');
+      setAnularPagoError(null);
+      setAnularPagoSuccess(ts('paymentAnnulledSuccess'));
+      await refreshVenta();
+      onUpdated?.();
+    } catch (requestError) {
+      setAnularPagoError(
+        requestError instanceof Error ? requestError.message : ts('anulatePaymentError'),
+      );
+    } finally {
+      setSavingAnularPago(false);
+    }
+  }
+
   async function submitDelivery() {
     if (!ventaActual || savingDelivery) return;
     setDeliveryError(null);
@@ -414,6 +476,7 @@ export function VentaDetalleDialog({
   };
 
   return (
+    <>
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="md" PaperProps={{ sx: { borderRadius: 2 } }}>
       <DialogTitle sx={{ pb: 1 }}>
         <Stack direction="row" alignItems="center" spacing={1}>
@@ -705,6 +768,7 @@ export function VentaDetalleDialog({
               </CardContent>
             </Card>
 
+            {anularPagoSuccess ? <Alert severity="success">{anularPagoSuccess}</Alert> : null}
             {canRegisterPayments && !isCancelledOrAnnulled && !ventaSinCobro ? (
               <Card variant="outlined" sx={{ borderRadius: 2 }}>
                 <CardContent>
@@ -737,7 +801,21 @@ export function VentaDetalleDialog({
                     metodoPago: pago.metodoPago,
                     referencia: pago.referencia,
                     monto: pago.monto,
+                    anuladoEn: pago.anuladoEn,
+                    anuladoPorUsuarioId: pago.anuladoPorUsuarioId,
+                    motivoAnulacion: pago.motivoAnulacion,
                   }))}
+                  onRemove={
+                    canAnularPayments && ventaActual.estado === 1 && !ventaSinCobro
+                      ? (id) => {
+                          const pago = ventaActual.pagos.find(
+                            (item) => item.pagoVentaId === Number(id),
+                          );
+                          if (pago) openAnularPagoDialog(pago);
+                        }
+                      : undefined
+                  }
+                  removeAriaLabel={ts('annulPaymentAction')}
                 />
               </CardContent>
             </Card>
@@ -880,6 +958,85 @@ export function VentaDetalleDialog({
         </Button>
       </DialogActions>
     </Dialog>
+
+    <Dialog
+      open={pagoAnular !== null}
+      onClose={closeAnularPagoDialog}
+      fullWidth
+      maxWidth="sm"
+      PaperProps={{ sx: { borderRadius: 2 } }}
+    >
+      <DialogTitle>{ts('annulPaymentTitle')}</DialogTitle>
+      <DialogContent dividers>
+        {pagoAnular ? (
+          <Stack spacing={2}>
+            <Card variant="outlined" sx={{ borderRadius: 2 }}>
+              <CardContent>
+                <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+                  {ts('annulPaymentSummaryTitle')}
+                </Typography>
+                <Stack
+                  direction={{ xs: 'column', sm: 'row' }}
+                  spacing={2}
+                  useFlexGap
+                  flexWrap="wrap"
+                >
+                  <BoxInfo
+                    label={tf('date')}
+                    value={formatBusinessDate(locale, pagoAnular.fechaPago) || '—'}
+                  />
+                  <BoxInfo label={ts('paymentMethodLabel')} value={pagoAnular.metodoPago} />
+                  <BoxInfo label={tf('reference')} value={pagoAnular.referencia || '—'} />
+                  <BoxInfo
+                    label={ts('amountLabel')}
+                    value={new Intl.NumberFormat(locale, {
+                      style: 'currency',
+                      currency: 'COP',
+                      maximumFractionDigits: 0,
+                    }).format(pagoAnular.monto)}
+                    bold
+                  />
+                </Stack>
+              </CardContent>
+            </Card>
+            {isDelivered ? (
+              <Alert severity="warning">{ts('annulPaymentDeliveredWarning')}</Alert>
+            ) : null}
+            <Alert severity="info">{ts('annulPaymentNoRefundHint')}</Alert>
+            {anularPagoError ? <Alert severity="error">{anularPagoError}</Alert> : null}
+            <TextField
+              autoFocus
+              required
+              fullWidth
+              size="small"
+              label={ts('annulPaymentReason')}
+              value={anularPagoMotivo}
+              onChange={(event) => {
+                setAnularPagoMotivo(event.target.value);
+                if (anularPagoError) setAnularPagoError(null);
+              }}
+              disabled={savingAnularPago}
+              inputProps={{ maxLength: 250 }}
+              helperText={`${anularPagoMotivo.length}/250`}
+            />
+          </Stack>
+        ) : null}
+      </DialogContent>
+      <DialogActions sx={{ px: 3, py: 2 }}>
+        <Button onClick={closeAnularPagoDialog} disabled={savingAnularPago}>
+          {tc('cancel')}
+        </Button>
+        <Button
+          color="error"
+          variant="contained"
+          onClick={() => void submitAnularPago()}
+          disabled={savingAnularPago || !pagoAnular}
+        >
+          {savingAnularPago ? tc('saving') : ts('annulPaymentConfirmAction')}
+        </Button>
+      </DialogActions>
+    </Dialog>
+    </>
   );
 }
 

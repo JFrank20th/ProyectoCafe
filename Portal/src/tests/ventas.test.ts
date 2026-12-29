@@ -7,6 +7,7 @@ import { ApiError } from '@/lib/api/client';
 import { addDaysDateOnly, todayBusinessDate } from '@/lib/fechas';
 import type { LoteCafeResumen } from '@/lib/inventario/cafe';
 import {
+  anularPagoVenta,
   anulateVenta,
   calcularTotalesHistorial,
   calculateVentaPaymentSummary,
@@ -24,9 +25,11 @@ import {
   filterLotesVendibles,
   getCodigosLoteVenta,
   isLoteVendible,
+  MOTIVO_ANULACION_PAGO_MAX_LENGTH,
   MOTIVO_OBSEQUIO_MAX_LENGTH,
   registerPagoVenta,
   updateEstadoEntregaVenta,
+  validateMotivoAnulacionPago,
   validateMotivoObsequio,
   validatePagoVentaInput,
 } from '@/lib/ventas/ventas';
@@ -110,6 +113,32 @@ test('cancelVenta propagates backend validation errors', async () => {
     (error: unknown) => {
       assert.ok(error instanceof ApiError);
       assert.equal(error.status, 400);
+      return true;
+    },
+  );
+});
+
+test('anularPagoVenta calls the payment annulment endpoint with the reason', async () => {
+  installBrowser();
+  respond(204);
+
+  await anularPagoVenta(42, 9, { motivo: 'Pago duplicado' });
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, '/api/backend/api/v1/ventas/ventas/42/pagos/9/anular');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.deepEqual(JSON.parse(String(calls[0].init.body)), { motivo: 'Pago duplicado' });
+});
+
+test('anularPagoVenta propagates backend errors', async () => {
+  installBrowser();
+  respond(409, { message: 'El pago ya fue anulado.' });
+
+  await assert.rejects(
+    () => anularPagoVenta(42, 9, { motivo: 'Pago duplicado' }),
+    (error: unknown) => {
+      assert.ok(error instanceof ApiError);
+      assert.equal(error.status, 409);
       return true;
     },
   );
@@ -310,6 +339,8 @@ test('el historial muestra el desglose por presentación y unifica total/pagado 
   );
 
   assert.match(source, /desglosarPresentacionesVenta/);
+  assert.match(source, /const desglose = desglosarPresentacionesVenta\(presentaciones\);/);
+  assert.doesNotMatch(source, /desglosarPresentacionesVenta\(presentaciones\)\.filter/);
   assert.match(source, /DesglosePresentacionesCell/);
   assert.match(source, /`\$\{ts\('totalLabel'\)\} \/ \$\{ts\('paidLabel'\)\}`/);
   assert.match(
@@ -560,6 +591,35 @@ test('sale payment summary calculates pending balance from total and registered 
     totalPagado: 150000,
     saldoPendiente: 0,
   });
+});
+
+test('sale payment summary ignores annulled payments and keeps active ones', () => {
+  const pagos = [
+    { monto: 50000, anuladoEn: null as string | null },
+    { monto: 25000, anuladoEn: '2026-12-29T10:00:00Z' },
+    { monto: 10000, anuladoEn: undefined },
+    { monto: 15000, anuladoEn: '2026-12-29T11:00:00Z' },
+  ];
+
+  assert.deepEqual(calculateVentaPaymentSummary(150000, pagos), {
+    totalVenta: 150000,
+    totalPagado: 60000,
+    saldoPendiente: 90000,
+  });
+  assert.deepEqual(calculateVentaPaymentSummary(150000, [pagos[1]]), {
+    totalVenta: 150000,
+    totalPagado: 0,
+    saldoPendiente: 150000,
+  });
+});
+
+test('payment annulment reason validation trims text and limits it to 250 characters', () => {
+  assert.equal(MOTIVO_ANULACION_PAGO_MAX_LENGTH, 250);
+  assert.equal(validateMotivoAnulacionPago(''), 'required');
+  assert.equal(validateMotivoAnulacionPago('   '), 'required');
+  assert.equal(validateMotivoAnulacionPago('A'.repeat(250)), null);
+  assert.equal(validateMotivoAnulacionPago('A'.repeat(251)), 'maxLength');
+  assert.equal(validateMotivoAnulacionPago('  Pago duplicado  '), null);
 });
 
 test('payment validation mirrors the sale detail rules', () => {
@@ -941,6 +1001,80 @@ test('el detalle permite cancelar o anular ventas entregadas con advertencia y c
   assert.match(source, /deliveredSaleActionWarningInventory/);
   assert.match(source, /deliveredSaleActionWarningPayments/);
   assert.match(source, /deliveredSaleActionWarningReturned/);
+});
+
+test('el detalle permite anular pagos con permiso, confirmación y advertencia de entrega', () => {
+  const page = readFileSync(
+    join(process.cwd(), 'src', 'app', 'dashboard', 'ventas', 'page.tsx'),
+    'utf8',
+  );
+  const panel = readFileSync(
+    join(process.cwd(), 'src', 'components', 'ventas', 'ventas-historial-panel.tsx'),
+    'utf8',
+  );
+  const detail = readFileSync(
+    join(process.cwd(), 'src', 'components', 'ventas', 'venta-detalle-dialog.tsx'),
+    'utf8',
+  );
+  const table = readFileSync(
+    join(process.cwd(), 'src', 'components', 'ventas', 'venta-pagos-table.tsx'),
+    'utf8',
+  );
+
+  assert.match(page, /const canAnularPayments = has\('Ventas\.Ventas', 'Eliminar'\);/);
+  assert.match(panel, /canAnularPayments = false/);
+  assert.match(panel, /canAnularPayments=\{canAnularPayments\}/);
+  assert.match(detail, /canAnularPayments = false/);
+  assert.match(detail, /canAnularPayments && ventaActual\.estado === 1 && !ventaSinCobro/);
+  const submitAnnulStart = detail.indexOf('async function submitAnularPago');
+  const submitAnnulEnd = detail.indexOf('async function submitDelivery');
+  assert.ok(submitAnnulStart >= 0 && submitAnnulEnd > submitAnnulStart);
+  const submitAnnulBlock = detail.slice(submitAnnulStart, submitAnnulEnd);
+  assert.match(submitAnnulBlock, /anularPagoVenta\(/);
+  assert.match(submitAnnulBlock, /validateMotivoAnulacionPago/);
+  assert.match(submitAnnulBlock, /refreshVenta\(\)/);
+  assert.match(submitAnnulBlock, /onUpdated\?\.\(\)/);
+  assert.match(detail, /annulPaymentDeliveredWarning/);
+  assert.match(detail, /isDelivered \?/);
+  assert.match(table, /paymentStatusAnnulled/);
+  assert.match(table, /motivoAnulacion/);
+  assert.match(table, /anuladoPorUsuarioId/);
+  assert.match(table, /anuladoEn/);
+  assert.match(table, /anulado \? null :/);
+});
+
+test('los textos de anulación de pagos existen en los cuatro idiomas', () => {
+  const keys = [
+    'paymentStatusAnnulled',
+    'paymentAnnulledReasonLabel',
+    'paymentAnnulledAtLabel',
+    'paymentAnnulledByLabel',
+    'userIdentifier',
+    'annulPaymentAction',
+    'annulPaymentTitle',
+    'annulPaymentSummaryTitle',
+    'annulPaymentReason',
+    'annulPaymentDeliveredWarning',
+    'annulPaymentNoRefundHint',
+    'annulPaymentConfirmAction',
+    'paymentAnnulledSuccess',
+    'anulatePaymentError',
+  ];
+
+  for (const locale of ['es', 'en', 'fr', 'pt']) {
+    const messages = JSON.parse(
+      readFileSync(join(process.cwd(), 'messages', `${locale}.json`), 'utf8'),
+    ) as { sales?: Record<string, string> };
+
+    for (const key of keys) {
+      assert.equal(
+        typeof messages.sales?.[key],
+        'string',
+        `Falta sales.${key} en ${locale}.json`,
+      );
+      assert.ok(messages.sales?.[key]?.trim(), `sales.${key} está vacío en ${locale}.json`);
+    }
+  }
 });
 
 test('los textos de advertencia para ventas entregadas existen en los cuatro idiomas', () => {

@@ -19,4 +19,10 @@ public sealed class PagoVenta
     public int? UsuarioId { get; set; }
 
     public DateTime CreadoEn { get; set; }
+
+    public DateTime? AnuladoEn { get; set; }
+
+    public int? AnuladoPorUsuarioId { get; set; }
+
+    public string? MotivoAnulacion { get; set; }
 }

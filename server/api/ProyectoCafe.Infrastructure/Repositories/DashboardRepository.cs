@@ -74,6 +74,7 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
         var cobrosPeriodo = await db.Set<PagoVenta>()
             .AsNoTracking()
             .Where(pago =>
+                pago.AnuladoEn == null &&
                 pago.FechaPago >= query.Desde &&
                 pago.FechaPago <= query.Hasta &&
                 pago.Venta != null &&
@@ -84,6 +85,7 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
         var cobradoAcumuladoPeriodo = await db.Set<PagoVenta>()
             .AsNoTracking()
             .Where(pago =>
+                pago.AnuladoEn == null &&
                 pago.FechaPago <= query.Hoy &&
                 pago.Venta != null &&
                 pago.Venta.Estado == EstadoVenta.Registrada &&
@@ -97,7 +99,7 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
             {
                 venta.Total,
                 venta.FechaVenta,
-                Pagado = venta.Pagos.Sum(pago => (decimal?)pago.Monto) ?? 0m,
+                Pagado = venta.Pagos.Where(pago => pago.AnuladoEn == null).Sum(pago => (decimal?)pago.Monto) ?? 0m,
             })
             .Where(venta => venta.Total > venta.Pagado);
 
@@ -115,7 +117,7 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
             .Select(venta => new
             {
                 venta.Total,
-                Pagado = venta.Pagos.Sum(pago => (decimal?)pago.Monto) ?? 0m,
+                Pagado = venta.Pagos.Where(pago => pago.AnuladoEn == null).Sum(pago => (decimal?)pago.Monto) ?? 0m,
             })
             .Select(venta => new
             {
@@ -252,7 +254,7 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 venta.FechaVenta,
                 Cliente = venta.Cliente != null ? venta.Cliente.Nombre : "Sin cliente",
                 venta.Total,
-                MontoPagado = venta.Pagos.Sum(pago => (decimal?)pago.Monto) ?? 0m,
+                MontoPagado = venta.Pagos.Where(pago => pago.AnuladoEn == null).Sum(pago => (decimal?)pago.Monto) ?? 0m,
                 venta.EstadoEntrega,
                 ContieneObsequios = venta.Detalles.Any(detalle => detalle.EsObsequio),
             })

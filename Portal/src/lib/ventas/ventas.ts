@@ -55,6 +55,9 @@ export type PagoVentaHistorial = {
   referencia?: string | null;
   usuarioId?: number | null;
   creadoEn: string;
+  anuladoEn?: string | null;
+  anuladoPorUsuarioId?: number | null;
+  motivoAnulacion?: string | null;
 };
 
 export type VentaHistorial = {
@@ -303,6 +306,23 @@ export function validateMotivoObsequio(motivo: string): MotivoObsequioValidation
   return null;
 }
 
+export const MOTIVO_ANULACION_PAGO_MAX_LENGTH = 250;
+
+export type MotivoAnulacionPagoValidationResult = 'required' | 'maxLength' | null;
+
+export function validateMotivoAnulacionPago(
+  motivo: string,
+): MotivoAnulacionPagoValidationResult {
+  const trimmed = motivo.trim();
+  if (!trimmed) return 'required';
+  if (trimmed.length > MOTIVO_ANULACION_PAGO_MAX_LENGTH) return 'maxLength';
+  return null;
+}
+
+export type AnularPagoVentaPayload = {
+  motivo: string;
+};
+
 export type CreatePagoVentaPayload = {
   monto: number;
   fechaPago: string;
@@ -338,9 +358,12 @@ export type VentaPaymentSummary = {
 
 export function calculateVentaPaymentSummary(
   totalVenta: number,
-  pagos: readonly { monto: number }[],
+  pagos: readonly { monto: number; anuladoEn?: string | null }[],
 ): VentaPaymentSummary {
-  const totalPagado = pagos.reduce((sum, pago) => sum + pago.monto, 0);
+  const totalPagado = pagos.reduce(
+    (sum, pago) => (pago.anuladoEn ? sum : sum + pago.monto),
+    0,
+  );
   return {
     totalVenta,
     totalPagado,
@@ -428,6 +451,17 @@ export async function registerPagoVenta(
   payload: CreatePagoVentaPayload,
 ): Promise<PagoVentaHistorial> {
   return apiFetch<PagoVentaHistorial>(`/api/v1/ventas/ventas/${ventaId}/pagos`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function anularPagoVenta(
+  ventaId: number,
+  pagoId: number,
+  payload: AnularPagoVentaPayload,
+): Promise<void> {
+  await apiFetch<void>(`/api/v1/ventas/ventas/${ventaId}/pagos/${pagoId}/anular`, {
     method: 'POST',
     body: JSON.stringify(payload),
   });

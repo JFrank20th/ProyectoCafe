@@ -988,7 +988,7 @@ Los filtros categóricos (cliente, lote, estado de venta, estado de pago y estad
 La acción **Ver detalle** abre el detalle de la venta con tres pestañas:
 
 1. **Resumen de venta**: número, fecha, cliente, estado, total, total pagado, saldo pendiente, estado de pago y estado de entrega.
-2. **Pagos**: historial de pagos y formulario para registrar un pago.
+2. **Pagos**: historial de pagos, formulario para registrar un pago y acción para anular un pago.
 3. **Gestión**: cambio de estado de entrega, cancelación y anulación.
 
 #### Registrar un pago
@@ -999,6 +999,20 @@ La acción **Ver detalle** abre el detalle de la venta con tres pestañas:
 4. Guarde el pago.
 
 El monto debe ser mayor que cero y no puede superar el saldo pendiente. Si la venta ya está pagada, el sistema no permite registrar otro pago.
+
+#### Anular un pago
+
+1. Abra el detalle de la venta.
+2. Entre a la pestaña **Pagos**.
+3. En el historial de pagos, ubique el pago y use la acción **Anular pago**.
+4. Escriba el motivo. Es obligatorio y debe tener entre 1 y 250 caracteres.
+5. Confirme la operación.
+
+El pago no se elimina: queda visible en el historial como **Anulado** con su motivo, usuario y fecha de anulación. El sistema recalcula automáticamente el total pagado, el saldo pendiente y el estado de pago de la venta.
+
+Si la venta está **Entregada**, la anulación del pago no genera un reembolso automático; el reintegro al cliente debe gestionarse por fuera del sistema.
+
+Esta acción está disponible solo para usuarios con el permiso **Ventas.Ventas:Eliminar**. No se permite anular pagos en ventas canceladas o anuladas, en pagos que ya estén anulados ni en ventas sin cobro.
 
 #### Actualizar la entrega
 
@@ -1020,7 +1034,7 @@ Diferencias prácticas:
 1. **Cancelar**: se usa cuando la operación comercial no se completa, por ejemplo, si el cliente desiste de la compra.
 2. **Anular**: se usa para corregir errores administrativos, registros duplicados o ventas registradas incorrectamente.
 
-En ambos casos el sistema conserva el historial y restituye los paquetes al inventario con un ajuste positivo. La cancelación y la anulación están permitidas en cualquier estado de entrega, incluida **Entregada**; en ese caso el estado de entrega se conserva, los pagos existentes no se reembolsan automáticamente y, si la venta tiene comisión, esta pasa a **Anulada** conservando su monto y datos de pago.
+En ambos casos el sistema conserva el historial y restituye los paquetes al inventario con un ajuste positivo. La cancelación y la anulación están permitidas en cualquier estado de entrega, incluida **Entregada**; en ese caso el estado de entrega se conserva, los pagos existentes se mantienen visibles pero no se reembolsan automáticamente y, si la venta tiene comisión, esta pasa a **Anulada** conservando su monto y datos de pago. Una vez cancelada o anulada la venta, ya no se pueden anular sus pagos.
 
 A los efectos de inventario y costos, una venta está activa solo cuando su estado es **Registrada**. Las ventas **Cancelada** o **Anulada** no bloquean la edición de materia prima ni la eliminación de un lote.
 
@@ -1076,8 +1090,9 @@ El número de identificación no puede repetirse. El cliente es opcional en la v
 4. Se registra la venta con dos líneas de producto.
 5. Se registra un abono parcial; la venta queda con saldo pendiente.
 6. Se actualiza la entrega a **Lista para entregar** y luego a **Entregada**.
-7. La venta entregada también puede cancelarse o anularse con un motivo; el inventario se restituye y los pagos se conservan sin reembolso automático.
-8. Si el cliente desiste, se cancela la venta con un motivo en cualquier estado de entrega y el inventario se restituye.
+7. Si se requiere corregir un pago, se anula con un motivo desde la pestaña **Pagos**; el pago queda visible como anulado y se recalculan el total pagado, el saldo pendiente y el estado de pago.
+8. La venta entregada también puede cancelarse o anularse con un motivo; el inventario se restituye y los pagos se conservan sin reembolso automático.
+9. Si el cliente desiste, se cancela la venta con un motivo en cualquier estado de entrega y el inventario se restituye.
 
 <div style="page-break-after: always;"></div>
 

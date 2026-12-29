@@ -94,6 +94,82 @@ public sealed class PagoVentaService(
         }
     }
 
+    public async Task<OperationResult> AnularPagoAsync(
+        int ventaId,
+        int pagoId,
+        string motivo,
+        int? usuarioId,
+        CancellationToken ct)
+    {
+        var motivoNormalizado = (motivo ?? string.Empty).Trim();
+        if (motivoNormalizado.Length == 0)
+        {
+            return OperationResult.Validation(Error(
+                "motivo",
+                "El motivo es requerido."));
+        }
+
+        if (motivoNormalizado.Length > 250)
+        {
+            return OperationResult.Validation(Error(
+                "motivo",
+                "El motivo no puede exceder 250 caracteres."));
+        }
+
+        var now = BusinessTime.GetUtcNow(_timeProvider);
+
+        try
+        {
+            return await _unitOfWork.ExecuteInTransactionAsync(async token =>
+            {
+                var venta = await _ventas.FindWithPagosAsync(ventaId, token);
+                if (venta is null)
+                {
+                    return OperationResult.NotFound();
+                }
+
+                var pago = venta.Pagos.FirstOrDefault(item => item.PagoVentaId == pagoId);
+                if (pago is null)
+                {
+                    return OperationResult.NotFound();
+                }
+
+                if (venta.Estado is EstadoVenta.Cancelada or EstadoVenta.Anulada)
+                {
+                    return OperationResult.Validation(Error(
+                        "estado",
+                        "No se puede anular un pago de una venta cancelada o anulada."));
+                }
+
+                if (venta.Total <= 0m)
+                {
+                    return OperationResult.Validation(Error(
+                        "total",
+                        "La venta no tiene importe pagado; no se pueden anular pagos."));
+                }
+
+                if (pago.AnuladoEn is not null)
+                {
+                    return OperationResult.Validation(Error(
+                        "pago",
+                        "El pago ya fue anulado."));
+                }
+
+                pago.AnuladoEn = now;
+                pago.AnuladoPorUsuarioId = usuarioId;
+                pago.MotivoAnulacion = motivoNormalizado;
+                venta.ActualizadoEn = now;
+
+                await _unitOfWork.SaveChangesAsync(token);
+                return OperationResult.Success();
+            }, ct);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return OperationResult.Conflict();
+        }
+    }
+
     public static OperationResult<PagoVentaValidado> ValidarPago(
         CreatePagoVentaRequest request,
         DateOnly today)
@@ -267,6 +343,9 @@ public sealed class PagoVentaService(
             Referencia = pago.Referencia,
             UsuarioId = pago.UsuarioId,
             CreadoEn = pago.CreadoEn,
+            AnuladoEn = pago.AnuladoEn,
+            AnuladoPorUsuarioId = pago.AnuladoPorUsuarioId,
+            MotivoAnulacion = pago.MotivoAnulacion,
         };
 
     private static string? NormalizeOptional(string? value)

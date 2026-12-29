@@ -1359,6 +1359,17 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 .ValueGeneratedOnAdd()
                 .IsRequired();
 
+            entity.Property(x => x.AnuladoEn)
+                .HasColumnType("datetime2(7)");
+
+            entity.HasOne<Usuario>()
+                .WithMany()
+                .HasForeignKey(x => x.AnuladoPorUsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.Property(x => x.MotivoAnulacion)
+                .HasMaxLength(250);
+
             entity.HasIndex(x => x.VentaId)
                 .HasDatabaseName("IX_Ventas_PagosVenta_VentaId");
         });

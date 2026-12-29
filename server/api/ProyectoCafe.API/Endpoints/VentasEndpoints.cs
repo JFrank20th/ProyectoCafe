@@ -350,6 +350,31 @@ public static partial class VentasEndpoints
             Permissions.Modulos.VentasVentas,
             Permissions.Actions.Crear));
 
+        ventas.MapPost("/{id:int}/pagos/{pagoId:int}/anular", async (
+            int id,
+            int pagoId,
+            [FromBody] AnularPagoVentaRequest request,
+            [FromServices] PagoVentaService service,
+            HttpContext http,
+            CancellationToken ct) =>
+        {
+            var uid = http.User.FindFirst("uid")?.Value;
+            int? usuarioId = int.TryParse(uid, out var parsedUsuarioId)
+                ? parsedUsuarioId
+                : null;
+
+            var result = await service.AnularPagoAsync(
+                id,
+                pagoId,
+                request.Motivo ?? string.Empty,
+                usuarioId,
+                ct);
+            return result.IsSuccess ? Results.NoContent() : Failure(result);
+        })
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.VentasVentas,
+            Permissions.Actions.Eliminar));
+
         ventas.MapPut("/{id:int}/estado-entrega", async (
             int id,
             [FromBody] UpdateEstadoEntregaVentaRequest request,
