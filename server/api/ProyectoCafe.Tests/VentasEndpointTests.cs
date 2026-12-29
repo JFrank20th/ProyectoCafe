@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ProyectoCafe.API.Auth;
+using ProyectoCafe.Application.DTOs.Ventas;
 using ProyectoCafe.Domain.Entities;
 using ProyectoCafe.Infrastructure.Data;
 using ProyectoCafe.Tests.Infrastructure;
@@ -102,19 +103,30 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         });
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
 
-        var ventas = await client.GetFromJsonAsync<VentaResponse[]>("/api/v1/ventas/ventas");
-        Assert.NotNull(ventas);
-        Assert.Single(ventas!);
-        Assert.Equal(2, ventas![0].Detalles[0].CantidadPaquetes);
-        Assert.Equal(20000m, ventas[0].Detalles[0].PrecioUnitario);
-        Assert.Equal(40000m, ventas[0].Total);
-        Assert.Equal(loteId, ventas[0].Detalles[0].LoteCafeId);
-        Assert.Equal("LOTE-VENTA", ventas[0].Detalles[0].CodigoLote);
-        Assert.NotNull(ventas[0].Detalles[0].TipoCosteoAplicado);
-        Assert.NotNull(ventas[0].Detalles[0].CostoUnitarioProduccionAplicado);
-        Assert.NotNull(ventas[0].Detalles[0].CostoProduccionTotalAplicado);
-        Assert.NotNull(ventas[0].Detalles[0].UtilidadLinea);
-        Assert.NotNull(ventas[0].Detalles[0].MargenLinea);
+        var listado = await client.GetFromJsonAsync<VentaListadoDto>("/api/v1/ventas/ventas");
+        Assert.NotNull(listado);
+        var ventaItem = Assert.Single(listado!.Items);
+        Assert.Equal(2, ventaItem.Unidades);
+        Assert.Equal(40000m, ventaItem.Total);
+        Assert.Equal(new[] { "LOTE-VENTA" }, ventaItem.CodigosLote);
+        var presentacionListado = Assert.Single(ventaItem.Presentaciones);
+        Assert.Equal(catalogs.Presentacion250Id, presentacionListado.PresentacionCafeId);
+        Assert.Equal("250 g", presentacionListado.PresentacionNombre);
+        Assert.Equal(250, presentacionListado.PesoUnitarioGramos);
+        Assert.Equal(2, presentacionListado.CantidadPaquetes);
+        var venta = await client.GetFromJsonAsync<VentaResponse>(
+            $"/api/v1/ventas/ventas/{ventaItem.VentaId}");
+        Assert.NotNull(venta);
+        Assert.Equal(2, venta!.Detalles[0].CantidadPaquetes);
+        Assert.Equal(20000m, venta.Detalles[0].PrecioUnitario);
+        Assert.Equal(40000m, venta.Total);
+        Assert.Equal(loteId, venta.Detalles[0].LoteCafeId);
+        Assert.Equal("LOTE-VENTA", venta.Detalles[0].CodigoLote);
+        Assert.NotNull(venta.Detalles[0].TipoCosteoAplicado);
+        Assert.NotNull(venta.Detalles[0].CostoUnitarioProduccionAplicado);
+        Assert.NotNull(venta.Detalles[0].CostoProduccionTotalAplicado);
+        Assert.NotNull(venta.Detalles[0].UtilidadLinea);
+        Assert.NotNull(venta.Detalles[0].MargenLinea);
 
         var existencias = await client.GetFromJsonAsync<ExistenciaResponse[]>(
             $"/api/v1/inventario/lotes/{loteId}/existencias");
@@ -127,7 +139,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         Assert.Contains(movimientos!, movimiento =>
             movimiento.TipoMovimiento == 2 &&
             movimiento.CantidadPaquetes == 2 &&
-            movimiento.Referencia == $"VENTA-{ventas[0].NumeroVenta}" &&
+            movimiento.Referencia == $"VENTA-{venta.NumeroVenta}" &&
             movimiento.UsuarioId.HasValue);
     }
 
@@ -325,11 +337,127 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         Assert.NotNull(registerMissingDateErrors);
         Assert.True(registerMissingDateErrors!.Errors.ContainsKey("FechaPago"));
 
-        var ventas = await client.GetFromJsonAsync<VentaResponse[]>("/api/v1/ventas/ventas");
-        Assert.Single(ventas!);
-        Assert.Equal(3, ventas![0].EstadoPago);
-        Assert.Equal(40000m, ventas[0].MontoPagado);
-        Assert.Equal(2, ventas[0].Pagos!.Length);
+        var listado = await client.GetFromJsonAsync<VentaListadoDto>("/api/v1/ventas/ventas");
+        Assert.NotNull(listado);
+        var ventaItem = Assert.Single(listado!.Items);
+        Assert.Equal(EstadoPagoVenta.Pagada, ventaItem.EstadoPago);
+        Assert.Equal(40000m, ventaItem.MontoPagado);
+    }
+
+    [Fact]
+    public async Task Ventas_Listado_DevuelveUnidadesDesglosadasPorPresentacion()
+    {
+        var factory = Factory;
+        await factory.SeedUserWithPermissionsAsync(
+            "ventas-desglose@test.local",
+            new[]
+            {
+                (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
+            });
+        using var client = await factory.CreateAuthenticatedClientAsync("ventas-desglose@test.local");
+
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+        var presentacion2500 = await factory.SeedPresentacionCafeAsync("2500G", "2.500 g", 2500);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+            var now = DateTime.UtcNow;
+            var precio = new PrecioVenta
+            {
+                Nombre = "Precio desglose",
+                PresentacionCafeId = catalogs.Presentacion250Id,
+                Precio = 100m,
+                Estado = EstadoCatalogoCafe.Activo,
+                CreadoEn = now,
+            };
+            db.PreciosVenta.Add(precio);
+            await db.SaveChangesAsync();
+
+            db.Ventas.Add(new Venta
+            {
+                NumeroVenta = 20_001,
+                FechaVenta = now,
+                Total = 1000m,
+                Estado = EstadoVenta.Registrada,
+                EstadoEntrega = EstadoEntregaVenta.PendientePreparacion,
+                CreadoEn = now,
+                Detalles = new List<VentaDetalle>
+                {
+                    new()
+                    {
+                        PresentacionCafeId = catalogs.Presentacion250Id,
+                        TipoCafeId = catalogs.TipoGranoId,
+                        PrecioVentaId = precio.PrecioVentaId,
+                        CantidadPaquetes = 2,
+                        PrecioUnitario = 100m,
+                        Subtotal = 200m,
+                        CreadoEn = now,
+                    },
+                    new()
+                    {
+                        PresentacionCafeId = catalogs.Presentacion454Id,
+                        TipoCafeId = catalogs.TipoGranoId,
+                        PrecioVentaId = precio.PrecioVentaId,
+                        CantidadPaquetes = 3,
+                        PrecioUnitario = 100m,
+                        Subtotal = 300m,
+                        CreadoEn = now,
+                    },
+                    new()
+                    {
+                        PresentacionCafeId = catalogs.Presentacion250Id,
+                        TipoCafeId = catalogs.TipoGranoId,
+                        PrecioVentaId = precio.PrecioVentaId,
+                        CantidadPaquetes = 1,
+                        PrecioUnitario = 100m,
+                        Subtotal = 100m,
+                        CreadoEn = now,
+                    },
+                    new()
+                    {
+                        PresentacionCafeId = presentacion2500,
+                        TipoCafeId = catalogs.TipoGranoId,
+                        PrecioVentaId = precio.PrecioVentaId,
+                        CantidadPaquetes = 4,
+                        PrecioUnitario = 100m,
+                        Subtotal = 400m,
+                        CreadoEn = now,
+                    },
+                },
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var listado = await client.GetFromJsonAsync<VentaListadoDto>("/api/v1/ventas/ventas");
+        Assert.NotNull(listado);
+        var ventaItem = Assert.Single(listado!.Items);
+        Assert.Equal(10, ventaItem.Unidades);
+        Assert.Equal(3, ventaItem.Presentaciones.Count);
+
+        Assert.Collection(
+            ventaItem.Presentaciones,
+            item =>
+            {
+                Assert.Equal(catalogs.Presentacion250Id, item.PresentacionCafeId);
+                Assert.Equal("250 g", item.PresentacionNombre);
+                Assert.Equal(250, item.PesoUnitarioGramos);
+                Assert.Equal(3, item.CantidadPaquetes);
+            },
+            item =>
+            {
+                Assert.Equal(catalogs.Presentacion454Id, item.PresentacionCafeId);
+                Assert.Equal("454 g", item.PresentacionNombre);
+                Assert.Equal(454, item.PesoUnitarioGramos);
+                Assert.Equal(3, item.CantidadPaquetes);
+            },
+            item =>
+            {
+                Assert.Equal(presentacion2500, item.PresentacionCafeId);
+                Assert.Equal("2.500 g", item.PresentacionNombre);
+                Assert.Equal(2500, item.PesoUnitarioGramos);
+                Assert.Equal(4, item.CantidadPaquetes);
+            });
     }
 
     [Fact]
@@ -1188,7 +1316,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
     }
 
     [Fact]
-    public async Task Venta_CancelEndpoint_DeliveredSale_ReturnsBadRequest()
+    public async Task Venta_CancelEndpoint_DeliveredSale_CancelsAndRestoresStock()
     {
         var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
@@ -1219,22 +1347,22 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
 
         var response = await client.PostAsJsonAsync($"/api/v1/ventas/ventas/{ventaId}/cancelar", new
         {
-            motivo = "Motivo de prueba",
+            motivo = "Cancelación de venta entregada",
         });
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
 
         var venta = await client.GetFromJsonAsync<VentaResponse>($"/api/v1/ventas/ventas/{ventaId}");
-        Assert.Equal(1, venta!.Estado);
+        Assert.Equal(2, venta!.Estado);
         Assert.Equal(4, venta.EstadoEntrega);
 
         var existencias = await client.GetFromJsonAsync<ExistenciaResponse[]>(
             $"/api/v1/inventario/lotes/{loteId}/existencias");
-        Assert.Equal(3, existencias![0].CantidadPaquetes);
+        Assert.Equal(4, existencias![0].CantidadPaquetes);
     }
 
     [Fact]
-    public async Task Venta_AnulateEndpoint_DeliveredSale_ReturnsBadRequest()
+    public async Task Venta_AnulateEndpoint_DeliveredSale_AnulatesAndRestoresStock()
     {
         var factory = Factory;
         var permissions = new (string Modulo, string Accion)[]
@@ -1265,18 +1393,280 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
 
         var response = await client.PostAsJsonAsync($"/api/v1/ventas/ventas/{ventaId}/anular", new
         {
-            motivo = "Motivo de prueba",
+            motivo = "Anulación de venta entregada",
         });
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
 
         var venta = await client.GetFromJsonAsync<VentaResponse>($"/api/v1/ventas/ventas/{ventaId}");
-        Assert.Equal(1, venta!.Estado);
+        Assert.Equal(3, venta!.Estado);
         Assert.Equal(4, venta.EstadoEntrega);
 
         var existencias = await client.GetFromJsonAsync<ExistenciaResponse[]>(
             $"/api/v1/inventario/lotes/{loteId}/existencias");
-        Assert.Equal(3, existencias![0].CantidadPaquetes);
+        Assert.Equal(4, existencias![0].CantidadPaquetes);
+    }
+
+    [Fact]
+    public async Task Venta_CancelEndpoint_DeliveredSaleWithPayments_PreservesPayments()
+    {
+        var factory = Factory;
+        var permissions = new (string Modulo, string Accion)[]
+        {
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Crear),
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Editar),
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Cancelar),
+            (Permissions.Modulos.VentasPrecios, Permissions.Actions.Ver),
+            (Permissions.Modulos.VentasPrecios, Permissions.Actions.Crear),
+            (Permissions.Modulos.InventarioPresentaciones, Permissions.Actions.Ver),
+            (Permissions.Modulos.InventarioTiposCafe, Permissions.Actions.Ver),
+            (Permissions.Modulos.InventarioLotes, Permissions.Actions.Ver),
+            (Permissions.Modulos.InventarioLotes, Permissions.Actions.Crear),
+            (Permissions.Modulos.InventarioMovimientos, Permissions.Actions.Ver),
+            (Permissions.Modulos.InventarioMovimientos, Permissions.Actions.Crear),
+            (Permissions.Modulos.InventarioExistencias, Permissions.Actions.Ver),
+        };
+        await factory.SeedUserWithPermissionsAsync(
+            "ventas-cancel-delivered-payments@test.local",
+            permissions);
+        using var client = await factory.CreateAuthenticatedClientAsync(
+            "ventas-cancel-delivered-payments@test.local");
+
+        var fechaPago = ProyectoCafe.Application.Common.BusinessTime
+            .ToBusinessDate(DateTime.UtcNow)
+            .AddDays(-1)
+            .ToDateOnly();
+        var (ventaId, loteId) = await CreateSaleForCancelAnulateAsync(
+            factory,
+            client,
+            pagos:
+            [
+                new
+                {
+                    monto = 15000m,
+                    fechaPago,
+                    metodoPago = "Efectivo",
+                    referencia = (string?)"Caja 1",
+                },
+                new
+                {
+                    monto = 5000m,
+                    fechaPago,
+                    metodoPago = "Transferencia",
+                    referencia = (string?)"TRF-ENTREGADA",
+                },
+            ]);
+
+        var deliveryResponse = await client.PutAsJsonAsync(
+            $"/api/v1/ventas/ventas/{ventaId}/estado-entrega",
+            new { estadoEntrega = 4 });
+        Assert.Equal(HttpStatusCode.NoContent, deliveryResponse.StatusCode);
+
+        var ventaAntes = await client.GetFromJsonAsync<VentaResponse>(
+            $"/api/v1/ventas/ventas/{ventaId}");
+        Assert.NotNull(ventaAntes);
+        Assert.Equal(2, ventaAntes!.Pagos!.Length);
+        Assert.Equal(20000m, ventaAntes.MontoPagado);
+
+        var response = await client.PostAsJsonAsync($"/api/v1/ventas/ventas/{ventaId}/cancelar", new
+        {
+            motivo = "Cancelación conserva pagos",
+        });
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        var ventaDespues = await client.GetFromJsonAsync<VentaResponse>(
+            $"/api/v1/ventas/ventas/{ventaId}");
+        Assert.Equal(2, ventaDespues!.Estado);
+        Assert.Equal(4, ventaDespues.EstadoEntrega);
+        Assert.Equal(3, ventaDespues.EstadoPago);
+        Assert.Equal(20000m, ventaDespues.MontoPagado);
+        Assert.Equal(0m, ventaDespues.SaldoPendiente);
+        Assert.Equal(2, ventaDespues.Pagos!.Length);
+        Assert.Equal(
+            ventaAntes.Pagos.OrderBy(pago => pago.PagoVentaId),
+            ventaDespues.Pagos.OrderBy(pago => pago.PagoVentaId));
+        Assert.Contains(
+            ventaDespues.Pagos,
+            pago => pago.MetodoPago == "Efectivo" &&
+                pago.Monto == 15000m &&
+                pago.Referencia == "Caja 1");
+        Assert.Contains(
+            ventaDespues.Pagos,
+            pago => pago.MetodoPago == "Transferencia" &&
+                pago.Monto == 5000m &&
+                pago.Referencia == "TRF-ENTREGADA");
+
+        var existencias = await client.GetFromJsonAsync<ExistenciaResponse[]>(
+            $"/api/v1/inventario/lotes/{loteId}/existencias");
+        Assert.Equal(4, existencias![0].CantidadPaquetes);
+
+        var nuevoPagoResponse = await client.PostAsJsonAsync(
+            $"/api/v1/ventas/ventas/{ventaId}/pagos",
+            new
+            {
+                monto = 1000m,
+                fechaPago,
+                metodoPago = "Efectivo",
+                referencia = (string?)null,
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, nuevoPagoResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task Venta_AnulateEndpoint_DeliveredSaleWithPaidCommission_AnulatesCommission()
+    {
+        var factory = Factory;
+        var permissions = new (string Modulo, string Accion)[]
+        {
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Crear),
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Editar),
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Anular),
+            (Permissions.Modulos.VentasPrecios, Permissions.Actions.Ver),
+            (Permissions.Modulos.VentasPrecios, Permissions.Actions.Crear),
+            (Permissions.Modulos.InventarioPresentaciones, Permissions.Actions.Ver),
+            (Permissions.Modulos.InventarioTiposCafe, Permissions.Actions.Ver),
+            (Permissions.Modulos.InventarioLotes, Permissions.Actions.Ver),
+            (Permissions.Modulos.InventarioLotes, Permissions.Actions.Crear),
+            (Permissions.Modulos.InventarioMovimientos, Permissions.Actions.Ver),
+            (Permissions.Modulos.InventarioMovimientos, Permissions.Actions.Crear),
+            (Permissions.Modulos.InventarioExistencias, Permissions.Actions.Ver),
+        };
+        await factory.SeedUserWithPermissionsAsync(
+            "ventas-anulate-delivered-commission@test.local",
+            permissions);
+        using var client = await factory.CreateAuthenticatedClientAsync(
+            "ventas-anulate-delivered-commission@test.local");
+
+        var vendedorId = await SeedVendedorConComisionAsync(factory);
+        var (ventaId, loteId) = await CreateSaleForCancelAnulateAsync(
+            factory,
+            client,
+            vendedorId);
+
+        var deliveryResponse = await client.PutAsJsonAsync(
+            $"/api/v1/ventas/ventas/{ventaId}/estado-entrega",
+            new { estadoEntrega = 4 });
+        Assert.Equal(HttpStatusCode.NoContent, deliveryResponse.StatusCode);
+
+        var fechaPagoComision = new DateOnly(2026, 11, 20);
+        ComisionVenta comisionAntes;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+            var comision = await db.ComisionesVenta.SingleAsync(c => c.VentaId == ventaId);
+            comision.EstadoComision = EstadoComision.Pagada;
+            comision.FechaPago = fechaPagoComision;
+            comision.ReferenciaPago = "PAGO-COMISION-ENTREGADA";
+            await db.SaveChangesAsync();
+        }
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+            comisionAntes = await db.ComisionesVenta.AsNoTracking()
+                .SingleAsync(c => c.VentaId == ventaId);
+        }
+
+        var response = await client.PostAsJsonAsync($"/api/v1/ventas/ventas/{ventaId}/anular", new
+        {
+            motivo = "Anulación de venta entregada con comisión pagada",
+        });
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        var venta = await client.GetFromJsonAsync<VentaResponse>(
+            $"/api/v1/ventas/ventas/{ventaId}");
+        Assert.Equal(3, venta!.Estado);
+        Assert.Equal(4, venta.EstadoEntrega);
+        Assert.NotNull(venta.Comision);
+        Assert.Equal((int)EstadoComision.Anulada, venta.Comision!.EstadoComision);
+        Assert.Equal(comisionAntes.Monto, venta.Comision.Monto);
+        Assert.Equal(
+            "Anulación de venta entregada con comisión pagada",
+            venta.Comision.MotivoAnulacion);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+            var comisionDespues = await db.ComisionesVenta.AsNoTracking()
+                .SingleAsync(c => c.VentaId == ventaId);
+            Assert.Equal(EstadoComision.Anulada, comisionDespues.EstadoComision);
+            Assert.Equal(comisionAntes.Monto, comisionDespues.Monto);
+            Assert.Equal(comisionAntes.FechaPago, comisionDespues.FechaPago);
+            Assert.Equal(comisionAntes.ReferenciaPago, comisionDespues.ReferenciaPago);
+            Assert.Equal(fechaPagoComision, comisionDespues.FechaPago);
+            Assert.Equal("PAGO-COMISION-ENTREGADA", comisionDespues.ReferenciaPago);
+        }
+
+        var existencias = await client.GetFromJsonAsync<ExistenciaResponse[]>(
+            $"/api/v1/inventario/lotes/{loteId}/existencias");
+        Assert.Equal(4, existencias![0].CantidadPaquetes);
+    }
+
+    [Theory]
+    [InlineData("cancelar", 2, "CANCELACION-VENTA-", OrigenMovimientoLoteCafe.CancelacionVenta)]
+    [InlineData("anular", 3, "ANULACION-VENTA-", OrigenMovimientoLoteCafe.AnulacionVenta)]
+    public async Task Venta_CancelOrAnulate_ReadyToDeliverSale_RestoresStockAndKeepsDeliveryState(
+        string accion,
+        int estadoEsperado,
+        string prefijoReferencia,
+        OrigenMovimientoLoteCafe origenEsperado)
+    {
+        var factory = Factory;
+        var permissions = new (string Modulo, string Accion)[]
+        {
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Ver),
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Crear),
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Editar),
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Cancelar),
+            (Permissions.Modulos.VentasVentas, Permissions.Actions.Anular),
+            (Permissions.Modulos.VentasPrecios, Permissions.Actions.Ver),
+            (Permissions.Modulos.VentasPrecios, Permissions.Actions.Crear),
+            (Permissions.Modulos.InventarioPresentaciones, Permissions.Actions.Ver),
+            (Permissions.Modulos.InventarioTiposCafe, Permissions.Actions.Ver),
+            (Permissions.Modulos.InventarioLotes, Permissions.Actions.Ver),
+            (Permissions.Modulos.InventarioLotes, Permissions.Actions.Crear),
+            (Permissions.Modulos.InventarioMovimientos, Permissions.Actions.Ver),
+            (Permissions.Modulos.InventarioMovimientos, Permissions.Actions.Crear),
+            (Permissions.Modulos.InventarioExistencias, Permissions.Actions.Ver),
+        };
+        await factory.SeedUserWithPermissionsAsync(
+            $"ventas-{accion}-ready@test.local",
+            permissions);
+        using var client = await factory.CreateAuthenticatedClientAsync(
+            $"ventas-{accion}-ready@test.local");
+
+        var (ventaId, loteId) = await CreateSaleForCancelAnulateAsync(factory, client);
+
+        var deliveryResponse = await client.PutAsJsonAsync(
+            $"/api/v1/ventas/ventas/{ventaId}/estado-entrega",
+            new { estadoEntrega = 3 });
+        Assert.Equal(HttpStatusCode.NoContent, deliveryResponse.StatusCode);
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/v1/ventas/ventas/{ventaId}/{accion}",
+            new { motivo = $"Prueba de {accion} en lista para entregar" });
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        var venta = await client.GetFromJsonAsync<VentaResponse>(
+            $"/api/v1/ventas/ventas/{ventaId}");
+        Assert.Equal(estadoEsperado, venta!.Estado);
+        Assert.Equal(3, venta.EstadoEntrega);
+
+        var existencias = await client.GetFromJsonAsync<ExistenciaResponse[]>(
+            $"/api/v1/inventario/lotes/{loteId}/existencias");
+        Assert.Equal(4, existencias![0].CantidadPaquetes);
+
+        var referencia = $"{prefijoReferencia}{venta.NumeroVenta}";
+        var movimientos = await client.GetFromJsonAsync<MovimientoResponse[]>(
+            $"/api/v1/inventario/movimientos?referencia={Uri.EscapeDataString(referencia)}");
+        Assert.Single(movimientos!);
+        Assert.Equal((int)TipoMovimientoLoteCafe.AjustePositivo, movimientos![0].TipoMovimiento);
+        Assert.Equal((int)origenEsperado, movimientos[0].OrigenMovimiento);
+        Assert.Equal(1, movimientos[0].CantidadPaquetes);
+        Assert.Equal(referencia, movimientos[0].Referencia);
+        Assert.True(movimientos[0].UsuarioId.HasValue);
     }
 
     [Fact]
@@ -1607,18 +1997,16 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         await SeedVentaParaFiltroAsync(factory, 10_002, lote2);
         var ventaMixta = await SeedVentaParaFiltroAsync(factory, 10_003, lote1, lote2);
 
-        var ventas = await client.GetFromJsonAsync<VentaResponse[]>(
+        var listado = await client.GetFromJsonAsync<VentaListadoDto>(
             $"/api/v1/ventas/ventas?loteCafeId={lote1}");
 
-        Assert.NotNull(ventas);
-        Assert.Equal(2, ventas!.Length);
-        Assert.Contains(ventas, venta => venta.VentaId == ventaLote1);
-        Assert.Contains(ventas, venta => venta.VentaId == ventaMixta);
+        Assert.NotNull(listado);
+        Assert.Equal(2, listado!.Items.Count);
+        Assert.Contains(listado.Items, venta => venta.VentaId == ventaLote1);
+        Assert.Contains(listado.Items, venta => venta.VentaId == ventaMixta);
         Assert.All(
-            ventas,
-            venta => Assert.Contains(
-                venta.Detalles,
-                detalle => detalle.LoteCafeId == lote1));
+            listado.Items,
+            venta => Assert.Contains("LOTE-FILTRO-1", venta.CodigosLote));
     }
 
     [Fact]
@@ -1635,11 +2023,12 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         var loteSinVentas = await SeedLoteParaVentaAsync(factory, "LOTE-FILTRO-SIN", new DateTime(2024, 2, 1));
         await SeedVentaParaFiltroAsync(factory, 10_101, loteConVenta);
 
-        var ventas = await client.GetFromJsonAsync<VentaResponse[]>(
+        var listado = await client.GetFromJsonAsync<VentaListadoDto>(
             $"/api/v1/ventas/ventas?loteCafeId={loteSinVentas}");
 
-        Assert.NotNull(ventas);
-        Assert.Empty(ventas!);
+        Assert.NotNull(listado);
+        Assert.Empty(listado!.Items);
+        Assert.Equal(0, listado.Total);
     }
 
     [Fact]
@@ -1656,15 +2045,13 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         var ventaConLote = await SeedVentaParaFiltroAsync(factory, 10_201, lote);
         await SeedVentaParaFiltroAsync(factory, 10_202, (int?)null);
 
-        var ventas = await client.GetFromJsonAsync<VentaResponse[]>(
+        var listado = await client.GetFromJsonAsync<VentaListadoDto>(
             $"/api/v1/ventas/ventas?loteCafeId={lote}");
 
-        Assert.NotNull(ventas);
-        var venta = Assert.Single(ventas!);
+        Assert.NotNull(listado);
+        var venta = Assert.Single(listado!.Items);
         Assert.Equal(ventaConLote, venta.VentaId);
-        Assert.All(
-            venta.Detalles,
-            detalle => Assert.Equal(lote, detalle.LoteCafeId));
+        Assert.Equal(new[] { "LOTE-FILTRO-NULO" }, venta.CodigosLote);
     }
 
     private static async Task<int> SeedLoteParaVentaAsync(
@@ -1826,9 +2213,42 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         return comision.ComisionVentaId;
     }
 
+    private static async Task<int> SeedVendedorConComisionAsync(ProyectoCafeApiFactory factory)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var now = DateTime.UtcNow;
+
+        var regla = new ReglaComision
+        {
+            Nombre = $"Regla vendedor {Guid.NewGuid():N}"[..40],
+            Modalidad = ModalidadComision.PorcentajeVenta,
+            Valor = 5m,
+            VigenteDesde = new DateOnly(2020, 1, 1),
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = now,
+        };
+        db.ReglasComision.Add(regla);
+        await db.SaveChangesAsync();
+
+        var vendedor = new Vendedor
+        {
+            Nombre = $"Vendedor {Guid.NewGuid():N}"[..40],
+            ReglaComisionId = regla.ReglaComisionId,
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = now,
+        };
+        db.Vendedores.Add(vendedor);
+        await db.SaveChangesAsync();
+
+        return vendedor.VendedorId;
+    }
+
     private static async Task<(int VentaId, int LoteId)> CreateSaleForCancelAnulateAsync(
         ProyectoCafeApiFactory factory,
-        HttpClient client)
+        HttpClient client,
+        int? vendedorId = null,
+        object[]? pagos = null)
     {
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
 
@@ -1875,8 +2295,10 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         var createResponse = await client.PostAsJsonAsync("/api/v1/ventas/ventas", new
         {
             clienteId = (int?)null,
+            vendedorId,
             fechaVenta = (DateTime?)null,
             observacion = (string?)null,
+            pagos = pagos ?? Array.Empty<object>(),
             detalles = new[]
             {
                 new
@@ -1889,6 +2311,7 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
                 },
             },
         });
+        createResponse.EnsureSuccessStatusCode();
         var ventaId = (await createResponse.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["ventaId"];
 
         return (ventaId, loteId);
@@ -1969,5 +2392,10 @@ public sealed class VentasEndpointTests : ProyectoCafeApiTestBase, IClassFixture
         DateTime FechaProduccion);
 
     private sealed record ExistenciaResponse(int CantidadPaquetes);
-    private sealed record MovimientoResponse(int TipoMovimiento, int CantidadPaquetes, string? Referencia, int? UsuarioId);
+    private sealed record MovimientoResponse(
+        int TipoMovimiento,
+        int CantidadPaquetes,
+        string? Referencia,
+        int? UsuarioId,
+        int? OrigenMovimiento = null);
 }

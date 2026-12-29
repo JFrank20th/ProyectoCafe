@@ -363,7 +363,8 @@ internal static class CostoLoteTestData
         LoteExistenciaSeed existencia,
         int cantidadPaquetes,
         decimal precioUnitario,
-        int? numeroVenta = null)
+        int? numeroVenta = null,
+        bool vincularLote = false)
     {
         var now = DateTime.UtcNow;
         var numero = numeroVenta ?? Interlocked.Increment(ref _numeroCompra);
@@ -392,6 +393,7 @@ internal static class CostoLoteTestData
             [
                 new VentaDetalle
                 {
+                    LoteCafeId = vincularLote ? lote.Lote.LoteCafeId : null,
                     PresentacionCafeId = existencia.PresentacionCafeId,
                     TipoCafeId = existencia.TipoCafeId,
                     PrecioVentaId = precio.PrecioVentaId,

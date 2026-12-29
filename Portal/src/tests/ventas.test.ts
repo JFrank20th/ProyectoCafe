@@ -11,8 +11,10 @@ import {
   calcularTotalesHistorial,
   calculateVentaPaymentSummary,
   cancelVenta,
+  contarUnidadesVenta,
   countLotesSinTrazabilidad,
   createVenta,
+  desglosarPresentacionesVenta,
   estadoEntregaTranslationKey,
   estadoPagoBorradorTranslationKey,
   estadoPagoTranslationKey,
@@ -28,6 +30,10 @@ import {
   validateMotivoObsequio,
   validatePagoVentaInput,
 } from '@/lib/ventas/ventas';
+import {
+  buildVentasHistorialQuery,
+  ESTADO_PAGO_SIN_COBRO,
+} from '@/lib/ventas/historial';
 import { buildPrevisualizacionVentaQuery } from '@/lib/ventas/previsualizacion';
 
 const originalFetch = globalThis.fetch;
@@ -156,10 +162,17 @@ test('unique lot codes from sale details keep order and ignore empty or duplicat
   );
 });
 
+type DetalleFixture = {
+  ventaDetalleId: number;
+  cantidadPaquetes: number;
+  presentacionNombre?: string;
+  esObsequio?: boolean;
+};
+
 function ventaHistorialBase(
   overrides: Partial<{
     estado: number;
-    detalles: { ventaDetalleId: number }[];
+    detalles: DetalleFixture[];
     total: number;
     totalNeto: number | null;
     montoPagado: number;
@@ -185,16 +198,161 @@ test('esVentaRegistrada only accepts registered sales and tolerates missing valu
   assert.equal(esVentaRegistrada(undefined), false);
 });
 
+test('contarUnidadesVenta sums unidades across mixed presentations and lines', () => {
+  assert.equal(contarUnidadesVenta([]), 0);
+  assert.equal(contarUnidadesVenta(undefined), 0);
+  assert.equal(
+    contarUnidadesVenta([
+      { cantidadPaquetes: 2 },
+      { cantidadPaquetes: 1 },
+      { cantidadPaquetes: 3 },
+    ]),
+    6,
+  );
+
+  const detalles = [
+    { ventaDetalleId: 1, presentacionNombre: '250 g', cantidadPaquetes: 4 },
+    { ventaDetalleId: 2, presentacionNombre: '454 g', cantidadPaquetes: 2 },
+    { ventaDetalleId: 3, presentacionNombre: '2.500 g', cantidadPaquetes: 1 },
+  ];
+  assert.equal(contarUnidadesVenta(detalles), 7);
+});
+
+test('contarUnidadesVenta counts gift lines as unidades', () => {
+  const detalles = [
+    { ventaDetalleId: 1, cantidadPaquetes: 2, esObsequio: false },
+    { ventaDetalleId: 2, cantidadPaquetes: 3, esObsequio: true },
+  ];
+
+  assert.equal(contarUnidadesVenta(detalles), 5);
+});
+
+test('desglosarPresentacionesVenta garantiza las tres presentaciones estándar en orden', () => {
+  const desglose = desglosarPresentacionesVenta([
+    {
+      presentacionCafeId: 2,
+      presentacionCodigo: "454G",
+      presentacionNombre: "454 g",
+      pesoUnitarioGramos: 454,
+      cantidadPaquetes: 2,
+    },
+  ]);
+
+  assert.deepEqual(desglose, [
+    {
+      presentacionCafeId: null,
+      presentacionNombre: null,
+      pesoUnitarioGramos: 250,
+      cantidadPaquetes: 0,
+    },
+    {
+      presentacionCafeId: 2,
+      presentacionNombre: "454 g",
+      pesoUnitarioGramos: 454,
+      cantidadPaquetes: 2,
+    },
+    {
+      presentacionCafeId: null,
+      presentacionNombre: null,
+      pesoUnitarioGramos: 2500,
+      cantidadPaquetes: 0,
+    },
+  ]);
+});
+
+test('desglosarPresentacionesVenta agrupa cantidades y conserva presentaciones adicionales', () => {
+  const desglose = desglosarPresentacionesVenta([
+    {
+      presentacionCafeId: 1,
+      presentacionCodigo: "250G",
+      presentacionNombre: "250 g",
+      pesoUnitarioGramos: 250,
+      cantidadPaquetes: 2,
+    },
+    {
+      presentacionCafeId: 3,
+      presentacionCodigo: "2500G",
+      presentacionNombre: "2.500 g",
+      pesoUnitarioGramos: 2500,
+      cantidadPaquetes: 1,
+    },
+    {
+      presentacionCafeId: 1,
+      presentacionCodigo: "250G",
+      presentacionNombre: "250 g",
+      pesoUnitarioGramos: 250,
+      cantidadPaquetes: 4,
+    },
+    {
+      presentacionCafeId: 4,
+      presentacionCodigo: "500G",
+      presentacionNombre: "500 g",
+      pesoUnitarioGramos: 500,
+      cantidadPaquetes: 1,
+    },
+  ]);
+
+  assert.deepEqual(
+    desglose.map((item) => [item.pesoUnitarioGramos, item.cantidadPaquetes]),
+    [
+      [250, 6],
+      [454, 0],
+      [2500, 1],
+      [500, 1],
+    ],
+  );
+});
+
+test('el historial muestra el desglose por presentación y unifica total/pagado y estado/pago', () => {
+  const source = readFileSync(
+    join(process.cwd(), 'src', 'components', 'ventas', 'ventas-historial-panel.tsx'),
+    'utf8',
+  );
+
+  assert.match(source, /desglosarPresentacionesVenta/);
+  assert.match(source, /DesglosePresentacionesCell/);
+  assert.match(source, /`\$\{ts\('totalLabel'\)\} \/ \$\{ts\('paidLabel'\)\}`/);
+  assert.match(
+    source,
+    /`\$\{tf\('status'\)\} \/ \$\{ts\('paymentStatusLabel'\)\}`/,
+  );
+});
+
+test('calcularTotalesHistorial counts gift unidades of registered sales', () => {
+  const ventas = [
+    ventaHistorialBase({
+      estado: 1,
+      detalles: [
+        { ventaDetalleId: 1, cantidadPaquetes: 2 },
+        { ventaDetalleId: 2, cantidadPaquetes: 3, esObsequio: true },
+      ],
+      total: 50000,
+      montoPagado: 50000,
+      saldoPendiente: 0,
+    }),
+  ];
+
+  assert.deepEqual(calcularTotalesHistorial(ventas), {
+    productos: 5,
+    total: 50000,
+    pagado: 50000,
+    saldo: 0,
+  });
+});
+
 test('calcularTotalesHistorial sums products, total, paid and balance', () => {
   const ventas = [
     ventaHistorialBase({
-      detalles: [{ ventaDetalleId: 1 }, { ventaDetalleId: 2 }],
+      detalles: [
+        { ventaDetalleId: 1, cantidadPaquetes: 2 },
+        { ventaDetalleId: 2, cantidadPaquetes: 1 },
+      ],
       total: 120000,
       montoPagado: 100000,
       saldoPendiente: 20000,
     }),
     ventaHistorialBase({
-      detalles: [{ ventaDetalleId: 3 }],
+      detalles: [{ ventaDetalleId: 3, cantidadPaquetes: 4 }],
       total: 80000,
       montoPagado: 80000,
       saldoPendiente: 0,
@@ -202,7 +360,7 @@ test('calcularTotalesHistorial sums products, total, paid and balance', () => {
   ];
 
   assert.deepEqual(calcularTotalesHistorial(ventas), {
-    productos: 3,
+    productos: 7,
     total: 200000,
     pagado: 180000,
     saldo: 20000,
@@ -227,17 +385,17 @@ test('calcularTotalesHistorial handles sales with different numbers of details',
       saldoPendiente: 0,
     }),
     ventaHistorialBase({
-      detalles: [{ ventaDetalleId: 1 }],
+      detalles: [{ ventaDetalleId: 1, cantidadPaquetes: 1 }],
       total: 30000,
       montoPagado: 10000,
       saldoPendiente: 20000,
     }),
     ventaHistorialBase({
       detalles: [
-        { ventaDetalleId: 2 },
-        { ventaDetalleId: 3 },
-        { ventaDetalleId: 4 },
-        { ventaDetalleId: 5 },
+        { ventaDetalleId: 2, cantidadPaquetes: 2 },
+        { ventaDetalleId: 3, cantidadPaquetes: 1 },
+        { ventaDetalleId: 4, cantidadPaquetes: 3 },
+        { ventaDetalleId: 5, cantidadPaquetes: 1 },
       ],
       total: 90000,
       montoPagado: 45000,
@@ -246,7 +404,7 @@ test('calcularTotalesHistorial handles sales with different numbers of details',
   ];
 
   assert.deepEqual(calcularTotalesHistorial(ventas), {
-    productos: 5,
+    productos: 8,
     total: 120000,
     pagado: 55000,
     saldo: 65000,
@@ -256,19 +414,22 @@ test('calcularTotalesHistorial handles sales with different numbers of details',
 test('calcularTotalesHistorial reflects only the filtered subset', () => {
   const ventas = [
     ventaHistorialBase({
-      detalles: [{ ventaDetalleId: 1 }, { ventaDetalleId: 2 }],
+      detalles: [
+        { ventaDetalleId: 1, cantidadPaquetes: 2 },
+        { ventaDetalleId: 2, cantidadPaquetes: 3 },
+      ],
       total: 50000,
       montoPagado: 50000,
       saldoPendiente: 0,
     }),
     ventaHistorialBase({
-      detalles: [{ ventaDetalleId: 3 }],
+      detalles: [{ ventaDetalleId: 3, cantidadPaquetes: 4 }],
       total: 0,
       montoPagado: 0,
       saldoPendiente: 0,
     }),
     ventaHistorialBase({
-      detalles: [{ ventaDetalleId: 4 }],
+      detalles: [{ ventaDetalleId: 4, cantidadPaquetes: 1 }],
       total: 75000,
       montoPagado: 25000,
       saldoPendiente: 50000,
@@ -277,7 +438,7 @@ test('calcularTotalesHistorial reflects only the filtered subset', () => {
 
   const soloSinCobro = ventas.filter((venta) => venta.total <= 0);
   assert.deepEqual(calcularTotalesHistorial(soloSinCobro), {
-    productos: 1,
+    productos: 4,
     total: 0,
     pagado: 0,
     saldo: 0,
@@ -285,7 +446,7 @@ test('calcularTotalesHistorial reflects only the filtered subset', () => {
 
   const subconjunto = ventas.slice(0, 2);
   assert.deepEqual(calcularTotalesHistorial(subconjunto), {
-    productos: 3,
+    productos: 9,
     total: 50000,
     pagado: 50000,
     saldo: 0,
@@ -296,21 +457,27 @@ test('calcularTotalesHistorial excluye ventas canceladas y anuladas de todos los
   const ventas = [
     ventaHistorialBase({
       estado: 1,
-      detalles: [{ ventaDetalleId: 1 }, { ventaDetalleId: 2 }],
+      detalles: [
+        { ventaDetalleId: 1, cantidadPaquetes: 2 },
+        { ventaDetalleId: 2, cantidadPaquetes: 3 },
+      ],
       total: 100000,
       montoPagado: 60000,
       saldoPendiente: 40000,
     }),
     ventaHistorialBase({
       estado: 2,
-      detalles: [{ ventaDetalleId: 3 }],
+      detalles: [{ ventaDetalleId: 3, cantidadPaquetes: 4 }],
       total: 50000,
       montoPagado: 20000,
       saldoPendiente: 30000,
     }),
     ventaHistorialBase({
       estado: 3,
-      detalles: [{ ventaDetalleId: 4 }, { ventaDetalleId: 5 }],
+      detalles: [
+        { ventaDetalleId: 4, cantidadPaquetes: 1 },
+        { ventaDetalleId: 5, cantidadPaquetes: 2 },
+      ],
       total: 70000,
       montoPagado: 70000,
       saldoPendiente: 0,
@@ -318,7 +485,7 @@ test('calcularTotalesHistorial excluye ventas canceladas y anuladas de todos los
   ];
 
   assert.deepEqual(calcularTotalesHistorial(ventas), {
-    productos: 2,
+    productos: 5,
     total: 100000,
     pagado: 60000,
     saldo: 40000,
@@ -329,14 +496,17 @@ test('calcularTotalesHistorial returns zeroes when all sales are cancelled or an
   const ventas = [
     ventaHistorialBase({
       estado: 2,
-      detalles: [{ ventaDetalleId: 1 }],
+      detalles: [{ ventaDetalleId: 1, cantidadPaquetes: 2 }],
       total: 50000,
       montoPagado: 20000,
       saldoPendiente: 30000,
     }),
     ventaHistorialBase({
       estado: 3,
-      detalles: [{ ventaDetalleId: 2 }, { ventaDetalleId: 3 }],
+      detalles: [
+        { ventaDetalleId: 2, cantidadPaquetes: 1 },
+        { ventaDetalleId: 3, cantidadPaquetes: 3 },
+      ],
       total: 70000,
       montoPagado: 70000,
       saldoPendiente: 0,
@@ -355,7 +525,7 @@ test('calcularTotalesHistorial prefers totalNeto over total when present', () =>
   const ventas = [
     ventaHistorialBase({
       estado: 1,
-      detalles: [{ ventaDetalleId: 1 }],
+      detalles: [{ ventaDetalleId: 1, cantidadPaquetes: 3 }],
       total: 120000,
       totalNeto: 100000,
       montoPagado: 100000,
@@ -364,7 +534,7 @@ test('calcularTotalesHistorial prefers totalNeto over total when present', () =>
   ];
 
   assert.deepEqual(calcularTotalesHistorial(ventas), {
-    productos: 1,
+    productos: 3,
     total: 100000,
     pagado: 100000,
     saldo: 0,
@@ -510,6 +680,10 @@ test('registered zero-total sales are shown as no charge and not as pending debt
     estadoPagoVentaTranslationKey({ total: 50000, estadoPago: 3 }),
     'paymentStatusPaid',
   );
+  assert.equal(
+    estadoPagoVentaTranslationKey({ total: 50000, estadoPago: null }),
+    'paymentStatusNotApplicable',
+  );
 });
 
 test('gift reason validation requires text and limits it to 250 characters', () => {
@@ -519,6 +693,146 @@ test('gift reason validation requires text and limits it to 250 characters', () 
   assert.equal(validateMotivoObsequio('A'.repeat(250)), null);
   assert.equal(validateMotivoObsequio('A'.repeat(251)), 'maxLength');
   assert.equal(validateMotivoObsequio('  Degustación en tienda  '), null);
+});
+
+test('historial query sends repeated parameters for multi-select filters', () => {
+  const query = buildVentasHistorialQuery({
+    clienteIds: ['3', '1'],
+    loteCafeIds: ['10', '20'],
+    estados: ['1', '2'],
+    estadosPago: ['1', '3'],
+    estadosEntrega: ['1', '4'],
+  });
+  const params = new URLSearchParams(query);
+
+  assert.deepEqual(params.getAll('clienteId'), ['3', '1']);
+  assert.deepEqual(params.getAll('loteCafeId'), ['10', '20']);
+  assert.deepEqual(params.getAll('estado'), ['1', '2']);
+  assert.deepEqual(params.getAll('estadoPago'), ['1', '3']);
+  assert.deepEqual(params.getAll('estadoEntrega'), ['1', '4']);
+});
+
+test('historial query maps Sin cobro to estadoPago=4', () => {
+  assert.equal(ESTADO_PAGO_SIN_COBRO, '4');
+  const query = buildVentasHistorialQuery({
+    estadosPago: [ESTADO_PAGO_SIN_COBRO],
+  });
+  assert.equal(query, 'estadoPago=4');
+  assert.equal(query.includes('noCharge'), false);
+});
+
+test('historial query omits empty lists and blank simple filters', () => {
+  assert.equal(buildVentasHistorialQuery({}), '');
+  assert.equal(
+    buildVentasHistorialQuery({
+      numeroVenta: '   ',
+      clienteIds: [],
+      loteCafeIds: [],
+      estados: [],
+      estadosPago: [],
+      estadosEntrega: [],
+      fechaDesde: ' ',
+      fechaHasta: '',
+    }),
+    '',
+  );
+});
+
+test('historial query includes pagination parameters alongside filters', () => {
+  const query = buildVentasHistorialQuery({
+    numeroVenta: '42',
+    estados: ['1'],
+    pagina: 2,
+    tamanoPagina: 50,
+  });
+  const params = new URLSearchParams(query);
+
+  assert.equal(params.get('numeroVenta'), '42');
+  assert.deepEqual(params.getAll('estado'), ['1']);
+  assert.equal(params.get('pagina'), '2');
+  assert.equal(params.get('tamanoPagina'), '50');
+});
+
+test('historial query trims and validates pagination parameters', () => {
+  assert.equal(buildVentasHistorialQuery({ pagina: '', tamanoPagina: null }), '');
+  assert.equal(buildVentasHistorialQuery({ pagina: 0, tamanoPagina: -1 }), '');
+  assert.equal(buildVentasHistorialQuery({ pagina: 1.5, tamanoPagina: 'abc' }), '');
+  assert.equal(
+    buildVentasHistorialQuery({ pagina: ' 3 ', tamanoPagina: ' 100 ' }),
+    'pagina=3&tamanoPagina=100',
+  );
+});
+
+test('historial query combines simple and repeated filters', () => {
+  const query = buildVentasHistorialQuery({
+    numeroVenta: ' 42 ',
+    clienteIds: ['1', '2'],
+    loteCafeIds: ['9'],
+    estados: ['1'],
+    estadosPago: ['2', '4'],
+    estadosEntrega: ['3'],
+    fechaDesde: '2026-01-01',
+    fechaHasta: '2026-01-31',
+  });
+  const params = new URLSearchParams(query);
+
+  assert.equal(params.get('numeroVenta'), '42');
+  assert.deepEqual(params.getAll('clienteId'), ['1', '2']);
+  assert.deepEqual(params.getAll('loteCafeId'), ['9']);
+  assert.deepEqual(params.getAll('estado'), ['1']);
+  assert.deepEqual(params.getAll('estadoPago'), ['2', '4']);
+  assert.deepEqual(params.getAll('estadoEntrega'), ['3']);
+  assert.equal(params.get('fechaDesde'), '2026-01-01');
+  assert.equal(params.get('fechaHasta'), '2026-01-31');
+});
+
+test('el historial usa filtros múltiples y no filtra Sin cobro localmente', () => {
+  const source = readFileSync(
+    join(process.cwd(), 'src', 'components', 'ventas', 'ventas-historial-panel.tsx'),
+    'utf8',
+  );
+
+  assert.match(source, /buildVentasHistorialQuery/);
+  assert.match(source, /MultiAutocompleteFilter/);
+  assert.match(source, /MultiSelectFilter/);
+  assert.match(source, /ESTADO_PAGO_SIN_COBRO/);
+  assert.equal(source.includes('filteredItems'), false);
+  assert.equal(source.includes("'noCharge'"), false);
+});
+
+test('el historial valida el número de venta antes de consultar', () => {
+  const source = readFileSync(
+    join(process.cwd(), 'src', 'components', 'ventas', 'ventas-historial-panel.tsx'),
+    'utf8',
+  );
+
+  assert.match(source, /saleNumberInvalid/);
+  assert.match(source, /inputMode: 'numeric'/);
+});
+
+test('los textos de filtros múltiples existen en los cuatro idiomas', () => {
+  const keys = [
+    'allPaymentStatuses',
+    'allDeliveryStatuses',
+    'filterSearchPlaceholder',
+    'filterNoOptions',
+    'filterMoreSelected',
+  ];
+
+  for (const locale of ['es', 'en', 'fr', 'pt']) {
+    const messages = JSON.parse(
+      readFileSync(join(process.cwd(), 'messages', `${locale}.json`), 'utf8'),
+    ) as { sales?: Record<string, string> };
+
+    for (const key of keys) {
+      assert.equal(
+        typeof messages.sales?.[key],
+        'string',
+        `Falta sales.${key} en ${locale}.json`,
+      );
+      assert.ok(messages.sales?.[key]?.trim(), `sales.${key} está vacío en ${locale}.json`);
+    }
+  }
 });
 
 test('preview query requests gift mode only when the line is a gift', () => {
@@ -610,4 +924,47 @@ test('sale creation sends gift flags and reasons per detail line', async () => {
   assert.equal(body.detalles[0].motivoObsequio, null);
   assert.equal(body.detalles[1].esObsequio, true);
   assert.equal(body.detalles[1].motivoObsequio, 'Degustación en tienda');
+});
+
+test('el detalle permite cancelar o anular ventas entregadas con advertencia y confirmación específicas', () => {
+  const source = readFileSync(
+    join(process.cwd(), 'src', 'components', 'ventas', 'venta-detalle-dialog.tsx'),
+    'utf8',
+  );
+
+  assert.equal(source.includes('estadoEntrega !== 4'), false);
+  assert.match(source, /ventaActual\.estado === 1 \?/);
+  assert.match(source, /const isDelivered = ventaActual\.estadoEntrega === 4;/);
+  assert.match(source, /isDelivered \? ts\('confirmCancelDeliveredSale'\) : ts\('confirmCancelSale'\)/);
+  assert.match(source, /isDelivered \? ts\('confirmAnulateDeliveredSale'\) : ts\('confirmAnulateSale'\)/);
+  assert.match(source, /deliveredSaleActionWarningTitle/);
+  assert.match(source, /deliveredSaleActionWarningInventory/);
+  assert.match(source, /deliveredSaleActionWarningPayments/);
+  assert.match(source, /deliveredSaleActionWarningReturned/);
+});
+
+test('los textos de advertencia para ventas entregadas existen en los cuatro idiomas', () => {
+  const keys = [
+    'deliveredSaleActionWarningTitle',
+    'deliveredSaleActionWarningInventory',
+    'deliveredSaleActionWarningPayments',
+    'deliveredSaleActionWarningReturned',
+    'confirmCancelDeliveredSale',
+    'confirmAnulateDeliveredSale',
+  ];
+
+  for (const locale of ['es', 'en', 'fr', 'pt']) {
+    const messages = JSON.parse(
+      readFileSync(join(process.cwd(), 'messages', `${locale}.json`), 'utf8'),
+    ) as { sales?: Record<string, string> };
+
+    for (const key of keys) {
+      assert.equal(
+        typeof messages.sales?.[key],
+        'string',
+        `Falta sales.${key} en ${locale}.json`,
+      );
+      assert.ok(messages.sales?.[key]?.trim(), `sales.${key} está vacío en ${locale}.json`);
+    }
+  }
 });

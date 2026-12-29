@@ -39,12 +39,42 @@ public sealed class VentaService(
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
     private readonly TimeProvider _timeProvider = timeProvider;
 
-    public async Task<IReadOnlyList<VentaDto>> GetVentasAsync(VentaFiltro? filtro, CancellationToken ct)
+    public async Task<OperationResult<VentaListadoDto>> GetVentasAsync(
+        VentaFiltro? filtro,
+        int pagina,
+        int tamanoPagina,
+        CancellationToken ct)
     {
-        var list = filtro is null
-            ? await _ventas.ListAsync(ct)
-            : await _ventas.ListFilteredAsync(filtro, ct);
-        return list.Select(Map).ToArray();
+        filtro ??= new VentaFiltro();
+        if (filtro.FechaDesde.HasValue &&
+            filtro.FechaHasta.HasValue &&
+            filtro.FechaDesde.Value > filtro.FechaHasta.Value)
+        {
+            return OperationResult<VentaListadoDto>.Validation(Error(
+                "fechaHasta",
+                "La fecha hasta no puede ser anterior a la fecha desde."));
+        }
+
+        var paginaNormalizada = Math.Max(1, pagina);
+        var tamanoNormalizado = Math.Clamp(tamanoPagina, 1, 100);
+        var resultado = await _ventas.ListarVentasAsync(
+            filtro,
+            paginaNormalizada,
+            tamanoNormalizado,
+            ct);
+        var totalPaginas = resultado.Total == 0
+            ? 0
+            : (resultado.Total + tamanoNormalizado - 1) / tamanoNormalizado;
+
+        return OperationResult<VentaListadoDto>.Success(new VentaListadoDto
+        {
+            Items = resultado.Items,
+            Total = resultado.Total,
+            Pagina = paginaNormalizada,
+            TamanoPagina = tamanoNormalizado,
+            TotalPaginas = totalPaginas,
+            Resumen = resultado.Resumen,
+        });
     }
 
     public async Task<IReadOnlyList<LoteVentaOpcionDto>> GetLotesVentaAsync(CancellationToken ct)
@@ -812,13 +842,6 @@ public sealed class VentaService(
                     return OperationResult.Validation(Error(
                         nameof(EstadoVenta),
                         "La venta ya está cancelada o anulada."));
-                }
-
-                if (venta.EstadoEntrega == EstadoEntregaVenta.Entregada)
-                {
-                    return OperationResult.Validation(Error(
-                        nameof(EstadoEntregaVenta),
-                        "No se puede cancelar o anular una venta entregada."));
                 }
 
                 foreach (var loteId in venta.Detalles

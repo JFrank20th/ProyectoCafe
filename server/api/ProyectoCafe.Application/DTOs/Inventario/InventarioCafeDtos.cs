@@ -133,6 +133,9 @@ public sealed class LoteCafeResumenDto
     public bool PuedeEliminarse { get; set; }
     public bool PuedeEditarMateriaPrima { get; set; }
     public bool PuedeEditarLote { get; set; }
+    public List<string> MotivosNoEditarMateriaPrima { get; set; } = new();
+    public List<string> MotivosNoEditarLote { get; set; } = new();
+    public List<string> MotivosNoEliminarLote { get; set; } = new();
     public List<LoteCafeVariedadDto> Variedades { get; set; } = new();
     public List<LoteCafeTipoCompraDto> TiposCompra { get; set; } = new();
     public List<LoteCafeConsumoDto> Consumos { get; set; } = new();
@@ -176,6 +179,9 @@ public sealed class LoteCafeDetalleDto
     public bool PuedeEliminarse { get; set; }
     public bool PuedeEditarMateriaPrima { get; set; }
     public bool PuedeEditarLote { get; set; }
+    public List<string> MotivosNoEditarMateriaPrima { get; set; } = new();
+    public List<string> MotivosNoEditarLote { get; set; } = new();
+    public List<string> MotivosNoEliminarLote { get; set; } = new();
     public List<LoteCafeVariedadDto> Variedades { get; set; } = new();
     public List<LoteCafeTipoCompraDto> TiposCompra { get; set; } = new();
     public List<LoteCafeConsumoDto> Consumos { get; set; } = new();

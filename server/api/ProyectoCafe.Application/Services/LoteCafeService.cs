@@ -282,23 +282,23 @@ public sealed class LoteCafeService(
             .ToDictionary(x => x.Key, x => (IReadOnlyList<LoteCafeConsumoRow>)x.ToArray());
         var parametros = await _costos.GetParametrosCosteoAsync(ct);
         var lotesConVentasActivas = await _lotes.ListLoteIdsConVentasActivasAsync(
-            rows.Select(x => x.LoteCafeId).ToArray(),
+            loteIds,
             ct);
+        var lotesConMovimientosBloqueantes =
+            await _lotes.ListLoteIdsConMovimientosBloqueantesAsync(loteIds, ct);
 
         var result = new List<LoteCafeResumenDto>(rows.Count);
         foreach (var row in rows)
         {
             var consumosLote = consumosPorLote.GetValueOrDefault(row.LoteCafeId) ?? [];
-            var errors = new Dictionary<string, string[]>();
-            var tieneVentas = await _costos.LoteTieneVentasAsync(row.LoteCafeId, ct);
-            EvaluarElegibilidadMateriaPrima(
-                row.Estado,
-                row.FechaProduccion,
-                EsTrazabilidadCompleta(row.PesoMateriaPrimaKg, consumosLote),
-                tieneVentas,
-                !row.PuedeEliminarse,
-                parametros,
-                errors);
+            var elegibilidad = LoteCafeElegibilidadEvaluador.Evaluar(
+                new LoteCafeElegibilidadContexto(
+                    row.Estado,
+                    row.FechaProduccion,
+                    EsTrazabilidadCompleta(row.PesoMateriaPrimaKg, consumosLote),
+                    lotesConVentasActivas.Contains(row.LoteCafeId),
+                    lotesConMovimientosBloqueantes.Contains(row.LoteCafeId),
+                    parametros));
 
             result.Add(MapResumen(
                 row,
@@ -307,10 +307,7 @@ public sealed class LoteCafeService(
                 tipoCompraNames,
                 consumosLote,
                 paquetesProduccionPorLote.GetValueOrDefault(row.LoteCafeId) ?? [],
-                errors.Count == 0,
-                PuedeEditarLote(
-                    row.Estado,
-                    lotesConVentasActivas.Contains(row.LoteCafeId))));
+                elegibilidad));
         }
 
         return result;
@@ -328,26 +325,17 @@ public sealed class LoteCafeService(
 
         var existencias = await _lotes.ListExistenciasAsync(loteCafeId, ct);
         var consumos = await _lotes.ListConsumosAsync([loteCafeId], ct);
-        var tieneMovimientosNoProduccionInicial =
-            await _lotes.TieneMovimientosNoProduccionInicialAsync(loteCafeId, ct);
-        var puedeEliminarse = !tieneMovimientosNoProduccionInicial;
-
         var trazabilidadCompleta = EsTrazabilidadCompleta(
             lote.PesoMateriaPrimaKg,
             consumos);
-        var elegibilidadErrors = new Dictionary<string, string[]>();
-        EvaluarElegibilidadMateriaPrima(
-            lote.Estado,
-            lote.FechaProduccion,
-            trazabilidadCompleta,
-            await _costos.LoteTieneVentasAsync(loteCafeId, ct),
-            tieneMovimientosNoProduccionInicial,
-            await _costos.GetParametrosCosteoAsync(ct),
-            elegibilidadErrors);
-        var puedeEditarMateriaPrima = elegibilidadErrors.Count == 0;
-        var puedeEditarLote = PuedeEditarLote(
-            lote.Estado,
-            await _lotes.TieneVentasActivasAsync(loteCafeId, ct));
+        var elegibilidad = LoteCafeElegibilidadEvaluador.Evaluar(
+            new LoteCafeElegibilidadContexto(
+                lote.Estado,
+                lote.FechaProduccion,
+                trazabilidadCompleta,
+                await _lotes.TieneVentasActivasAsync(loteCafeId, ct),
+                await _lotes.TieneMovimientosBloqueantesAsync(loteCafeId, ct),
+                await _costos.GetParametrosCosteoAsync(ct)));
 
         var variedad = lote.VariedadCafeId.HasValue
             ? await _variedades.FindAsync(lote.VariedadCafeId.Value, ct)
@@ -394,9 +382,13 @@ public sealed class LoteCafeService(
             TrazabilidadCompleta = trazabilidadCompleta,
             TrazabilidadRegularizadaEn = lote.TrazabilidadRegularizadaEn,
             RegularizadoPorUsuarioId = lote.RegularizadoPorUsuarioId,
-            PuedeEliminarse = puedeEliminarse,
-            PuedeEditarMateriaPrima = puedeEditarMateriaPrima,
-            PuedeEditarLote = puedeEditarLote,
+            PuedeEliminarse = elegibilidad.PuedeEliminarse,
+            PuedeEditarMateriaPrima = elegibilidad.PuedeEditarMateriaPrima,
+            PuedeEditarLote = elegibilidad.PuedeEditarLote,
+            MotivosNoEditarMateriaPrima =
+                elegibilidad.MotivosNoEditarMateriaPrima.ToList(),
+            MotivosNoEditarLote = elegibilidad.MotivosNoEditarLote.ToList(),
+            MotivosNoEliminarLote = elegibilidad.MotivosNoEliminarLote.ToList(),
             Variedades = variedades,
             TiposCompra = tipos,
             Consumos = consumos.Select(MapConsumo).ToList(),
@@ -831,10 +823,11 @@ public sealed class LoteCafeService(
     }
 
     /// <summary>
-    /// Edita los consumos de materia prima de un lote ya creado. Versiona el
-    /// ledger (marca los consumos anteriores como no vigentes y registra reversas
-    /// y consumos nuevos), ajusta el inventario por deltas, guarda la auditoría y
-    /// resincroniza el costo de materia prima dentro de la misma transacción.
+    /// Edita los consumos de materia prima de un lote ya creado sin ventas
+    /// activas ni movimientos bloqueantes. Versiona el ledger (marca los consumos
+    /// anteriores como no vigentes y registra reversas y consumos nuevos), ajusta
+    /// el inventario por deltas, guarda la auditoría y resincroniza el costo de
+    /// materia prima dentro de la misma transacción.
     /// </summary>
     public async Task<OperationResult<LoteCafeDetalleDto>> ActualizarConsumosAsync(
         int loteCafeId,
@@ -916,14 +909,19 @@ public sealed class LoteCafeService(
         }
 
         var errors = new Dictionary<string, string[]>();
-        EvaluarElegibilidadMateriaPrima(
-            lote.Estado,
-            lote.FechaProduccion,
-            EsTrazabilidadCompleta(lote.PesoMateriaPrimaKg, consumosVigentes.Count),
-            await _costos.LoteTieneVentasAsync(loteCafeId, ct),
-            await _lotes.TieneMovimientosNoProduccionInicialAsync(loteCafeId, ct),
-            await _costos.GetParametrosCosteoAsync(ct),
-            errors);
+        var elegibilidad = LoteCafeElegibilidadEvaluador.Evaluar(
+            new LoteCafeElegibilidadContexto(
+                lote.Estado,
+                lote.FechaProduccion,
+                EsTrazabilidadCompleta(
+                    lote.PesoMateriaPrimaKg,
+                    consumosVigentes.Count),
+                await _lotes.TieneVentasActivasAsync(loteCafeId, ct),
+                await _lotes.TieneMovimientosBloqueantesAsync(loteCafeId, ct),
+                await _costos.GetParametrosCosteoAsync(ct)));
+        AgregarErroresEdicionMateriaPrima(
+            errors,
+            elegibilidad.MotivosNoEditarMateriaPrima);
 
         var keyConsumos = nameof(ActualizarConsumosLoteRequest.Consumos);
         var anterioresPorCompra = consumosVigentes
@@ -1179,22 +1177,10 @@ public sealed class LoteCafeService(
         }
 
         var errors = new Dictionary<string, string[]>();
-
-        if (lote.Estado != EstadoLoteCafe.Activo)
-        {
-            AddError(
-                errors,
-                "Estado",
-                "Solo se pueden editar lotes con estado activo.");
-        }
-
-        if (await _lotes.TieneVentasActivasAsync(loteCafeId, ct))
-        {
-            AddError(
-                errors,
-                "Lote",
-                "El lote tiene ventas activas y no se puede editar.");
-        }
+        var motivosEdicionLote = LoteCafeElegibilidadEvaluador.EvaluarEditarLote(
+            lote.Estado,
+            await _lotes.TieneVentasActivasAsync(loteCafeId, ct));
+        AgregarErroresEdicionLote(errors, motivosEdicionLote);
 
         if (await _lotes.CodigoExistsExcludingAsync(data.CodigoLote, loteCafeId, ct))
         {
@@ -1231,8 +1217,9 @@ public sealed class LoteCafeService(
     }
 
     /// <summary>
-    /// Elimina lógicamente un lote sin ventas ni movimientos posteriores a la
-    /// producción inicial. Revierte cada consumo de materia prima.
+    /// Elimina lógicamente un lote sin ventas activas ni movimientos bloqueantes
+    /// (ajustes u otros). Revierte cada consumo vigente de materia prima y
+    /// conserva el historial de producción, ventas y reversas de venta.
     /// </summary>
     public async Task<OperationResult> DeleteLoteAsync(
         int loteCafeId,
@@ -1260,13 +1247,17 @@ public sealed class LoteCafeService(
                     return OperationResult.NotFound();
                 }
 
-                if (await _lotes.TieneMovimientosNoProduccionInicialAsync(
-                    loteCafeId,
-                    token))
+                var motivosEliminacion =
+                    LoteCafeElegibilidadEvaluador.EvaluarEliminarLote(
+                        await _lotes.TieneVentasActivasAsync(loteCafeId, token),
+                        await _lotes.TieneMovimientosBloqueantesAsync(
+                            loteCafeId,
+                            token));
+                if (motivosEliminacion.Count > 0)
                 {
-                    return OperationResult.Validation(Error(
-                        "Lote",
-                        "El lote tiene ventas o movimientos posteriores a su producción inicial. No se puede eliminar sin afectar el historial."));
+                    var errors = new Dictionary<string, string[]>();
+                    AgregarErroresEliminacionLote(errors, motivosEliminacion);
+                    return OperationResult.Validation(errors);
                 }
 
                 var consumos = await _inventarios.ListConsumosLoteAsync(
@@ -1508,11 +1499,6 @@ public sealed class LoteCafeService(
 
         return errors.Count == 0;
     }
-
-    private static bool PuedeEditarLote(
-        EstadoLoteCafe estado,
-        bool tieneVentasActivas) =>
-        estado == EstadoLoteCafe.Activo && !tieneVentasActivas;
 
     private static bool TryNormalizeLote(
         CreateLoteCafeRequest request,
@@ -1796,60 +1782,99 @@ public sealed class LoteCafeService(
         return errors.Count == 0;
     }
 
-    private static void EvaluarElegibilidadMateriaPrima(
-        EstadoLoteCafe estado,
-        DateOnly fechaProduccion,
-        bool trazabilidadCompleta,
-        bool tieneVentas,
-        bool tieneMovimientosNoProduccionInicial,
-        ParametroCosteo? parametros,
-        Dictionary<string, string[]> errors)
+    private static void AgregarErroresEdicionMateriaPrima(
+        Dictionary<string, string[]> errors,
+        IReadOnlyList<string> motivos)
     {
-        if (estado is not (EstadoLoteCafe.Activo or EstadoLoteCafe.Agotado))
+        foreach (var motivo in motivos)
         {
-            AddError(
-                errors,
-                "Estado",
-                "Solo se pueden editar consumos de lotes activos o agotados.");
+            switch (motivo)
+            {
+                case MotivosNoElegibilidadLoteCafe.EstadoInvalido:
+                    AddError(
+                        errors,
+                        "Estado",
+                        "Solo se pueden editar consumos de lotes activos o agotados.");
+                    break;
+                case MotivosNoElegibilidadLoteCafe.SinTrazabilidad:
+                    AddError(
+                        errors,
+                        "Trazabilidad",
+                        "El lote no tiene trazabilidad completa de materia prima. Utilice la regularización de trazabilidad.");
+                    break;
+                case MotivosNoElegibilidadLoteCafe.VentaActiva:
+                    AddError(
+                        errors,
+                        "Lote",
+                        "El lote tiene ventas activas y no se puede editar su materia prima.");
+                    break;
+                case MotivosNoElegibilidadLoteCafe.MovimientoBloqueante:
+                    AddError(
+                        errors,
+                        "Lote",
+                        "El lote tiene movimientos bloqueantes y no se puede editar su materia prima.");
+                    break;
+                case MotivosNoElegibilidadLoteCafe.CosteoNoDisponible:
+                    AddError(
+                        errors,
+                        "Costeo",
+                        "No hay parámetros de costeo configurados para editar la materia prima.");
+                    break;
+                case MotivosNoElegibilidadLoteCafe.FechaAnteriorInicioCosteo:
+                    AddError(
+                        errors,
+                        "Costeo",
+                        "El lote es anterior al inicio del período de costeo y no se puede editar su materia prima.");
+                    break;
+            }
         }
+    }
 
-        if (!trazabilidadCompleta)
+    private static void AgregarErroresEdicionLote(
+        Dictionary<string, string[]> errors,
+        IReadOnlyList<string> motivos)
+    {
+        foreach (var motivo in motivos)
         {
-            AddError(
-                errors,
-                "Trazabilidad",
-                "El lote no tiene trazabilidad completa de materia prima. Utilice la regularización de trazabilidad.");
+            switch (motivo)
+            {
+                case MotivosNoElegibilidadLoteCafe.EstadoInvalido:
+                    AddError(
+                        errors,
+                        "Estado",
+                        "Solo se pueden editar lotes con estado activo.");
+                    break;
+                case MotivosNoElegibilidadLoteCafe.VentaActiva:
+                    AddError(
+                        errors,
+                        "Lote",
+                        "El lote tiene ventas activas y no se puede editar.");
+                    break;
+            }
         }
+    }
 
-        if (tieneVentas)
+    private static void AgregarErroresEliminacionLote(
+        Dictionary<string, string[]> errors,
+        IReadOnlyList<string> motivos)
+    {
+        foreach (var motivo in motivos)
         {
-            AddError(
-                errors,
-                "Lote",
-                "El lote tiene ventas registradas y no se puede editar su materia prima.");
-        }
-
-        if (tieneMovimientosNoProduccionInicial)
-        {
-            AddError(
-                errors,
-                "Lote",
-                "El lote tiene movimientos distintos a su producción inicial y no se puede editar su materia prima.");
-        }
-
-        if (parametros is null)
-        {
-            AddError(
-                errors,
-                "Costeo",
-                "No hay parámetros de costeo configurados para editar la materia prima.");
-        }
-        else if (fechaProduccion < parametros.FechaInicioCosteo)
-        {
-            AddError(
-                errors,
-                "Costeo",
-                "El lote es anterior al inicio del período de costeo y no se puede editar su materia prima.");
+            switch (motivo)
+            {
+                case MotivosNoElegibilidadLoteCafe.VentaActiva:
+                    AddError(
+                        errors,
+                        "Lote",
+                        "El lote tiene ventas activas y no se puede eliminar.");
+                    break;
+                case MotivosNoElegibilidadLoteCafe.MovimientoBloqueante:
+                    AddError(
+                        errors,
+                        "Lote",
+                        "El lote tiene movimientos bloqueantes y no se puede eliminar sin afectar el historial.");
+                    break;
+            }
         }
     }
 
@@ -1860,8 +1885,7 @@ public sealed class LoteCafeService(
         IReadOnlyDictionary<int, string> tipoCompraNames,
         IReadOnlyList<LoteCafeConsumoRow> consumos,
         IReadOnlyList<PaqueteProduccionInicialCafeDto> paquetesProduccionInicial,
-        bool puedeEditarMateriaPrima,
-        bool puedeEditarLote)
+        LoteCafeElegibilidad elegibilidad)
     {
         var variedadNombre = row.VariedadCafeId.HasValue &&
             variedadNames.TryGetValue(row.VariedadCafeId.Value, out var nombreVariedad)
@@ -1903,9 +1927,13 @@ public sealed class LoteCafeService(
                 consumos),
             TrazabilidadRegularizadaEn = row.TrazabilidadRegularizadaEn,
             RegularizadoPorUsuarioId = row.RegularizadoPorUsuarioId,
-            PuedeEliminarse = row.PuedeEliminarse,
-            PuedeEditarMateriaPrima = puedeEditarMateriaPrima,
-            PuedeEditarLote = puedeEditarLote,
+            PuedeEliminarse = elegibilidad.PuedeEliminarse,
+            PuedeEditarMateriaPrima = elegibilidad.PuedeEditarMateriaPrima,
+            PuedeEditarLote = elegibilidad.PuedeEditarLote,
+            MotivosNoEditarMateriaPrima =
+                elegibilidad.MotivosNoEditarMateriaPrima.ToList(),
+            MotivosNoEditarLote = elegibilidad.MotivosNoEditarLote.ToList(),
+            MotivosNoEliminarLote = elegibilidad.MotivosNoEliminarLote.ToList(),
             Variedades = DeriveVariedades(
                 consumos,
                 row.VariedadCafeId,

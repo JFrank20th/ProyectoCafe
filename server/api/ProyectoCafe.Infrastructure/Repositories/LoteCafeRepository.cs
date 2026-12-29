@@ -58,7 +58,11 @@ public sealed class LoteCafeRepository(ProyectoCafeDbContext db) : ILoteCafeRepo
                 RegularizadoPorUsuarioId = l.RegularizadoPorUsuarioId,
                 PuedeEliminarse = !l.Existencias
                     .SelectMany(e => e.Movimientos)
-                    .Any(m => m.OrigenMovimiento != OrigenMovimientoLoteCafe.ProduccionInicial),
+                    .Any(m =>
+                        m.OrigenMovimiento != OrigenMovimientoLoteCafe.ProduccionInicial &&
+                        m.OrigenMovimiento != OrigenMovimientoLoteCafe.Venta &&
+                        m.OrigenMovimiento != OrigenMovimientoLoteCafe.CancelacionVenta &&
+                        m.OrigenMovimiento != OrigenMovimientoLoteCafe.AnulacionVenta),
                 TotalPaquetes = l.Existencias.Sum(e => (int?)e.CantidadPaquetes) ?? 0,
                 TotalPesoNetoKg = l.Existencias.Sum(
                     e => (decimal?)((decimal)e.CantidadPaquetes * e.PesoUnitarioGramos / 1000m)) ?? 0m,
@@ -373,6 +377,41 @@ public sealed class LoteCafeRepository(ProyectoCafeDbContext db) : ILoteCafeRepo
                         d.Venta != null &&
                         d.Venta.Estado == EstadoVenta.Registrada)
             .Select(d => d.LoteCafeId!.Value)
+            .Distinct()
+            .ToListAsync(ct);
+
+        return ids.ToHashSet();
+    }
+
+    public Task<bool> TieneMovimientosBloqueantesAsync(
+        int loteCafeId,
+        CancellationToken ct) =>
+        _db.MovimientosLoteCafe.AnyAsync(
+            m => m.LoteCafeExistencia!.LoteCafeId == loteCafeId &&
+                 m.OrigenMovimiento != OrigenMovimientoLoteCafe.ProduccionInicial &&
+                 m.OrigenMovimiento != OrigenMovimientoLoteCafe.Venta &&
+                 m.OrigenMovimiento != OrigenMovimientoLoteCafe.CancelacionVenta &&
+                 m.OrigenMovimiento != OrigenMovimientoLoteCafe.AnulacionVenta,
+            ct);
+
+    public async Task<IReadOnlySet<int>> ListLoteIdsConMovimientosBloqueantesAsync(
+        IReadOnlyCollection<int> loteCafeIds,
+        CancellationToken ct)
+    {
+        if (loteCafeIds.Count == 0)
+        {
+            return new HashSet<int>();
+        }
+
+        var ids = await _db.MovimientosLoteCafe
+            .AsNoTracking()
+            .Where(m =>
+                loteCafeIds.Contains(m.LoteCafeExistencia!.LoteCafeId) &&
+                m.OrigenMovimiento != OrigenMovimientoLoteCafe.ProduccionInicial &&
+                m.OrigenMovimiento != OrigenMovimientoLoteCafe.Venta &&
+                m.OrigenMovimiento != OrigenMovimientoLoteCafe.CancelacionVenta &&
+                m.OrigenMovimiento != OrigenMovimientoLoteCafe.AnulacionVenta)
+            .Select(m => m.LoteCafeExistencia!.LoteCafeId)
             .Distinct()
             .ToListAsync(ct);
 

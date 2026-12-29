@@ -1,3 +1,9 @@
+export {
+  buildVentasHistorialQuery,
+  ESTADO_PAGO_SIN_COBRO,
+  type VentasHistorialFiltros,
+} from './historial';
+
 export type VentaEstado = 1 | 2 | 3;
 
 export type VentaDetalleHistorial = {
@@ -73,6 +79,97 @@ export type VentaHistorial = {
   pagos: PagoVentaHistorial[];
 };
 
+export type PresentacionVentaHistorial = {
+  presentacionCafeId: number;
+  presentacionCodigo: string;
+  presentacionNombre: string;
+  pesoUnitarioGramos: number;
+  cantidadPaquetes: number;
+};
+
+export type VentaHistorialItem = {
+  ventaId: number;
+  numeroVenta: number;
+  fechaVenta: string;
+  clienteId?: number | null;
+  clienteNombre?: string | null;
+  estado: VentaEstado | number;
+  estadoEntrega: number;
+  estadoPago: number | null;
+  montoPagado: number;
+  saldoPendiente: number;
+  total: number;
+  unidades: number;
+  codigosLote: string[];
+  presentaciones?: PresentacionVentaHistorial[];
+};
+
+export type DesglosePresentacionVenta = {
+  presentacionCafeId: number | null;
+  presentacionNombre: string | null;
+  pesoUnitarioGramos: number;
+  cantidadPaquetes: number;
+};
+
+/** Pesos estándar que siempre se muestran en el desglose del historial. */
+export const PESOS_PRESENTACIONES_VENTA = [250, 454, 2500] as const;
+
+/**
+ * Consolida las unidades vendidas por presentación. Garantiza las tres
+ * presentaciones estándar (250 g, 454 g y 2.500 g), incluidas las que quedaron
+ * en cero, y conserva cualquier otra presentación del catálogo para no perder
+ * información.
+ */
+export function desglosarPresentacionesVenta(
+  presentaciones: readonly PresentacionVentaHistorial[] | null | undefined,
+): DesglosePresentacionVenta[] {
+  const porPeso = new Map<number, DesglosePresentacionVenta>();
+
+  for (const presentacion of presentaciones ?? []) {
+    const cantidad = Number.isFinite(presentacion.cantidadPaquetes)
+      ? presentacion.cantidadPaquetes
+      : 0;
+    const peso = Number.isFinite(presentacion.pesoUnitarioGramos)
+      ? presentacion.pesoUnitarioGramos
+      : 0;
+    const existente = porPeso.get(peso);
+    if (existente) {
+      existente.cantidadPaquetes += cantidad;
+      continue;
+    }
+    porPeso.set(peso, {
+      presentacionCafeId: presentacion.presentacionCafeId,
+      presentacionNombre: presentacion.presentacionNombre?.trim() || null,
+      pesoUnitarioGramos: peso,
+      cantidadPaquetes: cantidad,
+    });
+  }
+
+  const desglose = PESOS_PRESENTACIONES_VENTA.map<DesglosePresentacionVenta>((peso) => {
+    const existente = porPeso.get(peso);
+    if (existente) {
+      porPeso.delete(peso);
+      return existente;
+    }
+    return {
+      presentacionCafeId: null,
+      presentacionNombre: null,
+      pesoUnitarioGramos: peso,
+      cantidadPaquetes: 0,
+    };
+  });
+
+  const adicionales = Array.from(porPeso.values()).sort(
+    (a, b) =>
+      a.pesoUnitarioGramos - b.pesoUnitarioGramos ||
+      (a.presentacionNombre ?? '').localeCompare(b.presentacionNombre ?? '', 'es', {
+        sensitivity: 'base',
+      }),
+  );
+
+  return [...desglose, ...adicionales];
+}
+
 export type TotalesHistorial = {
   productos: number;
   total: number;
@@ -80,11 +177,31 @@ export type TotalesHistorial = {
   saldo: number;
 };
 
+export type VentasHistorialResponse = {
+  items: VentaHistorialItem[];
+  total: number;
+  pagina: number;
+  tamanoPagina: number;
+  totalPaginas: number;
+  resumen: TotalesHistorial;
+};
+
 /** Indica si una venta está registrada (estado 1) y, por tanto, computa en totales. */
 export function esVentaRegistrada(
   venta: { estado?: VentaEstado | number | null } | null | undefined,
 ): boolean {
   return venta?.estado === 1;
+}
+
+/** Suma las unidades (cantidadPaquetes) de todos los detalles de una venta, incluidos obsequios. */
+export function contarUnidadesVenta(
+  detalles: readonly Pick<VentaDetalleHistorial, 'cantidadPaquetes'>[] | null | undefined,
+): number {
+  return (detalles ?? []).reduce(
+    (total, detalle) =>
+      total + (Number.isFinite(detalle.cantidadPaquetes) ? detalle.cantidadPaquetes : 0),
+    0,
+  );
 }
 
 /** Consolida los totales de las ventas visibles en el historial. */
@@ -98,7 +215,7 @@ export function calcularTotalesHistorial(
     if (!esVentaRegistrada(venta)) return acumulado;
     const totalVenta = venta.totalNeto ?? venta.total;
     return {
-      productos: acumulado.productos + venta.detalles.length,
+      productos: acumulado.productos + contarUnidadesVenta(venta.detalles),
       total: acumulado.total + totalVenta,
       pagado: acumulado.pagado + venta.montoPagado,
       saldo: acumulado.saldo + venta.saldoPendiente,
@@ -168,8 +285,9 @@ export function esVentaSinCobro(
  * como pagadas por tener total cero.
  */
 export function estadoPagoVentaTranslationKey(
-  venta: Pick<VentaHistorial, 'total' | 'estadoPago'>,
+  venta: Pick<VentaHistorial, 'total'> & { estadoPago: number | null },
 ): string {
+  if (venta.estadoPago == null) return 'paymentStatusNotApplicable';
   if (esVentaSinCobro(venta)) return 'paymentStatusNoCharge';
   return estadoPagoTranslationKey(venta.estadoPago);
 }

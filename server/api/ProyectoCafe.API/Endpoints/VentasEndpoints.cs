@@ -148,31 +148,80 @@ public static partial class VentasEndpoints
         var ventas = group.MapGroup("/ventas");
 
         ventas.MapGet("", async (
-            int? numeroVenta,
-            int? clienteId,
-            int? estado,
-            int? estadoEntrega,
-            int? estadoPago,
+            string? numeroVenta,
+            int[]? clienteId,
+            int[]? estado,
+            int[]? estadoEntrega,
+            int[]? estadoPago,
             DateOnly? fechaDesde,
             DateOnly? fechaHasta,
-            int? loteCafeId,
+            int[]? loteCafeId,
+            string? pagina,
+            string? tamanoPagina,
             [FromServices] VentaService service,
             CancellationToken ct) =>
         {
+            int? numeroVentaFiltro = null;
+            if (!string.IsNullOrWhiteSpace(numeroVenta))
+            {
+                if (!int.TryParse(numeroVenta, out var numeroVentaParseado) ||
+                    numeroVentaParseado < 1)
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        ["numeroVenta"] = ["El número de venta no es válido."],
+                    });
+                }
+
+                numeroVentaFiltro = numeroVentaParseado;
+            }
+
+            int? paginaSolicitada = null;
+            if (!string.IsNullOrWhiteSpace(pagina))
+            {
+                if (!int.TryParse(pagina, out var paginaParseada))
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        ["pagina"] = ["La página no es válida."],
+                    });
+                }
+
+                paginaSolicitada = paginaParseada;
+            }
+
+            int? tamanoPaginaSolicitado = null;
+            if (!string.IsNullOrWhiteSpace(tamanoPagina))
+            {
+                if (!int.TryParse(tamanoPagina, out var tamanoParseado))
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        ["tamanoPagina"] = ["El tamaño de página no es válido."],
+                    });
+                }
+
+                tamanoPaginaSolicitado = tamanoParseado;
+            }
+
             var filtro = new VentaFiltro
             {
-                NumeroVenta = numeroVenta,
-                ClienteId = clienteId,
-                Estado = estado,
-                EstadoEntrega = estadoEntrega,
-                EstadoPago = estadoPago,
+                NumeroVenta = numeroVentaFiltro,
+                ClienteId = clienteId?.ToList(),
+                Estado = estado?.ToList(),
+                EstadoEntrega = estadoEntrega?.ToList(),
+                EstadoPago = estadoPago?.ToList(),
                 FechaDesde = fechaDesde,
                 FechaHasta = fechaHasta,
-                LoteCafeId = loteCafeId,
+                LoteCafeId = loteCafeId?.ToList(),
             };
 
-            var list = await service.GetVentasAsync(filtro, ct);
-            return Results.Ok(list);
+            var result = await service.GetVentasAsync(
+                filtro,
+                paginaSolicitada ?? 1,
+                tamanoPaginaSolicitado ?? 25,
+                ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : Failure(result);
         })
         .RequireAuthorization(Permissions.Policy(
             Permissions.Modulos.VentasVentas,

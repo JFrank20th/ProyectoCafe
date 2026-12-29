@@ -176,18 +176,22 @@ El alta de lote es transaccional y recibe `consumos` e `ingresos`:
   `RendimientoPorcentaje`, `TrazabilidadCompleta`, `PuedeEliminarse`, las listas
   de variedades/tipos y los consumos.
 - `POST /api/v1/inventario/lotes/{id}/regularizar-trazabilidad`
-  (`Inventario.Lotes:Editar` + `Compras.Inventario:Ver/Crear`) regulariza un
-  lote histórico con consumos y saldo actual.
-- `PUT /api/v1/inventario/lotes/{id}/consumos` (`Inventario.Lotes:Editar`
-  más `Compras.Inventario:Ver` o `Compras.Inventario:Crear`, combinación
-  evaluada con `PolicyAny`) edita de forma auditada los consumos de materia
-  prima de un lote existente. Reemplaza los consumos vigentes por los nuevos,
-  ajusta el inventario por diferencias, conserva el historial en el ledger y
-  resincroniza el costo automático de materia prima en la misma transacción.
+  (`Inventario.Lotes:Editar` + `Compras.Compras:Ver` +
+  `Compras.Inventario:Crear`) regulariza un lote histórico con consumos y saldo
+  actual.
+- `PUT /api/v1/inventario/lotes/{id}/consumos` (`Inventario.Lotes:Editar` +
+  `Compras.Compras:Ver` + `Compras.Inventario:Crear`, los tres permisos
+  obligatorios) edita de forma auditada los consumos de materia prima de un
+  lote existente. Reemplaza los consumos vigentes por los nuevos, ajusta el
+  inventario por diferencias, conserva el historial en el ledger y resincroniza
+  el costo automático de materia prima en la misma transacción.
 - `DELETE /api/v1/inventario/lotes/{id}` (`Inventario.Lotes:Eliminar`) elimina
-  lógicamente un lote sin ventas ni movimientos posteriores a la producción
-  inicial, registra `ReversaConsumo` por cada consumo vigente y devuelve el
-  saldo.
+  lógicamente un lote sin ventas activas ni movimientos bloqueantes, registra
+  `ReversaConsumo` por cada consumo vigente y devuelve el saldo. Se consideran
+  ventas activas únicamente las ventas con `Estado = Registrada`; las ventas
+  `Cancelada` y `Anulada` no bloquean la eliminación. Solo son movimientos
+  bloqueantes los orígenes `Ajuste` y `Otro`; `ProduccionInicial`, `Venta`,
+  `CancelacionVenta` y `AnulacionVenta` se conservan como historial.
 
 Reglas principales:
 
@@ -203,6 +207,9 @@ Reglas principales:
   ledger; si no alcanza el saldo, falla y el lote sigue bloqueado.
 - La eliminación conserva existencias, movimientos, consumos y reversas; el lote
   queda `Estado = Eliminado` y deja de mostrarse.
+- Una venta está activa solo cuando su estado es `Registrada`; las ventas
+  `Cancelada` y `Anulada` no bloquean la edición de materia prima ni la
+  eliminación del lote.
 - El reintento de un alta de lote no duplica el consumo porque `CodigoLote` es
   único; la concurrencia se protege con transacción y `RowVersion`.
 
@@ -212,17 +219,20 @@ Reglas principales:
 `compraCafeId` y `pesoKg`) y una `observacion` obligatoria de máximo 250
 caracteres. El response es el detalle actualizado del lote.
 
-Elegibilidad (el detalle expone `PuedeEditarMateriaPrima`; si falla una regla el
-endpoint rechaza la edición):
+Elegibilidad (el resumen y el detalle exponen `PuedeEditarMateriaPrima`,
+`PuedeEditarLote`, `PuedeEliminarse` y las listas `MotivosNoEditarMateriaPrima`,
+`MotivosNoEditarLote` y `MotivosNoEliminarLote` con códigos estables; si falla
+una regla el endpoint rechaza la operación):
 
 - El lote debe estar en estado `Activo` o `Agotado`; los estados bloqueado o
   eliminado no son elegibles.
 - Debe tener trazabilidad completa (consumos vigentes o peso de materia prima
   mayor que cero).
-- **No debe tener ventas registradas**: un lote con ventas no se edita. Los
-  lotes con ventas solo pueden editarse en fases posteriores; esta fase los
-  mantiene bloqueados.
-- No debe tener movimientos del lote distintos a `ProduccionInicial`.
+- **No debe tener ventas activas** (`Estado = Registrada`). Las ventas
+  `Cancelada` y `Anulada` no bloquean la edición de materia prima.
+- No debe tener movimientos bloqueantes: solo se permiten `ProduccionInicial`,
+  `Venta`, `CancelacionVenta` y `AnulacionVenta`; los orígenes `Ajuste` y `Otro`
+  bloquean la operación.
 - Debe existir configuración de costeo y la fecha de producción del lote no puede
   ser anterior a `FechaInicioCosteo` (los lotes históricos no son elegibles).
 - La solicitud debe traer al menos una compra, sin repetir compra, con peso
@@ -231,6 +241,12 @@ endpoint rechaza la edición):
   de modo que se puede redistribuir o retirar lo ya consumido sin superar el
   saldo resultante. Si la materia prima no alcanza, se responde error de
   validación con el mensaje de materia prima insuficiente.
+
+Los motivos de no elegibilidad son `EstadoInvalido`, `SinTrazabilidad`,
+`VentaActiva`, `MovimientoBloqueante`, `CosteoNoDisponible` y
+`FechaAnteriorInicioCosteo`. El Portal usa estos motivos para mostrar las
+acciones del lote deshabilitadas con el motivo visible cuando falta elegibilidad,
+mientras que oculta la acción cuando falta el permiso base.
 
 Modelo versionado de consumos:
 
@@ -273,8 +289,9 @@ Resincronización de costos:
   forma idempotente a partir de los consumos vigentes, regenerando sus detalles
   enlazados a cada movimiento vigente sin duplicar cabeceras ni detalles.
 - La sincronización se omite para lotes no activos/agotados, sin parámetros de
-  costeo, anteriores al inicio de costeo, con ventas o con movimientos distintos
-  a la producción inicial.
+  costeo, anteriores al inicio de costeo, con ventas activas
+  (`Estado = Registrada`) o con movimientos bloqueantes (`Ajuste` u `Otro`). Las
+  ventas canceladas o anuladas no impiden la sincronización.
 - La migración `20261225235450_AgregarEdicionConsumoLote` crea las tablas y
   columnas anteriores, marca los consumos existentes como vigentes y recrea el
   índice único filtrado. El script idempotente

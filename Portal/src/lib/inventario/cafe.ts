@@ -79,6 +79,9 @@ export type LoteCafeResumen = {
   puedeEliminarse?: boolean;
   puedeEditarMateriaPrima?: boolean;
   puedeEditarLote?: boolean;
+  motivosNoEditarMateriaPrima?: string[];
+  motivosNoEditarLote?: string[];
+  motivosNoEliminarLote?: string[];
   variedades?: LoteCafeVariedad[];
   tiposCompra?: LoteCafeTipoCompra[];
   consumos?: LoteCafeConsumo[];
@@ -419,6 +422,49 @@ export function puedoEditarMateriaPrima(lote: LoteCafeResumen): boolean {
 
 export function puedoEditarLote(lote: LoteCafeResumen): boolean {
   return lote.estado === 1 && lote.puedeEditarLote === true;
+}
+
+export const MOTIVOS_NO_ELEGIBILIDAD_LOTE_CAFE = [
+  'EstadoInvalido',
+  'SinTrazabilidad',
+  'VentaActiva',
+  'MovimientoBloqueante',
+  'CosteoNoDisponible',
+  'FechaAnteriorInicioCosteo',
+] as const;
+
+export type MotivoNoElegibilidadLoteCafe =
+  (typeof MOTIVOS_NO_ELEGIBILIDAD_LOTE_CAFE)[number];
+
+const MOTIVO_NO_ELEGIBILIDAD_LOTE_KEYS: Record<
+  MotivoNoElegibilidadLoteCafe,
+  string
+> = {
+  EstadoInvalido: 'ineligibleReasonInvalidState',
+  SinTrazabilidad: 'ineligibleReasonIncompleteTraceability',
+  VentaActiva: 'ineligibleReasonActiveSale',
+  MovimientoBloqueante: 'ineligibleReasonBlockingMovement',
+  CosteoNoDisponible: 'ineligibleReasonCostingUnavailable',
+  FechaAnteriorInicioCosteo: 'ineligibleReasonBeforeCostingStart',
+};
+
+export function motivoNoElegibilidadLoteKey(motivo: string): string | null {
+  return Object.prototype.hasOwnProperty.call(
+    MOTIVO_NO_ELEGIBILIDAD_LOTE_KEYS,
+    motivo,
+  )
+    ? MOTIVO_NO_ELEGIBILIDAD_LOTE_KEYS[motivo as MotivoNoElegibilidadLoteCafe]
+    : null;
+}
+
+export function motivosNoElegibilidadLoteKeys(
+  motivos: readonly string[] | undefined,
+): string[] {
+  const keys = (motivos ?? [])
+    .map((motivo) => motivoNoElegibilidadLoteKey(motivo))
+    .filter((key): key is string => key !== null);
+
+  return Array.from(new Set(keys));
 }
 
 export function isCatalogoActivo(estado: EstadoCatalogoCafe): boolean {

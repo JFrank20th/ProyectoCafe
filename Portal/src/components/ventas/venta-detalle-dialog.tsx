@@ -21,6 +21,7 @@ import {
   type CreatePagoVentaPayload,
   type MovimientoAsociado,
   type VentaHistorial,
+  type VentaHistorialItem,
 } from '@/lib/ventas/ventas';
 
 import Alert from '@mui/material/Alert';
@@ -59,7 +60,7 @@ import { VentaPagosTable } from './venta-pagos-table';
 
 export type VentaDetalleDialogProps = {
   open: boolean;
-  venta: VentaHistorial | null;
+  venta: VentaHistorial | VentaHistorialItem | null;
   canQueryMovements: boolean;
   canRegisterPayments?: boolean;
   canUpdateDelivery?: boolean;
@@ -85,7 +86,11 @@ export function VentaDetalleDialog({
   const ts = useTranslations('sales');
   const locale = useLocale();
 
-  const [ventaActual, setVentaActual] = useState<VentaHistorial | null>(venta);
+  const ventaId = venta?.ventaId;
+  const [ventaActual, setVentaActual] = useState<VentaHistorial | null>(null);
+  const [loadingVenta, setLoadingVenta] = useState(false);
+  const [errorVenta, setErrorVenta] = useState<string | null>(null);
+  const [reloadVentaToken, setReloadVentaToken] = useState(0);
   const [activeTab, setActiveTab] = useState<'summary' | 'payments' | 'management'>('summary');
   const [movimientos, setMovimientos] = useState<MovimientoAsociado[]>([]);
   const [loadingMovimientos, setLoadingMovimientos] = useState(false);
@@ -126,7 +131,8 @@ export function VentaDetalleDialog({
     });
 
   useEffect(() => {
-    setVentaActual(venta);
+    setVentaActual(null);
+    setErrorVenta(null);
     setActiveTab('summary');
     setEstadoEntrega(venta?.estadoEntrega ?? 1);
     setDeliveryError(null);
@@ -138,6 +144,40 @@ export function VentaDetalleDialog({
     setAnulateError(null);
     setAnulateSuccess(null);
   }, [venta, open]);
+
+  useEffect(() => {
+    if (!open || !ventaId) {
+      setLoadingVenta(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingVenta(true);
+    setErrorVenta(null);
+
+    void (async () => {
+      try {
+        const completa = await apiFetch<VentaHistorial>(`/api/v1/ventas/ventas/${ventaId}`, {
+          cache: 'reload',
+        });
+        if (cancelled) return;
+        setVentaActual(completa);
+        setEstadoEntrega(completa.estadoEntrega);
+      } catch (requestError) {
+        if (cancelled) return;
+        setVentaActual(null);
+        setErrorVenta(
+          requestError instanceof Error ? requestError.message : ts('errorLoadingVentaDetail'),
+        );
+      } finally {
+        if (!cancelled) setLoadingVenta(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, ventaId, reloadVentaToken, ts]);
 
   useEffect(() => {
     if (!open || !ventaActual || !canQueryMovements) {
@@ -200,9 +240,59 @@ export function VentaDetalleDialog({
     };
   }, [open, ventaActual, canQueryMovements, ts]);
 
-  if (!ventaActual) return null;
+  if (!ventaActual) {
+    if (!open) return null;
+    return (
+      <Dialog
+        open={open}
+        onClose={onClose}
+        fullWidth
+        maxWidth="md"
+        PaperProps={{ sx: { borderRadius: 2 } }}
+      >
+        <DialogTitle sx={{ pb: 1 }}>
+          <Stack direction="row" alignItems="center" spacing={1}>
+            <ReceiptLongIcon color="primary" />
+            <Typography variant="h6" component="span">
+              {venta ? ts('ventaDetailTitle', { number: venta.numeroVenta }) : ''}
+            </Typography>
+          </Stack>
+        </DialogTitle>
+        <DialogContent dividers sx={{ pt: 2 }}>
+          {loadingVenta || (!errorVenta && ventaId) ? (
+            <Typography variant="body2" color="text.secondary">
+              {tc('loading')}
+            </Typography>
+          ) : errorVenta ? (
+            <Alert
+              severity="error"
+              action={
+                <Button
+                  color="inherit"
+                  size="small"
+                  onClick={() => setReloadVentaToken((value) => value + 1)}
+                >
+                  {ts('retryActionLabel')}
+                </Button>
+              }
+            >
+              {errorVenta}
+            </Alert>
+          ) : (
+            <Alert severity="info">{ts('errorLoadingVentaDetail')}</Alert>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button onClick={onClose} startIcon={<CloseIcon />} variant="outlined">
+            {ts('closeLabel')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    );
+  }
 
   const isCancelledOrAnnulled = !esVentaRegistrada(ventaActual);
+  const isDelivered = ventaActual.estadoEntrega === 4;
 
   async function refreshVenta() {
     if (!ventaActual) return;
@@ -247,7 +337,7 @@ export function VentaDetalleDialog({
       setCancelError(ts('reasonTooLong'));
       return;
     }
-    if (!window.confirm(ts('confirmCancelSale'))) return;
+    if (!window.confirm(isDelivered ? ts('confirmCancelDeliveredSale') : ts('confirmCancelSale'))) return;
     setSavingCancel(true);
     try {
       await cancelVenta(ventaActual.ventaId, cancelMotivo.trim());
@@ -274,7 +364,7 @@ export function VentaDetalleDialog({
       setAnulateError(ts('reasonTooLong'));
       return;
     }
-    if (!window.confirm(ts('confirmAnulateSale'))) return;
+    if (!window.confirm(isDelivered ? ts('confirmAnulateDeliveredSale') : ts('confirmAnulateSale'))) return;
     setSavingAnulate(true);
     try {
       await anulateVenta(ventaActual.ventaId, anulateMotivo.trim());
@@ -657,12 +747,24 @@ export function VentaDetalleDialog({
         {activeTab === 'management' ? (
           <Stack spacing={2.5}>
             {canCancelSale || canAnulateSale ? (
-              ventaActual.estado === 1 && ventaActual.estadoEntrega !== 4 ? (
+              ventaActual.estado === 1 ? (
                 <Card variant="outlined" sx={{ borderRadius: 2 }}>
                   <CardContent>
                     <Typography variant="subtitle1" fontWeight={600} gutterBottom>
                       {ts('administrativeAction')}
                     </Typography>
+                    {isDelivered ? (
+                      <Alert severity="warning" sx={{ mb: 1.5 }}>
+                        <Typography variant="body2" fontWeight={600} gutterBottom>
+                          {ts('deliveredSaleActionWarningTitle')}
+                        </Typography>
+                        <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+                          <li>{ts('deliveredSaleActionWarningInventory')}</li>
+                          <li>{ts('deliveredSaleActionWarningPayments')}</li>
+                          <li>{ts('deliveredSaleActionWarningReturned')}</li>
+                        </Box>
+                      </Alert>
+                    ) : null}
                     {cancelError ? <Alert severity="error" sx={{ mb: 1 }}>{cancelError}</Alert> : null}
                     {cancelSuccess ? <Alert severity="success" sx={{ mb: 1 }}>{cancelSuccess}</Alert> : null}
                     {anulateError ? <Alert severity="error" sx={{ mb: 1 }}>{anulateError}</Alert> : null}

@@ -196,13 +196,17 @@ public sealed class VentasObsequioTests : ProyectoCafeApiTestBase, IClassFixture
             Assert.Equal(0, await db.PagosVenta.CountAsync(p => p.VentaId == ventaId));
         }
 
-        var pendientes = await client.GetFromJsonAsync<VentaResponse[]>(
+        var pendientes = await client.GetFromJsonAsync<VentaListadoDto>(
             "/api/v1/ventas/ventas?estadoPago=1");
-        Assert.DoesNotContain(pendientes!, v => v.VentaId == ventaId);
+        Assert.DoesNotContain(pendientes!.Items, v => v.VentaId == ventaId);
 
-        var pagadas = await client.GetFromJsonAsync<VentaResponse[]>(
+        var pagadas = await client.GetFromJsonAsync<VentaListadoDto>(
             "/api/v1/ventas/ventas?estadoPago=3");
-        Assert.Contains(pagadas!, v => v.VentaId == ventaId);
+        Assert.DoesNotContain(pagadas!.Items, v => v.VentaId == ventaId);
+
+        var sinCobro = await client.GetFromJsonAsync<VentaListadoDto>(
+            "/api/v1/ventas/ventas?estadoPago=4");
+        Assert.Contains(sinCobro!.Items, v => v.VentaId == ventaId);
     }
 
     [Fact]

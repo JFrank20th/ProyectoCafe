@@ -36,6 +36,13 @@ export type LoteDisponible = {
   gramajes: GramajeDisponible[];
 };
 
+export type PaquetesPorPresentacion = {
+  presentacionCafeId: number;
+  presentacionNombre: string;
+  pesoUnitarioGramos: number;
+  cantidadPaquetes: number;
+};
+
 type GramajeEnConstruccion = {
   presentacionCafeId: number;
   presentacionCodigo: string;
@@ -94,6 +101,76 @@ export function listarTiposTuesteDisponibles(
   return Array.from(nombres).sort((a, b) =>
     a.localeCompare(b, 'es', { sensitivity: 'base' }),
   );
+}
+
+export function listarLotesConStock<T extends { loteCafeId: number }>(
+  lotes: readonly T[],
+  existencias: readonly ExistenciaCafe[],
+): T[] {
+  const lotesConStock = new Set<number>();
+
+  for (const existencia of existencias) {
+    if (existencia.cantidadPaquetes > 0) {
+      lotesConStock.add(existencia.loteCafeId);
+    }
+  }
+
+  return lotes.filter((lote) => lotesConStock.has(lote.loteCafeId));
+}
+
+export type FiltrosInventarioDisponible = {
+  lotes?: readonly number[];
+  presentaciones?: readonly number[];
+  tiposCafe?: readonly number[];
+  tiposTueste?: readonly string[];
+  lotesFiltro?: readonly number[];
+  presentacionesFiltro?: readonly number[];
+  tiposCafeFiltro?: readonly number[];
+  tiposTuesteFiltro?: readonly string[];
+};
+
+export function filtrarExistenciasDisponibles(
+  existencias: readonly ExistenciaCafe[],
+  lotesPermitidos: ReadonlySet<number> | readonly number[],
+  filtros: FiltrosInventarioDisponible,
+  tipoTuestePorLoteId: ReadonlyMap<number, string | null | undefined>,
+): ExistenciaCafe[] {
+  const permitidos =
+    lotesPermitidos instanceof Set
+      ? lotesPermitidos
+      : new Set<number>(lotesPermitidos);
+  const lotes = filtros.lotes ?? filtros.lotesFiltro ?? [];
+  const presentaciones =
+    filtros.presentaciones ?? filtros.presentacionesFiltro ?? [];
+  const tiposCafe = filtros.tiposCafe ?? filtros.tiposCafeFiltro ?? [];
+  const tiposTueste = filtros.tiposTueste ?? filtros.tiposTuesteFiltro ?? [];
+
+  return existencias.filter((existencia) => {
+    if (existencia.cantidadPaquetes <= 0) return false;
+    if (!permitidos.has(existencia.loteCafeId)) return false;
+    if (lotes.length > 0 && !lotes.includes(existencia.loteCafeId)) {
+      return false;
+    }
+    if (
+      presentaciones.length > 0 &&
+      !presentaciones.includes(existencia.presentacionCafeId)
+    ) {
+      return false;
+    }
+    if (
+      tiposCafe.length > 0 &&
+      !tiposCafe.includes(existencia.tipoCafeId)
+    ) {
+      return false;
+    }
+    if (tiposTueste.length > 0) {
+      const tipoTueste = tipoTuestePorLoteId.get(existencia.loteCafeId);
+      if (!tipoTueste || !tiposTueste.includes(tipoTueste)) {
+        return false;
+      }
+    }
+    return true;
+  });
 }
 
 function compararLotesPorTueste(
@@ -225,4 +302,83 @@ export function contarPresentacionesDisponibles(
       ),
     0,
   );
+}
+
+export function contarPaquetesLote(lote: LoteDisponible): number {
+  return lote.gramajes.reduce(
+    (totalLote, gramaje) =>
+      totalLote +
+      gramaje.presentaciones.reduce(
+        (totalGramaje, presentacion) =>
+          totalGramaje + presentacion.cantidadPaquetes,
+        0,
+      ),
+    0,
+  );
+}
+
+export function contarPaquetesDisponibles(
+  lotes: readonly LoteDisponible[],
+): number {
+  return lotes.reduce((total, lote) => total + contarPaquetesLote(lote), 0);
+}
+
+export function contarPaquetesPorPresentacion(
+  lotes: readonly LoteDisponible[],
+): PaquetesPorPresentacion[] {
+  const grupos = new Map<number, PaquetesPorPresentacion>();
+
+  for (const lote of lotes) {
+    for (const gramaje of lote.gramajes) {
+      const cantidadPaquetes = gramaje.presentaciones.reduce(
+        (total, presentacion) => total + presentacion.cantidadPaquetes,
+        0,
+      );
+
+      if (cantidadPaquetes <= 0) continue;
+
+      const existente = grupos.get(gramaje.presentacionCafeId);
+      if (existente) {
+        existente.cantidadPaquetes += cantidadPaquetes;
+      } else {
+        grupos.set(gramaje.presentacionCafeId, {
+          presentacionCafeId: gramaje.presentacionCafeId,
+          presentacionNombre: gramaje.presentacionNombre,
+          pesoUnitarioGramos: gramaje.pesoUnitarioGramos,
+          cantidadPaquetes,
+        });
+      }
+    }
+  }
+
+  return Array.from(grupos.values()).sort(
+    (a, b) =>
+      a.pesoUnitarioGramos - b.pesoUnitarioGramos ||
+      a.presentacionNombre.localeCompare(b.presentacionNombre, 'es', {
+        sensitivity: 'base',
+      }),
+  );
+}
+
+export function calcularPesoNetoKg(
+  lotes: readonly LoteDisponible[],
+): number {
+  const totalGramos = lotes.reduce(
+    (total, lote) =>
+      total +
+      lote.gramajes.reduce(
+        (totalLote, gramaje) =>
+          totalLote +
+          gramaje.presentaciones.reduce(
+            (totalGramaje, presentacion) =>
+              totalGramaje +
+              presentacion.cantidadPaquetes * gramaje.pesoUnitarioGramos,
+            0,
+          ),
+        0,
+      ),
+    0,
+  );
+
+  return totalGramos / 1000;
 }

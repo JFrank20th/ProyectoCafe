@@ -75,8 +75,8 @@ public sealed class CostoLoteService(
     /// <summary>
     /// Sincroniza de forma idempotente el único costo activo de materia prima
     /// del lote con sus consumos actuales. Cada consumo queda trazado como un
-    /// detalle del costo. No actúa sobre lotes históricos ni sobre lotes que ya
-    /// tienen ventas.
+    /// detalle del costo. No actúa sobre lotes históricos, lotes con ventas
+    /// activas ni lotes con movimientos bloqueantes.
     /// </summary>
     public async Task<int> SincronizarMateriaPrimaAsync(
         int loteCafeId,
@@ -100,8 +100,8 @@ public sealed class CostoLoteService(
                     return 0;
                 }
 
-                if (await _costos.LoteTieneVentasAsync(loteCafeId, token) ||
-                    await _costos.TieneMovimientosNoProduccionInicialAsync(
+                if (await _costos.LoteTieneVentasActivasAsync(loteCafeId, token) ||
+                    await _costos.TieneMovimientosBloqueantesAsync(
                         loteCafeId,
                         token))
                 {

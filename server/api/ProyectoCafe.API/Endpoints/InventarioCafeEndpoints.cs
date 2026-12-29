@@ -95,6 +95,9 @@ public static class InventarioCafeEndpoints
                 Permissions.Modulos.InventarioLotes,
                 Permissions.Actions.Editar),
             Permissions.Policy(
+                Permissions.Modulos.ComprasCompras,
+                Permissions.Actions.Ver),
+            Permissions.Policy(
                 Permissions.Modulos.ComprasInventario,
                 Permissions.Actions.Crear));
 
@@ -136,9 +139,12 @@ public static class InventarioCafeEndpoints
             Permissions.Policy(
                 Permissions.Modulos.InventarioLotes,
                 Permissions.Actions.Editar),
-            Permissions.PolicyAny(
-                (Permissions.Modulos.ComprasInventario, Permissions.Actions.Ver),
-                (Permissions.Modulos.ComprasInventario, Permissions.Actions.Crear)));
+            Permissions.Policy(
+                Permissions.Modulos.ComprasCompras,
+                Permissions.Actions.Ver),
+            Permissions.Policy(
+                Permissions.Modulos.ComprasInventario,
+                Permissions.Actions.Crear));
 
         group.MapDelete("/lotes/{id:int}", async (
             int id,

@@ -421,7 +421,8 @@ public sealed class CostoLoteServiceTests
             lote,
             lote.Existencias[0],
             cantidadPaquetes: 2,
-            precioUnitario: 20_000m);
+            precioUnitario: 20_000m,
+            vincularLote: true);
 
         db.ChangeTracker.Clear();
         var movimientos = await db.MovimientosInventarioCompraCafe

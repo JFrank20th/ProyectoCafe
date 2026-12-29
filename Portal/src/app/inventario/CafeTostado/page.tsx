@@ -20,6 +20,7 @@ import {
   formatNumber,
   puedoEditarLote,
   puedoEditarMateriaPrima,
+  puedoEliminarLote,
   resolverPaquetesPorLote,
   tipoMovimientoKey,
   totalPaquetesPorPresentacion,
@@ -120,14 +121,11 @@ export default function InventarioCafePage() {
   const canViewComprasInventario = has('Compras.Compras', 'Ver');
   const canOpenCostSheet =
     has('Costos.Lotes', 'Ver') || has('Costos.Rentabilidad', 'Ver');
-  const canViewComprasInventarioPermission = has('Compras.Inventario', 'Ver');
   const canCreateComprasInventario = has('Compras.Inventario', 'Crear');
   const canRegularize =
     canEditLotes && canViewComprasInventario && canCreateComprasInventario;
   const canEditMateriaPrima =
-    canEditLotes &&
-    canViewComprasInventario &&
-    (canViewComprasInventarioPermission || canCreateComprasInventario);
+    canEditLotes && canViewComprasInventario && canCreateComprasInventario;
   const canViewTiposTueste = has('Inventario.TiposTueste', 'Ver');
   const canCreateTiposTueste = has('Inventario.TiposTueste', 'Crear');
   const canEditTiposTueste = has('Inventario.TiposTueste', 'Editar');
@@ -657,7 +655,14 @@ export default function InventarioCafePage() {
   }
 
   function openDeleteLoteDialog() {
-    if (!selectedLote || !canDeleteLotes || !selectedLote.puedeEliminarse) return;
+    if (
+      !selectedLote ||
+      !canDeleteLotes ||
+      !selectedLote.puedeEliminarse ||
+      !puedoEliminarLote(selectedLote)
+    ) {
+      return;
+    }
 
     setSuccess(null);
     setCreateReport(null);

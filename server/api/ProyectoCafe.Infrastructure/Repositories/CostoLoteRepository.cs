@@ -349,12 +349,32 @@ public sealed class CostoLoteRepository(ProyectoCafeDbContext db) : ICostoLoteRe
                  m.OrigenMovimiento == OrigenMovimientoLoteCafe.Venta,
             ct);
 
+    public Task<bool> LoteTieneVentasActivasAsync(
+        int loteCafeId,
+        CancellationToken ct) =>
+        _db.VentaDetalles.AnyAsync(
+            d => d.LoteCafeId == loteCafeId &&
+                 d.Venta != null &&
+                 d.Venta.Estado == EstadoVenta.Registrada,
+            ct);
+
     public Task<bool> TieneMovimientosNoProduccionInicialAsync(
         int loteCafeId,
         CancellationToken ct) =>
         _db.MovimientosLoteCafe.AnyAsync(
             m => m.LoteCafeExistencia!.LoteCafeId == loteCafeId &&
                  m.OrigenMovimiento != OrigenMovimientoLoteCafe.ProduccionInicial,
+            ct);
+
+    public Task<bool> TieneMovimientosBloqueantesAsync(
+        int loteCafeId,
+        CancellationToken ct) =>
+        _db.MovimientosLoteCafe.AnyAsync(
+            m => m.LoteCafeExistencia!.LoteCafeId == loteCafeId &&
+                 m.OrigenMovimiento != OrigenMovimientoLoteCafe.ProduccionInicial &&
+                 m.OrigenMovimiento != OrigenMovimientoLoteCafe.Venta &&
+                 m.OrigenMovimiento != OrigenMovimientoLoteCafe.CancelacionVenta &&
+                 m.OrigenMovimiento != OrigenMovimientoLoteCafe.AnulacionVenta,
             ct);
 
     public async Task<decimal> ObtenerIngresosVendidosLoteAsync(

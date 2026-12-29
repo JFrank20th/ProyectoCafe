@@ -87,8 +87,8 @@ Gestiona el café terminado disponible para la venta y su relación con la mater
 3. **Movimientos**: ingresos, salidas y ajustes positivos o negativos sobre las existencias de un lote.
 4. **Catálogos**: gramajes, presentaciones (tipos de café) y tipos de tueste. Las variedades y los tipos de compra/proceso se administran en **Compras de café** y alimentan el consumo del lote.
 5. **Trazabilidad**: al crear un lote se seleccionan una o varias compras y los kilogramos a consumir. El sistema descuenta el saldo de materia prima en la misma operación, calcula la mezcla y el rendimiento y bloquea los lotes históricos hasta regularizarlos.
-6. **Edición de materia prima**: en el detalle de un lote elegible se pueden corregir los consumos de materia prima con observación obligatoria, ajuste de saldos y recosteo automático, conservando el historial de consumos.
-7. **Regularización y eliminación**: un lote histórico sin consumos se puede regularizar con saldo actual. Un lote sin ventas ni movimientos posteriores a la producción inicial se puede eliminar revirtiendo su consumo.
+6. **Edición de materia prima**: en el detalle de un lote elegible se pueden corregir los consumos de materia prima con observación obligatoria, ajuste de saldos y recosteo automático, conservando el historial de consumos. Si el lote no es elegible, la acción se muestra deshabilitada con el motivo visible.
+7. **Regularización y eliminación**: un lote histórico sin consumos se puede regularizar con saldo actual. Un lote sin ventas activas ni movimientos bloqueantes se puede eliminar revirtiendo su consumo; las ventas canceladas o anuladas no bloquean la eliminación.
 8. **Hoja de costos**: desde el lote se puede abrir `/costos/lotes/{id}` para revisar materia prima automática, gastos adicionales, distribución y rentabilidad.
 
 ### 2.3 Ventas
@@ -188,8 +188,8 @@ Antes de trabajar en el sistema, tenga presentes estas reglas:
 13. Solo los tipos de compra que requieren secado permiten registrar un secado. Cada compra tiene un único secado editable mientras no esté marcado como completo; al completarse libera su peso final y bloquea cambios posteriores.
 14. Un lote nuevo debe consumir materia prima de una o varias compras y no se crea si la suma solicitada supera el saldo disponible.
 15. Un lote histórico sin consumos queda bloqueado: no admite movimientos ni ventas nuevas hasta que se regularice con saldo actual.
-16. Un lote con trazabilidad completa, sin ventas y sin movimientos distintos a su producción inicial puede editar sus consumos de materia prima con observación obligatoria; la edición ajusta el inventario por diferencias, versiona el ledger y resincroniza el costo automático. Un lote con ventas registradas no se edita.
-17. Solo se puede eliminar un lote sin ventas ni movimientos distintos a su producción inicial; la eliminación devuelve el saldo consumido a las compras.
+16. Un lote con trazabilidad completa, sin ventas activas y sin movimientos bloqueantes puede editar sus consumos de materia prima con observación obligatoria; la edición ajusta el inventario por diferencias, versiona el ledger y resincroniza el costo automático. Se consideran ventas activas únicamente las ventas en estado **Registrada**; las ventas canceladas o anuladas no bloquean la edición. Los movimientos bloqueantes son los de origen ajuste u otro, distintos de producción inicial, venta, cancelación de venta y anulación de venta.
+17. Solo se puede eliminar un lote sin ventas activas ni movimientos bloqueantes; las ventas canceladas o anuladas no bloquean la eliminación. La eliminación devuelve el saldo consumido a las compras.
 17. Un lote anterior a la fecha de inicio del costeo es **histórico**: no recibe materia prima automática, no calcula márgenes y se muestra como sin costeo.
 18. Cualquier costo del lote puede editarse o eliminarse lógicamente, excepto la materia prima automática, que proviene de la compra, conserva su valor original y se sincroniza desde los consumos del lote. Si el lote ya tiene ventas, los cambios actualizan el costo vigente de las líneas activas mediante ajustes trazables sin modificar los snapshots originales; las ventas canceladas o anuladas no se tocan y las comisiones pagadas no se recalculan.
 19. Una venta tiene como máximo un vendedor y una comisión. Al cancelar o anular la venta, la comisión queda anulada y conserva su monto y motivo.
@@ -849,7 +849,7 @@ Al seleccionar un lote, la pantalla muestra:
 
 Si un lote está **bloqueado**, aparece una advertencia y no se permite registrar movimientos ni venderlo. Si hay existencias asociadas a catálogos inactivos o eliminados, se muestran igualmente para conservar el historial.
 
-El detalle muestra además los **consumos de materia prima** (compra, caficultor, variedad, tipo/proceso y kg), las listas de variedades y tipos si el lote es mezcla, los kg de materia prima, los kg producidos y el rendimiento. Para un lote histórico sin consumos, muestra **Sin trazabilidad** y la acción **Regularizar**. Si el lote es elegible aparece la acción **Editar materia prima** con el botón correspondiente.
+El detalle muestra además los **consumos de materia prima** (compra, caficultor, variedad, tipo/proceso y kg), las listas de variedades y tipos si el lote es mezcla, los kg de materia prima, los kg producidos y el rendimiento. Para un lote histórico sin consumos, muestra **Sin trazabilidad** y la acción **Regularizar**. Las acciones **Editar materia prima**, **Editar lote** y **Eliminar lote** se muestran cuando el usuario tiene el permiso base correspondiente; si el lote no cumple las reglas de elegibilidad, el botón aparece deshabilitado y debajo se muestra el motivo (por ejemplo, **El lote tiene ventas activas**), asociado al botón para lectores de pantalla. Cuando falta el permiso base, la acción no se muestra. Una venta se considera activa solo cuando su estado es **Registrada**; las ventas canceladas o anuladas no impiden editar la materia prima ni eliminar el lote.
 
 #### Editar materia prima de un lote
 
@@ -862,9 +862,9 @@ La edición corrige los consumos de materia prima de un lote ya creado sin cambi
 5. Revise los totales de consumo actual, consumo nuevo y diferencia. Agregue una observación obligatoria de máximo 250 caracteres que explique el motivo del cambio.
 6. Haga clic en **Guardar cambios**. El sistema ajusta los saldos de inventario, marca los consumos anteriores como no vigentes, registra reversas y consumos nuevos, actualiza la mezcla y el rendimiento del lote, guarda la auditoría con usuario, fecha y observación, y resincroniza el costo automático de materia prima. La pantalla refresca el detalle, la lista de lotes y el inventario de compras.
 
-Restricciones de elegibilidad: solo se editan lotes en estado **Activo** o **Agotado**, con trazabilidad completa, sin ventas registradas y sin movimientos distintos a su producción inicial; además debe existir configuración de costeo y el lote no puede ser anterior a la fecha de inicio del costeo. Los lotes históricos sin trazabilidad deben regularizarse primero. **Los lotes con ventas no se editan** en esta fase; la API rechaza la operación aunque se intente por fuera del Portal. Un cambio concurrente puede devolver un conflicto y obliga a recargar el lote; si no hay saldo suficiente la edición falla sin modificar inventario ni costos.
+Restricciones de elegibilidad: solo se editan lotes en estado **Activo** o **Agotado**, con trazabilidad completa, sin ventas activas y sin movimientos bloqueantes; además debe existir configuración de costeo y el lote no puede ser anterior a la fecha de inicio del costeo. Se consideran ventas activas únicamente las que están en estado **Registrada**; las ventas canceladas o anuladas no bloquean la edición. Los movimientos bloqueantes son los de origen ajuste u otro; los movimientos de producción inicial, venta, cancelación de venta y anulación de venta se conservan como historial y no bloquean. Los lotes históricos sin trazabilidad deben regularizarse primero. Si el lote no es elegible, el botón **Editar materia prima** se muestra deshabilitado con el motivo visible (por ejemplo, **El lote tiene ventas activas**) y la API rechaza la operación aunque se intente por fuera del Portal. Un cambio concurrente puede devolver un conflicto y obliga a recargar el lote; si no hay saldo suficiente la edición falla sin modificar inventario ni costos.
 
-Permisos: la acción requiere `Inventario.Lotes:Editar` y adicionalmente `Compras.Inventario:Ver` o `Compras.Inventario:Crear`. La API aplica la misma regla y rechaza la edición sin permisos. El historial conserva los consumos anteriores no vigentes, las reversas, los consumos nuevos y la cabecera de edición con sus detalles; no se borran movimientos ni se alteran ventas o costos históricos de ventas.
+Permisos: la acción requiere `Inventario.Lotes:Editar`, `Compras.Compras:Ver` y `Compras.Inventario:Crear` (los tres son obligatorios). Si falta el permiso base, la acción no se muestra; la API aplica la misma regla y rechaza la edición sin permisos. El historial conserva los consumos anteriores no vigentes, las reversas, los consumos nuevos y la cabecera de edición con sus detalles; no se borran movimientos ni se alteran ventas o costos históricos de ventas.
 
 #### Registrar un movimiento
 
@@ -976,11 +976,14 @@ El sistema valida que el lote y la tarifa correspondan al gramaje, que la tarifa
 Permite consultar las ventas registradas y filtrarlas por:
 
 1. Número de venta.
-2. Cliente.
-3. Estado de la venta (registrada, cancelada o anulada).
-4. Estado de pago (pendiente de pago, abono parcial o pagada).
-5. Estado de entrega (pendiente de preparación, lista para entregar o entregada).
-6. Rango de fechas.
+2. Cliente (multiselección con búsqueda).
+3. Lote (multiselección con búsqueda).
+4. Estado de la venta (registrada, cancelada o anulada).
+5. Estado de pago (pendiente de pago, abono parcial, pagada o sin cobro).
+6. Estado de entrega (pendiente de preparación, lista para entregar o entregada).
+7. Rango de fechas.
+
+Los filtros categóricos (cliente, lote, estado de venta, estado de pago y estado de entrega) permiten seleccionar varios valores; una lista vacía equivale a **Todos**. Dentro de un mismo filtro los valores seleccionados se combinan con **OR** (se muestran las ventas que coinciden con cualquiera de ellos) y entre filtros distintos se combinan con **AND** (deben cumplirse todos los filtros activos). **Sin cobro** es una opción explícita del filtro de estado de pago. La columna **Productos** desglosa las unidades vendidas por presentación (**250 g**, **454 g** y **2.500 g**, mostrando 0 cuando no se vendió esa presentación) e incluye el total de unidades de la venta, incluidos los obsequios. Las columnas **Total / Pagado** y **Estado / Estado de pago** agrupan sus valores en una sola columna para mantener la tabla compacta sin perder información.
 
 La acción **Ver detalle** abre el detalle de la venta con tres pestañas:
 
@@ -1017,7 +1020,9 @@ Diferencias prácticas:
 1. **Cancelar**: se usa cuando la operación comercial no se completa, por ejemplo, si el cliente desiste de la compra.
 2. **Anular**: se usa para corregir errores administrativos, registros duplicados o ventas registradas incorrectamente.
 
-En ambos casos el sistema conserva el historial y restituye los paquetes al inventario con un ajuste positivo. No se puede cancelar ni anular una venta que ya está entregada.
+En ambos casos el sistema conserva el historial y restituye los paquetes al inventario con un ajuste positivo. La cancelación y la anulación están permitidas en cualquier estado de entrega, incluida **Entregada**; en ese caso el estado de entrega se conserva, los pagos existentes no se reembolsan automáticamente y, si la venta tiene comisión, esta pasa a **Anulada** conservando su monto y datos de pago.
+
+A los efectos de inventario y costos, una venta está activa solo cuando su estado es **Registrada**. Las ventas **Cancelada** o **Anulada** no bloquean la edición de materia prima ni la eliminación de un lote.
 
 ### 9.5 Pestaña Precios
 
@@ -1071,8 +1076,8 @@ El número de identificación no puede repetirse. El cliente es opcional en la v
 4. Se registra la venta con dos líneas de producto.
 5. Se registra un abono parcial; la venta queda con saldo pendiente.
 6. Se actualiza la entrega a **Lista para entregar** y luego a **Entregada**.
-7. Cuando la venta queda entregada, ya no se puede cancelar ni anular.
-8. Si el cliente hubiera desistido antes de la entrega, se cancelaría la venta con un motivo y el inventario se restituiría.
+7. La venta entregada también puede cancelarse o anularse con un motivo; el inventario se restituye y los pagos se conservan sin reembolso automático.
+8. Si el cliente desiste, se cancela la venta con un motivo en cualquier estado de entrega y el inventario se restituye.
 
 <div style="page-break-after: always;"></div>
 
@@ -1288,40 +1293,40 @@ Cada evento muestra su fecha, descripción y usuario cuando está disponible. El
 6. Se registra el secado único con 190 kg finales: el inventario disponible sube a 190 kg, el pendiente queda en cero y la compra pasa a **Secado completado**.
 7. El total a pagar sigue siendo 1.125.000 y la trazabilidad muestra **Registro** y **Secado registrado**. El secado no recalcula el valor base ni el incentivo.
 8. En **Inventario > Café Tostado** se crea un lote que consume 100 kg de esa compra. El saldo de materia prima baja a 90 kg y el lote muestra 100 kg de materia prima, el peso producido y su rendimiento.
-9. Si el lote se elimina antes de tener ventas o movimientos posteriores, el sistema devuelve los 100 kg al saldo de la compra y conserva el historial de consumo y reversa.
+9. Si el lote se elimina sin ventas activas ni movimientos bloqueantes (las ventas canceladas o anuladas no bloquean), el sistema devuelve los 100 kg al saldo de la compra y conserva el historial de consumo y reversa.
 10. Un lote histórico sin consumos aparece como **Sin trazabilidad** y no se puede vender hasta regularizarlo con saldo actual.
 
 ### 10.14 Regularizar un lote histórico
 
 1. Abra **Inventario > Café Tostado** y localice un lote con el indicador **Sin trazabilidad**.
-2. Abra el detalle y haga clic en **Regularizar**. La acción requiere `Inventario.Lotes:Editar` y `Compras.Inventario:Ver/Crear`.
+2. Abra el detalle y haga clic en **Regularizar**. La acción requiere `Inventario.Lotes:Editar`, `Compras.Compras:Ver` y `Compras.Inventario:Crear` (los tres son obligatorios).
 3. Seleccione una o varias compras con saldo disponible e indique los kg consumidos. No repita compras ni supere el saldo.
 4. Confirme. El sistema descuenta el saldo actual, registra los consumos con la fecha del lote y completa kg de materia prima, mezcla, variedades/tipos, peso producido y auditoría.
 5. Si no hay saldo suficiente, la operación falla y el lote sigue bloqueado. No se modifican ventas ni movimientos históricos.
 
 ### 10.15 Eliminar un lote con reversa
 
-1. Abra el detalle de un lote que muestre **Puede eliminarse**.
+1. Abra el detalle de un lote. Si no es elegible, **Eliminar lote** se muestra deshabilitado con el motivo visible.
 2. Haga clic en **Eliminar lote** y confirme. La acción requiere `Inventario.Lotes:Eliminar`.
-3. El sistema solo permite la eliminación si el lote no tiene ventas ni movimientos distintos a su producción inicial.
+3. El sistema solo permite la eliminación si el lote no tiene ventas activas ni movimientos bloqueantes. Se consideran ventas activas solo las que están en estado **Registrada**; las ventas canceladas o anuladas no bloquean. Los movimientos bloqueantes son los de origen ajuste u otro; producción inicial, venta, cancelación de venta y anulación de venta se conservan como historial.
 4. Por cada consumo registra una reversa y devuelve el saldo a la compra. El lote queda **Eliminado** y deja de mostrarse.
 5. El historial de la compra conserva el consumo original y la reversa. No se borran físicamente lotes, existencias ni movimientos.
 
 ### 10.16 Editar materia prima de un lote
 
-1. Abra **Inventario > Café Tostado** y seleccione un lote con la acción **Editar materia prima**.
-2. Haga clic en **Editar materia prima**. La acción requiere `Inventario.Lotes:Editar` y `Compras.Inventario:Ver/Crear`.
+1. Abra **Inventario > Café Tostado** y seleccione un lote. Si no es elegible, la acción **Editar materia prima** se muestra deshabilitada con el motivo visible.
+2. Haga clic en **Editar materia prima**. La acción requiere `Inventario.Lotes:Editar`, `Compras.Compras:Ver` y `Compras.Inventario:Crear` (los tres son obligatorios).
 3. Ajuste los kg de las compras actuales, retire consumos o agregue compras nuevas sin superar el disponible efectivo de cada compra. No repita compras y use pesos positivos de máximo 3 decimales.
 4. Escriba la observación obligatoria (máximo 250 caracteres) y confirme con **Guardar cambios**.
 5. El sistema versiona el ledger: marca los consumos anteriores como no vigentes, registra reversas y consumos nuevos, ajusta `PesoDisponibleKg` y `PesoConsumidoKg` por diferencias, recalcula la mezcla y el rendimiento, conserva los kg producidos y las existencias, y resincroniza el costo automático de materia prima en la misma transacción.
 6. Si falla por falta de materia prima, permisos, lote inexistente o conflicto de concurrencia, no se modifica nada y se muestra el error correspondiente.
-7. No se editan lotes bloqueados, eliminados, sin trazabilidad completa, históricos anteriores al inicio de costeo, con movimientos distintos a la producción inicial ni con ventas registradas. Los lotes con ventas deben seguir su flujo normal y no se editan en esta fase.
+7. No se editan lotes bloqueados, eliminados, sin trazabilidad completa, históricos anteriores al inicio de costeo, con movimientos bloqueantes ni con ventas activas. Se consideran ventas activas únicamente las que están en estado **Registrada**; las ventas canceladas o anuladas no bloquean la edición. Los movimientos bloqueantes son los de origen ajuste u otro; producción inicial, venta, cancelación de venta y anulación de venta no bloquean.
 
 ### 10.17 Permisos del módulo
 
-Las pestañas y acciones dependen de los permisos **Compras.Compras**, **Compras.Inventario**, **Compras.Caficultores**, **Compras.Tipos**, **Compras.Variedades** y **Compras.Secado**. Para registrar una compra se requiere **Crear** en Compras.Compras y consulta de los catálogos necesarios; el incentivo opcional se captura con ese mismo permiso y no tiene permiso propio. Para editar una compra o ajustar su inventario de materia prima se requiere **Editar** en `Compras.Compras`; para eliminarla, **Eliminar** en `Compras.Compras`. Para registrar el secado se requiere **Crear** en Compras.Secado. Para consultar el inventario se requiere **Ver** en Compras.Inventario y para regularizar un lote, **Crear** en Compras.Inventario.
+Las pestañas y acciones dependen de los permisos **Compras.Compras**, **Compras.Inventario**, **Compras.Caficultores**, **Compras.Tipos**, **Compras.Variedades** y **Compras.Secado**. Para registrar una compra se requiere **Crear** en Compras.Compras y consulta de los catálogos necesarios; el incentivo opcional se captura con ese mismo permiso y no tiene permiso propio. Para editar una compra o ajustar su inventario de materia prima se requiere **Editar** en `Compras.Compras`; para eliminarla, **Eliminar** en `Compras.Compras`. Para registrar el secado se requiere **Crear** en Compras.Secado. Para consultar el inventario se requiere **Ver** en Compras.Inventario.
 
-La regularización de un lote también requiere **Editar** en `Inventario.Lotes`; la eliminación requiere **Eliminar** en `Inventario.Lotes`. La edición de materia prima requiere **Editar** en `Inventario.Lotes` y **Ver** o **Crear** en `Compras.Inventario`. Las variedades se consultan y administran con **Compras.Variedades**.
+La regularización de un lote requiere **Editar** en `Inventario.Lotes`, **Ver** en `Compras.Compras` y **Crear** en `Compras.Inventario` (los tres son obligatorios). La eliminación requiere **Eliminar** en `Inventario.Lotes`. La edición de materia prima requiere **Editar** en `Inventario.Lotes`, **Ver** en `Compras.Compras` y **Crear** en `Compras.Inventario` (los tres son obligatorios). Cuando falta el permiso base, la acción correspondiente no se muestra. Las variedades se consultan y administran con **Compras.Variedades**.
 
 <div style="page-break-after: always;"></div>
 
@@ -1563,7 +1568,7 @@ Después de un cambio de seguridad, conviene validar:
 8. Mantenga los catálogos de inventario actualizados antes de registrar lotes o ventas.
 9. Verifique el saldo disponible antes de una salida o un ajuste negativo.
 10. Use **Cancelar** para operaciones comerciales que no se completan y **Anular** solo para corregir errores administrativos.
-11. No cancele ni anule ventas ya entregadas; use el procedimiento administrativo que defina la organización.
+11. Puede cancelar o anular una venta entregada cuando corresponda; documente el motivo porque el inventario se restituye y los pagos no se reembolsan automáticamente.
 12. Revise el historial de movimientos cuando una existencia no coincida con lo esperado.
 13. Mantenga caficultores y tipos de compra actualizados antes de registrar compras.
 14. Revise el porcentaje sobre el precio de la carga de cada tipo antes de usarlo en una compra nueva.
@@ -1682,7 +1687,7 @@ Si el usuario sigue este manual en el orden propuesto, podrá:
 8. Registrar compras de café con su precio de carga, consultar su liquidación, registrar el secado único y, cuando corresponda, editar o eliminar la compra según su elegibilidad.
 9. Consultar y ajustar el inventario de materia prima de cada compra.
 10. Crear lotes consumiendo una o varias compras, verificar mezcla y rendimiento y rechazar consumos sin saldo.
-11. Regularizar lotes históricos, editar la materia prima de lotes sin ventas, venderlos después y eliminar lotes elegibles con reversa del consumo.
+11. Regularizar lotes históricos, editar la materia prima de lotes sin ventas activas (las ventas canceladas o anuladas no bloquean), venderlos después y eliminar lotes elegibles con reversa del consumo.
 12. Revisar la materia prima automática del lote, registrar, editar o eliminar gastos adicionales con concepto y valor total y verificar la distribución automática por kg producido.
 13. Vender con vendedor y comisión, consultar utilidad y margen, cancelar una venta y verificar la reversa y la anulación de la comisión.
 14. Revisar el Resumen y el simulador, y confirmar que los históricos quedan excluidos con cobertura informada.

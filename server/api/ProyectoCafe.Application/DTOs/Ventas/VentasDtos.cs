@@ -6,19 +6,71 @@ public sealed class VentaFiltro
 {
     public int? NumeroVenta { get; set; }
 
-    public int? ClienteId { get; set; }
+    public List<int>? ClienteId { get; set; }
 
-    public int? Estado { get; set; }
+    public List<int>? Estado { get; set; }
 
-    public int? EstadoEntrega { get; set; }
+    public List<int>? EstadoEntrega { get; set; }
 
-    public int? EstadoPago { get; set; }
+    public List<int>? EstadoPago { get; set; }
 
     public DateOnly? FechaDesde { get; set; }
 
     public DateOnly? FechaHasta { get; set; }
 
-    public int? LoteCafeId { get; set; }
+    public List<int>? LoteCafeId { get; set; }
+}
+
+public sealed class VentaListadoItemDto
+{
+    public required int VentaId { get; set; }
+    public required int NumeroVenta { get; set; }
+    public required DateTime FechaVenta { get; set; }
+    public int? ClienteId { get; set; }
+    public string? ClienteNombre { get; set; }
+    public required EstadoVenta Estado { get; set; }
+    public required EstadoEntregaVenta EstadoEntrega { get; set; }
+    public EstadoPagoVenta? EstadoPago { get; set; }
+    public required decimal MontoPagado { get; set; }
+    public required decimal SaldoPendiente { get; set; }
+    public required decimal Total { get; set; }
+    public required int Unidades { get; set; }
+    public List<string> CodigosLote { get; set; } = new();
+    public List<VentaListadoPresentacionDto> Presentaciones { get; set; } = new();
+}
+
+public sealed class VentaListadoPresentacionDto
+{
+    public required int PresentacionCafeId { get; set; }
+    public required string PresentacionCodigo { get; set; }
+    public required string PresentacionNombre { get; set; }
+    public required int PesoUnitarioGramos { get; set; }
+    public required int CantidadPaquetes { get; set; }
+}
+
+public sealed class VentaListadoResumenDto
+{
+    public required int Productos { get; set; }
+    public required decimal Total { get; set; }
+    public required decimal Pagado { get; set; }
+    public required decimal Saldo { get; set; }
+}
+
+public sealed class VentaListadoResultado
+{
+    public required IReadOnlyList<VentaListadoItemDto> Items { get; set; }
+    public required int Total { get; set; }
+    public required VentaListadoResumenDto Resumen { get; set; }
+}
+
+public sealed class VentaListadoDto
+{
+    public required IReadOnlyList<VentaListadoItemDto> Items { get; set; }
+    public required int Total { get; set; }
+    public required int Pagina { get; set; }
+    public required int TamanoPagina { get; set; }
+    public required int TotalPaginas { get; set; }
+    public required VentaListadoResumenDto Resumen { get; set; }
 }
 
 public sealed class LoteVentaOpcionDto

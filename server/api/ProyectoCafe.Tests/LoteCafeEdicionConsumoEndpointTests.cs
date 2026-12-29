@@ -8,6 +8,7 @@ using ProyectoCafe.Application.Common;
 using ProyectoCafe.Application.DTOs.Compras;
 using ProyectoCafe.Application.DTOs.Costos;
 using ProyectoCafe.Application.DTOs.Inventario;
+using ProyectoCafe.Application.Services;
 using ProyectoCafe.Domain.Entities;
 using ProyectoCafe.Infrastructure.Data;
 using ProyectoCafe.Infrastructure.Repositories;
@@ -42,6 +43,8 @@ public sealed class LoteCafeEdicionConsumoEndpointTests : ProyectoCafeApiTestBas
         (ProyectoCafe.API.Auth.Permissions.Modulos.CostosLotes, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
         (ProyectoCafe.API.Auth.Permissions.Modulos.VentasVentas, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
         (ProyectoCafe.API.Auth.Permissions.Modulos.VentasVentas, ProyectoCafe.API.Auth.Permissions.Actions.Crear),
+        (ProyectoCafe.API.Auth.Permissions.Modulos.VentasVentas, ProyectoCafe.API.Auth.Permissions.Actions.Cancelar),
+        (ProyectoCafe.API.Auth.Permissions.Modulos.VentasVentas, ProyectoCafe.API.Auth.Permissions.Actions.Anular),
         (ProyectoCafe.API.Auth.Permissions.Modulos.VentasPrecios, ProyectoCafe.API.Auth.Permissions.Actions.Ver),
         (ProyectoCafe.API.Auth.Permissions.Modulos.VentasPrecios, ProyectoCafe.API.Auth.Permissions.Actions.Crear),
     ];
@@ -389,6 +392,17 @@ public sealed class LoteCafeEdicionConsumoEndpointTests : ProyectoCafeApiTestBas
 
         var lote = await GetLoteAsync(client, loteId);
         Assert.False(lote.PuedeEditarMateriaPrima);
+        Assert.Contains(
+            MotivosNoElegibilidadLoteCafe.VentaActiva,
+            lote.MotivosNoEditarMateriaPrima);
+        Assert.False(lote.PuedeEditarLote);
+        Assert.False(lote.PuedeEliminarse);
+        Assert.Contains(
+            MotivosNoElegibilidadLoteCafe.VentaActiva,
+            lote.MotivosNoEditarLote);
+        Assert.Contains(
+            MotivosNoElegibilidadLoteCafe.VentaActiva,
+            lote.MotivosNoEliminarLote);
 
         var response = await PutConsumosAsync(
             client,
@@ -400,6 +414,120 @@ public sealed class LoteCafeEdicionConsumoEndpointTests : ProyectoCafeApiTestBas
         var detalleCompra = await GetCompraAsync(client, compra.CompraCafeId);
         Assert.Equal(90m, detalleCompra.Inventario!.PesoDisponibleKg);
         Assert.Equal(10m, detalleCompra.Inventario.PesoConsumidoKg);
+    }
+
+    [Theory]
+    [InlineData("cancelar", EstadoVenta.Cancelada)]
+    [InlineData("anular", EstadoVenta.Anulada)]
+    public async Task Actualizar_LoteConVentaCanceladaOAnulada_PermiteYActualizaLedgerCostos(
+        string accion,
+        EstadoVenta estadoEsperado)
+    {
+        var factory = Factory;
+        using var client = await CreateClientAsync(
+            factory,
+            $"edicion-venta-{accion}@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+        var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
+        var loteId = await CreateLoteAsync(
+            client,
+            $"LOTE-EDICION-VENTA-{accion.ToUpperInvariant()}",
+            compra.TipoTuesteCafeId,
+            [(compra.CompraCafeId, 10m)],
+            [(catalogs.Presentacion250Id, catalogs.TipoGranoId, 20)]);
+        var existencia = (await GetExistenciasAsync(client, loteId)).Single();
+        var precioId = await CreatePrecioAsync(client, existencia.PresentacionCafeId);
+        var ventaId = await CreateVentaAsync(
+            client,
+            loteId,
+            existencia.PresentacionCafeId,
+            existencia.TipoCafeId,
+            precioId);
+
+        var cambioEstado = await client.PostAsJsonAsync(
+            $"/api/v1/ventas/ventas/{ventaId}/{accion}",
+            new { motivo = $"Prueba de {accion} para edición de materia prima." });
+        Assert.Equal(HttpStatusCode.NoContent, cambioEstado.StatusCode);
+
+        var antes = await GetLoteAsync(client, loteId);
+        Assert.True(antes.PuedeEditarMateriaPrima);
+        Assert.True(antes.PuedeEditarLote);
+        Assert.True(antes.PuedeEliminarse);
+        Assert.Empty(antes.MotivosNoEditarMateriaPrima);
+        Assert.Empty(antes.MotivosNoEditarLote);
+        Assert.Empty(antes.MotivosNoEliminarLote);
+
+        var response = await PutConsumosAsync(
+            client,
+            loteId,
+            [(compra.CompraCafeId, 15m)],
+            "Edición con venta cancelada o anulada.");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var lote = await response.Content.ReadFromJsonAsync<LoteCafeDetalleDto>();
+        Assert.NotNull(lote);
+        Assert.Equal(15m, lote!.PesoMateriaPrimaKg);
+        Assert.True(lote.PuedeEditarMateriaPrima);
+        Assert.True(lote.PuedeEditarLote);
+        Assert.True(lote.PuedeEliminarse);
+        Assert.Empty(lote.MotivosNoEditarMateriaPrima);
+        Assert.Empty(lote.MotivosNoEditarLote);
+        Assert.Empty(lote.MotivosNoEliminarLote);
+        Assert.Equal(15m, Assert.Single(lote.Consumos).PesoKg);
+
+        var detalleCompra = await GetCompraAsync(client, compra.CompraCafeId);
+        Assert.Equal(85m, detalleCompra.Inventario!.PesoDisponibleKg);
+        Assert.Equal(15m, detalleCompra.Inventario.PesoConsumidoKg);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var movimientos = await db.MovimientosInventarioCompraCafe
+            .AsNoTracking()
+            .Where(x => x.LoteCafeId == loteId)
+            .ToListAsync();
+        Assert.Single(
+            movimientos,
+            x => x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote &&
+                 !x.ConsumoVigente &&
+                 x.PesoKg == 10m);
+        Assert.Single(
+            movimientos,
+            x => x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote &&
+                 x.ConsumoVigente &&
+                 x.PesoKg == 15m);
+        Assert.Single(
+            movimientos,
+            x => x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ReversaConsumo &&
+                 x.PesoKg == 10m);
+        Assert.Equal(
+            1,
+            await db.EdicionesConsumoLote.CountAsync(x => x.LoteCafeId == loteId));
+
+        var costo = await db.CostosLote
+            .AsNoTracking()
+            .Include(x => x.DetallesMateriaPrima)
+            .SingleAsync(x =>
+                x.LoteCafeId == loteId &&
+                x.ClaseCostoLote == ClaseCostoLote.MateriaPrima &&
+                x.EstadoCosto == EstadoCosto.Activo);
+        Assert.Equal(15m, costo.BaseCantidad);
+        Assert.Equal(15m, Assert.Single(costo.DetallesMateriaPrima).PesoConsumidoKg);
+
+        var venta = await db.Ventas
+            .AsNoTracking()
+            .SingleAsync(x => x.VentaId == ventaId);
+        Assert.Equal(estadoEsperado, venta.Estado);
+        var origenes = await db.MovimientosLoteCafe
+            .AsNoTracking()
+            .Where(x => x.LoteCafeExistencia!.LoteCafeId == loteId)
+            .Select(x => x.OrigenMovimiento)
+            .ToListAsync();
+        Assert.Contains(OrigenMovimientoLoteCafe.ProduccionInicial, origenes);
+        Assert.Contains(OrigenMovimientoLoteCafe.Venta, origenes);
+        Assert.Contains(
+            accion == "cancelar"
+                ? OrigenMovimientoLoteCafe.CancelacionVenta
+                : OrigenMovimientoLoteCafe.AnulacionVenta,
+            origenes);
     }
 
     [Fact]
@@ -430,6 +558,14 @@ public sealed class LoteCafeEdicionConsumoEndpointTests : ProyectoCafeApiTestBas
 
         var lote = await GetLoteAsync(client, loteId);
         Assert.False(lote.PuedeEditarMateriaPrima);
+        Assert.Contains(
+            MotivosNoElegibilidadLoteCafe.MovimientoBloqueante,
+            lote.MotivosNoEditarMateriaPrima);
+        Assert.True(lote.PuedeEditarLote);
+        Assert.False(lote.PuedeEliminarse);
+        Assert.Contains(
+            MotivosNoElegibilidadLoteCafe.MovimientoBloqueante,
+            lote.MotivosNoEliminarLote);
 
         var response = await PutConsumosAsync(
             client,
@@ -449,6 +585,9 @@ public sealed class LoteCafeEdicionConsumoEndpointTests : ProyectoCafeApiTestBas
 
         var lote = await GetLoteAsync(client, historico.LoteCafeId);
         Assert.False(lote.PuedeEditarMateriaPrima);
+        Assert.Contains(
+            MotivosNoElegibilidadLoteCafe.SinTrazabilidad,
+            lote.MotivosNoEditarMateriaPrima);
 
         var response = await PutConsumosAsync(
             client,
@@ -485,6 +624,9 @@ public sealed class LoteCafeEdicionConsumoEndpointTests : ProyectoCafeApiTestBas
 
         var lote = await GetLoteAsync(client, loteId);
         Assert.False(lote.PuedeEditarMateriaPrima);
+        Assert.Contains(
+            MotivosNoElegibilidadLoteCafe.FechaAnteriorInicioCosteo,
+            lote.MotivosNoEditarMateriaPrima);
 
         var response = await PutConsumosAsync(
             client,
@@ -518,15 +660,24 @@ public sealed class LoteCafeEdicionConsumoEndpointTests : ProyectoCafeApiTestBas
     }
 
     [Fact]
-    public async Task Actualizar_SinPermiso_Devuelve403YConVerOCrearPermite()
+    public async Task Actualizar_SinPermiso_Devuelve401O403YConLosTresPermisosPermite()
     {
         var factory = Factory;
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
+        var editarLotes = (
+            ProyectoCafe.API.Auth.Permissions.Modulos.InventarioLotes,
+            ProyectoCafe.API.Auth.Permissions.Actions.Editar);
+        var verCompras = (
+            ProyectoCafe.API.Auth.Permissions.Modulos.ComprasCompras,
+            ProyectoCafe.API.Auth.Permissions.Actions.Ver);
+        var crearInventario = (
+            ProyectoCafe.API.Auth.Permissions.Modulos.ComprasInventario,
+            ProyectoCafe.API.Auth.Permissions.Actions.Crear);
+        var verInventarioAnterior = (
+            ProyectoCafe.API.Auth.Permissions.Modulos.ComprasInventario,
+            ProyectoCafe.API.Auth.Permissions.Actions.Ver);
 
-        await factory.SeedUserWithPermissionsAsync(
-            "edicion-solo-editar@test.local",
-            (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioLotes, ProyectoCafe.API.Auth.Permissions.Actions.Editar));
         int loteId;
         using (var setup = await CreateClientAsync(factory, "edicion-permisos-setup@test.local"))
         {
@@ -538,55 +689,39 @@ public sealed class LoteCafeEdicionConsumoEndpointTests : ProyectoCafeApiTestBas
                 [(catalogs.Presentacion250Id, catalogs.TipoGranoId, 1)]);
         }
 
-        using (var soloEditar = await factory.CreateAuthenticatedClientAsync("edicion-solo-editar@test.local"))
+        using (var anonimo = factory.CreateClient())
         {
             var response = await PutConsumosAsync(
-                soloEditar,
+                anonimo,
                 loteId,
                 [(compra.CompraCafeId, 11m)],
-                "Sin permiso de compras inventario.");
-            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+                "Sin autenticación.");
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 
-        await factory.SeedUserWithPermissionsAsync(
-            "edicion-solo-ver-inventario@test.local",
-            (ProyectoCafe.API.Auth.Permissions.Modulos.ComprasInventario, ProyectoCafe.API.Auth.Permissions.Actions.Ver));
-        using (var soloVer = await factory.CreateAuthenticatedClientAsync("edicion-solo-ver-inventario@test.local"))
+        var casos = new (string Email, HttpStatusCode Esperado, (string Modulo, string Accion)[] Permisos)[]
         {
+            ("edicion-solo-editar@test.local", HttpStatusCode.Forbidden, [editarLotes]),
+            ("edicion-solo-ver-compras@test.local", HttpStatusCode.Forbidden, [verCompras]),
+            ("edicion-solo-crear-inventario@test.local", HttpStatusCode.Forbidden, [crearInventario]),
+            ("edicion-editar-ver-compras@test.local", HttpStatusCode.Forbidden, [editarLotes, verCompras]),
+            ("edicion-editar-crear-inventario@test.local", HttpStatusCode.Forbidden, [editarLotes, crearInventario]),
+            ("edicion-ver-compras-crear@test.local", HttpStatusCode.Forbidden, [verCompras, crearInventario]),
+            ("edicion-ver-inventario-anterior@test.local", HttpStatusCode.Forbidden, [editarLotes, verInventarioAnterior]),
+            ("edicion-ver-inventario-anterior-crear@test.local", HttpStatusCode.Forbidden, [editarLotes, verInventarioAnterior, crearInventario]),
+            ("edicion-permisos-ok@test.local", HttpStatusCode.OK, [editarLotes, verCompras, crearInventario]),
+        };
+
+        foreach (var caso in casos)
+        {
+            await factory.SeedUserWithPermissionsAsync(caso.Email, caso.Permisos);
+            using var client = await factory.CreateAuthenticatedClientAsync(caso.Email);
             var response = await PutConsumosAsync(
-                soloVer,
+                client,
                 loteId,
                 [(compra.CompraCafeId, 11m)],
-                "Sin permiso de lotes.");
-            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        }
-
-        await factory.SeedUserWithPermissionsAsync(
-            "edicion-editar-ver@test.local",
-            (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioLotes, ProyectoCafe.API.Auth.Permissions.Actions.Editar),
-            (ProyectoCafe.API.Auth.Permissions.Modulos.ComprasInventario, ProyectoCafe.API.Auth.Permissions.Actions.Ver));
-        using (var permitidoVer = await factory.CreateAuthenticatedClientAsync("edicion-editar-ver@test.local"))
-        {
-            var response = await PutConsumosAsync(
-                permitidoVer,
-                loteId,
-                [(compra.CompraCafeId, 11m)],
-                "Permitido con ver inventario.");
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        }
-
-        await factory.SeedUserWithPermissionsAsync(
-            "edicion-editar-crear@test.local",
-            (ProyectoCafe.API.Auth.Permissions.Modulos.InventarioLotes, ProyectoCafe.API.Auth.Permissions.Actions.Editar),
-            (ProyectoCafe.API.Auth.Permissions.Modulos.ComprasInventario, ProyectoCafe.API.Auth.Permissions.Actions.Crear));
-        using (var permitidoCrear = await factory.CreateAuthenticatedClientAsync("edicion-editar-crear@test.local"))
-        {
-            var response = await PutConsumosAsync(
-                permitidoCrear,
-                loteId,
-                [(compra.CompraCafeId, 12m)],
-                "Permitido con crear inventario.");
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                $"Prueba de permisos para {caso.Email}.");
+            Assert.Equal(caso.Esperado, response.StatusCode);
         }
     }
 
@@ -727,6 +862,35 @@ public sealed class LoteCafeEdicionConsumoEndpointTests : ProyectoCafeApiTestBas
         var body = await response.Content.ReadFromJsonAsync<Dictionary<string, int>>();
         Assert.NotNull(body);
         return body!["precioVentaId"];
+    }
+
+    private static async Task<int> CreateVentaAsync(
+        HttpClient client,
+        int loteCafeId,
+        int presentacionCafeId,
+        int tipoCafeId,
+        int precioVentaId)
+    {
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/ventas/ventas",
+            new
+            {
+                detalles = new[]
+                {
+                    new
+                    {
+                        loteCafeId,
+                        presentacionCafeId,
+                        tipoCafeId,
+                        precioVentaId,
+                        cantidadPaquetes = 1,
+                    },
+                },
+            });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<Dictionary<string, int>>();
+        Assert.NotNull(body);
+        return body!["ventaId"];
     }
 
     private static async Task<ValidationProblemDetails> AssertValidationProblemAsync(

@@ -2,7 +2,11 @@
 
 import { useId } from 'react';
 
-import { IconCalendarEvent, IconFlame, IconPackage } from '@tabler/icons-react';
+import {
+  IconCalendarEvent,
+  IconFlame,
+  IconPackage,
+} from '@tabler/icons-react';
 
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
@@ -13,7 +17,10 @@ import Typography from '@mui/material/Typography';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { formatDate } from '@/lib/dashboard/format';
 import { formatGrams, formatNumber } from '@/lib/inventario/cafe';
-import type { LoteDisponible } from '@/lib/ventas/inventario-disponible';
+import {
+  contarPaquetesLote,
+  type LoteDisponible,
+} from '@/lib/ventas/inventario-disponible';
 import { softAccentSx } from '@/theme/berry/soft-accent';
 
 export type LoteInventarioCardProps = {
@@ -25,11 +32,6 @@ export function LoteInventarioCard({ lote }: LoteInventarioCardProps) {
   const locale = useLocale();
   const headingIdBase = useId();
 
-  const weightsCount = lote.gramajes.length;
-  const weightsLabel =
-    weightsCount === 1
-      ? ts('inventoryWeightCountOne', { count: weightsCount })
-      : ts('inventoryWeightCountOther', { count: weightsCount });
   const formattedRoastDate = formatDate(locale, lote.fechaProduccion);
   const hasRoastDate = formattedRoastDate.length > 0;
   const roastDateLabel = hasRoastDate
@@ -37,6 +39,13 @@ export function LoteInventarioCard({ lote }: LoteInventarioCardProps) {
     : ts('inventoryRoastDateMissing');
   const hasRoastType = lote.tipoTuesteCafeNombre !== null;
   const roastTypeLabel = lote.tipoTuesteCafeNombre ?? ts('inventoryRoastTypeMissing');
+  const totalPackages = contarPaquetesLote(lote);
+  const totalPackagesUnit =
+    totalPackages === 1
+      ? ts('inventoryPackagesUnitOne')
+      : ts('inventoryPackagesUnitOther');
+  const isSingleEntry =
+    lote.gramajes.length === 1 && lote.gramajes[0]?.presentaciones.length === 1;
 
   return (
     <Card
@@ -48,10 +57,15 @@ export function LoteInventarioCard({ lote }: LoteInventarioCardProps) {
         display: 'flex',
         flexDirection: 'column',
         borderRadius: 2,
+        borderLeft: 4,
+        borderLeftColor: 'secondary.main',
+        boxShadow: (theme) =>
+          theme.customShadows?.z1 ?? '0 1px 2px 0 rgba(46, 49, 17, 0.12)',
         transition: 'border-color 150ms ease, box-shadow 150ms ease',
         '&:hover': {
           borderColor: 'secondary.main',
-          boxShadow: 1,
+          boxShadow: (theme) =>
+            theme.customShadows?.z8 ?? '0 8px 16px 0 rgba(46, 49, 17, 0.16)',
         },
       }}
     >
@@ -60,14 +74,14 @@ export function LoteInventarioCard({ lote }: LoteInventarioCardProps) {
         spacing={1.25}
         alignItems="flex-start"
         justifyContent="space-between"
-        sx={{ p: 2, pb: 1.5, minWidth: 0 }}
+        sx={{ px: 2, pt: 1.75, pb: 1.25, minWidth: 0 }}
       >
         <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
           <Box
             aria-hidden="true"
             sx={(theme) => ({
-              width: 36,
-              height: 36,
+              width: 32,
+              height: 32,
               borderRadius: '50%',
               display: 'grid',
               placeItems: 'center',
@@ -75,26 +89,14 @@ export function LoteInventarioCard({ lote }: LoteInventarioCardProps) {
               ...softAccentSx(theme, 'secondary', false),
             })}
           >
-            <IconPackage size={20} />
+            <IconPackage size={18} />
           </Box>
+
           <Box sx={{ minWidth: 0 }}>
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              component="span"
-              sx={{
-                display: 'block',
-                fontWeight: 600,
-                letterSpacing: '0.06em',
-                lineHeight: 1.2,
-                textTransform: 'uppercase',
-              }}
-            >
-              {ts('inventoryLotLabel')}
-            </Typography>
             <Typography
               variant="subtitle1"
               component="h3"
+              aria-label={`${ts('inventoryLotLabel')}: ${lote.loteCodigo}`}
               sx={{
                 fontWeight: 700,
                 lineHeight: 1.25,
@@ -104,13 +106,14 @@ export function LoteInventarioCard({ lote }: LoteInventarioCardProps) {
             >
               {lote.loteCodigo}
             </Typography>
+
             <Stack
               direction="row"
               useFlexGap
               flexWrap="wrap"
-              columnGap={1.5}
+              columnGap={1.25}
               rowGap={0.25}
-              sx={{ mt: 0.75, minWidth: 0 }}
+              sx={{ mt: 0.4, minWidth: 0 }}
             >
               <Typography
                 variant="caption"
@@ -127,7 +130,7 @@ export function LoteInventarioCard({ lote }: LoteInventarioCardProps) {
                 <Box
                   component="span"
                   aria-hidden="true"
-                  sx={{ display: 'inline-flex', flex: '0 0 auto' }}
+                  sx={{ display: 'inline-flex', flex: '0 0 auto', color: 'secondary.main' }}
                 >
                   <IconCalendarEvent size={14} />
                 </Box>
@@ -161,7 +164,7 @@ export function LoteInventarioCard({ lote }: LoteInventarioCardProps) {
                 <Box
                   component="span"
                   aria-hidden="true"
-                  sx={{ display: 'inline-flex', flex: '0 0 auto' }}
+                  sx={{ display: 'inline-flex', flex: '0 0 auto', color: 'accent.main' }}
                 >
                   <IconFlame size={14} />
                 </Box>
@@ -181,30 +184,39 @@ export function LoteInventarioCard({ lote }: LoteInventarioCardProps) {
           </Box>
         </Stack>
 
-        <Box
-          component="span"
-          sx={{
-            flex: '0 0 auto',
-            whiteSpace: 'nowrap',
-            border: 1,
-            borderColor: 'divider',
-            borderRadius: 99,
-            bgcolor: 'background.default',
-            px: 1,
-            py: 0.25,
-            color: 'text.secondary',
-            fontSize: '0.75rem',
-            fontWeight: 600,
-            lineHeight: 1.5,
-          }}
-        >
-          {weightsLabel}
+        <Box sx={{ flex: '0 0 auto', textAlign: 'right', minWidth: 0 }}>
+          <Typography
+            component="p"
+            sx={{
+              fontFamily: 'var(--font-brand-display)',
+              fontSize: { xs: '1.25rem', sm: '1.4rem' },
+              fontWeight: 700,
+              lineHeight: 1,
+              color: 'primary.main',
+              fontVariantNumeric: 'tabular-nums',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {formatNumber(locale, totalPackages)}
+            <Box
+              component="span"
+              sx={{
+                fontFamily: 'var(--font-brand-body)',
+                fontSize: '0.72rem',
+                fontWeight: 600,
+                color: 'text.secondary',
+                ml: 0.5,
+              }}
+            >
+              {totalPackagesUnit}
+            </Box>
+          </Typography>
         </Box>
       </Stack>
 
-      <Divider />
+      <Divider sx={{ mx: 2 }} />
 
-      <Stack spacing={1.5} sx={{ p: 2, pt: 1.5, flex: 1, minWidth: 0 }}>
+      <Stack spacing={1} sx={{ px: 2, py: 1.5, flex: 1, minWidth: 0 }}>
         {lote.gramajes.map((gramaje) => {
           const headingId = `${headingIdBase}-gramaje-${gramaje.presentacionCafeId}`;
           const gramajeTitle =
@@ -218,28 +230,26 @@ export function LoteInventarioCard({ lote }: LoteInventarioCardProps) {
               aria-labelledby={headingId}
               sx={{ minWidth: 0 }}
             >
-              <Stack
-                direction="row"
-                spacing={1}
-                alignItems="center"
-                sx={{ mb: 0.75, minWidth: 0 }}
+              <Typography
+                id={headingId}
+                component="h4"
+                variant="caption"
+                sx={{
+                  display: 'block',
+                  color: 'secondary.main',
+                  fontWeight: 700,
+                  letterSpacing: '0.04em',
+                  lineHeight: 1.3,
+                  mb: 0.25,
+                  minWidth: 0,
+                  overflowWrap: 'anywhere',
+                }}
               >
-                <Typography
-                  id={headingId}
-                  variant="subtitle2"
-                  component="h4"
-                  sx={{ fontWeight: 700, minWidth: 0, overflowWrap: 'anywhere' }}
-                >
-                  {gramajeTitle}
-                </Typography>
-                <Box
-                  aria-hidden="true"
-                  sx={{ flex: 1, minWidth: 16, height: '1px', bgcolor: 'divider' }}
-                />
-              </Stack>
+                {gramajeTitle}
+              </Typography>
 
-              <Stack spacing={0.75} sx={{ minWidth: 0 }}>
-                {gramaje.presentaciones.map((presentacion) => {
+              <Stack sx={{ minWidth: 0 }}>
+                {gramaje.presentaciones.map((presentacion, index) => {
                   const packagesUnit =
                     presentacion.cantidadPaquetes === 1
                       ? ts('inventoryPackagesUnitOne')
@@ -254,12 +264,9 @@ export function LoteInventarioCard({ lote }: LoteInventarioCardProps) {
                       justifyContent="space-between"
                       sx={{
                         minWidth: 0,
-                        border: 1,
+                        py: 0.5,
+                        borderTop: index === 0 ? 0 : 1,
                         borderColor: 'divider',
-                        borderRadius: 1.5,
-                        bgcolor: 'background.default',
-                        px: 1.25,
-                        py: 1,
                       }}
                     >
                       <Typography
@@ -273,38 +280,38 @@ export function LoteInventarioCard({ lote }: LoteInventarioCardProps) {
                         {presentacion.tipoCafeNombre}
                       </Typography>
 
-                      <Box
-                        sx={(theme) => ({
-                          flex: '0 0 auto',
-                          display: 'flex',
-                          alignItems: 'baseline',
-                          gap: 0.5,
-                          borderRadius: 1.5,
-                          px: 1.25,
-                          py: 0.5,
-                          ...softAccentSx(theme, 'primary', false),
-                        })}
-                      >
+                      {!isSingleEntry ? (
                         <Typography
                           component="span"
                           sx={{
-                            fontFamily: 'var(--font-brand-display)',
-                            fontSize: { xs: '1.35rem', sm: '1.5rem' },
-                            fontWeight: 700,
-                            lineHeight: 1,
+                            flex: '0 0 auto',
+                            whiteSpace: 'nowrap',
                             fontVariantNumeric: 'tabular-nums',
                           }}
                         >
-                          {formatNumber(locale, presentacion.cantidadPaquetes)}
+                          <Box
+                            component="span"
+                            sx={{
+                              fontFamily: 'var(--font-brand-display)',
+                              fontSize: '1.05rem',
+                              fontWeight: 700,
+                              color: 'primary.main',
+                            }}
+                          >
+                            {formatNumber(locale, presentacion.cantidadPaquetes)}
+                          </Box>{' '}
+                          <Box
+                            component="span"
+                            sx={{
+                              fontSize: '0.72rem',
+                              fontWeight: 600,
+                              color: 'text.secondary',
+                            }}
+                          >
+                            {packagesUnit}
+                          </Box>
                         </Typography>
-                        <Typography
-                          component="span"
-                          variant="caption"
-                          sx={{ fontWeight: 600 }}
-                        >
-                          {packagesUnit}
-                        </Typography>
-                      </Box>
+                      ) : null}
                     </Stack>
                   );
                 })}

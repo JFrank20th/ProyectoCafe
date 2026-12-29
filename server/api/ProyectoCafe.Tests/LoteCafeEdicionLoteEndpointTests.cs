@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ProyectoCafe.Application.Abstractions.Persistence;
 using ProyectoCafe.Application.Common;
 using ProyectoCafe.Application.DTOs.Inventario;
+using ProyectoCafe.Application.Services;
 using ProyectoCafe.Domain.Entities;
 using ProyectoCafe.Infrastructure.Data;
 using ProyectoCafe.Infrastructure.Repositories;
@@ -216,6 +217,17 @@ public sealed class LoteCafeEdicionLoteEndpointTests : ProyectoCafeApiTestBase, 
         Assert.True(listado.Single(x => x.LoteCafeId == activoVentaCanceladaId).PuedeEditarLote);
         Assert.True(listado.Single(x => x.LoteCafeId == activoVentaAnuladaId).PuedeEditarLote);
         Assert.False(listado.Single(x => x.LoteCafeId == agotadoId).PuedeEditarLote);
+        Assert.Empty(listado.Single(x => x.LoteCafeId == activoLimpioId).MotivosNoEditarLote);
+        Assert.Contains(
+            MotivosNoElegibilidadLoteCafe.VentaActiva,
+            listado.Single(x => x.LoteCafeId == activoConVentaId).MotivosNoEditarLote);
+        Assert.Empty(listado.Single(x => x.LoteCafeId == activoVentaCanceladaId).MotivosNoEditarLote);
+        Assert.Empty(listado.Single(x => x.LoteCafeId == activoVentaAnuladaId).MotivosNoEditarLote);
+        Assert.Contains(
+            MotivosNoElegibilidadLoteCafe.EstadoInvalido,
+            listado.Single(x => x.LoteCafeId == agotadoId).MotivosNoEditarLote);
+        Assert.True(listado.Single(x => x.LoteCafeId == agotadoId).PuedeEditarMateriaPrima);
+        Assert.True(listado.Single(x => x.LoteCafeId == agotadoId).PuedeEliminarse);
 
         var detalleLimpio = await GetLoteAsync(client, activoLimpioId);
         var detalleConVenta = await GetLoteAsync(client, activoConVentaId);
@@ -225,6 +237,16 @@ public sealed class LoteCafeEdicionLoteEndpointTests : ProyectoCafeApiTestBase, 
         Assert.False(detalleConVenta.PuedeEditarLote);
         Assert.True(detalleCancelada.PuedeEditarLote);
         Assert.False(detalleAgotado.PuedeEditarLote);
+        Assert.Empty(detalleLimpio.MotivosNoEditarLote);
+        Assert.Contains(
+            MotivosNoElegibilidadLoteCafe.VentaActiva,
+            detalleConVenta.MotivosNoEditarLote);
+        Assert.Empty(detalleCancelada.MotivosNoEditarLote);
+        Assert.Contains(
+            MotivosNoElegibilidadLoteCafe.EstadoInvalido,
+            detalleAgotado.MotivosNoEditarLote);
+        Assert.True(detalleAgotado.PuedeEditarMateriaPrima);
+        Assert.True(detalleAgotado.PuedeEliminarse);
     }
 
     [Fact]

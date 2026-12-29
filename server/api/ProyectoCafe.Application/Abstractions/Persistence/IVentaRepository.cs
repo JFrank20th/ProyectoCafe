@@ -9,6 +9,12 @@ public interface IVentaRepository
 
     Task<IReadOnlyList<Venta>> ListFilteredAsync(VentaFiltro filtro, CancellationToken ct);
 
+    Task<VentaListadoResultado> ListarVentasAsync(
+        VentaFiltro filtro,
+        int pagina,
+        int tamanoPagina,
+        CancellationToken ct);
+
     Task<Venta?> FindAsync(int ventaId, CancellationToken ct);
 
     Task<Venta?> FindWithPagosAsync(int ventaId, CancellationToken ct);

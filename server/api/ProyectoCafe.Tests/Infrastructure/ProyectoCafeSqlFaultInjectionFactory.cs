@@ -125,6 +125,16 @@ public sealed class ThrowingLoteCafeRepository : ILoteCafeRepository
         CancellationToken ct) =>
         _inner.ListLoteIdsConVentasActivasAsync(loteCafeIds, ct);
 
+    public Task<bool> TieneMovimientosBloqueantesAsync(
+        int loteCafeId,
+        CancellationToken ct) =>
+        _inner.TieneMovimientosBloqueantesAsync(loteCafeId, ct);
+
+    public Task<IReadOnlySet<int>> ListLoteIdsConMovimientosBloqueantesAsync(
+        IReadOnlyCollection<int> loteCafeIds,
+        CancellationToken ct) =>
+        _inner.ListLoteIdsConMovimientosBloqueantesAsync(loteCafeIds, ct);
+
     public Task<bool> TieneFechasHistoricasAnterioresAsync(
         int loteCafeId,
         DateOnly fechaProduccion,

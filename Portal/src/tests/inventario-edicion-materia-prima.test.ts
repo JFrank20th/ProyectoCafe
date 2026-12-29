@@ -20,6 +20,34 @@ function readSource(...pathParts: string[]): string {
   return readFileSync(join(process.cwd(), ...pathParts), 'utf8');
 }
 
+function evaluatePageBoolean(
+  source: string,
+  name: string,
+  has: (modulo: string, accion: string) => boolean,
+): boolean {
+  const marker = `const ${name} =`;
+  const start = source.indexOf(marker);
+  assert.notEqual(start, -1, `No se encontró la declaración ${name}`);
+  const end = source.indexOf(';', start);
+  let expression = source.slice(start + marker.length, end).trim();
+  const expressionWithoutStrings = expression.replace(/'[^']*'|"[^"]*"/g, '');
+  const identifiers = new Set(
+    expressionWithoutStrings.match(/\b[A-Za-z_$][\w$]*\b/g) ?? [],
+  );
+
+  for (const identifier of identifiers) {
+    if (identifier === 'has') continue;
+    if (!source.includes(`const ${identifier} =`)) continue;
+    const value = evaluatePageBoolean(source, identifier, has);
+    expression = expression.replace(
+      new RegExp(`\\b${identifier}\\b`, 'g'),
+      String(value),
+    );
+  }
+
+  return Boolean(new Function('has', `return (${expression});`)(has));
+}
+
 const inventarioBase: InventarioCompraCafeResumen = {
   compraCafeId: 1,
   numeroCompra: 10,
@@ -247,9 +275,12 @@ test('la página muestra la acción solo con permiso y elegibilidad y refresca t
   );
 
   assert.match(source, /has\('Inventario\.Lotes',\s*'Editar'\)/);
-  assert.match(source, /has\('Compras\.Inventario',\s*'Ver'\)/);
+  assert.match(source, /has\('Compras\.Compras',\s*'Ver'\)/);
   assert.match(source, /has\('Compras\.Inventario',\s*'Crear'\)/);
+  assert.doesNotMatch(source, /canViewComprasInventarioPermission/);
+  assert.doesNotMatch(source, /has\('Compras\.Inventario',\s*'Ver'\)/);
   assert.match(source, /canEditMateriaPrima\s*=/);
+  assert.match(source, /canRegularize\s*=/);
   assert.match(source, /selectedLote\.puedeEditarMateriaPrima === true/);
   assert.match(source, /puedoEditarMateriaPrima\(selectedLote\)/);
   assert.match(source, /canEditMateriaPrima/);
@@ -260,6 +291,79 @@ test('la página muestra la acción solo con permiso y elegibilidad y refresca t
   assert.match(source, /\/api\/v1\/inventario\/lotes\/\$\{lote\.loteCafeId\}/);
   assert.match(source, /onMateriaPrimaUpdated/);
   assert.match(source, /<EditarMateriaPrimaDialog/);
+  assert.match(source, /if \(!canViewComprasInventario\)/);
+  assert.match(source, /loadInventarioCompras\(\)/);
+  assert.match(source, /\[canViewComprasInventario\]/);
+});
+
+test('las acciones de edición y regularización exigen los tres permisos vigentes', () => {
+  const source = readSource(
+    'src',
+    'app',
+    'inventario',
+    'CafeTostado',
+    'page.tsx',
+  );
+  const hasFor =
+    (permissions: readonly string[]) => (modulo: string, accion: string) =>
+      permissions.includes(`${modulo}:${accion}`);
+
+  const todos = [
+    'Inventario.Lotes:Editar',
+    'Compras.Compras:Ver',
+    'Compras.Inventario:Crear',
+  ];
+  const casos: Array<{ nombre: string; permisos: string[]; esperado: boolean }> = [
+    { nombre: 'con los tres permisos', permisos: todos, esperado: true },
+    {
+      nombre: 'sin Inventario.Lotes:Editar',
+      permisos: ['Compras.Compras:Ver', 'Compras.Inventario:Crear'],
+      esperado: false,
+    },
+    {
+      nombre: 'sin Compras.Compras:Ver',
+      permisos: ['Inventario.Lotes:Editar', 'Compras.Inventario:Crear'],
+      esperado: false,
+    },
+    {
+      nombre: 'sin Compras.Inventario:Crear',
+      permisos: ['Inventario.Lotes:Editar', 'Compras.Compras:Ver'],
+      esperado: false,
+    },
+    {
+      nombre: 'solo con el permiso anterior Compras.Inventario:Ver',
+      permisos: ['Inventario.Lotes:Editar', 'Compras.Inventario:Ver'],
+      esperado: false,
+    },
+    {
+      nombre: 'con el permiso anterior en lugar de Compras.Compras:Ver',
+      permisos: [
+        'Inventario.Lotes:Editar',
+        'Compras.Inventario:Ver',
+        'Compras.Inventario:Crear',
+      ],
+      esperado: false,
+    },
+    {
+      nombre: 'con el permiso anterior en lugar de Compras.Inventario:Crear',
+      permisos: [
+        'Inventario.Lotes:Editar',
+        'Compras.Compras:Ver',
+        'Compras.Inventario:Ver',
+      ],
+      esperado: false,
+    },
+  ];
+
+  for (const accion of ['canEditMateriaPrima', 'canRegularize'] as const) {
+    for (const caso of casos) {
+      assert.equal(
+        evaluatePageBoolean(source, accion, hasFor(caso.permisos)),
+        caso.esperado,
+        `${accion} ${caso.nombre}`,
+      );
+    }
+  }
 });
 
 test('los textos de edición de materia prima existen en los cuatro idiomas', () => {

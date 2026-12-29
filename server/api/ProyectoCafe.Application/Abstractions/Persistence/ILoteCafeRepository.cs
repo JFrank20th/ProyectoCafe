@@ -197,6 +197,22 @@ public interface ILoteCafeRepository
         CancellationToken ct);
 
     /// <summary>
+    /// Indica si el lote tiene movimientos que impiden editar su materia prima
+    /// o eliminarlo. Solo son bloqueantes los orígenes Ajuste y Otro; se
+    /// conservan como historial ProduccionInicial, Venta, CancelacionVenta y
+    /// AnulacionVenta.
+    /// </summary>
+    Task<bool> TieneMovimientosBloqueantesAsync(int loteCafeId, CancellationToken ct);
+
+    /// <summary>
+    /// Identifica en bloque los lotes de la colección con movimientos
+    /// bloqueantes para exponer su elegibilidad en el listado sin consultas N+1.
+    /// </summary>
+    Task<IReadOnlySet<int>> ListLoteIdsConMovimientosBloqueantesAsync(
+        IReadOnlyCollection<int> loteCafeIds,
+        CancellationToken ct);
+
+    /// <summary>
     /// Detecta si existe alguna fecha histórica del lote (envasado, movimientos
     /// o costos, sin filtrar por estado) anterior a la fecha de tueste indicada.
     /// </summary>

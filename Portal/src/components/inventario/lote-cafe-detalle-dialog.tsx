@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -39,10 +39,12 @@ import {
   formatKg,
   formatNumber,
   isCatalogoActivo,
+  motivosNoElegibilidadLoteKeys,
   origenMovimientoColor,
   origenMovimientoKey,
   puedoEditarLote,
   puedoEditarMateriaPrima,
+  puedoEliminarLote,
   tipoMovimientoColor,
   tipoMovimientoKey,
   type ExistenciaCafe,
@@ -51,6 +53,75 @@ import {
 } from '@/lib/inventario/cafe';
 
 type LoteCafeDetalleDialogTab = 'traceability' | 'existencias' | 'movimientos';
+
+type LoteDetailActionProps = {
+  label: string;
+  onClick: () => void;
+  disabled: boolean;
+  reasons: readonly string[];
+  color?: 'primary' | 'error';
+};
+
+function LoteDetailAction({
+  label,
+  onClick,
+  disabled,
+  reasons,
+  color = 'primary',
+}: LoteDetailActionProps) {
+  const reasonId = useId();
+  const visibleReasons = disabled ? reasons : [];
+
+  const button = (
+    <Button
+      size="small"
+      variant="outlined"
+      color={color}
+      onClick={disabled ? undefined : onClick}
+      disabled={disabled}
+      aria-describedby={
+        visibleReasons.length > 0 ? reasonId : undefined
+      }
+    >
+      {label}
+    </Button>
+  );
+
+  if (visibleReasons.length === 0) {
+    return button;
+  }
+
+  return (
+    <Stack spacing={0.25} alignItems="flex-start">
+      {button}
+      <Box
+        id={reasonId}
+        component="div"
+        sx={{ maxWidth: 260 }}
+      >
+        {visibleReasons.map((reason) => (
+          <Typography
+            key={reason}
+            variant="caption"
+            color="text.secondary"
+            display="block"
+          >
+            {reason}
+          </Typography>
+        ))}
+      </Box>
+    </Stack>
+  );
+}
+
+function traducirMotivosNoElegibilidad(
+  motivos: readonly string[] | undefined,
+  t: (key: string) => string,
+): string[] {
+  const keys = motivosNoElegibilidadLoteKeys(motivos);
+  if (keys.length === 0) return [t('ineligibleReasonGeneric')];
+  return keys.map((key) => t(key));
+}
 
 export type LoteCafeDetalleDialogProps = {
   open: boolean;
@@ -161,6 +232,24 @@ export function LoteCafeDetalleDialog({
 
   if (!lote) return null;
 
+  const puedeEditarMateriaPrimaAhora =
+    lote.puedeEditarMateriaPrima === true && puedoEditarMateriaPrima(lote);
+  const puedeEditarLoteAhora =
+    lote.puedeEditarLote === true && puedoEditarLote(lote);
+  const puedeEliminarLoteAhora = puedoEliminarLote(lote);
+  const motivosNoEditarMateriaPrima = traducirMotivosNoElegibilidad(
+    lote.motivosNoEditarMateriaPrima,
+    ti,
+  );
+  const motivosNoEditarLote = traducirMotivosNoElegibilidad(
+    lote.motivosNoEditarLote,
+    ti,
+  );
+  const motivosNoEliminarLote = traducirMotivosNoElegibilidad(
+    lote.motivosNoEliminarLote,
+    ti,
+  );
+
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="lg">
       <DialogTitle>{ti('lotDetailTitle', { code: lote.codigoLote })}</DialogTitle>
@@ -245,37 +334,38 @@ export function LoteCafeDetalleDialog({
                         {ti('regularizeTraceability')}
                       </Button>
                     ) : null}
-                    {lote.puedeEditarMateriaPrima === true &&
-                    puedoEditarMateriaPrima(lote) &&
-                    canEditMateriaPrima ? (
-                      <Button
-                        size="small"
-                        variant="outlined"
+                    {canEditMateriaPrima ? (
+                      <LoteDetailAction
+                        label={ti('editRawMaterialAction')}
                         onClick={onEditMateriaPrima}
-                      >
-                        {ti('editRawMaterialAction')}
-                      </Button>
+                        disabled={!puedeEditarMateriaPrimaAhora}
+                        reasons={
+                          puedeEditarMateriaPrimaAhora
+                            ? []
+                            : motivosNoEditarMateriaPrima
+                        }
+                      />
                     ) : null}
-                    {canEditLotes &&
-                    lote.puedeEditarLote === true &&
-                    puedoEditarLote(lote) ? (
-                      <Button
-                        size="small"
-                        variant="outlined"
+                    {canEditLotes ? (
+                      <LoteDetailAction
+                        label={ti('editLoteAction')}
                         onClick={onEditLote}
-                      >
-                        {ti('editLoteAction')}
-                      </Button>
+                        disabled={!puedeEditarLoteAhora}
+                        reasons={
+                          puedeEditarLoteAhora ? [] : motivosNoEditarLote
+                        }
+                      />
                     ) : null}
-                    {lote.puedeEliminarse && canDeleteLotes ? (
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        color="error"
+                    {canDeleteLotes ? (
+                      <LoteDetailAction
+                        label={ti('deleteLoteAction')}
                         onClick={onDelete}
-                      >
-                        {ti('deleteLoteAction')}
-                      </Button>
+                        disabled={!puedeEliminarLoteAhora}
+                        reasons={
+                          puedeEliminarLoteAhora ? [] : motivosNoEliminarLote
+                        }
+                        color="error"
+                      />
                     ) : null}
                   </Stack>
                 }

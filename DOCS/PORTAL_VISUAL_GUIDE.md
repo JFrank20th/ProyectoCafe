@@ -174,25 +174,36 @@ pestaña **Resumen** muestra un contador discreto con las alertas pendientes
 - **Movimientos**: diferenciar ingreso, salida, ajuste positivo y ajuste negativo con chips y colores consistentes.
 - **Catálogos**: usar chips para activo, inactivo y eliminado; los catálogos inactivos o eliminados se muestran solo para conservar el historial.
 - **Lote bloqueado**: usar error y una alerta visible; no ofrecer acciones de movimiento.
-- **Editar materia prima**: la acción del detalle del lote solo aparece si el
-  lote es elegible y el usuario tiene `Inventario.Lotes:Editar` más
-  `Compras.Inventario:Ver` o `Compras.Inventario:Crear`. El diálogo advierte con
-  un alert warning el impacto en inventario (ajuste del saldo de cada compra por
-  la diferencia entre consumo actual y nuevo) y en costo (recalculo del costo
-  automático de materia prima). La tabla muestra **Disponible efectivo** con el
-  desglose `saldo actual + consumo actual`, y exige una observación obligatoria
-  de máximo 250 caracteres. Los errores de materia prima insuficiente,
-  validación, permisos, no encontrado y conflicto usan alert error con el
-  mensaje correspondiente; al guardar se refresca el detalle, la lista de lotes
-  y el inventario de compras.
+- **Acciones del lote**: **Editar materia prima**, **Editar lote** y **Eliminar
+  lote** se muestran cuando el usuario tiene su permiso base
+  (`Inventario.Lotes:Editar` o `Inventario.Lotes:Eliminar`). Si el lote no es
+  elegible, el botón se muestra deshabilitado y debajo aparece el motivo visible
+  traducido desde los códigos de no elegibilidad de la API, asociado al botón con
+  `aria-describedby`; no se oculta la razón. Los motivos cubren estado inválido,
+  trazabilidad incompleta, ventas activas, movimientos bloqueantes, costeo no
+  disponible y lote anterior al inicio del costeo. Si falta el permiso base, la
+  acción no se muestra. Una venta está activa solo cuando su estado es
+  **Registrada**; las ventas **Cancelada** y **Anulada** no bloquean **Editar
+  materia prima** ni **Eliminar lote**.
+- **Editar materia prima**: requiere `Inventario.Lotes:Editar`,
+  `Compras.Compras:Ver` y `Compras.Inventario:Crear` (los tres obligatorios).
+  La acción **Regularizar** exige la misma combinación de permisos. El diálogo
+  advierte con un alert warning el impacto en inventario (ajuste del saldo de
+  cada compra por la diferencia entre consumo actual y nuevo) y en costo
+  (recalculo del costo automático de materia prima). La tabla muestra
+  **Disponible efectivo** con el desglose `saldo actual + consumo actual`, y
+  exige una observación obligatoria de máximo 250 caracteres. Los errores de
+  materia prima insuficiente, validación, permisos, no encontrado y conflicto
+  usan alert error con el mensaje correspondiente; al guardar se refresca el
+  detalle, la lista de lotes y el inventario de compras.
 
 ## Semántica de ventas
 
-- **Venta registrada**: estado neutro o primario; **cancelada** y **anulada** usan warning/error según el impacto.
+- **Venta registrada**: estado neutro o primario; **cancelada** y **anulada** usan warning/error según el impacto. Solo la venta en estado **Registrada** se considera activa; una venta cancelada o anulada conserva su historial y no bloquea las acciones del lote.
 - **Pago pendiente, abono parcial y pagada**: usar warning, info y success respectivamente.
 - **Entrega**: usar una progresión visual discreta (pendiente, lista, entregada) sin competir con el estado de pago.
 - **Inventario disponible**: reutilizar la semántica de existencias; no mostrar acciones de venta si faltan permisos de inventario.
-- **Acciones destructivas**: **Cancelar venta** y **Anular venta** exigen confirmación y motivo; se presentan como operaciones administrativas separadas del flujo normal.
+- **Acciones destructivas**: **Cancelar venta** y **Anular venta** exigen confirmación y motivo; se presentan como operaciones administrativas separadas del flujo normal. Están permitidas también en ventas **Entregadas**; en ese caso la pestaña **Gestión** muestra un alert warning con la restitución de inventario, la aclaración de que los pagos no se reembolsan automáticamente y la confirmación de devolución física, y la confirmación final repite la advertencia.
 
 ## Semántica de costos y rentabilidad
 

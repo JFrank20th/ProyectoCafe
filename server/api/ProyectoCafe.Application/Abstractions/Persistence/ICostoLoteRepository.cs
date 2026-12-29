@@ -152,7 +152,13 @@ public interface ICostoLoteRepository
 
     Task<bool> LoteTieneVentasAsync(int loteCafeId, CancellationToken ct);
 
+    Task<bool> LoteTieneVentasActivasAsync(int loteCafeId, CancellationToken ct);
+
     Task<bool> TieneMovimientosNoProduccionInicialAsync(
+        int loteCafeId,
+        CancellationToken ct);
+
+    Task<bool> TieneMovimientosBloqueantesAsync(
         int loteCafeId,
         CancellationToken ct);
 
