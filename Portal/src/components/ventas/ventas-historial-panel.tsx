@@ -162,50 +162,53 @@ function DesglosePresentacionesCell({
     return <Typography variant="body2">{totalUnidades}</Typography>;
   }
 
-  const desglose = desglosarPresentacionesVenta(presentaciones);
+  const desglose = desglosarPresentacionesVenta(presentaciones).filter(
+    (item) => item.cantidadPaquetes > 0,
+  );
 
   return (
     <Stack spacing={0.25} alignItems="flex-end">
-      <Stack
-        direction="row"
-        spacing={1}
-        useFlexGap
-        flexWrap="wrap"
-        justifyContent="flex-end"
-        alignItems="flex-end"
-      >
-        {desglose.map((item) => {
-          const label =
-            item.presentacionNombre || formatGrams(locale, item.pesoUnitarioGramos);
-          const tieneCantidad = item.cantidadPaquetes > 0;
-          return (
-            <Box
-              key={item.presentacionCafeId ?? `estandar-${item.pesoUnitarioGramos}`}
-              sx={{ minWidth: 40, textAlign: 'right' }}
-            >
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                display="block"
-                sx={{ lineHeight: 1.2, fontSize: '0.68rem', whiteSpace: 'nowrap' }}
+      {desglose.length > 0 ? (
+        <Stack
+          direction="row"
+          spacing={1}
+          useFlexGap
+          flexWrap="wrap"
+          justifyContent="flex-end"
+          alignItems="flex-end"
+        >
+          {desglose.map((item) => {
+            const label =
+              item.presentacionNombre || formatGrams(locale, item.pesoUnitarioGramos);
+            return (
+              <Box
+                key={item.presentacionCafeId ?? `estandar-${item.pesoUnitarioGramos}`}
+                sx={{ minWidth: 40, textAlign: 'right' }}
               >
-                {label}
-              </Typography>
-              <Typography
-                variant="body2"
-                sx={{
-                  lineHeight: 1.25,
-                  fontWeight: tieneCantidad ? 700 : 500,
-                  color: tieneCantidad ? 'text.primary' : 'text.disabled',
-                  fontVariantNumeric: 'tabular-nums',
-                }}
-              >
-                {item.cantidadPaquetes}
-              </Typography>
-            </Box>
-          );
-        })}
-      </Stack>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  display="block"
+                  sx={{ lineHeight: 1.2, fontSize: '0.68rem', whiteSpace: 'nowrap' }}
+                >
+                  {label}
+                </Typography>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    lineHeight: 1.25,
+                    fontWeight: 700,
+                    color: 'text.primary',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {item.cantidadPaquetes}
+                </Typography>
+              </Box>
+            );
+          })}
+        </Stack>
+      ) : null}
       <Typography
         variant="caption"
         color="text.secondary"
