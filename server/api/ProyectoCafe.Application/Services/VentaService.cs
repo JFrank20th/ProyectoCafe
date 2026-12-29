@@ -77,6 +77,88 @@ public sealed class VentaService(
         });
     }
 
+    public async Task<OperationResult<VentaResumenClientesDto>> GetVentasResumenClientesAsync(
+        VentaFiltro? filtro,
+        int pagina,
+        int tamanoPagina,
+        string? ordenarPor,
+        string? direccion,
+        CancellationToken ct)
+    {
+        filtro ??= new VentaFiltro();
+        if (filtro.FechaDesde.HasValue &&
+            filtro.FechaHasta.HasValue &&
+            filtro.FechaDesde.Value > filtro.FechaHasta.Value)
+        {
+            return OperationResult<VentaResumenClientesDto>.Validation(Error(
+                "fechaHasta",
+                "La fecha hasta no puede ser anterior a la fecha desde."));
+        }
+
+        var ordenNormalizado = string.IsNullOrWhiteSpace(ordenarPor)
+            ? "total"
+            : ordenarPor.Trim().ToLowerInvariant();
+        VentaResumenClientesOrden? orden = ordenNormalizado switch
+        {
+            "cliente" => VentaResumenClientesOrden.Cliente,
+            "ventas" => VentaResumenClientesOrden.Ventas,
+            "unidades" => VentaResumenClientesOrden.Unidades,
+            "total" => VentaResumenClientesOrden.Total,
+            "pagado" => VentaResumenClientesOrden.Pagado,
+            "saldo" => VentaResumenClientesOrden.Saldo,
+            "ultimaventa" => VentaResumenClientesOrden.UltimaVenta,
+            _ => null,
+        };
+        if (orden is null)
+        {
+            return OperationResult<VentaResumenClientesDto>.Validation(Error(
+                "ordenarPor",
+                "El campo de ordenamiento no es válido."));
+        }
+
+        var direccionNormalizada = string.IsNullOrWhiteSpace(direccion)
+            ? "desc"
+            : direccion.Trim().ToLowerInvariant();
+        bool? descendente = direccionNormalizada switch
+        {
+            "asc" => false,
+            "desc" => true,
+            _ => null,
+        };
+        if (descendente is null)
+        {
+            return OperationResult<VentaResumenClientesDto>.Validation(Error(
+                "direccion",
+                "La dirección de ordenamiento no es válida."));
+        }
+
+        var paginaNormalizada = Math.Max(1, pagina);
+        var tamanoNormalizado = Math.Clamp(tamanoPagina, 1, 100);
+        var resultado = await _ventas.ListarVentasResumenClientesAsync(
+            filtro,
+            paginaNormalizada,
+            tamanoNormalizado,
+            orden.Value,
+            descendente.Value,
+            ct);
+        var totalPaginas = resultado.TotalGrupos == 0
+            ? 0
+            : (resultado.TotalGrupos + tamanoNormalizado - 1) / tamanoNormalizado;
+
+        return OperationResult<VentaResumenClientesDto>.Success(new VentaResumenClientesDto
+        {
+            Items = resultado.Items,
+            TotalGrupos = resultado.TotalGrupos,
+            TotalVentas = resultado.TotalVentas,
+            TotalVentasRegistradas = resultado.TotalVentasRegistradas,
+            TotalVentasNoComputables = resultado.TotalVentasNoComputables,
+            Pagina = paginaNormalizada,
+            TamanoPagina = tamanoNormalizado,
+            TotalPaginas = totalPaginas,
+            Resumen = resultado.Resumen,
+        });
+    }
+
     public async Task<IReadOnlyList<LoteVentaOpcionDto>> GetLotesVentaAsync(CancellationToken ct)
     {
         var rows = await _lotes.ListLotesAsync(ct);
@@ -425,7 +507,62 @@ public sealed class VentaService(
             var subtotal = detalleRequest.EsObsequio
                 ? 0m
                 : tarifa.Precio * detalleRequest.CantidadPaquetes;
-            total += subtotal;
+            var descuentoMonto = 0m;
+            decimal? descuentoPorcentaje = null;
+
+            if (detalleRequest.Descuento is { } descuentoRequest)
+            {
+                if (detalleRequest.EsObsequio)
+                {
+                    return OperationResult<int>.Validation(Error(
+                        nameof(CreateVentaDetalleRequest.Descuento),
+                        "Una línea de obsequio no admite descuento."));
+                }
+
+                if (!Enum.IsDefined(descuentoRequest.Modalidad))
+                {
+                    return OperationResult<int>.Validation(Error(
+                        nameof(CreateDescuentoVentaDetalleRequest.Modalidad),
+                        "La modalidad de descuento no es válida."));
+                }
+
+                if (descuentoRequest.Valor <= 0m)
+                {
+                    return OperationResult<int>.Validation(Error(
+                        nameof(CreateDescuentoVentaDetalleRequest.Valor),
+                        "El valor del descuento debe ser mayor que cero."));
+                }
+
+                if (descuentoRequest.Modalidad == ModalidadDescuento.Porcentaje)
+                {
+                    var porcentaje = CosteoReglas.RedondearPorcentaje(
+                        descuentoRequest.Valor);
+                    if (porcentaje <= 0m || porcentaje >= 100m)
+                    {
+                        return OperationResult<int>.Validation(Error(
+                            nameof(CreateDescuentoVentaDetalleRequest.Valor),
+                            "El porcentaje de descuento debe ser mayor que 0 y menor que 100."));
+                    }
+
+                    descuentoPorcentaje = porcentaje;
+                    descuentoMonto = CosteoReglas.RedondearMoneda(
+                        subtotal * porcentaje / 100m);
+                }
+                else
+                {
+                    descuentoMonto = CosteoReglas.RedondearMoneda(
+                        descuentoRequest.Valor);
+                }
+
+                if (descuentoMonto <= 0m || descuentoMonto >= subtotal)
+                {
+                    return OperationResult<int>.Validation(Error(
+                        nameof(CreateVentaDetalleRequest.Descuento),
+                        "El descuento debe ser mayor que 0 y estrictamente menor al subtotal bruto de la línea."));
+                }
+            }
+
+            total += subtotal - descuentoMonto;
 
             detalles.Add(new VentaDetalle
             {
@@ -439,6 +576,8 @@ public sealed class VentaService(
                 CantidadPaquetes = detalleRequest.CantidadPaquetes,
                 PrecioUnitario = detalleRequest.EsObsequio ? 0m : tarifa.Precio,
                 Subtotal = subtotal,
+                DescuentoMonto = descuentoMonto,
+                DescuentoPorcentaje = descuentoPorcentaje,
                 EsObsequio = detalleRequest.EsObsequio,
                 MotivoObsequio = motivoObsequio,
                 PrecioReferenciaUnitario = detalleRequest.EsObsequio
@@ -998,13 +1137,14 @@ public sealed class VentaService(
                     ? ajustes[^1].CostoUnitarioNuevo
                     : detail.CostoUnitarioProduccionAplicado
                 : null;
+            var subtotalNeto = detail.Subtotal - detail.DescuentoMonto;
             decimal? utilidadLinea = costoActualizado.HasValue
                 ? CosteoReglas.RedondearMoneda(
-                    detail.Subtotal - costoActualizado.Value)
+                    subtotalNeto - costoActualizado.Value)
                 : null;
-            decimal? margenLinea = utilidadLinea.HasValue && detail.Subtotal > 0m
+            decimal? margenLinea = utilidadLinea.HasValue && subtotalNeto > 0m
                 ? CosteoReglas.RedondearPorcentaje(
-                    utilidadLinea.Value / detail.Subtotal * 100m)
+                    utilidadLinea.Value / subtotalNeto * 100m)
                 : null;
 
             return new VentaDetalleDto
@@ -1020,6 +1160,9 @@ public sealed class VentaService(
                 CantidadPaquetes = detail.CantidadPaquetes,
                 PrecioUnitario = detail.PrecioUnitario,
                 Subtotal = detail.Subtotal,
+                DescuentoMonto = detail.DescuentoMonto,
+                DescuentoPorcentaje = detail.DescuentoPorcentaje,
+                SubtotalNeto = subtotalNeto,
                 EsObsequio = detail.EsObsequio,
                 MotivoObsequio = detail.MotivoObsequio,
                 PrecioReferenciaUnitario = detail.PrecioReferenciaUnitario,
@@ -1075,6 +1218,8 @@ public sealed class VentaService(
             ? CosteoReglas.RedondearPorcentaje(
                 utilidadBruta.Value / venta.Total * 100m)
             : null;
+        var descuentoTotal = CosteoReglas.RedondearMoneda(
+            detalles.Sum(detail => detail.DescuentoMonto));
 
         return new VentaDto
         {
@@ -1096,6 +1241,7 @@ public sealed class VentaService(
             SaldoPendiente = venta.SaldoPendiente,
             Observacion = venta.Observacion,
             Total = venta.Total,
+            DescuentoTotal = descuentoTotal,
             CostoProduccionAplicado = costoProduccionAplicado,
             CostoProduccionOriginal = costoProduccionOriginal,
             CostoProduccionAjustes = costoProduccionAjustes,

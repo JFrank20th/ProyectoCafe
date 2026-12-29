@@ -9,7 +9,12 @@ import type { LoteCafeResumen } from '@/lib/inventario/cafe';
 import {
   anularPagoVenta,
   anulateVenta,
+  calcularDescuentoLinea,
+  calcularSubtotalBruto,
+  calcularSubtotalNeto,
+  calcularTotalVenta,
   calcularTotalesHistorial,
+  calcularTotalesVenta,
   calculateVentaPaymentSummary,
   cancelVenta,
   contarUnidadesVenta,
@@ -24,18 +29,24 @@ import {
   esVentaSinCobro,
   filterLotesVendibles,
   getCodigosLoteVenta,
+  getDescuentoMontoDetalle,
+  getSubtotalNetoDetalle,
   isLoteVendible,
   MOTIVO_ANULACION_PAGO_MAX_LENGTH,
   MOTIVO_OBSEQUIO_MAX_LENGTH,
+  redondearMoneda,
+  redondearPorcentaje,
   registerPagoVenta,
   updateEstadoEntregaVenta,
   validateMotivoAnulacionPago,
   validateMotivoObsequio,
   validatePagoVentaInput,
+  validarDescuentoLinea,
 } from '@/lib/ventas/ventas';
 import {
   buildVentasHistorialQuery,
   ESTADO_PAGO_SIN_COBRO,
+  SIN_CLIENTE_FILTRO,
 } from '@/lib/ventas/historial';
 import { buildPrevisualizacionVentaQuery } from '@/lib/ventas/previsualizacion';
 
@@ -849,6 +860,95 @@ test('historial query combines simple and repeated filters', () => {
   assert.equal(params.get('fechaHasta'), '2026-01-31');
 });
 
+test('historial query maps Sin cliente to sinCliente=true and combines it with clienteId', () => {
+  const params = new URLSearchParams(
+    buildVentasHistorialQuery({
+      clienteIds: [SIN_CLIENTE_FILTRO, '3', '1'],
+    }),
+  );
+  assert.deepEqual(params.getAll('clienteId'), ['3', '1']);
+  assert.equal(params.get('sinCliente'), 'true');
+
+  const explicit = new URLSearchParams(
+    buildVentasHistorialQuery({ sinCliente: true }),
+  );
+  assert.equal(explicit.get('sinCliente'), 'true');
+
+  const onlyClients = new URLSearchParams(
+    buildVentasHistorialQuery({ clienteIds: ['2'] }),
+  );
+  assert.equal(onlyClients.get('sinCliente'), null);
+  assert.deepEqual(onlyClients.getAll('clienteId'), ['2']);
+});
+
+test('historial query sends grouped ordering and pagination parameters', () => {
+  const query = buildVentasHistorialQuery({
+    clienteIds: [SIN_CLIENTE_FILTRO],
+    estados: ['1'],
+    pagina: 3,
+    tamanoPagina: 50,
+    ordenarPor: 'ultimaVenta',
+    direccion: 'desc',
+  });
+  const params = new URLSearchParams(query);
+
+  assert.equal(params.get('sinCliente'), 'true');
+  assert.deepEqual(params.getAll('clienteId'), []);
+  assert.deepEqual(params.getAll('estado'), ['1']);
+  assert.equal(params.get('pagina'), '3');
+  assert.equal(params.get('tamanoPagina'), '50');
+  assert.equal(params.get('ordenarPor'), 'ultimaVenta');
+  assert.equal(params.get('direccion'), 'desc');
+});
+
+test('historial query omits invalid grouped ordering and direction parameters', () => {
+  const params = new URLSearchParams(
+    buildVentasHistorialQuery({
+      ordenarPor: 'desconocido',
+      direccion: 'sideways',
+    }),
+  );
+  assert.equal(params.get('ordenarPor'), null);
+  assert.equal(params.get('direccion'), null);
+  assert.equal(
+    new URLSearchParams(
+      buildVentasHistorialQuery({ ordenarPor: ' total ', direccion: ' ASC ' }),
+    ).get('ordenarPor'),
+    'total',
+  );
+  assert.equal(
+    new URLSearchParams(
+      buildVentasHistorialQuery({ ordenarPor: ' total ', direccion: ' ASC ' }),
+    ).get('direccion'),
+    'asc',
+  );
+});
+
+test('el historial agrupado consulta el resumen por cliente y refresca el grupo expandido', () => {
+  const source = readFileSync(
+    join(process.cwd(), 'src', 'components', 'ventas', 'ventas-historial-panel.tsx'),
+    'utf8',
+  );
+
+  assert.match(source, /\/api\/v1\/ventas\/ventas\/resumen-clientes/);
+  assert.match(source, /SIN_CLIENTE_FILTRO/);
+  assert.match(source, /handleGroupSort/);
+  assert.match(source, /handleToggleGroup/);
+  assert.match(source, /loadVentasGrupo/);
+  assert.match(source, /VentaDetalleDialog/);
+});
+
+test('el historial agrupado usa los totales globales de registradas y no computables', () => {
+  const source = readFileSync(
+    join(process.cwd(), 'src', 'components', 'ventas', 'ventas-historial-panel.tsx'),
+    'utf8',
+  );
+
+  assert.match(source, /totalVentasRegistradas/);
+  assert.match(source, /totalVentasNoComputables/);
+  assert.match(source, /vista === 'grouped'/);
+});
+
 test('el historial usa filtros múltiples y no filtra Sin cobro localmente', () => {
   const source = readFileSync(
     join(process.cwd(), 'src', 'components', 'ventas', 'ventas-historial-panel.tsx'),
@@ -1080,6 +1180,38 @@ test('los textos de anulación de pagos existen en los cuatro idiomas', () => {
   }
 });
 
+test('los textos de la vista agrupada por cliente existen en los cuatro idiomas', () => {
+  const keys = [
+    'viewModeLabel',
+    'viewModeSales',
+    'viewModeByClient',
+    'salesGroupSummaryCount',
+    'salesCountLabel',
+    'unitsColumnLabel',
+    'lastSaleColumnLabel',
+    'nonComputableSalesBadge',
+    'expandClientGroup',
+    'collapseClientGroup',
+    'noClientSummariesForFilters',
+    'noSalesForGroup',
+  ];
+
+  for (const locale of ['es', 'en', 'fr', 'pt']) {
+    const messages = JSON.parse(
+      readFileSync(join(process.cwd(), 'messages', `${locale}.json`), 'utf8'),
+    ) as { sales?: Record<string, string> };
+
+    for (const key of keys) {
+      assert.equal(
+        typeof messages.sales?.[key],
+        'string',
+        `Falta sales.${key} en ${locale}.json`,
+      );
+      assert.ok(messages.sales?.[key]?.trim(), `sales.${key} está vacío en ${locale}.json`);
+    }
+  }
+});
+
 test('los textos de advertencia para ventas entregadas existen en los cuatro idiomas', () => {
   const keys = [
     'deliveredSaleActionWarningTitle',
@@ -1104,4 +1236,213 @@ test('los textos de advertencia para ventas entregadas existen en los cuatro idi
       assert.ok(messages.sales?.[key]?.trim(), `sales.${key} está vacío en ${locale}.json`);
     }
   }
+});
+
+test('descuento porcentual redondea porcentaje y monto como el backend', () => {
+  const subtotalBruto = calcularSubtotalBruto(2, 20000);
+  const descuento = { modalidad: 1 as const, valor: 12.34567 };
+
+  assert.equal(subtotalBruto, 40000);
+  assert.equal(validarDescuentoLinea(subtotalBruto, descuento), null);
+  assert.equal(calcularDescuentoLinea(subtotalBruto, descuento), 4938.28);
+  assert.equal(calcularSubtotalNeto(subtotalBruto, descuento), 35061.72);
+});
+
+test('descuento de valor fijo respeta el monto y resta del subtotal neto', () => {
+  const subtotalBruto = calcularSubtotalBruto(1, 20000);
+  const descuento = { modalidad: 2 as const, valor: 3500 };
+
+  assert.equal(subtotalBruto, 20000);
+  assert.equal(validarDescuentoLinea(subtotalBruto, descuento), null);
+  assert.equal(calcularDescuentoLinea(subtotalBruto, descuento), 3500);
+  assert.equal(calcularSubtotalNeto(subtotalBruto, descuento), 16500);
+});
+
+test('linea sin descuento conserva su subtotal bruto y descuento cero', () => {
+  const subtotalBruto = calcularSubtotalBruto(3, 12000);
+
+  assert.equal(subtotalBruto, 36000);
+  assert.equal(validarDescuentoLinea(subtotalBruto, null), null);
+  assert.equal(validarDescuentoLinea(subtotalBruto, undefined), null);
+  assert.equal(calcularDescuentoLinea(subtotalBruto, null), 0);
+  assert.equal(calcularDescuentoLinea(subtotalBruto, undefined), 0);
+  assert.equal(calcularSubtotalNeto(subtotalBruto, null), 36000);
+});
+
+test('total de venta suma subtotales netos de multiples lineas e ignora obsequios', () => {
+  const lineas = [
+    {
+      cantidad: 2,
+      precioUnitario: 20000,
+      descuento: { modalidad: 1 as const, valor: 12.34567 },
+    },
+    {
+      cantidad: 1,
+      precioUnitario: 20000,
+      descuento: { modalidad: 2 as const, valor: 3500 },
+    },
+    {
+      cantidad: 1,
+      precioUnitario: 20000,
+      descuento: null,
+    },
+    {
+      cantidad: 1,
+      precioUnitario: 20000,
+      esObsequio: true,
+      descuento: { modalidad: 2 as const, valor: 1000 },
+    },
+  ];
+
+  assert.deepEqual(calcularTotalesVenta(lineas), {
+    subtotalBruto: 80000,
+    descuentoTotal: 8438.28,
+    total: 71561.72,
+  });
+  assert.equal(calcularTotalVenta(lineas), 71561.72);
+});
+
+test('validacion de descuento rechaza valores invalidos, porcentajes fuera de rango y excesos', () => {
+  assert.equal(validarDescuentoLinea(20000, { modalidad: 1, valor: 0 }), 'invalid');
+  assert.equal(validarDescuentoLinea(20000, { modalidad: 1, valor: -5 }), 'invalid');
+  assert.equal(validarDescuentoLinea(20000, { modalidad: 1, valor: 100 }), 'percentageRange');
+  assert.equal(validarDescuentoLinea(20000, { modalidad: 1, valor: 150 }), 'percentageRange');
+  assert.equal(
+    validarDescuentoLinea(20000, { modalidad: 1, valor: 0.00001 }),
+    'percentageRange',
+  );
+  assert.equal(validarDescuentoLinea(20000, { modalidad: 2, valor: 0 }), 'invalid');
+  assert.equal(validarDescuentoLinea(20000, { modalidad: 2, valor: 20000 }), 'exceedsSubtotal');
+  assert.equal(validarDescuentoLinea(20000, { modalidad: 2, valor: 25000 }), 'exceedsSubtotal');
+  assert.equal(validarDescuentoLinea(20000, { modalidad: 2, valor: 0.001 }), 'exceedsSubtotal');
+  assert.equal(
+    validarDescuentoLinea(20000, { modalidad: 99 as 1, valor: 10 }),
+    'invalid',
+  );
+  assert.equal(
+    validarDescuentoLinea(20000, { modalidad: 2, valor: 1000 }, true),
+    'giftNotAllowed',
+  );
+});
+
+test('redondeo monetario y de porcentaje usa AwayFromZero a 2 y 4 decimales', () => {
+  assert.equal(redondearMoneda(1.005), 1.01);
+  assert.equal(redondearMoneda(2.675), 2.68);
+  assert.equal(redondearMoneda(-1.005), -1.01);
+  assert.equal(redondearMoneda(4938.280000000001), 4938.28);
+  assert.equal(redondearPorcentaje(12.34567), 12.3457);
+  assert.equal(redondearPorcentaje(33.33335), 33.3334);
+
+  const descuento = { modalidad: 2 as const, valor: 1000.005 };
+  assert.equal(calcularDescuentoLinea(5000, descuento), 1000.01);
+  assert.equal(calcularSubtotalNeto(5000, descuento), 3999.99);
+});
+
+test('los textos de descuento por linea existen en los cuatro idiomas', () => {
+  const keys = [
+    'discountLabel',
+    'discountApply',
+    'discountRemove',
+    'discountModalityLabel',
+    'discountModalityPercentage',
+    'discountModalityFixed',
+    'discountRequired',
+    'discountInvalid',
+    'discountPercentageRange',
+    'discountExceedsSubtotal',
+    'discountGiftNotAllowed',
+  ];
+
+  for (const locale of ['es', 'en', 'fr', 'pt']) {
+    const messages = JSON.parse(
+      readFileSync(join(process.cwd(), 'messages', `${locale}.json`), 'utf8'),
+    ) as { sales?: Record<string, string> };
+
+    for (const key of keys) {
+      assert.equal(
+        typeof messages.sales?.[key],
+        'string',
+        `Falta sales.${key} en ${locale}.json`,
+      );
+      assert.ok(messages.sales?.[key]?.trim(), `sales.${key} está vacío en ${locale}.json`);
+    }
+  }
+});
+
+test('los montos de detalle usan subtotal neto y descuento del backend con respaldo local', () => {
+  const conDescuento = {
+    subtotal: 40000,
+    descuentoMonto: 4938.28,
+    descuentoPorcentaje: 12.3457,
+    subtotalNeto: 35061.72,
+  };
+  assert.equal(getSubtotalNetoDetalle(conDescuento), 35061.72);
+  assert.equal(getDescuentoMontoDetalle(conDescuento), 4938.28);
+
+  const sinSubtotalNeto = {
+    subtotal: 20000,
+    descuentoMonto: 3500,
+    descuentoPorcentaje: null,
+  };
+  assert.equal(getSubtotalNetoDetalle(sinSubtotalNeto), 16500);
+  assert.equal(getDescuentoMontoDetalle(sinSubtotalNeto), 3500);
+
+  const soloNeto = { subtotal: 20000, subtotalNeto: 16500 };
+  assert.equal(getSubtotalNetoDetalle(soloNeto), 16500);
+  assert.equal(getDescuentoMontoDetalle(soloNeto), 3500);
+
+  const sinDescuento = { subtotal: 36000, descuentoMonto: 0 };
+  assert.equal(getSubtotalNetoDetalle(sinDescuento), 36000);
+  assert.equal(getDescuentoMontoDetalle(sinDescuento), 0);
+
+  const obsequio = {
+    subtotal: 20000,
+    descuentoMonto: 1000,
+    subtotalNeto: 19000,
+    esObsequio: true,
+  };
+  assert.equal(getSubtotalNetoDetalle(obsequio), 0);
+  assert.equal(getDescuentoMontoDetalle(obsequio), 0);
+});
+
+test('los textos de descuento en detalle e historial existen en los cuatro idiomas', () => {
+  const keys = [
+    'finalTotalLabel',
+    'discountLineLegend',
+    'discountLineLegendWithPercentage',
+    'discountAppliedLabel',
+  ];
+
+  for (const locale of ['es', 'en', 'fr', 'pt']) {
+    const messages = JSON.parse(
+      readFileSync(join(process.cwd(), 'messages', `${locale}.json`), 'utf8'),
+    ) as { sales?: Record<string, string> };
+
+    for (const key of keys) {
+      assert.equal(
+        typeof messages.sales?.[key],
+        'string',
+        `Falta sales.${key} en ${locale}.json`,
+      );
+      assert.ok(messages.sales?.[key]?.trim(), `sales.${key} está vacío en ${locale}.json`);
+    }
+  }
+});
+
+test('el detalle ordena por subtotal neto y el historial conserva el total neto', () => {
+  const detail = readFileSync(
+    join(process.cwd(), 'src', 'components', 'ventas', 'venta-detalle-dialog.tsx'),
+    'utf8',
+  );
+  const panel = readFileSync(
+    join(process.cwd(), 'src', 'components', 'ventas', 'ventas-historial-panel.tsx'),
+    'utf8',
+  );
+
+  assert.match(detail, /subtotal: \(detalle\) => getSubtotalNetoDetalle\(detalle\)/);
+  assert.match(detail, /discountLineLegendWithPercentage/);
+  assert.match(detail, /finalTotalLabel/);
+  assert.match(detail, /calculateVentaPaymentSummary\(ventaActual\.total, ventaActual\.pagos\)/);
+  assert.match(panel, /discountAppliedLabel/);
+  assert.match(panel, /formatCop\(locale, venta\.total\)/);
 });

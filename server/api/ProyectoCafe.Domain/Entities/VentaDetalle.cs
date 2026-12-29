@@ -8,6 +8,12 @@ public enum TipoCosteoAplicado
     Mixto = 4,
 }
 
+public enum ModalidadDescuento
+{
+    Porcentaje = 1,
+    ValorFijo = 2,
+}
+
 public sealed class VentaDetalle
 {
     public int VentaDetalleId { get; set; }
@@ -38,6 +44,10 @@ public sealed class VentaDetalle
     public decimal PrecioUnitario { get; set; }
 
     public decimal Subtotal { get; set; }
+
+    public decimal DescuentoMonto { get; set; }
+
+    public decimal? DescuentoPorcentaje { get; set; }
 
     public bool EsObsequio { get; set; }
 

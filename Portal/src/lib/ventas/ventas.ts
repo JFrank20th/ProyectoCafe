@@ -1,7 +1,10 @@
 export {
   buildVentasHistorialQuery,
   ESTADO_PAGO_SIN_COBRO,
+  SIN_CLIENTE_FILTRO,
+  type VentasHistorialDireccion,
   type VentasHistorialFiltros,
+  type VentasHistorialOrdenPor,
 } from './historial';
 
 export type VentaEstado = 1 | 2 | 3;
@@ -18,12 +21,56 @@ export type VentaDetalleHistorial = {
   cantidadPaquetes: number;
   precioUnitario: number;
   subtotal: number;
+  descuentoMonto: number;
+  descuentoPorcentaje?: number | null;
+  subtotalNeto?: number;
   esObsequio?: boolean;
   motivoObsequio?: string | null;
   precioReferenciaUnitario?: number | null;
   loteCafeId?: number | null;
   codigoLote?: string | null;
 };
+
+type DetalleVentaMontos = {
+  subtotal: number;
+  descuentoMonto?: number | null;
+  descuentoPorcentaje?: number | null;
+  subtotalNeto?: number | null;
+  esObsequio?: boolean;
+};
+
+/**
+ * Monto descontado de una línea de venta. Usa el descuento devuelto por el
+ * backend y, si no viene, lo deduce a partir del subtotal y el subtotal neto.
+ */
+export function getDescuentoMontoDetalle(detalle: DetalleVentaMontos): number {
+  if (detalle.esObsequio) return 0;
+  if (typeof detalle.descuentoMonto === 'number' && Number.isFinite(detalle.descuentoMonto)) {
+    return Math.max(0, detalle.descuentoMonto);
+  }
+  if (
+    typeof detalle.subtotalNeto === 'number' &&
+    Number.isFinite(detalle.subtotalNeto) &&
+    Number.isFinite(detalle.subtotal)
+  ) {
+    return Math.max(0, detalle.subtotal - detalle.subtotalNeto);
+  }
+  return 0;
+}
+
+/**
+ * Subtotal neto de una línea de venta. Usa subtotalNeto del backend y, si no
+ * viene, resta el descuento al subtotal. Los obsequios siempre valen cero.
+ */
+export function getSubtotalNetoDetalle(detalle: DetalleVentaMontos): number {
+  if (detalle.esObsequio) return 0;
+  if (typeof detalle.subtotalNeto === 'number' && Number.isFinite(detalle.subtotalNeto)) {
+    return Math.max(0, detalle.subtotalNeto);
+  }
+  const subtotal = Number.isFinite(detalle.subtotal) ? detalle.subtotal : 0;
+  const descuento = getDescuentoMontoDetalle(detalle);
+  return redondearMoneda(Math.max(0, subtotal - descuento));
+}
 
 export type LoteVentaOpcion = {
   loteCafeId: number;
@@ -77,6 +124,7 @@ export type VentaHistorial = {
   saldoPendiente: number;
   observacion?: string | null;
   total: number;
+  descuentoTotal?: number;
   creadoEn: string;
   detalles: VentaDetalleHistorial[];
   pagos: PagoVentaHistorial[];
@@ -102,6 +150,7 @@ export type VentaHistorialItem = {
   montoPagado: number;
   saldoPendiente: number;
   total: number;
+  descuentoTotal?: number;
   unidades: number;
   codigosLote: string[];
   presentaciones?: PresentacionVentaHistorial[];
@@ -183,6 +232,30 @@ export type TotalesHistorial = {
 export type VentasHistorialResponse = {
   items: VentaHistorialItem[];
   total: number;
+  pagina: number;
+  tamanoPagina: number;
+  totalPaginas: number;
+  resumen: TotalesHistorial;
+};
+
+export type VentaResumenClientesItem = {
+  clienteId: number | null;
+  clienteNombre: string | null;
+  ventasRegistradas: number;
+  ventasNoComputables: number;
+  unidades: number;
+  total: number;
+  pagado: number;
+  saldo: number;
+  ultimaVenta: string;
+};
+
+export type VentasResumenClientesResponse = {
+  items: VentaResumenClientesItem[];
+  totalGrupos: number;
+  totalVentas: number;
+  totalVentasRegistradas: number;
+  totalVentasNoComputables: number;
   pagina: number;
   tamanoPagina: number;
   totalPaginas: number;
@@ -330,6 +403,140 @@ export type CreatePagoVentaPayload = {
   referencia: string | null;
 };
 
+export type DescuentoVentaModalidad = 1 | 2;
+
+export type VentaDescuento = {
+  modalidad: DescuentoVentaModalidad;
+  valor: number;
+};
+
+export type DescuentoLineaValidationResult =
+  | 'invalid'
+  | 'percentageRange'
+  | 'exceedsSubtotal'
+  | 'giftNotAllowed'
+  | null;
+
+export type VentaLineaCalculo = {
+  cantidad: number;
+  precioUnitario: number;
+  descuento?: VentaDescuento | null;
+  esObsequio?: boolean;
+};
+
+export type VentaTotales = {
+  subtotalBruto: number;
+  descuentoTotal: number;
+  total: number;
+};
+
+/** Redondea un valor monetario a 2 decimales (AwayFromZero), igual que CosteoReglas en el backend. */
+export function redondearMoneda(valor: number): number {
+  if (!Number.isFinite(valor)) return 0;
+  if (valor === 0) return 0;
+  const abs = Math.abs(valor);
+  const redondeado = Math.round((abs + Number.EPSILON * abs) * 100) / 100;
+  return Math.sign(valor) * redondeado;
+}
+
+/** Redondea un porcentaje a 4 decimales (AwayFromZero), igual que CosteoReglas en el backend. */
+export function redondearPorcentaje(valor: number): number {
+  if (!Number.isFinite(valor)) return 0;
+  if (valor === 0) return 0;
+  const abs = Math.abs(valor);
+  const redondeado = Math.round((abs + Number.EPSILON * abs) * 10000) / 10000;
+  return Math.sign(valor) * redondeado;
+}
+
+export function calcularSubtotalBruto(cantidad: number, precioUnitario: number): number {
+  if (
+    !Number.isFinite(cantidad) ||
+    !Number.isFinite(precioUnitario) ||
+    cantidad <= 0 ||
+    precioUnitario < 0
+  ) {
+    return 0;
+  }
+  return redondearMoneda(cantidad * precioUnitario);
+}
+
+export function calcularDescuentoLinea(
+  subtotalBruto: number,
+  descuento: VentaDescuento | null | undefined,
+): number {
+  if (!descuento || !Number.isFinite(subtotalBruto) || subtotalBruto <= 0) return 0;
+  if (!Number.isFinite(descuento.valor) || descuento.valor <= 0) return 0;
+  if (descuento.modalidad === 1) {
+    const porcentaje = redondearPorcentaje(descuento.valor);
+    if (porcentaje <= 0 || porcentaje >= 100) return 0;
+    return redondearMoneda((subtotalBruto * porcentaje) / 100);
+  }
+  if (descuento.modalidad === 2) {
+    return redondearMoneda(descuento.valor);
+  }
+  return 0;
+}
+
+export function calcularSubtotalNeto(
+  subtotalBruto: number,
+  descuento: VentaDescuento | null | undefined,
+  esObsequio = false,
+): number {
+  if (esObsequio) return 0;
+  const descuentoLinea = calcularDescuentoLinea(subtotalBruto, descuento);
+  return redondearMoneda(Math.max(0, subtotalBruto - descuentoLinea));
+}
+
+export function validarDescuentoLinea(
+  subtotalBruto: number,
+  descuento: VentaDescuento | null | undefined,
+  esObsequio = false,
+): DescuentoLineaValidationResult {
+  if (!descuento) return null;
+  if (esObsequio) return 'giftNotAllowed';
+  if (descuento.modalidad !== 1 && descuento.modalidad !== 2) return 'invalid';
+  if (!Number.isFinite(descuento.valor) || descuento.valor <= 0) return 'invalid';
+  if (descuento.modalidad === 1) {
+    const porcentaje = redondearPorcentaje(descuento.valor);
+    if (porcentaje <= 0 || porcentaje >= 100) return 'percentageRange';
+  }
+  if (!Number.isFinite(subtotalBruto) || subtotalBruto <= 0) return null;
+  const descuentoMonto = calcularDescuentoLinea(subtotalBruto, descuento);
+  if (!Number.isFinite(descuentoMonto) || descuentoMonto <= 0 || descuentoMonto >= subtotalBruto) {
+    return 'exceedsSubtotal';
+  }
+  return null;
+}
+
+export function calcularTotalesVenta(
+  lineas: readonly VentaLineaCalculo[],
+): VentaTotales {
+  let subtotalBrutoTotal = 0;
+  let descuentoTotal = 0;
+  let total = 0;
+
+  for (const linea of lineas) {
+    if (linea.esObsequio) continue;
+    const subtotalBruto = calcularSubtotalBruto(linea.cantidad, linea.precioUnitario);
+    if (subtotalBruto <= 0) continue;
+    const descuentoLinea = calcularDescuentoLinea(subtotalBruto, linea.descuento);
+    const subtotalNeto = calcularSubtotalNeto(subtotalBruto, linea.descuento);
+    subtotalBrutoTotal += subtotalBruto;
+    descuentoTotal += descuentoLinea;
+    total += subtotalNeto;
+  }
+
+  return {
+    subtotalBruto: redondearMoneda(subtotalBrutoTotal),
+    descuentoTotal: redondearMoneda(descuentoTotal),
+    total: redondearMoneda(total),
+  };
+}
+
+export function calcularTotalVenta(lineas: readonly VentaLineaCalculo[]): number {
+  return calcularTotalesVenta(lineas).total;
+}
+
 export type CreateVentaDetallePayload = {
   loteCafeId: number;
   presentacionCafeId: number;
@@ -338,6 +545,7 @@ export type CreateVentaDetallePayload = {
   cantidadPaquetes: number;
   esObsequio?: boolean;
   motivoObsequio?: string | null;
+  descuento?: VentaDescuento | null;
 };
 
 export type CreateVentaPayload = {

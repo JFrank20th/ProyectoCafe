@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 
 import AddIcon from '@mui/icons-material/Add';
+import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -59,13 +60,22 @@ import {
   type PrevisualizacionVenta,
 } from '@/lib/ventas/previsualizacion';
 import {
+  calcularDescuentoLinea,
+  calcularSubtotalBruto,
+  calcularSubtotalNeto,
+  calcularTotalesVenta,
   createVenta,
   ESTADO_ENTREGA_PENDIENTE_PREPARACION,
   estadoPagoBorradorTranslationKey,
   MOTIVO_OBSEQUIO_MAX_LENGTH,
   validateMotivoObsequio,
   validatePagoVentaInput,
+  validarDescuentoLinea,
   type CreatePagoVentaPayload,
+  type CreateVentaDetallePayload,
+  type CreateVentaPayload,
+  type DescuentoVentaModalidad,
+  type VentaDescuento,
 } from '@/lib/ventas/ventas';
 
 import { EstadoEntregaSelect } from './estado-entrega-select';
@@ -83,6 +93,9 @@ type LineaForm = {
   loteCafeId: string;
   cantidad: string;
   precioVentaId: string;
+  aplicarDescuento: boolean;
+  descuentoModalidad: DescuentoVentaModalidad;
+  descuentoValor: string;
   esObsequio: boolean;
   motivoObsequio: string;
 };
@@ -111,9 +124,27 @@ function createEmptyLine(): LineaForm {
     loteCafeId: '',
     cantidad: '',
     precioVentaId: '',
+    aplicarDescuento: false,
+    descuentoModalidad: 1,
+    descuentoValor: '',
     esObsequio: false,
     motivoObsequio: '',
   };
+}
+
+const LIMPIAR_DESCUENTO = {
+  aplicarDescuento: false,
+  descuentoModalidad: 1 as DescuentoVentaModalidad,
+  descuentoValor: '',
+} satisfies Partial<LineaForm>;
+
+function descuentoLineaPayload(linea: LineaForm): VentaDescuento | null {
+  if (!linea.aplicarDescuento) return null;
+  const texto = linea.descuentoValor.trim();
+  if (!texto) return null;
+  const valor = Number(texto);
+  if (!Number.isFinite(valor)) return null;
+  return { modalidad: linea.descuentoModalidad, valor };
 }
 
 function createPagoLocal(pago: CreatePagoVentaPayload): PagoLocal {
@@ -474,6 +505,7 @@ export function VentaFormDialog({
         lote?: string;
         cantidad?: string;
         precio?: string;
+        descuento?: string;
         motivoObsequio?: string;
       }
     > = {};
@@ -485,6 +517,7 @@ export function VentaFormDialog({
         lote?: string;
         cantidad?: string;
         precio?: string;
+        descuento?: string;
         motivoObsequio?: string;
       } = {};
 
@@ -545,6 +578,34 @@ export function VentaFormDialog({
         if (motivoError) lineError.motivoObsequio = motivoError;
       }
 
+      const lineaObsequio = canMarkObsequio && linea.esObsequio;
+      if (linea.aplicarDescuento && !lineaObsequio) {
+        const valorTexto = linea.descuentoValor.trim();
+        if (!valorTexto) {
+          lineError.descuento = 'required';
+        } else {
+          const valor = Number(valorTexto);
+          if (!Number.isFinite(valor)) {
+            lineError.descuento = 'invalid';
+          } else {
+            const precio = activePrecios.find(
+              (item) => String(item.precioVentaId) === linea.precioVentaId,
+            );
+            const cantidad = Number(linea.cantidad.trim());
+            const subtotalBruto =
+              precio && Number.isFinite(cantidad)
+                ? calcularSubtotalBruto(cantidad, precio.precio)
+                : 0;
+            const descuentoError = validarDescuentoLinea(
+              subtotalBruto,
+              { modalidad: linea.descuentoModalidad, valor },
+              false,
+            );
+            if (descuentoError) lineError.descuento = descuentoError;
+          }
+        }
+      }
+
       if (Object.keys(lineError).length > 0) {
         errors[linea.id] = lineError;
       }
@@ -555,15 +616,57 @@ export function VentaFormDialog({
 
   const hasErrors = Object.keys(lineErrors).length > 0 || lineas.length === 0;
 
-  const total = useMemo(() => {
-    return lineas.reduce((sum, linea) => {
-      if (canMarkObsequio && linea.esObsequio) return sum;
+  const lineaCalculos = useMemo(() => {
+    const calculos: Record<
+      string,
+      { subtotalBruto: number; descuento: number; subtotalNeto: number }
+    > = {};
+
+    for (const linea of lineas) {
+      const obsequio = canMarkObsequio && linea.esObsequio;
+      const precio = activePrecios.find(
+        (item) => String(item.precioVentaId) === linea.precioVentaId,
+      );
       const cantidad = Number(linea.cantidad.trim());
-      const precio = activePrecios.find((item) => String(item.precioVentaId) === linea.precioVentaId);
-      if (!Number.isFinite(cantidad) || !precio) return sum;
-      return sum + cantidad * precio.precio;
-    }, 0);
+      const subtotalBruto =
+        !obsequio && precio && Number.isFinite(cantidad)
+          ? calcularSubtotalBruto(cantidad, precio.precio)
+          : 0;
+      const descuentoPayload = obsequio ? null : descuentoLineaPayload(linea);
+      const descuento = obsequio
+        ? 0
+        : calcularDescuentoLinea(subtotalBruto, descuentoPayload);
+      const subtotalNeto = obsequio
+        ? 0
+        : calcularSubtotalNeto(subtotalBruto, descuentoPayload);
+      calculos[linea.id] = { subtotalBruto, descuento, subtotalNeto };
+    }
+
+    return calculos;
   }, [lineas, activePrecios, canMarkObsequio]);
+
+  const totalesVenta = useMemo(() => {
+    return calcularTotalesVenta(
+      lineas.map((linea) => {
+        const obsequio = canMarkObsequio && linea.esObsequio;
+        const precio = activePrecios.find(
+          (item) => String(item.precioVentaId) === linea.precioVentaId,
+        );
+        const cantidad = Number(linea.cantidad.trim());
+        return {
+          cantidad,
+          precioUnitario: precio?.precio ?? 0,
+          descuento: obsequio ? null : descuentoLineaPayload(linea),
+          esObsequio: obsequio,
+        };
+      }),
+    );
+  }, [lineas, activePrecios, canMarkObsequio]);
+
+  const subtotalVenta = totalesVenta.subtotalBruto;
+  const descuentoVenta = totalesVenta.descuentoTotal;
+  const total = totalesVenta.total;
+  const hayDescuento = descuentoVenta > 0;
 
   const sinCobro = total <= 0;
 
@@ -710,14 +813,14 @@ export function VentaFormDialog({
 
     setSaving(true);
 
-    const payload = {
+    const payload: CreateVentaPayload = {
       clienteId: clienteId ? Number(clienteId) : null,
       vendedorId: vendedorId ? Number(vendedorId) : null,
       fechaVenta: null,
       observacion: null,
       estadoEntrega: Number(estadoEntrega),
       pagos: pagosPayload,
-      detalles: lineas.map((linea) => {
+      detalles: lineas.map((linea): CreateVentaDetallePayload => {
         const obsequio = esLineaObsequio(linea);
         return {
           loteCafeId: Number(linea.loteCafeId),
@@ -727,6 +830,7 @@ export function VentaFormDialog({
           cantidadPaquetes: Number(linea.cantidad.trim()),
           esObsequio: obsequio,
           motivoObsequio: obsequio ? linea.motivoObsequio.trim() : null,
+          ...(obsequio ? {} : { descuento: descuentoLineaPayload(linea) }),
         };
       }),
     };
@@ -782,12 +886,12 @@ export function VentaFormDialog({
         activePrecios.find((item) => String(item.precioVentaId) === linea.precioVentaId)
           ?.nombre,
       subtotal: (linea) => {
-        if (canMarkObsequio && linea.esObsequio) return 0;
         const precio = activePrecios.find(
           (item) => String(item.precioVentaId) === linea.precioVentaId,
         );
         const cantidad = Number(linea.cantidad.trim());
-        return precio && Number.isFinite(cantidad) ? cantidad * precio.precio : null;
+        if (!precio || !Number.isFinite(cantidad)) return null;
+        return lineaCalculos[linea.id]?.subtotalNeto ?? null;
       },
     },
   );
@@ -811,9 +915,24 @@ export function VentaFormDialog({
   }
 
   const tableColumnWidths = canMarkObsequio
-    ? ['14%', '11%', '17%', '9%', '20%', '8%', '14%', '7%']
-    : ['16%', '13%', '20%', '9%', '22%', '13%', '7%'];
+    ? ['13%', '10%', '15%', '8%', '17%', '12%', '8%', '11%', '6%']
+    : ['14%', '11%', '17%', '8%', '19%', '13%', '12%', '6%'];
   const tableColumnCount = tableColumnWidths.length;
+
+  function descuentoErrorMessage(error: string): string {
+    switch (error) {
+      case 'required':
+        return ts('discountRequired');
+      case 'percentageRange':
+        return ts('discountPercentageRange');
+      case 'exceedsSubtotal':
+        return ts('discountExceedsSubtotal');
+      case 'giftNotAllowed':
+        return ts('discountGiftNotAllowed');
+      default:
+        return ts('discountInvalid');
+    }
+  }
 
   return (
     <Dialog open={open} onClose={closeDialog} fullWidth maxWidth="xl">
@@ -928,7 +1047,9 @@ export function VentaFormDialog({
                   size="small"
                   sx={{
                     width: '100%',
-                    minWidth: { xs: 960, lg: 0 },
+                    minWidth: canMarkObsequio
+                      ? { xs: 1180, lg: 0 }
+                      : { xs: 1080, lg: 0 },
                     tableLayout: { xs: 'auto', lg: 'fixed' },
                     '& .MuiTableCell-root': {
                       px: 1,
@@ -952,6 +1073,7 @@ export function VentaFormDialog({
                       <SortableTableCell {...lineaSortProps('lote')}>{tf('lotCode')}</SortableTableCell>
                       <SortableTableCell {...lineaSortProps('cantidad')}>{ts('quantityLabel')}</SortableTableCell>
                       <SortableTableCell {...lineaSortProps('precio')}>{ts('priceLabel')}</SortableTableCell>
+                      <TableCell align="center">{ts('discountLabel')}</TableCell>
                       {canMarkObsequio ? (
                         <TableCell align="center">{ts('giftLabel')}</TableCell>
                       ) : null}
@@ -970,11 +1092,21 @@ export function VentaFormDialog({
                       const motivoObsequioError = submitted
                         ? lineErrors[linea.id]?.motivoObsequio
                         : undefined;
-                      const subtotal = lineaEsObsequio
+                      const descuentoErrorRaw = lineErrors[linea.id]?.descuento;
+                      const descuentoError =
+                        !lineaEsObsequio &&
+                        linea.aplicarDescuento &&
+                        descuentoErrorRaw &&
+                        (submitted || linea.descuentoValor.trim() !== '')
+                          ? descuentoErrorRaw
+                          : undefined;
+                      const calculoLinea = lineaCalculos[linea.id];
+                      const subtotalNeto = lineaEsObsequio
                         ? 0
-                        : selectedPrecio && Number.isFinite(cantidad)
-                          ? cantidad * selectedPrecio.precio
-                          : 0;
+                        : (calculoLinea?.subtotalNeto ?? 0);
+                      const descuentoLinea = lineaEsObsequio
+                        ? 0
+                        : (calculoLinea?.descuento ?? 0);
                       const preview = previews[linea.id];
                       const previewData = preview?.data ?? null;
 
@@ -1000,6 +1132,7 @@ export function VentaFormDialog({
                                     tipoCafeId: '',
                                     loteCafeId: '',
                                     precioVentaId: '',
+                                    ...LIMPIAR_DESCUENTO,
                                   })
                                 }
                               >
@@ -1191,20 +1324,141 @@ export function VentaFormDialog({
                             ) : null}
                           </TableCell>
 
+                          <TableCell>
+                            {lineaEsObsequio ? (
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                disabled
+                                sx={{
+                                  whiteSpace: 'nowrap',
+                                  px: 1,
+                                  fontSize: '0.75rem',
+                                }}
+                              >
+                                {ts('discountApply')}
+                              </Button>
+                            ) : !linea.aplicarDescuento ? (
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                onClick={() =>
+                                  updateLine(linea.id, {
+                                    ...LIMPIAR_DESCUENTO,
+                                    aplicarDescuento: true,
+                                  })
+                                }
+                                sx={{
+                                  whiteSpace: 'nowrap',
+                                  px: 1,
+                                  fontSize: '0.75rem',
+                                }}
+                              >
+                                {ts('discountApply')}
+                              </Button>
+                            ) : (
+                              <Stack spacing={0.5}>
+                                <Stack
+                                  direction="row"
+                                  spacing={0.5}
+                                  alignItems="center"
+                                >
+                                  <Tooltip
+                                    title={
+                                      linea.descuentoModalidad === 1
+                                        ? ts('discountModalityPercentage')
+                                        : ts('discountModalityFixed')
+                                    }
+                                  >
+                                    <FormControl
+                                      size="small"
+                                      sx={{ minWidth: 54 }}
+                                      aria-label={ts('discountModalityLabel')}
+                                    >
+                                      <Select
+                                        value={String(linea.descuentoModalidad)}
+                                        onChange={(event: SelectChangeEvent) =>
+                                          updateLine(linea.id, {
+                                            descuentoModalidad: Number(
+                                              event.target.value,
+                                            ) as DescuentoVentaModalidad,
+                                          })
+                                        }
+                                        sx={{ fontSize: '0.8rem' }}
+                                      >
+                                        <MenuItem value="1" sx={{ fontSize: '0.8rem' }}>
+                                          %
+                                        </MenuItem>
+                                        <MenuItem value="2" sx={{ fontSize: '0.8rem' }}>
+                                          $
+                                        </MenuItem>
+                                      </Select>
+                                    </FormControl>
+                                  </Tooltip>
+                                  <TextField
+                                    size="small"
+                                    type="number"
+                                    value={linea.descuentoValor}
+                                    onChange={(event) =>
+                                      updateLine(linea.id, {
+                                        descuentoValor: event.target.value,
+                                      })
+                                    }
+                                    error={Boolean(descuentoError)}
+                                    placeholder={
+                                      linea.descuentoModalidad === 1 ? '%' : '$'
+                                    }
+                                    sx={{ width: 78 }}
+                                    slotProps={{
+                                      htmlInput: {
+                                        min: 0,
+                                        step:
+                                          linea.descuentoModalidad === 1 ? 0.01 : 1,
+                                        max:
+                                          linea.descuentoModalidad === 1
+                                            ? 99.99
+                                            : undefined,
+                                        'aria-label': ts('discountLabel'),
+                                      },
+                                    }}
+                                  />
+                                  <Tooltip title={ts('discountRemove')}>
+                                    <IconButton
+                                      size="small"
+                                      aria-label={ts('discountRemove')}
+                                      onClick={() =>
+                                        updateLine(linea.id, LIMPIAR_DESCUENTO)
+                                      }
+                                    >
+                                      <CloseIcon fontSize="small" />
+                                    </IconButton>
+                                  </Tooltip>
+                                </Stack>
+                                {descuentoError ? (
+                                  <FormHelperText error sx={{ m: 0 }}>
+                                    {descuentoErrorMessage(descuentoError)}
+                                  </FormHelperText>
+                                ) : null}
+                              </Stack>
+                            )}
+                          </TableCell>
+
                           {canMarkObsequio ? (
                             <TableCell align="center">
                               <Tooltip title={ts('giftLabel')}>
                                 <Checkbox
                                   size="small"
                                   checked={linea.esObsequio}
-                                  onChange={(event) =>
+                                  onChange={(event) => {
+                                    const checked = event.target.checked;
                                     updateLine(linea.id, {
-                                      esObsequio: event.target.checked,
-                                      motivoObsequio: event.target.checked
+                                      esObsequio: checked,
+                                      motivoObsequio: checked
                                         ? linea.motivoObsequio
                                         : '',
-                                    })
-                                  }
+                                      ...(checked ? LIMPIAR_DESCUENTO : {}),
+                                    });
+                                  }}
                                   inputProps={{ 'aria-label': ts('giftLabel') }}
                                 />
                               </Tooltip>
@@ -1212,9 +1466,28 @@ export function VentaFormDialog({
                           ) : null}
 
                           <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                            {(selectedPrecio && Number.isFinite(cantidad)) || lineaEsObsequio
-                              ? formatCop(locale, subtotal, 0)
-                              : '-'}
+                            {(selectedPrecio && Number.isFinite(cantidad)) || lineaEsObsequio ? (
+                              <Stack spacing={0} sx={{ alignItems: 'flex-end' }}>
+                                <Typography variant="body2">
+                                  {formatCop(
+                                    locale,
+                                    subtotalNeto,
+                                    descuentoLinea > 0 ? 2 : 0,
+                                  )}
+                                </Typography>
+                                {descuentoLinea > 0 ? (
+                                  <Typography variant="caption" color="text.secondary">
+                                    {`${ts('discountLabel')}: -${formatCop(
+                                      locale,
+                                      descuentoLinea,
+                                      2,
+                                    )}`}
+                                  </Typography>
+                                ) : null}
+                              </Stack>
+                            ) : (
+                              '-'
+                            )}
                           </TableCell>
 
                           <TableCell align="right">
@@ -1284,14 +1557,32 @@ export function VentaFormDialog({
                   {ts('addProduct')}
                 </Button>
 
-                <Typography variant="h6">
-                  {ts('totalLabel')}: {' '}
-                  {new Intl.NumberFormat(locale, {
-                    style: 'currency',
-                    currency: 'COP',
-                    maximumFractionDigits: 0,
-                  }).format(total)}
-                </Typography>
+                <Stack direction="row" spacing={2} alignItems="center">
+                  {hayDescuento ? (
+                    <>
+                      <Box>
+                        <Typography variant="caption" color="text.secondary">
+                          {ts('subtotalLabel')}
+                        </Typography>
+                        <Typography variant="body2" fontWeight={600}>
+                          {formatCop(locale, subtotalVenta)}
+                        </Typography>
+                      </Box>
+                      <Box>
+                        <Typography variant="caption" color="text.secondary">
+                          {ts('discountLabel')}
+                        </Typography>
+                        <Typography variant="body2" fontWeight={600} color="success.main">
+                          {`-${formatCop(locale, descuentoVenta)}`}
+                        </Typography>
+                      </Box>
+                    </>
+                  ) : null}
+                  <Typography variant="h6">
+                    {ts('totalLabel')}:{' '}
+                    {formatCop(locale, total, hayDescuento ? 2 : 0)}
+                  </Typography>
+                </Stack>
               </Stack>
 
               <Card variant="outlined" sx={{ borderRadius: 2 }}>

@@ -15,6 +15,14 @@ public interface IVentaRepository
         int tamanoPagina,
         CancellationToken ct);
 
+    Task<VentaResumenClientesResultado> ListarVentasResumenClientesAsync(
+        VentaFiltro filtro,
+        int pagina,
+        int tamanoPagina,
+        VentaResumenClientesOrden orden,
+        bool descendente,
+        CancellationToken ct);
+
     Task<Venta?> FindAsync(int ventaId, CancellationToken ct);
 
     Task<Venta?> FindWithPagosAsync(int ventaId, CancellationToken ct);

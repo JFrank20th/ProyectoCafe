@@ -15,6 +15,14 @@ internal sealed record RentabilidadEjemploSeed(
     PresentacionCafe Presentacion2500,
     TipoCafe TipoCafe);
 
+internal sealed record LineaVentaDescuentoSeed(
+    int PresentacionCafeId,
+    int TipoCafeId,
+    int CantidadPaquetes,
+    decimal PrecioUnitario,
+    decimal DescuentoMonto,
+    decimal? CostoUnitarioProduccion);
+
 internal static class RentabilidadTestData
 {
     public static readonly DateTimeOffset Now =
@@ -306,6 +314,160 @@ internal static class RentabilidadTestData
                 presentacionCafeId,
                 tipoCafeId,
                 cantidadPaquetes,
+                fecha,
+                numeroVenta,
+                now);
+        }
+
+        return venta;
+    }
+
+    public static async Task<Venta> CrearVentaConLineasAsync(
+        ProyectoCafeDbContext db,
+        int loteCafeId,
+        IReadOnlyList<LineaVentaDescuentoSeed> lineas,
+        DateTime? fechaVenta = null,
+        ModalidadComision? modalidad = null,
+        decimal valorComision = 0m)
+    {
+        var now = DateTime.UtcNow;
+        var numeroVenta = Interlocked.Increment(ref _numeroVenta);
+        var fecha = fechaVenta ?? ProyectoCafe.Application.Common.BusinessTime
+            .ToUtcStartOfBusinessDay(CostoLoteTestData.FechaProduccion.AddDays(1));
+
+        var detalles = new List<VentaDetalle>(lineas.Count);
+        var totalNeto = 0m;
+        var costoTotalVenta = 0m;
+        var todasConCosto = lineas.Count > 0;
+        var totalUnidades = 0;
+
+        foreach (var linea in lineas)
+        {
+            var precio = new PrecioVenta
+            {
+                Nombre = $"Precio rentabilidad multi {numeroVenta}-{detalles.Count}",
+                PresentacionCafeId = linea.PresentacionCafeId,
+                Precio = linea.PrecioUnitario,
+                Estado = EstadoCatalogoCafe.Activo,
+                CreadoEn = now,
+            };
+            db.PreciosVenta.Add(precio);
+            await db.SaveChangesAsync();
+
+            var subtotal = CosteoReglas.RedondearMoneda(
+                linea.CantidadPaquetes * linea.PrecioUnitario);
+            var descuento = CosteoReglas.RedondearMoneda(linea.DescuentoMonto);
+            var subtotalNeto = CosteoReglas.RedondearMoneda(subtotal - descuento);
+            var costoUnitarioSnapshot = linea.CostoUnitarioProduccion.HasValue
+                ? CosteoReglas.RedondearMoneda(linea.CostoUnitarioProduccion.Value)
+                : (decimal?)null;
+            var costoTotal = costoUnitarioSnapshot.HasValue
+                ? CosteoReglas.RedondearMoneda(
+                    costoUnitarioSnapshot.Value * linea.CantidadPaquetes)
+                : (decimal?)null;
+
+            totalNeto += subtotalNeto;
+            totalUnidades += linea.CantidadPaquetes;
+            if (costoTotal.HasValue)
+            {
+                costoTotalVenta += costoTotal.Value;
+            }
+            else
+            {
+                todasConCosto = false;
+            }
+
+            detalles.Add(new VentaDetalle
+            {
+                PresentacionCafeId = linea.PresentacionCafeId,
+                TipoCafeId = linea.TipoCafeId,
+                PrecioVentaId = precio.PrecioVentaId,
+                LoteCafeId = loteCafeId,
+                CantidadPaquetes = linea.CantidadPaquetes,
+                PrecioUnitario = linea.PrecioUnitario,
+                Subtotal = subtotal,
+                DescuentoMonto = descuento,
+                EsObsequio = false,
+                CostoUnitarioMateriaPrimaAplicado = null,
+                CostoUnitarioProduccionAplicado = costoUnitarioSnapshot,
+                CostoMateriaPrimaTotalAplicado = null,
+                CostoProduccionTotalAplicado = costoTotal,
+                TipoCosteoAplicado = costoTotal.HasValue
+                    ? TipoCosteoAplicado.Real
+                    : TipoCosteoAplicado.SinCosto,
+                CreadoEn = now,
+            });
+        }
+
+        var venta = new Venta
+        {
+            NumeroVenta = numeroVenta,
+            FechaVenta = fecha,
+            Estado = EstadoVenta.Registrada,
+            EstadoEntrega = EstadoEntregaVenta.PendientePreparacion,
+            Total = CosteoReglas.RedondearMoneda(totalNeto),
+            CreadoEn = now,
+            Detalles = detalles,
+        };
+
+        if (modalidad.HasValue)
+        {
+            var sufijo = Guid.NewGuid().ToString("N")[..8];
+            var regla = new ReglaComision
+            {
+                Nombre = $"Regla multi {sufijo}",
+                Modalidad = modalidad.Value,
+                Valor = valorComision,
+                VigenteDesde = FechaInicioCosteo.ToDateOnly(),
+                Estado = EstadoCatalogoCafe.Activo,
+                CreadoEn = now,
+            };
+            var vendedor = new Vendedor
+            {
+                Nombre = $"Vendedor multi {sufijo}",
+                ReglaComision = regla,
+                Estado = EstadoCatalogoCafe.Activo,
+                CreadoEn = now,
+            };
+            db.ReglasComision.Add(regla);
+            db.Vendedores.Add(vendedor);
+            await db.SaveChangesAsync();
+
+            var (baseCalculo, monto) = ComisionReglas.Calcular(
+                modalidad.Value,
+                valorComision,
+                venta.Total,
+                totalUnidades,
+                todasConCosto ? costoTotalVenta : null);
+
+            venta.VendedorId = vendedor.VendedorId;
+            venta.ComisionVenta = new ComisionVenta
+            {
+                Venta = venta,
+                VendedorId = vendedor.VendedorId,
+                ReglaComisionId = regla.ReglaComisionId,
+                VendedorNombreAplicado = vendedor.Nombre,
+                ModalidadAplicada = modalidad.Value,
+                ValorAplicado = valorComision,
+                BaseCalculo = baseCalculo,
+                Monto = monto,
+                EstadoComision = EstadoComision.Pendiente,
+                FechaCalculo = fecha,
+                CreadoEn = now,
+            };
+        }
+
+        db.Ventas.Add(venta);
+        await db.SaveChangesAsync();
+
+        foreach (var linea in lineas)
+        {
+            await DescontarExistenciaAsync(
+                db,
+                loteCafeId,
+                linea.PresentacionCafeId,
+                linea.TipoCafeId,
+                linea.CantidadPaquetes,
                 fecha,
                 numeroVenta,
                 now);

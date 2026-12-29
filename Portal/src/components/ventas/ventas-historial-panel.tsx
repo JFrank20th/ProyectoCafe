@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
@@ -11,6 +11,9 @@ import { type Cliente } from '@/lib/ventas/clientes';
 import {
   buildVentasHistorialQuery,
   ESTADO_PAGO_SIN_COBRO,
+  SIN_CLIENTE_FILTRO,
+  type VentasHistorialDireccion,
+  type VentasHistorialOrdenPor,
 } from '@/lib/ventas/historial';
 import {
   desglosarPresentacionesVenta,
@@ -21,7 +24,9 @@ import {
   type LoteVentaOpcion,
   type PresentacionVentaHistorial,
   type VentaHistorialItem,
+  type VentaResumenClientesItem,
   type VentasHistorialResponse,
+  type VentasResumenClientesResponse,
 } from '@/lib/ventas/ventas';
 import { formatCop, formatDate } from '@/lib/dashboard/format';
 import { formatInstant, isDateOnlyAfter } from '@/lib/fechas';
@@ -36,6 +41,7 @@ import Chip from '@mui/material/Chip';
 import CardContent from '@mui/material/CardContent';
 import CardHeader from '@mui/material/CardHeader';
 import Collapse from '@mui/material/Collapse';
+import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -44,12 +50,17 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TablePagination from '@mui/material/TablePagination';
 import TableRow from '@mui/material/TableRow';
+import TableSortLabel from '@mui/material/TableSortLabel';
 import TextField from '@mui/material/TextField';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 
 import SearchIcon from '@mui/icons-material/Search';
 import {
+  IconChevronDown,
+  IconChevronRight,
   IconCircleCheck,
   IconCircleHalf2,
   IconClockHour4,
@@ -68,6 +79,18 @@ type EstadoPagoChipColor = 'warning' | 'info' | 'success' | 'default';
 
 const PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
 const DEFAULT_PAGE_SIZE = 25;
+const GROUP_SALES_PAGE_SIZE = 5;
+
+type VistaHistorial = 'flat' | 'grouped';
+
+type GrupoOrdenKey = VentasHistorialOrdenPor;
+
+type OrdenGrupos = {
+  key: GrupoOrdenKey;
+  direction: VentasHistorialDireccion;
+};
+
+const ORDEN_GRUPOS_INICIAL: OrdenGrupos = { key: 'total', direction: 'desc' };
 
 type FiltrosVentas = {
   numeroVenta: string;
@@ -79,6 +102,10 @@ type FiltrosVentas = {
   fechaDesde: string;
   fechaHasta: string;
 };
+
+function grupoKey(grupo: Pick<VentaResumenClientesItem, 'clienteId'>) {
+  return grupo.clienteId == null ? 'sin-cliente' : `cliente-${grupo.clienteId}`;
+}
 
 function sameStringList(a: readonly string[], b: readonly string[]) {
   if (a.length !== b.length) return false;
@@ -247,7 +274,16 @@ export function VentasHistorialPanel({
   const locale = useLocale();
   const isDesktop = useMediaQuery('(min-width:900px)', { noSsr: true });
 
+  const [vista, setVista] = useState<VistaHistorial>('flat');
   const [response, setResponse] = useState<VentasHistorialResponse | null>(null);
+  const [resumenClientes, setResumenClientes] =
+    useState<VentasResumenClientesResponse | null>(null);
+  const [ordenGrupos, setOrdenGrupos] = useState<OrdenGrupos>(ORDEN_GRUPOS_INICIAL);
+  const [expandedGroupKey, setExpandedGroupKey] = useState<string | null>(null);
+  const [groupVentas, setGroupVentas] = useState<VentasHistorialResponse | null>(null);
+  const [groupVentasLoading, setGroupVentasLoading] = useState(false);
+  const [groupVentasError, setGroupVentasError] = useState<string | null>(null);
+  const [groupVentasPagina, setGroupVentasPagina] = useState(1);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [lotes, setLotes] = useState<LoteVentaOpcion[]>([]);
   const [loading, setLoading] = useState(false);
@@ -278,10 +314,21 @@ export function VentasHistorialPanel({
   const appliedFiltersRef = useRef<FiltrosVentas | null>(null);
   const paginaRef = useRef(1);
   const tamanoPaginaRef = useRef<number>(DEFAULT_PAGE_SIZE);
+  const vistaRef = useRef<VistaHistorial>('flat');
+  const ordenGruposRef = useRef<OrdenGrupos>(ORDEN_GRUPOS_INICIAL);
+  const expandedGroupRef = useRef<VentaResumenClientesItem | null>(null);
+  const expandedGroupKeyRef = useRef<string | null>(null);
+  const groupVentasPaginaRef = useRef(1);
+  const groupRequestIdRef = useRef(0);
+  const groupAbortRef = useRef<AbortController | null>(null);
 
   appliedFiltersRef.current = appliedFilters;
   paginaRef.current = pagina;
   tamanoPaginaRef.current = tamanoPagina;
+  vistaRef.current = vista;
+  ordenGruposRef.current = ordenGrupos;
+  expandedGroupKeyRef.current = expandedGroupKey;
+  groupVentasPaginaRef.current = groupVentasPagina;
 
   async function loadVentas(
     filtros: FiltrosVentas,
@@ -317,8 +364,105 @@ export function VentasHistorialPanel({
     }
   }
 
+  async function loadResumenClientes(
+    filtros: FiltrosVentas,
+    paginaSolicitada: number,
+    tamanoSolicitado: number,
+    ordenSolicitado: OrdenGrupos,
+  ) {
+    if (!canView) return;
+    const requestId = ++requestIdRef.current;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setLoading(true);
+    setError(null);
+    setResumenClientes(null);
+    try {
+      const query = buildVentasHistorialQuery({
+        ...filtros,
+        pagina: paginaSolicitada,
+        tamanoPagina: tamanoSolicitado,
+        ordenarPor: ordenSolicitado.key,
+        direccion: ordenSolicitado.direction,
+      });
+      const url = `/api/v1/ventas/ventas/resumen-clientes?${query}`;
+      const data = await apiFetch<VentasResumenClientesResponse>(url, {
+        signal: controller.signal,
+      });
+      if (requestId !== requestIdRef.current) return;
+      setResumenClientes(data);
+      setPagina(data.pagina || paginaSolicitada);
+    } catch (requestError) {
+      if (requestId !== requestIdRef.current || controller.signal.aborted) return;
+      setError(requestError instanceof Error ? requestError.message : ts('errorLoadingVentas'));
+    } finally {
+      if (requestId === requestIdRef.current) setLoading(false);
+    }
+  }
+
   const loadVentasRef = useRef(loadVentas);
   loadVentasRef.current = loadVentas;
+  const loadResumenClientesRef = useRef(loadResumenClientes);
+  loadResumenClientesRef.current = loadResumenClientes;
+
+  function clearExpandedGroup() {
+    groupRequestIdRef.current += 1;
+    groupAbortRef.current?.abort();
+    groupAbortRef.current = null;
+    expandedGroupRef.current = null;
+    expandedGroupKeyRef.current = null;
+    groupVentasPaginaRef.current = 1;
+    setExpandedGroupKey(null);
+    setGroupVentas(null);
+    setGroupVentasError(null);
+    setGroupVentasLoading(false);
+    setGroupVentasPagina(1);
+  }
+
+  async function loadVentasGrupo(
+    grupo: VentaResumenClientesItem,
+    paginaSolicitada: number,
+  ) {
+    const filtros = appliedFiltersRef.current;
+    if (!canView || !filtros) return;
+    const requestId = ++groupRequestIdRef.current;
+    groupAbortRef.current?.abort();
+    const controller = new AbortController();
+    groupAbortRef.current = controller;
+    setGroupVentasLoading(true);
+    setGroupVentasError(null);
+    setGroupVentas(null);
+    try {
+      const filtrosGrupo: FiltrosVentas = {
+        ...filtros,
+        clienteIds:
+          grupo.clienteId == null ? [SIN_CLIENTE_FILTRO] : [String(grupo.clienteId)],
+      };
+      const query = buildVentasHistorialQuery({
+        ...filtrosGrupo,
+        pagina: paginaSolicitada,
+        tamanoPagina: GROUP_SALES_PAGE_SIZE,
+      });
+      const data = await apiFetch<VentasHistorialResponse>(
+        `/api/v1/ventas/ventas?${query}`,
+        { signal: controller.signal },
+      );
+      if (requestId !== groupRequestIdRef.current) return;
+      setGroupVentas(data);
+      setGroupVentasPagina(data.pagina || paginaSolicitada);
+    } catch (requestError) {
+      if (requestId !== groupRequestIdRef.current || controller.signal.aborted) return;
+      setGroupVentasError(
+        requestError instanceof Error ? requestError.message : ts('errorLoadingVentas'),
+      );
+    } finally {
+      if (requestId === groupRequestIdRef.current) setGroupVentasLoading(false);
+    }
+  }
+
+  const loadVentasGrupoRef = useRef(loadVentasGrupo);
+  loadVentasGrupoRef.current = loadVentasGrupo;
 
   async function loadClientes() {
     try {
@@ -388,15 +532,21 @@ export function VentasHistorialPanel({
     if (hasValidationError) return;
     if (snapshot.clienteIds.length > 0) ensureClientesLoaded();
     if (snapshot.loteCafeIds.length > 0) ensureLotesLoaded();
+    clearExpandedGroup();
     setAppliedFilters(snapshot);
     setPagina(1);
-    void loadVentas(snapshot, 1, tamanoPagina);
+    if (vista === 'grouped') {
+      void loadResumenClientes(snapshot, 1, tamanoPagina, ordenGrupos);
+    } else {
+      void loadVentas(snapshot, 1, tamanoPagina);
+    }
   }
 
   function handleClear() {
     requestIdRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
+    clearExpandedGroup();
     setNumeroFiltro('');
     setClienteFiltro([]);
     setLoteFiltro([]);
@@ -408,7 +558,10 @@ export function VentasHistorialPanel({
     setDateError(null);
     setNumeroError(null);
     setAppliedFilters(null);
+    setVista('flat');
+    setOrdenGrupos(ORDEN_GRUPOS_INICIAL);
     setResponse(null);
+    setResumenClientes(null);
     setError(null);
     setLoading(false);
     setPagina(1);
@@ -419,22 +572,125 @@ export function VentasHistorialPanel({
   function handleRefresh() {
     if (!appliedFilters || loading) return;
     invalidateApiCache();
-    void loadVentas(appliedFilters, pagina, tamanoPagina);
+    if (vista === 'grouped') {
+      void loadResumenClientes(appliedFilters, pagina, tamanoPagina, ordenGrupos);
+      const grupoExpandido = expandedGroupRef.current;
+      if (grupoExpandido) {
+        void loadVentasGrupo(grupoExpandido, groupVentasPaginaRef.current);
+      }
+    } else {
+      void loadVentas(appliedFilters, pagina, tamanoPagina);
+    }
+  }
+
+  function handleViewChange(nextVista: VistaHistorial | null) {
+    if (!nextVista || nextVista === vista) return;
+    setVista(nextVista);
+    clearExpandedGroup();
+    setPagina(1);
+    const filtros = appliedFiltersRef.current;
+    if (!filtros) {
+      setError(null);
+      setLoading(false);
+      return;
+    }
+    if (nextVista === 'grouped') {
+      setResponse(null);
+      void loadResumenClientes(filtros, 1, tamanoPaginaRef.current, ordenGruposRef.current);
+    } else {
+      setResumenClientes(null);
+      void loadVentas(filtros, 1, tamanoPaginaRef.current);
+    }
+  }
+
+  function handleGroupSort(key: GrupoOrdenKey) {
+    const actual = ordenGruposRef.current;
+    const next: OrdenGrupos =
+      actual.key === key
+        ? { key, direction: actual.direction === 'asc' ? 'desc' : 'asc' }
+        : { key, direction: 'asc' };
+    ordenGruposRef.current = next;
+    setOrdenGrupos(next);
+    clearExpandedGroup();
+    setPagina(1);
+    const filtros = appliedFiltersRef.current;
+    if (filtros) {
+      void loadResumenClientes(filtros, 1, tamanoPaginaRef.current, next);
+    }
+  }
+
+  function handleRetry() {
+    const filtros = appliedFiltersRef.current;
+    if (!filtros) return;
+    if (vistaRef.current === 'grouped') {
+      void loadResumenClientesRef.current(
+        filtros,
+        paginaRef.current,
+        tamanoPaginaRef.current,
+        ordenGruposRef.current,
+      );
+    } else {
+      void loadVentasRef.current(filtros, paginaRef.current, tamanoPaginaRef.current);
+    }
   }
 
   function handlePageChange(_event: unknown, nextPage: number) {
-    if (!appliedFilters) return;
+    const filtros = appliedFiltersRef.current;
+    if (!filtros) return;
     const nextPagina = nextPage + 1;
     setPagina(nextPagina);
-    void loadVentas(appliedFilters, nextPagina, tamanoPagina);
+    if (vistaRef.current === 'grouped') {
+      clearExpandedGroup();
+      void loadResumenClientes(
+        filtros,
+        nextPagina,
+        tamanoPaginaRef.current,
+        ordenGruposRef.current,
+      );
+    } else {
+      void loadVentas(filtros, nextPagina, tamanoPaginaRef.current);
+    }
   }
 
   function handleRowsPerPageChange(nextSize: number) {
     setTamanoPagina(nextSize);
     setPagina(1);
-    if (appliedFilters) {
-      void loadVentas(appliedFilters, 1, nextSize);
+    const filtros = appliedFiltersRef.current;
+    if (!filtros) return;
+    if (vistaRef.current === 'grouped') {
+      clearExpandedGroup();
+      void loadResumenClientes(filtros, 1, nextSize, ordenGruposRef.current);
+    } else {
+      void loadVentas(filtros, 1, nextSize);
     }
+  }
+
+  function handleToggleGroup(grupo: VentaResumenClientesItem) {
+    const key = grupoKey(grupo);
+    if (expandedGroupKeyRef.current === key) {
+      clearExpandedGroup();
+      return;
+    }
+    groupRequestIdRef.current += 1;
+    groupAbortRef.current?.abort();
+    groupAbortRef.current = null;
+    expandedGroupKeyRef.current = key;
+    expandedGroupRef.current = grupo;
+    groupVentasPaginaRef.current = 1;
+    setExpandedGroupKey(key);
+    setGroupVentas(null);
+    setGroupVentasError(null);
+    setGroupVentasPagina(1);
+    void loadVentasGrupo(grupo, 1);
+  }
+
+  function handleGroupPageChange(_event: unknown, nextPage: number) {
+    const grupo = expandedGroupRef.current;
+    if (!grupo) return;
+    const nextPagina = nextPage + 1;
+    groupVentasPaginaRef.current = nextPagina;
+    setGroupVentasPagina(nextPagina);
+    void loadVentasGrupo(grupo, nextPagina);
   }
 
   function handleToggleFilters() {
@@ -465,19 +721,35 @@ export function VentasHistorialPanel({
   }, [canView]);
 
   useEffect(() => {
-    if (!appliedFiltersRef.current) return;
+    const filtros = appliedFiltersRef.current;
+    if (!filtros) return;
     invalidateApiCache();
-    void loadVentasRef.current(
-      appliedFiltersRef.current,
-      paginaRef.current,
-      tamanoPaginaRef.current,
-    );
+    if (vistaRef.current === 'grouped') {
+      void loadResumenClientesRef.current(
+        filtros,
+        paginaRef.current,
+        tamanoPaginaRef.current,
+        ordenGruposRef.current,
+      );
+      const grupoExpandido = expandedGroupRef.current;
+      if (grupoExpandido) {
+        void loadVentasGrupoRef.current(grupoExpandido, groupVentasPaginaRef.current);
+      }
+    } else {
+      void loadVentasRef.current(
+        filtros,
+        paginaRef.current,
+        tamanoPaginaRef.current,
+      );
+    }
   }, [refreshToken]);
 
   useEffect(
     () => () => {
       requestIdRef.current += 1;
       abortRef.current?.abort();
+      groupRequestIdRef.current += 1;
+      groupAbortRef.current?.abort();
     },
     [],
   );
@@ -491,11 +763,22 @@ export function VentasHistorialPanel({
   const totalesResumen = response?.resumen ?? { productos: 0, total: 0, pagado: 0, saldo: 0 };
   const hasOnlyNonComputableSales =
     items.length > 0 && !items.some((venta) => esVentaRegistrada(venta));
+  const groupedItems = resumenClientes?.items ?? [];
+  const groupedResumen = resumenClientes?.resumen ?? {
+    productos: 0,
+    total: 0,
+    pagado: 0,
+    saldo: 0,
+  };
+  const hasNonComputableGroups = (resumenClientes?.totalVentasNoComputables ?? 0) > 0;
 
-  const clienteOptions: FilterOption[] = clientes.map((cliente) => ({
-    value: String(cliente.clienteId),
-    label: cliente.nombre,
-  }));
+  const clienteOptions: FilterOption[] = [
+    { value: SIN_CLIENTE_FILTRO, label: ts('noCliente') },
+    ...clientes.map((cliente) => ({
+      value: String(cliente.clienteId),
+      label: cliente.nombre,
+    })),
+  ];
   const loteOptions: FilterOption[] = lotes.map((lote) => ({
     value: String(lote.loteCafeId),
     label: `${lote.codigoLote} · ${formatDate(locale, lote.fechaProduccion) || ts('inventoryRoastDateMissing')}`,
@@ -655,7 +938,10 @@ export function VentasHistorialPanel({
     hasAnyFilter(draftSnapshot) ||
     Boolean(appliedFilters) ||
     Boolean(dateError) ||
-    Boolean(numeroError);
+    Boolean(numeroError) ||
+    vista === 'grouped' ||
+    ordenGrupos.key !== ORDEN_GRUPOS_INICIAL.key ||
+    ordenGrupos.direction !== ORDEN_GRUPOS_INICIAL.direction;
   const filtersVisible = isDesktop || filtersOpen;
 
   const { sortedRows: sortedItems, sortProps: ventaSortProps } = useTableSort(
@@ -696,13 +982,45 @@ export function VentasHistorialPanel({
   }
 
   function handleDetailUpdated() {
-    if (!appliedFiltersRef.current) return;
+    const filtros = appliedFiltersRef.current;
+    if (!filtros) return;
     invalidateApiCache();
-    void loadVentasRef.current(
-      appliedFiltersRef.current,
-      paginaRef.current,
-      tamanoPaginaRef.current,
-    );
+    if (vistaRef.current === 'grouped') {
+      void loadResumenClientesRef.current(
+        filtros,
+        paginaRef.current,
+        tamanoPaginaRef.current,
+        ordenGruposRef.current,
+      );
+      const grupoExpandido = expandedGroupRef.current;
+      if (grupoExpandido) {
+        void loadVentasGrupoRef.current(grupoExpandido, groupVentasPaginaRef.current);
+      }
+    } else {
+      void loadVentasRef.current(
+        filtros,
+        paginaRef.current,
+        tamanoPaginaRef.current,
+      );
+    }
+  }
+
+  const cardSubheader =
+    vista === 'grouped'
+      ? resumenClientes
+        ? ts('salesGroupSummaryCount', {
+            clients: resumenClientes.totalGrupos,
+            sales: resumenClientes.totalVentas,
+          })
+        : undefined
+      : response
+        ? ts('salesHistoryCount', { count: response.total })
+        : undefined;
+  const barStatusText =
+    cardSubheader ?? ts('activeFiltersCount', { count: activeFiltersCount });
+
+  function groupSortDirection(key: GrupoOrdenKey): VentasHistorialDireccion {
+    return ordenGrupos.key === key ? ordenGrupos.direction : 'asc';
   }
 
   if (!canView) {
@@ -713,9 +1031,7 @@ export function VentasHistorialPanel({
     <Card variant="outlined">
       <CardHeader
         title={ts('salesHistoryTitle')}
-        subheader={
-          response ? ts('salesHistoryCount', { count: response.total }) : undefined
-        }
+        subheader={cardSubheader}
         action={
           <Button
             variant="outlined"
@@ -737,7 +1053,7 @@ export function VentasHistorialPanel({
                   <Button
                     color="inherit"
                     size="small"
-                    onClick={() => void loadVentas(appliedFilters, pagina, tamanoPagina)}
+                    onClick={handleRetry}
                     disabled={loading}
                   >
                     {ts('retryActionLabel')}
@@ -748,7 +1064,7 @@ export function VentasHistorialPanel({
               {error}
             </Alert>
           ) : null}
-          {hasOnlyNonComputableSales ? (
+          {(vista === 'grouped' ? hasNonComputableGroups : hasOnlyNonComputableSales) ? (
             <Alert severity="info">{ts('salesHistoryNonComputableNotice')}</Alert>
           ) : null}
 
@@ -808,10 +1124,29 @@ export function VentasHistorialPanel({
                   {ts('inventoryFilters')}
                   {activeFiltersCount > 0 ? ` (${activeFiltersCount})` : ''}
                 </Button>
+                <ToggleButtonGroup
+                  value={vista}
+                  exclusive
+                  size="small"
+                  onChange={(_event, value: VistaHistorial | null) => handleViewChange(value)}
+                  aria-label={ts('viewModeLabel')}
+                  sx={{ flexWrap: 'wrap', maxWidth: '100%' }}
+                >
+                  <ToggleButton
+                    value="flat"
+                    sx={{ px: 1.25, py: 0.375, color: 'text.secondary' }}
+                  >
+                    {ts('viewModeSales')}
+                  </ToggleButton>
+                  <ToggleButton
+                    value="grouped"
+                    sx={{ px: 1.25, py: 0.375, color: 'text.secondary' }}
+                  >
+                    {ts('viewModeByClient')}
+                  </ToggleButton>
+                </ToggleButtonGroup>
                 <Typography variant="body2" color="text.secondary" aria-live="polite">
-                  {response
-                    ? ts('salesHistoryCount', { count: response.total })
-                    : ts('activeFiltersCount', { count: activeFiltersCount })}
+                  {barStatusText}
                 </Typography>
               </Stack>
 
@@ -1003,6 +1338,490 @@ export function VentasHistorialPanel({
             </Typography>
           ) : error ? null : !appliedFilters ? (
             <Alert severity="info">{ts('initialSearchPrompt')}</Alert>
+          ) : vista === 'grouped' ? (
+            !resumenClientes ? null : groupedItems.length === 0 ? (
+              <Alert severity="info">{ts('noClientSummariesForFilters')}</Alert>
+            ) : (
+              <Box>
+                <TableContainer sx={TABLE_CONTAINER_SX}>
+                  <Table stickyHeader size="small" sx={tableSx(1120)}>
+                    <TableHead>
+                      <TableRow>
+                        <SortableTableCell
+                          columnKey="cliente"
+                          activeKey={ordenGrupos.key}
+                          direction={groupSortDirection('cliente')}
+                          onSort={handleGroupSort}
+                        >
+                          {ts('clientLabel')}
+                        </SortableTableCell>
+                        <SortableTableCell
+                          align="right"
+                          columnKey="ventas"
+                          activeKey={ordenGrupos.key}
+                          direction={groupSortDirection('ventas')}
+                          onSort={handleGroupSort}
+                        >
+                          {ts('salesCountLabel')}
+                        </SortableTableCell>
+                        <SortableTableCell
+                          align="right"
+                          columnKey="unidades"
+                          activeKey={ordenGrupos.key}
+                          direction={groupSortDirection('unidades')}
+                          onSort={handleGroupSort}
+                        >
+                          {ts('unitsColumnLabel')}
+                        </SortableTableCell>
+                        <TableCell
+                          align="right"
+                          sortDirection={
+                            ordenGrupos.key === 'total' || ordenGrupos.key === 'pagado'
+                              ? ordenGrupos.direction
+                              : false
+                          }
+                          aria-sort={
+                            ordenGrupos.key === 'total' || ordenGrupos.key === 'pagado'
+                              ? ordenGrupos.direction === 'asc'
+                                ? 'ascending'
+                                : 'descending'
+                              : 'none'
+                          }
+                        >
+                          <Stack
+                            direction="row"
+                            spacing={0.5}
+                            justifyContent="flex-end"
+                            alignItems="center"
+                          >
+                            <TableSortLabel
+                              active={ordenGrupos.key === 'total'}
+                              direction={groupSortDirection('total')}
+                              onClick={() => handleGroupSort('total')}
+                            >
+                              {ts('totalLabel')}
+                            </TableSortLabel>
+                            <Typography
+                              variant="inherit"
+                              component="span"
+                              color="text.secondary"
+                            >
+                              /
+                            </Typography>
+                            <TableSortLabel
+                              active={ordenGrupos.key === 'pagado'}
+                              direction={groupSortDirection('pagado')}
+                              onClick={() => handleGroupSort('pagado')}
+                            >
+                              {ts('paidLabel')}
+                            </TableSortLabel>
+                          </Stack>
+                        </TableCell>
+                        <SortableTableCell
+                          align="right"
+                          columnKey="saldo"
+                          activeKey={ordenGrupos.key}
+                          direction={groupSortDirection('saldo')}
+                          onSort={handleGroupSort}
+                        >
+                          {ts('balanceLabel')}
+                        </SortableTableCell>
+                        <SortableTableCell
+                          columnKey="ultimaVenta"
+                          activeKey={ordenGrupos.key}
+                          direction={groupSortDirection('ultimaVenta')}
+                          onSort={handleGroupSort}
+                        >
+                          {ts('lastSaleColumnLabel')}
+                        </SortableTableCell>
+                        <TableCell align="right">{tf('actions')}</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {groupedItems.map((grupo) => {
+                        const key = grupoKey(grupo);
+                        const expandido = expandedGroupKey === key;
+                        const clienteNombre = grupo.clienteNombre || ts('noCliente');
+                        return (
+                          <Fragment key={key}>
+                            <TableRow
+                              hover
+                              selected={expandido}
+                              sx={expandido ? { '& > td': { borderBottom: 0 } } : undefined}
+                            >
+                              <TableCell>
+                                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                  {clienteNombre}
+                                </Typography>
+                              </TableCell>
+                              <TableCell align="right">
+                                <Stack spacing={0.5} alignItems="flex-end">
+                                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                    {grupo.ventasRegistradas}
+                                  </Typography>
+                                  {grupo.ventasNoComputables > 0 ? (
+                                    <Chip
+                                      size="small"
+                                      variant="outlined"
+                                      color="warning"
+                                      label={ts('nonComputableSalesBadge', {
+                                        count: grupo.ventasNoComputables,
+                                      })}
+                                    />
+                                  ) : null}
+                                </Stack>
+                              </TableCell>
+                              <TableCell align="right">{grupo.unidades}</TableCell>
+                              <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                                <Stack spacing={0.25} alignItems="flex-end">
+                                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                    {formatCop(locale, grupo.total)}
+                                  </Typography>
+                                  <Typography
+                                    variant="caption"
+                                    color="text.secondary"
+                                    sx={{ lineHeight: 1.2 }}
+                                  >
+                                    {`${ts('paidLabel')}: ${formatCop(locale, grupo.pagado)}`}
+                                  </Typography>
+                                </Stack>
+                              </TableCell>
+                              <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                                {formatCop(locale, grupo.saldo)}
+                              </TableCell>
+                              <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                                {formatInstant(locale, grupo.ultimaVenta)}
+                              </TableCell>
+                              <TableCell align="right">
+                                <IconButton
+                                  size="small"
+                                  onClick={() => handleToggleGroup(grupo)}
+                                  aria-label={
+                                    expandido
+                                      ? ts('collapseClientGroup')
+                                      : ts('expandClientGroup')
+                                  }
+                                  aria-expanded={expandido}
+                                >
+                                  {expandido ? (
+                                    <IconChevronDown size={18} aria-hidden="true" />
+                                  ) : (
+                                    <IconChevronRight size={18} aria-hidden="true" />
+                                  )}
+                                </IconButton>
+                              </TableCell>
+                            </TableRow>
+                            {expandido ? (
+                              <TableRow>
+                                <TableCell
+                                  colSpan={7}
+                                  sx={{ py: 0, px: 0, backgroundColor: 'action.hover' }}
+                                >
+                                  <Box sx={{ p: 1.5 }}>
+                                    {groupVentasLoading ? (
+                                      <Typography variant="body2" color="text.secondary">
+                                        {tc('loading')}
+                                      </Typography>
+                                    ) : groupVentasError ? (
+                                      <Alert
+                                        severity="error"
+                                        action={
+                                          <Button
+                                            color="inherit"
+                                            size="small"
+                                            onClick={() =>
+                                              void loadVentasGrupo(
+                                                grupo,
+                                                groupVentasPaginaRef.current,
+                                              )
+                                            }
+                                          >
+                                            {ts('retryActionLabel')}
+                                          </Button>
+                                        }
+                                      >
+                                        {groupVentasError}
+                                      </Alert>
+                                    ) : !groupVentas ? null : groupVentas.items.length === 0 ? (
+                                      <Alert severity="info">{ts('noSalesForGroup')}</Alert>
+                                    ) : (
+                                      <Box
+                                        sx={{
+                                          border: 1,
+                                          borderColor: 'divider',
+                                          borderRadius: 1,
+                                          overflow: 'hidden',
+                                        }}
+                                      >
+                                        <TableContainer sx={{ maxHeight: '50vh' }}>
+                                          <Table size="small" sx={tableSx(960)}>
+                                            <TableHead>
+                                              <TableRow>
+                                                <TableCell>
+                                                  {ts('saleNumberColumnLabel')}
+                                                </TableCell>
+                                                <TableCell>{tf('date')}</TableCell>
+                                                <TableCell>
+                                                  {ts('lotNumberLabel')}
+                                                </TableCell>
+                                                <TableCell align="right">
+                                                  {ts('productsCountLabel')}
+                                                </TableCell>
+                                                <TableCell align="right">
+                                                  {`${ts('totalLabel')} / ${ts('paidLabel')}`}
+                                                </TableCell>
+                                                <TableCell>
+                                                  {`${tf('status')} / ${ts('paymentStatusLabel')}`}
+                                                </TableCell>
+                                                <TableCell>
+                                                  {ts('deliveryStatusLabel')}
+                                                </TableCell>
+                                                <TableCell align="right">
+                                                  {tf('actions')}
+                                                </TableCell>
+                                              </TableRow>
+                                            </TableHead>
+                                            <TableBody>
+                                              {groupVentas.items.map((venta) => {
+                                                const registrada = esVentaRegistrada(venta);
+                                                const descuentoTotal =
+                                                  typeof venta.descuentoTotal === 'number' &&
+                                                  Number.isFinite(venta.descuentoTotal)
+                                                    ? Math.max(0, venta.descuentoTotal)
+                                                    : 0;
+                                                return (
+                                                  <TableRow key={venta.ventaId} hover>
+                                                    <TableCell>
+                                                      <Typography
+                                                        variant="body2"
+                                                        sx={{ fontWeight: 600 }}
+                                                      >
+                                                        {venta.numeroVenta}
+                                                      </Typography>
+                                                    </TableCell>
+                                                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                                                      {formatInstant(locale, venta.fechaVenta)}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                      {venta.codigosLote.length === 0
+                                                        ? '—'
+                                                        : venta.codigosLote.join(', ')}
+                                                    </TableCell>
+                                                    <TableCell align="right">
+                                                      <DesglosePresentacionesCell
+                                                        presentaciones={venta.presentaciones}
+                                                        totalUnidades={venta.unidades}
+                                                        locale={locale}
+                                                        totalLabel={ts('totalLabel')}
+                                                      />
+                                                    </TableCell>
+                                                    <TableCell
+                                                      align="right"
+                                                      sx={{ whiteSpace: 'nowrap' }}
+                                                    >
+                                                      <Stack spacing={0.25} alignItems="flex-end">
+                                                        <Typography
+                                                          variant="body2"
+                                                          color={
+                                                            registrada
+                                                              ? undefined
+                                                              : 'text.secondary'
+                                                          }
+                                                          sx={{
+                                                            fontWeight: registrada ? 600 : 400,
+                                                            fontStyle: registrada
+                                                              ? undefined
+                                                              : 'italic',
+                                                          }}
+                                                        >
+                                                          {formatCop(locale, venta.total)}
+                                                        </Typography>
+                                                        {descuentoTotal > 0 ? (
+                                                          <Typography
+                                                            variant="caption"
+                                                            color="warning.main"
+                                                            sx={{ lineHeight: 1.1, fontWeight: 600 }}
+                                                          >
+                                                            {ts('discountAppliedLabel', {
+                                                              amount: formatCop(locale, descuentoTotal),
+                                                            })}
+                                                          </Typography>
+                                                        ) : null}
+                                                        {!registrada ? (
+                                                          <Typography
+                                                            variant="caption"
+                                                            color="text.secondary"
+                                                            sx={{ lineHeight: 1.1 }}
+                                                          >
+                                                            {ts('historicalAmountLabel')}
+                                                          </Typography>
+                                                        ) : null}
+                                                        <Typography
+                                                          variant="caption"
+                                                          color="text.secondary"
+                                                          sx={{ lineHeight: 1.2 }}
+                                                        >
+                                                          {`${ts('paidLabel')}: ${
+                                                            registrada
+                                                              ? formatCop(locale, venta.montoPagado)
+                                                              : '—'
+                                                          }`}
+                                                        </Typography>
+                                                      </Stack>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                      <Stack
+                                                        spacing={0.5}
+                                                        alignItems="flex-start"
+                                                      >
+                                                        <Chip
+                                                          size="small"
+                                                          variant="outlined"
+                                                          color={estadoVentaChipColor(venta.estado)}
+                                                          label={estadoLabel(venta.estado)}
+                                                        />
+                                                        <Chip
+                                                          size="small"
+                                                          color={estadoPagoChipColor(
+                                                            venta.estadoPago,
+                                                            esVentaSinCobro(venta),
+                                                            !registrada,
+                                                          )}
+                                                          icon={estadoPagoChipIcon(
+                                                            venta.estadoPago,
+                                                            esVentaSinCobro(venta),
+                                                            !registrada,
+                                                          )}
+                                                          label={estadoPagoLabel(venta)}
+                                                          sx={{ fontWeight: 600 }}
+                                                        />
+                                                      </Stack>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                      <Chip
+                                                        size="small"
+                                                        color={
+                                                          registrada
+                                                            ? estadoEntregaChipColor(
+                                                                venta.estadoEntrega,
+                                                              )
+                                                            : 'default'
+                                                        }
+                                                        label={
+                                                          registrada
+                                                            ? estadoEntregaLabel(
+                                                                venta.estadoEntrega,
+                                                              )
+                                                            : ts('paymentStatusNotApplicable')
+                                                        }
+                                                      />
+                                                    </TableCell>
+                                                    <TableCell align="right">
+                                                      <Button
+                                                        size="small"
+                                                        variant="outlined"
+                                                        onClick={() => openDetail(venta)}
+                                                      >
+                                                        {ts('viewDetailLabel')}
+                                                      </Button>
+                                                    </TableCell>
+                                                  </TableRow>
+                                                );
+                                              })}
+                                            </TableBody>
+                                          </Table>
+                                        </TableContainer>
+                                        <TablePagination
+                                          component="div"
+                                          count={groupVentas.total}
+                                          page={Math.max(
+                                            (groupVentas.pagina || groupVentasPagina) - 1,
+                                            0,
+                                          )}
+                                          rowsPerPage={GROUP_SALES_PAGE_SIZE}
+                                          rowsPerPageOptions={[]}
+                                          onPageChange={handleGroupPageChange}
+                                          labelRowsPerPage={ts('paginationRowsPerPage')}
+                                          labelDisplayedRows={({ from, to, count }) =>
+                                            ts('paginationDisplayedRows', {
+                                              from,
+                                              to,
+                                              count,
+                                            })
+                                          }
+                                          disabled={groupVentasLoading}
+                                          sx={{
+                                            '& .MuiTablePagination-toolbar': {
+                                              minHeight: 40,
+                                              px: 1,
+                                            },
+                                          }}
+                                        />
+                                      </Box>
+                                    )}
+                                  </Box>
+                                </TableCell>
+                              </TableRow>
+                            ) : null}
+                          </Fragment>
+                        );
+                      })}
+                      <TableRow
+                        sx={{
+                          backgroundColor: 'action.hover',
+                          '& td': { fontWeight: 700 },
+                        }}
+                      >
+                        <TableCell>
+                          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                            {ts('totalLabel')}
+                          </Typography>
+                        </TableCell>
+                        <TableCell align="right">
+                          {resumenClientes?.totalVentasRegistradas ?? 0}
+                        </TableCell>
+                        <TableCell align="right">{groupedResumen.productos}</TableCell>
+                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                          <Stack spacing={0} alignItems="flex-end">
+                            <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                              {formatCop(locale, groupedResumen.total)}
+                            </Typography>
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                              sx={{ fontWeight: 600 }}
+                            >
+                              {`${ts('paidLabel')}: ${formatCop(locale, groupedResumen.pagado)}`}
+                            </Typography>
+                          </Stack>
+                        </TableCell>
+                        <TableCell align="right">
+                          {formatCop(locale, groupedResumen.saldo)}
+                        </TableCell>
+                        <TableCell>—</TableCell>
+                        <TableCell>—</TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+                <TablePagination
+                  component="div"
+                  count={resumenClientes.totalGrupos}
+                  page={Math.max((resumenClientes.pagina || pagina) - 1, 0)}
+                  rowsPerPage={tamanoPagina}
+                  rowsPerPageOptions={[...PAGE_SIZE_OPTIONS]}
+                  onPageChange={handlePageChange}
+                  onRowsPerPageChange={(event) =>
+                    handleRowsPerPageChange(Number(event.target.value))
+                  }
+                  labelRowsPerPage={ts('paginationRowsPerPage')}
+                  labelDisplayedRows={({ from, to, count }) =>
+                    ts('paginationDisplayedRows', { from, to, count })
+                  }
+                  disabled={loading}
+                />
+              </Box>
+            )
           ) : !response ? null : items.length === 0 ? (
             <Alert severity="info">{ts('noSalesForFilters')}</Alert>
           ) : (
@@ -1042,6 +1861,11 @@ export function VentasHistorialPanel({
                   <TableBody>
                     {sortedItems.map((venta) => {
                       const registrada = esVentaRegistrada(venta);
+                      const descuentoTotal =
+                        typeof venta.descuentoTotal === 'number' &&
+                        Number.isFinite(venta.descuentoTotal)
+                          ? Math.max(0, venta.descuentoTotal)
+                          : 0;
                       return (
                         <TableRow
                           key={venta.ventaId}
@@ -1111,6 +1935,17 @@ export function VentasHistorialPanel({
                               >
                                 {formatCop(locale, venta.total)}
                               </Typography>
+                              {descuentoTotal > 0 ? (
+                                <Typography
+                                  variant="caption"
+                                  color="warning.main"
+                                  sx={{ lineHeight: 1.1, fontWeight: 600 }}
+                                >
+                                  {ts('discountAppliedLabel', {
+                                    amount: formatCop(locale, descuentoTotal),
+                                  })}
+                                </Typography>
+                              ) : null}
                               {!registrada ? (
                                 <Typography
                                   variant="caption"

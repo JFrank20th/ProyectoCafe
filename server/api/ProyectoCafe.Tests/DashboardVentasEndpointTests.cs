@@ -249,6 +249,44 @@ public sealed class DashboardVentasEndpointTests
     }
 
     [Fact]
+    public async Task VentasDashboard_TopProductosUsaSubtotalNetoConDescuentoPorLinea()
+    {
+        await using var factory = CreateFactory();
+        using var client = await CreateClientAsync(factory, "dashboard-descuento@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+
+        await SeedVentaConDosLineasAsync(
+            factory,
+            new DateTime(2026, 11, 15, 9, 0, 0, DateTimeKind.Utc),
+            catalogs.Presentacion250Id,
+            catalogs.TipoGranoId,
+            cantidad1: 2,
+            precio1: 20_000m,
+            descuento1: 4_000m,
+            catalogs.Presentacion454Id,
+            catalogs.TipoGranoId,
+            cantidad2: 1,
+            precio2: 30_000m,
+            descuento2: 0m);
+
+        var dto = await GetVentasAsync(client);
+
+        Assert.Equal(66_000m, dto.MontoVendido.Actual);
+        var producto250 = Assert.Single(
+            dto.TopProductos,
+            p => p.Presentacion == "250 g");
+        Assert.Equal(2, producto250.Paquetes);
+        Assert.Equal(36_000m, producto250.Total);
+        var producto454 = Assert.Single(
+            dto.TopProductos,
+            p => p.Presentacion == "454 g");
+        Assert.Equal(1, producto454.Paquetes);
+        Assert.Equal(30_000m, producto454.Total);
+        var reciente = Assert.Single(dto.VentasRecientes);
+        Assert.Equal(66_000m, reciente.Total);
+    }
+
+    [Fact]
     public async Task VentasDashboard_DosVentasConPagos_CalculaFacturadoCobrosCarteraYEstados()
     {
         await using var factory = CreateFactory();
@@ -735,6 +773,99 @@ public sealed class DashboardVentasEndpointTests
                 CreadoEn = Now.UtcDateTime,
             });
         }
+
+        db.Ventas.Add(venta);
+        await db.SaveChangesAsync();
+        return venta.VentaId;
+    }
+
+    private static async Task<int> SeedVentaConDosLineasAsync(
+        ProyectoCafeApiFactory factory,
+        DateTime fechaVenta,
+        int presentacion1Id,
+        int tipoCafe1Id,
+        int cantidad1,
+        decimal precio1,
+        decimal descuento1,
+        int presentacion2Id,
+        int tipoCafe2Id,
+        int cantidad2,
+        decimal precio2,
+        decimal descuento2)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+
+        var presentacion1 = await db.PresentacionesCafe.FindAsync(presentacion1Id)
+            ?? throw new InvalidOperationException("La presentación 1 de prueba no existe.");
+        var tipo1 = await db.TiposCafe.FindAsync(tipoCafe1Id)
+            ?? throw new InvalidOperationException("El tipo de café 1 de prueba no existe.");
+        var presentacion2 = await db.PresentacionesCafe.FindAsync(presentacion2Id)
+            ?? throw new InvalidOperationException("La presentación 2 de prueba no existe.");
+        var tipo2 = await db.TiposCafe.FindAsync(tipoCafe2Id)
+            ?? throw new InvalidOperationException("El tipo de café 2 de prueba no existe.");
+
+        var tarifa1 = new PrecioVenta
+        {
+            Nombre = $"Prueba-descuento-1-{Guid.NewGuid():N}",
+            PresentacionCafeId = presentacion1Id,
+            PresentacionCafe = presentacion1,
+            Precio = precio1,
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = Now.UtcDateTime,
+        };
+        var tarifa2 = new PrecioVenta
+        {
+            Nombre = $"Prueba-descuento-2-{Guid.NewGuid():N}",
+            PresentacionCafeId = presentacion2Id,
+            PresentacionCafe = presentacion2,
+            Precio = precio2,
+            Estado = EstadoCatalogoCafe.Activo,
+            CreadoEn = Now.UtcDateTime,
+        };
+        db.PreciosVenta.AddRange(tarifa1, tarifa2);
+        await db.SaveChangesAsync();
+
+        var subtotal1 = cantidad1 * precio1;
+        var subtotal2 = cantidad2 * precio2;
+        var venta = new Venta
+        {
+            NumeroVenta = Interlocked.Increment(ref _numeroVenta),
+            FechaVenta = fechaVenta,
+            Estado = EstadoVenta.Registrada,
+            EstadoEntrega = EstadoEntregaVenta.PendientePreparacion,
+            Total = subtotal1 - descuento1 + subtotal2 - descuento2,
+            CreadoEn = Now.UtcDateTime,
+        };
+
+        venta.Detalles.Add(new VentaDetalle
+        {
+            PresentacionCafeId = presentacion1Id,
+            PresentacionCafe = presentacion1,
+            TipoCafeId = tipoCafe1Id,
+            TipoCafe = tipo1,
+            PrecioVentaId = tarifa1.PrecioVentaId,
+            PrecioVenta = tarifa1,
+            CantidadPaquetes = cantidad1,
+            PrecioUnitario = precio1,
+            Subtotal = subtotal1,
+            DescuentoMonto = descuento1,
+            CreadoEn = Now.UtcDateTime,
+        });
+        venta.Detalles.Add(new VentaDetalle
+        {
+            PresentacionCafeId = presentacion2Id,
+            PresentacionCafe = presentacion2,
+            TipoCafeId = tipoCafe2Id,
+            TipoCafe = tipo2,
+            PrecioVentaId = tarifa2.PrecioVentaId,
+            PrecioVenta = tarifa2,
+            CantidadPaquetes = cantidad2,
+            PrecioUnitario = precio2,
+            Subtotal = subtotal2,
+            DescuentoMonto = descuento2,
+            CreadoEn = Now.UtcDateTime,
+        });
 
         db.Ventas.Add(venta);
         await db.SaveChangesAsync();

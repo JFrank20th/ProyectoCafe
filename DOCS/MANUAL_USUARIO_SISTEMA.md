@@ -985,6 +985,14 @@ Permite consultar las ventas registradas y filtrarlas por:
 
 Los filtros categóricos (cliente, lote, estado de venta, estado de pago y estado de entrega) permiten seleccionar varios valores; una lista vacía equivale a **Todos**. Dentro de un mismo filtro los valores seleccionados se combinan con **OR** (se muestran las ventas que coinciden con cualquiera de ellos) y entre filtros distintos se combinan con **AND** (deben cumplirse todos los filtros activos). **Sin cobro** es una opción explícita del filtro de estado de pago. La columna **Productos** desglosa las unidades vendidas por presentación (**250 g**, **454 g** y **2.500 g**, mostrando 0 cuando no se vendió esa presentación) e incluye el total de unidades de la venta, incluidos los obsequios. Las columnas **Total / Pagado** y **Estado / Estado de pago** agrupan sus valores en una sola columna para mantener la tabla compacta sin perder información.
 
+El selector de vista ofrece **Ventas**, que muestra el listado individual de ventas, y **Por cliente**, que agrupa las ventas por cliente. Los filtros se aplican antes de agrupar, de modo que cada grupo refleja únicamente las ventas que cumplen los filtros activos. En la vista **Por cliente** la paginación es por cliente (no por venta) y el orden inicial es por **Total** descendente; las columnas de la tabla permiten cambiar el orden por cliente, ventas, unidades, total, pagado, saldo o última venta.
+
+El resumen por cliente muestra las columnas **Cliente**, **Ventas**, **Unidades**, **Total / Pagado**, **Saldo** y **Última venta**, además de la acción para expandir el grupo. **Ventas** indica la cantidad de ventas registradas del cliente; **Unidades** suma los paquetes vendidos; **Total / Pagado** muestra el monto total y, debajo, lo pagado; **Saldo** es la diferencia pendiente y **Última venta** la fecha de la venta más reciente. Los totales y las unidades suman solo las ventas en estado **Registrada**; las ventas **Cancelada** o **Anulada** no se computan y se informan como no computables con el distintivo **N no computable(s)** en la columna **Ventas** y, cuando corresponde, un aviso informativo.
+
+La opción **Sin cliente** está disponible en el filtro de cliente, para localizar las ventas sin cliente seleccionado, y como grupo **Sin cliente** en la vista **Por cliente**. Puede combinarse con otros clientes en el filtro y también se muestra como grupo al agrupar todas las ventas sin cliente.
+
+Al expandir un cliente con el botón de la columna de acciones se listan sus ventas con los mismos filtros aplicados, en páginas de cinco ventas; desde cada fila se puede abrir **Ver detalle**.
+
 La acción **Ver detalle** abre el detalle de la venta con tres pestañas:
 
 1. **Resumen de venta**: número, fecha, cliente, estado, total, total pagado, saldo pendiente, estado de pago y estado de entrega.

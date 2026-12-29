@@ -616,6 +616,82 @@ public sealed class RentabilidadLoteTests
         Assert.Null(obsequio.Margen);
     }
 
+    [Fact]
+    public async Task VentaConDescuentoPorLinea_UsaSubtotalNetoEnIngresosUtilidadMargenYComision()
+    {
+        await using var db = CreateDbContext();
+        var seed = await RentabilidadTestData.SeedEjemploAsync(db);
+        var loteId = seed.Lote.LoteCafeId;
+        var costo250 = await RentabilidadTestData.ObtenerCostoUnitarioAsync(
+            db, loteId, seed.Presentacion250.PresentacionCafeId, seed.TipoCafe.TipoCafeId);
+        var costo454 = await RentabilidadTestData.ObtenerCostoUnitarioAsync(
+            db, loteId, seed.Presentacion454.PresentacionCafeId, seed.TipoCafe.TipoCafeId);
+
+        await RentabilidadTestData.CrearVentaConLineasAsync(
+            db,
+            loteId,
+            [
+                new LineaVentaDescuentoSeed(
+                    seed.Presentacion250.PresentacionCafeId,
+                    seed.TipoCafe.TipoCafeId,
+                    10,
+                    9_000m,
+                    15_000m,
+                    costo250),
+                new LineaVentaDescuentoSeed(
+                    seed.Presentacion454.PresentacionCafeId,
+                    seed.TipoCafe.TipoCafeId,
+                    5,
+                    16_000m,
+                    0m,
+                    costo454),
+            ],
+            modalidad: ModalidadComision.PorcentajeVenta,
+            valorComision: 5m);
+
+        var dto = (await RentabilidadTestData.CreateService(db).GetLoteAsync(
+            loteId,
+            null,
+            default)).Value!;
+
+        Assert.Equal(155_000m, dto.Ingresos);
+        Assert.Equal(2, dto.LineasVenta);
+
+        var linea250 = Assert.Single(
+            dto.Ventas,
+            v => v.PresentacionCafeId == seed.Presentacion250.PresentacionCafeId);
+        var linea454 = Assert.Single(
+            dto.Ventas,
+            v => v.PresentacionCafeId == seed.Presentacion454.PresentacionCafeId);
+        Assert.Equal(75_000m, linea250.Subtotal);
+        Assert.Equal(80_000m, linea454.Subtotal);
+
+        var costoLinea250 = CosteoReglas.RedondearMoneda(costo250 * 10m);
+        var utilidad250 = CosteoReglas.RedondearMoneda(75_000m - costoLinea250);
+        Assert.Equal(utilidad250, linea250.Utilidad);
+        Assert.Equal(
+            CosteoReglas.RedondearPorcentaje(utilidad250 / 75_000m * 100m),
+            linea250.Margen);
+        Assert.Equal(3_750m, linea250.ComisionAsignada);
+        Assert.Equal(4_000m, linea454.ComisionAsignada);
+        Assert.Equal(7_750m, dto.ComisionAsignada);
+
+        var p250 = Assert.Single(
+            dto.Presentaciones,
+            p => p.PresentacionCafeId == seed.Presentacion250.PresentacionCafeId &&
+                 p.TipoCafeId == seed.TipoCafe.TipoCafeId);
+        var p454 = Assert.Single(
+            dto.Presentaciones,
+            p => p.PresentacionCafeId == seed.Presentacion454.PresentacionCafeId &&
+                 p.TipoCafeId == seed.TipoCafe.TipoCafeId);
+        Assert.Equal(75_000m, p250.Ingresos);
+        Assert.Equal(80_000m, p454.Ingresos);
+        Assert.Equal(utilidad250, p250.UtilidadBruta);
+        Assert.Equal(
+            CosteoReglas.RedondearMoneda(utilidad250 - 3_750m),
+            p250.UtilidadNeta);
+    }
+
     private static ProyectoCafeDbContext CreateDbContext()
     {
         var options = new DbContextOptionsBuilder<ProyectoCafeDbContext>()

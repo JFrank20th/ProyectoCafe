@@ -2262,6 +2262,14 @@ namespace ProyectoCafe.Infrastructure.Migrations
                         .HasColumnType("datetime2(7)")
                         .HasDefaultValueSql("sysutcdatetime()");
 
+                    b.Property<decimal>("DescuentoMonto")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<decimal?>("DescuentoPorcentaje")
+                        .HasColumnType("decimal(9,4)");
+
                     b.Property<bool>("EsObsequio")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -2314,6 +2322,14 @@ namespace ProyectoCafe.Infrastructure.Migrations
                     b.ToTable("VentaDetalles", "Ventas", t =>
                         {
                             t.HasCheckConstraint("CK_Ventas_VentaDetalles_Costos", "([CostoUnitarioMateriaPrimaAplicado] IS NULL OR [CostoUnitarioMateriaPrimaAplicado] >= 0) AND ([CostoUnitarioProduccionAplicado] IS NULL OR [CostoUnitarioProduccionAplicado] >= 0) AND ([CostoMateriaPrimaTotalAplicado] IS NULL OR [CostoMateriaPrimaTotalAplicado] >= 0) AND ([CostoProduccionTotalAplicado] IS NULL OR [CostoProduccionTotalAplicado] >= 0)");
+
+                            t.HasCheckConstraint("CK_Ventas_VentaDetalles_DescuentoMontoMenorSubtotal", "[DescuentoMonto] = 0 OR [DescuentoMonto] < [Subtotal]");
+
+                            t.HasCheckConstraint("CK_Ventas_VentaDetalles_DescuentoMontoNoNegativo", "[DescuentoMonto] >= 0");
+
+                            t.HasCheckConstraint("CK_Ventas_VentaDetalles_DescuentoObsequio", "[EsObsequio] = 0 OR [DescuentoMonto] = 0");
+
+                            t.HasCheckConstraint("CK_Ventas_VentaDetalles_DescuentoPorcentaje", "[DescuentoPorcentaje] IS NULL OR ([DescuentoPorcentaje] > 0 AND [DescuentoPorcentaje] < 100)");
 
                             t.HasCheckConstraint("CK_Ventas_VentaDetalles_Obsequio", "[EsObsequio] = 0 OR ([PrecioUnitario] = 0 AND [Subtotal] = 0 AND [MotivoObsequio] IS NOT NULL)");
 

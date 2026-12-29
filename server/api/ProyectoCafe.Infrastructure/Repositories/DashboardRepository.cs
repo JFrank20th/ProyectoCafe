@@ -219,7 +219,7 @@ public sealed class DashboardRepository(ProyectoCafeDbContext db) : IDashboardRe
                 group.Key.TipoCafe,
                 Paquetes = group.Sum(detalle =>
                     detalle.EsObsequio ? 0 : detalle.CantidadPaquetes),
-                Total = group.Sum(detalle => detalle.Subtotal),
+                Total = group.Sum(detalle => detalle.Subtotal - detalle.DescuentoMonto),
                 UnidadesObsequiadas = group.Sum(detalle =>
                     detalle.EsObsequio ? detalle.CantidadPaquetes : 0),
                 ValorListaObsequiado = group.Sum(detalle =>

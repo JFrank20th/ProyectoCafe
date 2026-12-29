@@ -150,6 +150,7 @@ public static partial class VentasEndpoints
         ventas.MapGet("", async (
             string? numeroVenta,
             int[]? clienteId,
+            bool? sinCliente,
             int[]? estado,
             int[]? estadoEntrega,
             int[]? estadoPago,
@@ -161,53 +162,10 @@ public static partial class VentasEndpoints
             [FromServices] VentaService service,
             CancellationToken ct) =>
         {
-            int? numeroVentaFiltro = null;
-            if (!string.IsNullOrWhiteSpace(numeroVenta))
-            {
-                if (!int.TryParse(numeroVenta, out var numeroVentaParseado) ||
-                    numeroVentaParseado < 1)
-                {
-                    return Results.ValidationProblem(new Dictionary<string, string[]>
-                    {
-                        ["numeroVenta"] = ["El número de venta no es válido."],
-                    });
-                }
-
-                numeroVentaFiltro = numeroVentaParseado;
-            }
-
-            int? paginaSolicitada = null;
-            if (!string.IsNullOrWhiteSpace(pagina))
-            {
-                if (!int.TryParse(pagina, out var paginaParseada))
-                {
-                    return Results.ValidationProblem(new Dictionary<string, string[]>
-                    {
-                        ["pagina"] = ["La página no es válida."],
-                    });
-                }
-
-                paginaSolicitada = paginaParseada;
-            }
-
-            int? tamanoPaginaSolicitado = null;
-            if (!string.IsNullOrWhiteSpace(tamanoPagina))
-            {
-                if (!int.TryParse(tamanoPagina, out var tamanoParseado))
-                {
-                    return Results.ValidationProblem(new Dictionary<string, string[]>
-                    {
-                        ["tamanoPagina"] = ["El tamaño de página no es válido."],
-                    });
-                }
-
-                tamanoPaginaSolicitado = tamanoParseado;
-            }
-
             var filtro = new VentaFiltro
             {
-                NumeroVenta = numeroVentaFiltro,
                 ClienteId = clienteId?.ToList(),
+                SinCliente = sinCliente,
                 Estado = estado?.ToList(),
                 EstadoEntrega = estadoEntrega?.ToList(),
                 EstadoPago = estadoPago?.ToList(),
@@ -216,10 +174,79 @@ public static partial class VentasEndpoints
                 LoteCafeId = loteCafeId?.ToList(),
             };
 
+            var validacion = ValidarFiltrosComunes(
+                numeroVenta,
+                pagina,
+                tamanoPagina,
+                out var numeroVentaFiltro,
+                out var paginaSolicitada,
+                out var tamanoPaginaSolicitado);
+            if (validacion is not null)
+            {
+                return validacion;
+            }
+
+            filtro.NumeroVenta = numeroVentaFiltro;
+
             var result = await service.GetVentasAsync(
                 filtro,
                 paginaSolicitada ?? 1,
                 tamanoPaginaSolicitado ?? 25,
+                ct);
+            return result.IsSuccess ? Results.Ok(result.Value) : Failure(result);
+        })
+        .RequireAuthorization(Permissions.Policy(
+            Permissions.Modulos.VentasVentas,
+            Permissions.Actions.Ver));
+
+        ventas.MapGet("/resumen-clientes", async (
+            string? numeroVenta,
+            int[]? clienteId,
+            bool? sinCliente,
+            int[]? estado,
+            int[]? estadoEntrega,
+            int[]? estadoPago,
+            DateOnly? fechaDesde,
+            DateOnly? fechaHasta,
+            int[]? loteCafeId,
+            string? pagina,
+            string? tamanoPagina,
+            string? ordenarPor,
+            string? direccion,
+            [FromServices] VentaService service,
+            CancellationToken ct) =>
+        {
+            var validacion = ValidarFiltrosComunes(
+                numeroVenta,
+                pagina,
+                tamanoPagina,
+                out var numeroVentaFiltro,
+                out var paginaSolicitada,
+                out var tamanoPaginaSolicitado);
+            if (validacion is not null)
+            {
+                return validacion;
+            }
+
+            var filtro = new VentaFiltro
+            {
+                NumeroVenta = numeroVentaFiltro,
+                ClienteId = clienteId?.ToList(),
+                SinCliente = sinCliente,
+                Estado = estado?.ToList(),
+                EstadoEntrega = estadoEntrega?.ToList(),
+                EstadoPago = estadoPago?.ToList(),
+                FechaDesde = fechaDesde,
+                FechaHasta = fechaHasta,
+                LoteCafeId = loteCafeId?.ToList(),
+            };
+
+            var result = await service.GetVentasResumenClientesAsync(
+                filtro,
+                paginaSolicitada ?? 1,
+                tamanoPaginaSolicitado ?? 25,
+                ordenarPor,
+                direccion,
                 ct);
             return result.IsSuccess ? Results.Ok(result.Value) : Failure(result);
         })
@@ -425,6 +452,60 @@ public static partial class VentasEndpoints
         .RequireAuthorization(Permissions.Policy(
             Permissions.Modulos.VentasVentas,
             Permissions.Actions.Anular));
+    }
+
+    private static IResult? ValidarFiltrosComunes(
+        string? numeroVenta,
+        string? pagina,
+        string? tamanoPagina,
+        out int? numeroVentaFiltro,
+        out int? paginaSolicitada,
+        out int? tamanoPaginaSolicitado)
+    {
+        numeroVentaFiltro = null;
+        paginaSolicitada = null;
+        tamanoPaginaSolicitado = null;
+        if (!string.IsNullOrWhiteSpace(numeroVenta))
+        {
+            if (!int.TryParse(numeroVenta, out var numeroVentaParseado) ||
+                numeroVentaParseado < 1)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["numeroVenta"] = ["El número de venta no es válido."],
+                });
+            }
+
+            numeroVentaFiltro = numeroVentaParseado;
+        }
+
+        if (!string.IsNullOrWhiteSpace(pagina))
+        {
+            if (!int.TryParse(pagina, out var paginaParseada))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["pagina"] = ["La página no es válida."],
+                });
+            }
+
+            paginaSolicitada = paginaParseada;
+        }
+
+        if (!string.IsNullOrWhiteSpace(tamanoPagina))
+        {
+            if (!int.TryParse(tamanoPagina, out var tamanoParseado))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["tamanoPagina"] = ["El tamaño de página no es válido."],
+                });
+            }
+
+            tamanoPaginaSolicitado = tamanoParseado;
+        }
+
+        return null;
     }
 
     private static IResult Failure(OperationResult result) =>

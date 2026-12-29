@@ -1237,6 +1237,18 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
                 table.HasCheckConstraint(
                     "CK_Ventas_VentaDetalles_Obsequio",
                     "[EsObsequio] = 0 OR ([PrecioUnitario] = 0 AND [Subtotal] = 0 AND [MotivoObsequio] IS NOT NULL)");
+                table.HasCheckConstraint(
+                    "CK_Ventas_VentaDetalles_DescuentoMontoNoNegativo",
+                    "[DescuentoMonto] >= 0");
+                table.HasCheckConstraint(
+                    "CK_Ventas_VentaDetalles_DescuentoMontoMenorSubtotal",
+                    "[DescuentoMonto] = 0 OR [DescuentoMonto] < [Subtotal]");
+                table.HasCheckConstraint(
+                    "CK_Ventas_VentaDetalles_DescuentoPorcentaje",
+                    "[DescuentoPorcentaje] IS NULL OR ([DescuentoPorcentaje] > 0 AND [DescuentoPorcentaje] < 100)");
+                table.HasCheckConstraint(
+                    "CK_Ventas_VentaDetalles_DescuentoObsequio",
+                    "[EsObsequio] = 0 OR [DescuentoMonto] = 0");
             });
             entity.HasKey(x => x.VentaDetalleId);
 
@@ -1280,6 +1292,14 @@ public sealed class ProyectoCafeDbContext(DbContextOptions<ProyectoCafeDbContext
             entity.Property(x => x.Subtotal)
                 .HasColumnType("decimal(18,2)")
                 .IsRequired();
+
+            entity.Property(x => x.DescuentoMonto)
+                .HasColumnType("decimal(18,2)")
+                .HasDefaultValue(0m)
+                .IsRequired();
+
+            entity.Property(x => x.DescuentoPorcentaje)
+                .HasColumnType("decimal(9,4)");
 
             entity.Property(x => x.EsObsequio)
                 .HasDefaultValue(false)

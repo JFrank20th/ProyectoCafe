@@ -5605,3 +5605,64 @@ END;
 
 COMMIT;
 GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261229180313_AgregarDescuentoVentaDetalle'
+)
+BEGIN
+    ALTER TABLE [Ventas].[VentaDetalles] ADD [DescuentoMonto] decimal(18,2) NOT NULL DEFAULT 0.0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261229180313_AgregarDescuentoVentaDetalle'
+)
+BEGIN
+    ALTER TABLE [Ventas].[VentaDetalles] ADD [DescuentoPorcentaje] decimal(9,4) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261229180313_AgregarDescuentoVentaDetalle'
+)
+BEGIN
+    ALTER TABLE [Ventas].[VentaDetalles] ADD CONSTRAINT [CK_Ventas_VentaDetalles_DescuentoMontoNoNegativo] CHECK ([DescuentoMonto] >= 0);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261229180313_AgregarDescuentoVentaDetalle'
+)
+BEGIN
+    ALTER TABLE [Ventas].[VentaDetalles] ADD CONSTRAINT [CK_Ventas_VentaDetalles_DescuentoMontoMenorSubtotal] CHECK ([DescuentoMonto] = 0 OR [DescuentoMonto] < [Subtotal]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261229180313_AgregarDescuentoVentaDetalle'
+)
+BEGIN
+    ALTER TABLE [Ventas].[VentaDetalles] ADD CONSTRAINT [CK_Ventas_VentaDetalles_DescuentoPorcentaje] CHECK ([DescuentoPorcentaje] IS NULL OR ([DescuentoPorcentaje] > 0 AND [DescuentoPorcentaje] < 100));
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261229180313_AgregarDescuentoVentaDetalle'
+)
+BEGIN
+    ALTER TABLE [Ventas].[VentaDetalles] ADD CONSTRAINT [CK_Ventas_VentaDetalles_DescuentoObsequio] CHECK ([EsObsequio] = 0 OR [DescuentoMonto] = 0);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261229180313_AgregarDescuentoVentaDetalle'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261229180313_AgregarDescuentoVentaDetalle', N'10.0.15');
+END;
+
+COMMIT;
+GO

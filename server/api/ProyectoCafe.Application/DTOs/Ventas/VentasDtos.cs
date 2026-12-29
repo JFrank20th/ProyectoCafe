@@ -8,6 +8,8 @@ public sealed class VentaFiltro
 
     public List<int>? ClienteId { get; set; }
 
+    public bool? SinCliente { get; set; }
+
     public List<int>? Estado { get; set; }
 
     public List<int>? EstadoEntrega { get; set; }
@@ -34,6 +36,7 @@ public sealed class VentaListadoItemDto
     public required decimal MontoPagado { get; set; }
     public required decimal SaldoPendiente { get; set; }
     public required decimal Total { get; set; }
+    public required decimal DescuentoTotal { get; set; }
     public required int Unidades { get; set; }
     public List<string> CodigosLote { get; set; } = new();
     public List<VentaListadoPresentacionDto> Presentaciones { get; set; } = new();
@@ -73,11 +76,65 @@ public sealed class VentaListadoDto
     public required VentaListadoResumenDto Resumen { get; set; }
 }
 
+public enum VentaResumenClientesOrden
+{
+    Cliente = 1,
+    Ventas = 2,
+    Unidades = 3,
+    Total = 4,
+    Pagado = 5,
+    Saldo = 6,
+    UltimaVenta = 7,
+}
+
+public sealed class VentaResumenClientesItemDto
+{
+    public int? ClienteId { get; set; }
+    public string? ClienteNombre { get; set; }
+    public required int VentasRegistradas { get; set; }
+    public required int VentasNoComputables { get; set; }
+    public required int Unidades { get; set; }
+    public required decimal Total { get; set; }
+    public required decimal Pagado { get; set; }
+    public required decimal Saldo { get; set; }
+    public required DateTime UltimaVenta { get; set; }
+}
+
+public sealed class VentaResumenClientesResultado
+{
+    public required IReadOnlyList<VentaResumenClientesItemDto> Items { get; set; }
+    public required int TotalGrupos { get; set; }
+    public required int TotalVentas { get; set; }
+    public required int TotalVentasRegistradas { get; set; }
+    public required int TotalVentasNoComputables { get; set; }
+    public required VentaListadoResumenDto Resumen { get; set; }
+}
+
+public sealed class VentaResumenClientesDto
+{
+    public required IReadOnlyList<VentaResumenClientesItemDto> Items { get; set; }
+    public required int TotalGrupos { get; set; }
+    public required int TotalVentas { get; set; }
+    public required int TotalVentasRegistradas { get; set; }
+    public required int TotalVentasNoComputables { get; set; }
+    public required int Pagina { get; set; }
+    public required int TamanoPagina { get; set; }
+    public required int TotalPaginas { get; set; }
+    public required VentaListadoResumenDto Resumen { get; set; }
+}
+
 public sealed class LoteVentaOpcionDto
 {
     public required int LoteCafeId { get; set; }
     public required string CodigoLote { get; set; }
     public required DateOnly FechaProduccion { get; set; }
+}
+
+public sealed class CreateDescuentoVentaDetalleRequest
+{
+    public ModalidadDescuento Modalidad { get; set; }
+
+    public decimal Valor { get; set; }
 }
 
 public sealed class CreateVentaDetalleRequest
@@ -95,6 +152,8 @@ public sealed class CreateVentaDetalleRequest
     public bool EsObsequio { get; set; }
 
     public string? MotivoObsequio { get; set; }
+
+    public CreateDescuentoVentaDetalleRequest? Descuento { get; set; }
 }
 
 public sealed class CreateVentaRequest
@@ -127,6 +186,9 @@ public sealed class VentaDetalleDto
     public required int CantidadPaquetes { get; set; }
     public required decimal PrecioUnitario { get; set; }
     public required decimal Subtotal { get; set; }
+    public required decimal DescuentoMonto { get; set; }
+    public decimal? DescuentoPorcentaje { get; set; }
+    public required decimal SubtotalNeto { get; set; }
     public bool EsObsequio { get; set; }
     public string? MotivoObsequio { get; set; }
     public decimal? PrecioReferenciaUnitario { get; set; }
@@ -182,6 +244,7 @@ public sealed class VentaDto
     public required decimal SaldoPendiente { get; set; }
     public string? Observacion { get; set; }
     public required decimal Total { get; set; }
+    public required decimal DescuentoTotal { get; set; }
 
     /// <summary>
     /// Costo de producción actualizado de la venta: suma de los snapshots

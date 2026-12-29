@@ -146,6 +146,7 @@ public sealed class VentaRepository(ProyectoCafeDbContext db) : IVentaRepository
                     MontoPagado = x.Pagos.Where(p => p.AnuladoEn == null).Sum(p => (decimal?)p.Monto) ?? 0m,
                     SaldoPendiente = x.Total - (x.Pagos.Where(p => p.AnuladoEn == null).Sum(p => (decimal?)p.Monto) ?? 0m),
                     Total = x.Total,
+                    DescuentoTotal = x.Detalles.Sum(d => (decimal?)d.DescuentoMonto) ?? 0m,
                     Unidades = x.Detalles.Sum(d => (int?)d.CantidadPaquetes) ?? 0,
                     CodigosLote = x.Detalles
                         .Where(d =>
@@ -226,6 +227,244 @@ public sealed class VentaRepository(ProyectoCafeDbContext db) : IVentaRepository
         };
     }
 
+    public async Task<VentaResumenClientesResultado> ListarVentasResumenClientesAsync(
+        VentaFiltro filtro,
+        int pagina,
+        int tamanoPagina,
+        VentaResumenClientesOrden orden,
+        bool descendente,
+        CancellationToken ct)
+    {
+        var query = BuildFilteredQuery(filtro);
+
+        var grupos = await query
+            .GroupBy(x => new
+            {
+                x.ClienteId,
+                ClienteNombre = x.Cliente != null ? x.Cliente.Nombre : null,
+            })
+            .Select(g => new GrupoResumenClientes
+            {
+                ClienteId = g.Key.ClienteId,
+                ClienteNombre = g.Key.ClienteNombre,
+                VentasRegistradas = g.Count(x => x.Estado == EstadoVenta.Registrada),
+                VentasNoComputables = g.Count(x => x.Estado != EstadoVenta.Registrada),
+                Total = g.Sum(x => x.Estado == EstadoVenta.Registrada ? x.Total : 0m),
+                UltimaVenta = g.Max(x => x.FechaVenta),
+            })
+            .ToListAsync(ct);
+
+        var unidadesPorCliente = await query
+            .Where(x => x.Estado == EstadoVenta.Registrada)
+            .SelectMany(x => x.Detalles.Select(d => new
+            {
+                x.ClienteId,
+                d.CantidadPaquetes,
+            }))
+            .GroupBy(x => x.ClienteId)
+            .Select(g => new
+            {
+                ClienteId = g.Key,
+                Unidades = g.Sum(x => x.CantidadPaquetes),
+            })
+            .ToListAsync(ct);
+
+        var pagadoPorCliente = await query
+            .Where(x => x.Estado == EstadoVenta.Registrada)
+            .SelectMany(x => x.Pagos
+                .Where(p => p.AnuladoEn == null)
+                .Select(p => new
+                {
+                    x.ClienteId,
+                    p.Monto,
+                }))
+            .GroupBy(x => x.ClienteId)
+            .Select(g => new
+            {
+                ClienteId = g.Key,
+                Pagado = g.Sum(x => x.Monto),
+            })
+            .ToListAsync(ct);
+
+        var unidadesDic = unidadesPorCliente.ToDictionary(
+            x => x.ClienteId ?? 0,
+            x => x.Unidades);
+        var pagadoDic = pagadoPorCliente.ToDictionary(
+            x => x.ClienteId ?? 0,
+            x => x.Pagado);
+
+        var todos = grupos
+            .Select(g =>
+            {
+                var claveCliente = g.ClienteId ?? 0;
+                var unidades = unidadesDic.TryGetValue(claveCliente, out var value)
+                    ? value
+                    : 0;
+                var pagado = pagadoDic.TryGetValue(claveCliente, out var pagadoValue)
+                    ? pagadoValue
+                    : 0m;
+
+                return new VentaResumenClientesItemDto
+                {
+                    ClienteId = g.ClienteId,
+                    ClienteNombre = g.ClienteNombre,
+                    VentasRegistradas = g.VentasRegistradas,
+                    VentasNoComputables = g.VentasNoComputables,
+                    Unidades = unidades,
+                    Total = g.Total,
+                    Pagado = pagado,
+                    Saldo = g.Total - pagado,
+                    UltimaVenta = g.UltimaVenta,
+                };
+            })
+            .ToList();
+
+        var totalRegistrado = todos.Sum(x => x.Total);
+        var totalPagado = todos.Sum(x => x.Pagado);
+        var resumen = new VentaListadoResumenDto
+        {
+            Productos = todos.Sum(x => x.Unidades),
+            Total = totalRegistrado,
+            Pagado = totalPagado,
+            Saldo = totalRegistrado - totalPagado,
+        };
+        var totalVentasRegistradas = todos.Sum(x => x.VentasRegistradas);
+        var totalVentasNoComputables = todos.Sum(x => x.VentasNoComputables);
+        var totalVentas = totalVentasRegistradas + totalVentasNoComputables;
+
+        todos.Sort((a, b) => CompararGrupos(a, b, orden, descendente));
+
+        long skip = (long)(pagina - 1) * tamanoPagina;
+        IReadOnlyList<VentaResumenClientesItemDto> items;
+        if (skip >= todos.Count)
+        {
+            items = Array.Empty<VentaResumenClientesItemDto>();
+        }
+        else
+        {
+            items = todos
+                .Skip((int)skip)
+                .Take(tamanoPagina)
+                .ToArray();
+        }
+
+        return new VentaResumenClientesResultado
+        {
+            Items = items,
+            TotalGrupos = todos.Count,
+            TotalVentas = totalVentas,
+            TotalVentasRegistradas = totalVentasRegistradas,
+            TotalVentasNoComputables = totalVentasNoComputables,
+            Resumen = resumen,
+        };
+    }
+
+    private static int CompararGrupos(
+        VentaResumenClientesItemDto a,
+        VentaResumenClientesItemDto b,
+        VentaResumenClientesOrden orden,
+        bool descendente)
+    {
+        int resultado;
+        if (orden == VentaResumenClientesOrden.Cliente)
+        {
+            resultado = CompararNombreCliente(a.ClienteNombre, b.ClienteNombre);
+            if (descendente && a.ClienteNombre is not null && b.ClienteNombre is not null)
+            {
+                resultado = -resultado;
+            }
+        }
+        else
+        {
+            resultado = orden switch
+            {
+                VentaResumenClientesOrden.Ventas =>
+                    a.VentasRegistradas.CompareTo(b.VentasRegistradas),
+                VentaResumenClientesOrden.Unidades =>
+                    a.Unidades.CompareTo(b.Unidades),
+                VentaResumenClientesOrden.Total =>
+                    a.Total.CompareTo(b.Total),
+                VentaResumenClientesOrden.Pagado =>
+                    a.Pagado.CompareTo(b.Pagado),
+                VentaResumenClientesOrden.Saldo =>
+                    a.Saldo.CompareTo(b.Saldo),
+                VentaResumenClientesOrden.UltimaVenta =>
+                    a.UltimaVenta.CompareTo(b.UltimaVenta),
+                _ => 0,
+            };
+            if (descendente)
+            {
+                resultado = -resultado;
+            }
+        }
+
+        if (resultado != 0)
+        {
+            return resultado;
+        }
+
+        if (orden != VentaResumenClientesOrden.Cliente)
+        {
+            resultado = CompararNombreCliente(a.ClienteNombre, b.ClienteNombre);
+            if (resultado != 0)
+            {
+                return resultado;
+            }
+        }
+
+        return CompararClienteId(a.ClienteId, b.ClienteId);
+    }
+
+    private static int CompararNombreCliente(string? a, string? b)
+    {
+        if (a is null && b is null)
+        {
+            return 0;
+        }
+
+        if (a is null)
+        {
+            return 1;
+        }
+
+        if (b is null)
+        {
+            return -1;
+        }
+
+        return StringComparer.OrdinalIgnoreCase.Compare(a, b);
+    }
+
+    private static int CompararClienteId(int? a, int? b)
+    {
+        if (a == b)
+        {
+            return 0;
+        }
+
+        if (a is null)
+        {
+            return 1;
+        }
+
+        if (b is null)
+        {
+            return -1;
+        }
+
+        return a.Value.CompareTo(b.Value);
+    }
+
+    private sealed class GrupoResumenClientes
+    {
+        public int? ClienteId { get; set; }
+        public string? ClienteNombre { get; set; }
+        public int VentasRegistradas { get; set; }
+        public int VentasNoComputables { get; set; }
+        public decimal Total { get; set; }
+        public DateTime UltimaVenta { get; set; }
+    }
+
     private IQueryable<Venta> BuildFilteredQuery(VentaFiltro filtro)
     {
         IQueryable<Venta> query = db.Set<Venta>().AsNoTracking();
@@ -235,11 +474,24 @@ public sealed class VentaRepository(ProyectoCafeDbContext db) : IVentaRepository
             query = query.Where(x => x.NumeroVenta == filtro.NumeroVenta.Value);
         }
 
-        if (filtro.ClienteId is { Count: > 0 })
+        var tieneClientes = filtro.ClienteId is { Count: > 0 };
+        var sinCliente = filtro.SinCliente == true;
+        if (tieneClientes && sinCliente)
         {
-            var clienteIds = filtro.ClienteId;
+            var clienteIds = filtro.ClienteId!;
+            query = query.Where(x =>
+                x.ClienteId == null ||
+                (x.ClienteId.HasValue && clienteIds.Contains(x.ClienteId.Value)));
+        }
+        else if (tieneClientes)
+        {
+            var clienteIds = filtro.ClienteId!;
             query = query.Where(x =>
                 x.ClienteId.HasValue && clienteIds.Contains(x.ClienteId.Value));
+        }
+        else if (sinCliente)
+        {
+            query = query.Where(x => x.ClienteId == null);
         }
 
         if (filtro.Estado is { Count: > 0 })

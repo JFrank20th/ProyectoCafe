@@ -212,6 +212,29 @@ public sealed class PagoVentaServiceTests
                 },
             });
 
+        public Task<VentaResumenClientesResultado> ListarVentasResumenClientesAsync(
+            VentaFiltro filtro,
+            int pagina,
+            int tamanoPagina,
+            VentaResumenClientesOrden orden,
+            bool descendente,
+            CancellationToken ct) =>
+            Task.FromResult(new VentaResumenClientesResultado
+            {
+                Items = [],
+                TotalGrupos = 0,
+                TotalVentas = 0,
+                TotalVentasRegistradas = 0,
+                TotalVentasNoComputables = 0,
+                Resumen = new VentaListadoResumenDto
+                {
+                    Productos = 0,
+                    Total = 0m,
+                    Pagado = 0m,
+                    Saldo = 0m,
+                },
+            });
+
         public Task<Venta?> FindAsync(int ventaId, CancellationToken ct) =>
             Task.FromResult<Venta?>(venta);
 
