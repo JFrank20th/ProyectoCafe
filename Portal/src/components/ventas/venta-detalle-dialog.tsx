@@ -17,6 +17,8 @@ import {
   esVentaSinCobro,
   estadoEntregaTranslationKey,
   estadoPagoVentaTranslationKey,
+  getDescuentoMontoDetalle,
+  getSubtotalNetoDetalle,
   registerPagoVenta,
   updateEstadoEntregaVenta,
   validateMotivoAnulacionPago,
@@ -128,7 +130,7 @@ export function VentaDetalleDialog({
       tipoCafe: (detalle) => detalle.tipoCafeNombre,
       cantidad: (detalle) => detalle.cantidadPaquetes,
       precioUnitario: (detalle) => detalle.precioUnitario,
-      subtotal: (detalle) => detalle.subtotal,
+      subtotal: (detalle) => getSubtotalNetoDetalle(detalle),
     },
   );
 
@@ -466,6 +468,20 @@ export function VentaDetalleDialog({
           : 'warning';
 
   const resumenPagos = calculateVentaPaymentSummary(ventaActual.total, ventaActual.pagos);
+  const descuentoTotalVenta =
+    typeof ventaActual.descuentoTotal === 'number' && Number.isFinite(ventaActual.descuentoTotal)
+      ? Math.max(0, ventaActual.descuentoTotal)
+      : 0;
+  const tieneDescuentoVenta = descuentoTotalVenta > 0;
+  const subtotalBrutoVenta = ventaActual.total + descuentoTotalVenta;
+  const formatCurrency = (value: number) =>
+    new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: 'COP',
+      maximumFractionDigits: 0,
+    }).format(value);
+  const formatPercentage = (value: number) =>
+    new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }).format(value);
 
   const tableHeadSx = {
     '& th': {
@@ -521,13 +537,21 @@ export function VentaDetalleDialog({
                       <Chip label={estadoLabel} color={estadoVentaColor} size="small" variant="outlined" />
                     </Box>
                   </Box>
+                  {tieneDescuentoVenta ? (
+                    <>
+                      <BoxInfo
+                        label={ts('subtotalLabel')}
+                        value={formatCurrency(subtotalBrutoVenta)}
+                      />
+                      <BoxInfo
+                        label={ts('discountLabel')}
+                        value={formatCurrency(-descuentoTotalVenta)}
+                      />
+                    </>
+                  ) : null}
                   <BoxInfo
-                    label={ts('totalLabel')}
-                    value={new Intl.NumberFormat(locale, {
-                      style: 'currency',
-                      currency: 'COP',
-                      maximumFractionDigits: 0,
-                    }).format(ventaActual.total)}
+                    label={tieneDescuentoVenta ? ts('finalTotalLabel') : ts('totalLabel')}
+                    value={formatCurrency(ventaActual.total)}
                     hint={isCancelledOrAnnulled ? ts('historicalAmountLabel') : undefined}
                     bold
                   />
@@ -636,7 +660,10 @@ export function VentaDetalleDialog({
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {sortedDetalles.map((detalle) => (
+                      {sortedDetalles.map((detalle) => {
+                        const subtotalNeto = getSubtotalNetoDetalle(detalle);
+                        const descuentoMonto = getDescuentoMontoDetalle(detalle);
+                        return (
                         <TableRow key={detalle.ventaDetalleId} hover>
                           <TableCell>
                             <Stack spacing={0.25}>
@@ -688,14 +715,33 @@ export function VentaDetalleDialog({
                             ) : null}
                           </TableCell>
                           <TableCell align="right" sx={{ fontWeight: 600 }}>
-                            {new Intl.NumberFormat(locale, {
-                              style: 'currency',
-                              currency: 'COP',
-                              maximumFractionDigits: 0,
-                            }).format(detalle.esObsequio ? 0 : detalle.subtotal)}
+                            <Typography component="span" variant="body2" sx={{ fontWeight: 600 }}>
+                              {formatCurrency(detalle.esObsequio ? 0 : subtotalNeto)}
+                            </Typography>
+                            {descuentoMonto > 0 ? (
+                              <Typography
+                                variant="caption"
+                                color="text.secondary"
+                                display="block"
+                                sx={{ whiteSpace: 'nowrap' }}
+                              >
+                                {detalle.descuentoPorcentaje != null &&
+                                Number.isFinite(detalle.descuentoPorcentaje)
+                                  ? ts('discountLineLegendWithPercentage', {
+                                      subtotal: formatCurrency(detalle.subtotal),
+                                      discount: formatCurrency(descuentoMonto),
+                                      percentage: formatPercentage(detalle.descuentoPorcentaje),
+                                    })
+                                  : ts('discountLineLegend', {
+                                      subtotal: formatCurrency(detalle.subtotal),
+                                      discount: formatCurrency(descuentoMonto),
+                                    })}
+                              </Typography>
+                            ) : null}
                           </TableCell>
                         </TableRow>
-                      ))}
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 </TableContainer>
