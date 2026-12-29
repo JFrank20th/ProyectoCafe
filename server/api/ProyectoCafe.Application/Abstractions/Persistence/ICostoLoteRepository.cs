@@ -83,7 +83,7 @@ public sealed class VentaLineaAjusteCostoRow
     public required int TipoCafeId { get; set; }
     public required int CantidadPaquetes { get; set; }
     public decimal? CostoUnitarioProduccionAplicado { get; set; }
-    public required decimal CostoProduccionTotalAplicado { get; set; }
+    public decimal? CostoProduccionTotalAplicado { get; set; }
     public required decimal AjustesAcumulados { get; set; }
 }
 

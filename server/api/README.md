@@ -207,9 +207,10 @@ Reglas principales:
   ledger; si no alcanza el saldo, falla y el lote sigue bloqueado.
 - La eliminación conserva existencias, movimientos, consumos y reversas; el lote
   queda `Estado = Eliminado` y deja de mostrarse.
-- Una venta está activa solo cuando su estado es `Registrada`; las ventas
-  `Cancelada` y `Anulada` no bloquean la edición de materia prima ni la
-  eliminación del lote.
+- Una venta está activa solo cuando su estado es `Registrada`. Las ventas
+  activas no bloquean la edición de materia prima ni la edición de código/fecha
+  del lote, pero sí bloquean la eliminación; las ventas `Cancelada` y `Anulada`
+  no bloquean ninguna de esas operaciones.
 - El reintento de un alta de lote no duplica el consumo porque `CodigoLote` es
   único; la concurrencia se protege con transacción y `RowVersion`.
 
@@ -228,8 +229,9 @@ una regla el endpoint rechaza la operación):
   eliminado no son elegibles.
 - Debe tener trazabilidad completa (consumos vigentes o peso de materia prima
   mayor que cero).
-- **No debe tener ventas activas** (`Estado = Registrada`). Las ventas
-  `Cancelada` y `Anulada` no bloquean la edición de materia prima.
+- Las ventas activas (`Estado = Registrada`) no bloquean la edición de materia
+  prima; los cambios se reflejan en esas ventas mediante ajustes de costo sin
+  alterar sus snapshots.
 - No debe tener movimientos bloqueantes: solo se permiten `ProduccionInicial`,
   `Venta`, `CancelacionVenta` y `AnulacionVenta`; los orígenes `Ajuste` y `Otro`
   bloquean la operación.
@@ -244,9 +246,17 @@ una regla el endpoint rechaza la operación):
 
 Los motivos de no elegibilidad son `EstadoInvalido`, `SinTrazabilidad`,
 `VentaActiva`, `MovimientoBloqueante`, `CosteoNoDisponible` y
-`FechaAnteriorInicioCosteo`. El Portal usa estos motivos para mostrar las
-acciones del lote deshabilitadas con el motivo visible cuando falta elegibilidad,
-mientras que oculta la acción cuando falta el permiso base.
+`FechaAnteriorInicioCosteo`. `VentaActiva` solo aplica a la eliminación del lote,
+no a la edición de materia prima ni a la edición de sus datos. El Portal usa
+estos motivos para mostrar las acciones del lote deshabilitadas con el motivo
+visible cuando falta elegibilidad, mientras que oculta la acción cuando falta el
+permiso base.
+
+`PUT /api/v1/inventario/lotes/{id}` edita el código y la fecha de tueste de un
+lote activo o agotado, incluso con ventas activas. Recalcula `FechaVencimiento` como
+tueste + 3 meses, valida que la fecha no sea posterior a fechas históricas
+(envasado, movimientos o costos) y no modifica snapshots de venta, movimientos,
+costos ni existencias.
 
 Modelo versionado de consumos:
 
@@ -289,9 +299,14 @@ Resincronización de costos:
   forma idempotente a partir de los consumos vigentes, regenerando sus detalles
   enlazados a cada movimiento vigente sin duplicar cabeceras ni detalles.
 - La sincronización se omite para lotes no activos/agotados, sin parámetros de
-  costeo, anteriores al inicio de costeo, con ventas activas
-  (`Estado = Registrada`) o con movimientos bloqueantes (`Ajuste` u `Otro`). Las
-  ventas canceladas o anuladas no impiden la sincronización.
+  costeo, anteriores al inicio de costeo o con movimientos bloqueantes (`Ajuste`
+  u `Otro`). Las ventas activas, canceladas o anuladas no impiden la
+  sincronización.
+- Si el lote tiene ventas activas (`Estado = Registrada`), el cambio de materia
+  prima se refleja en sus líneas mediante `AjustesCostoVenta` acumulativos sin
+  modificar los snapshots de `VentaDetalle`. Las líneas `SinCosto` también
+  reciben su primer ajuste usando cero como costo efectivo anterior; las ventas
+  canceladas o anuladas no reciben ajustes.
 - La migración `20261225235450_AgregarEdicionConsumoLote` crea las tablas y
   columnas anteriores, marca los consumos existentes como vigentes y recrea el
   índice único filtrado. El script idempotente

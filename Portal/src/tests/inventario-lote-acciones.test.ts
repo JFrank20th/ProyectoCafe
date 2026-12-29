@@ -5,7 +5,9 @@ import test from 'node:test';
 
 import {
   MOTIVOS_NO_ELEGIBILIDAD_LOTE_CAFE,
+  loteTieneVentasActivas,
   motivoNoElegibilidadLoteKey,
+  motivosNoElegibilidadEdicionLoteKeys,
   motivosNoElegibilidadLoteKeys,
   puedoEditarLote,
   puedoEditarMateriaPrima,
@@ -64,6 +66,34 @@ test('los motivos traducibles se deduplican y omiten códigos desconocidos', () 
   assert.deepEqual(motivosNoElegibilidadLoteKeys([]), []);
 });
 
+test('los motivos de edición no muestran venta activa como bloqueo', () => {
+  assert.deepEqual(
+    motivosNoElegibilidadEdicionLoteKeys([
+      'VentaActiva',
+      'MovimientoBloqueante',
+      'MovimientoBloqueante',
+    ]),
+    ['ineligibleReasonBlockingMovement'],
+  );
+  assert.deepEqual(motivosNoElegibilidadEdicionLoteKeys(['VentaActiva']), []);
+  assert.deepEqual(motivosNoElegibilidadEdicionLoteKeys(undefined), []);
+});
+
+test('las ventas activas se detectan por el motivo de eliminación sin bloquear ediciones', () => {
+  const loteConVentasActivas: LoteCafeResumen = {
+    ...loteElegible,
+    puedeEliminarse: false,
+    motivosNoEliminarLote: ['VentaActiva'],
+  };
+
+  assert.equal(loteTieneVentasActivas(loteConVentasActivas), true);
+  assert.equal(loteTieneVentasActivas(loteElegible), false);
+  assert.equal(loteTieneVentasActivas({ ...loteElegible, motivosNoEliminarLote: undefined }), false);
+  assert.equal(puedoEditarMateriaPrima(loteConVentasActivas), true);
+  assert.equal(puedoEditarLote(loteConVentasActivas), true);
+  assert.equal(puedoEliminarLote(loteConVentasActivas), false);
+});
+
 test('las acciones del lote están habilitadas cuando el lote es elegible', () => {
   assert.equal(puedoEditarMateriaPrima(loteElegible), true);
   assert.equal(puedoEditarLote(loteElegible), true);
@@ -73,7 +103,7 @@ test('las acciones del lote están habilitadas cuando el lote es elegible', () =
     puedoEditarMateriaPrima({
       ...loteElegible,
       puedeEditarMateriaPrima: false,
-      motivosNoEditarMateriaPrima: ['VentaActiva'],
+      motivosNoEditarMateriaPrima: ['MovimientoBloqueante'],
     }),
     false,
   );
@@ -95,6 +125,14 @@ test('las acciones del lote están habilitadas cuando el lote es elegible', () =
   );
 });
 
+test('puedoEditarLote permite Activo y Agotado y bloquea Bloqueado y Eliminado', () => {
+  assert.equal(puedoEditarLote({ ...loteElegible, estado: 1 }), true);
+  assert.equal(puedoEditarLote({ ...loteElegible, estado: 2 }), true);
+  assert.equal(puedoEditarLote({ ...loteElegible, estado: 2, puedeEditarLote: false }), false);
+  assert.equal(puedoEditarLote({ ...loteElegible, estado: 3 }), false);
+  assert.equal(puedoEditarLote({ ...loteElegible, estado: 4 }), false);
+});
+
 test('el detalle muestra las acciones deshabilitadas con motivo visible y accesible', () => {
   const dialogSource = readSource(
     'src',
@@ -113,6 +151,7 @@ test('el detalle muestra las acciones deshabilitadas con motivo visible y accesi
   assert.match(dialogSource, /lote\.motivosNoEditarMateriaPrima/);
   assert.match(dialogSource, /lote\.motivosNoEditarLote/);
   assert.match(dialogSource, /lote\.motivosNoEliminarLote/);
+  assert.match(dialogSource, /motivosNoElegibilidadEdicionLoteKeys/);
   assert.match(dialogSource, /ineligibleReasonGeneric/);
 
   assert.match(dialogSource, /disabled=\{!puedeEditarMateriaPrimaAhora\}/);
@@ -196,5 +235,15 @@ test('los textos de motivos de no elegibilidad existen en los cuatro idiomas', (
         `${locale}.inventory.${key} no debe estar vacío`,
       );
     }
+  }
+});
+
+test('el motivo de venta activa aclara que solo impide eliminar', () => {
+  for (const locale of ['es', 'en', 'fr', 'pt']) {
+    const messages = JSON.parse(
+      readSource('messages', `${locale}.json`),
+    ) as { inventory: Record<string, string> };
+    const text = messages.inventory.ineligibleReasonActiveSale.toLowerCase();
+    assert.doesNotMatch(text, /no se puede editar|cannot edit|ne peut pas (être )?modifi|não pode editar/);
   }
 });

@@ -339,8 +339,11 @@ test('el historial muestra el desglose por presentación y unifica total/pagado 
   );
 
   assert.match(source, /desglosarPresentacionesVenta/);
-  assert.match(source, /const desglose = desglosarPresentacionesVenta\(presentaciones\);/);
-  assert.doesNotMatch(source, /desglosarPresentacionesVenta\(presentaciones\)\.filter/);
+  assert.match(
+    source,
+    /const desglose = desglosarPresentacionesVenta\(presentaciones\)\.filter\(/,
+  );
+  assert.match(source, /\(item\) => item\.cantidadPaquetes > 0/);
   assert.match(source, /DesglosePresentacionesCell/);
   assert.match(source, /`\$\{ts\('totalLabel'\)\} \/ \$\{ts\('paidLabel'\)\}`/);
   assert.match(

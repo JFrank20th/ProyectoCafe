@@ -73,28 +73,16 @@ public sealed class LoteCafeEdicionLoteConcurrenciaSqlTests
                 usuarioId,
                 CancellationToken.None));
 
+        Assert.True(editResult.IsSuccess, ResultMessage(editResult));
         Assert.True(saleResult.IsSuccess, ResultMessage(saleResult));
-        if (!editResult.IsSuccess)
-        {
-            Assert.Equal(OperationStatus.ValidationFailed, editResult.Status);
-            Assert.Contains("Lote", editResult.Errors.Keys);
-        }
 
         using var verifyScope = _factory.Services.CreateScope();
         var db = verifyScope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
         var lote = await db.LotesCafeTerminado.AsNoTracking()
             .SingleAsync(x => x.LoteCafeId == loteId);
-        if (editResult.IsSuccess)
-        {
-            Assert.Equal(codigoNuevo, lote.CodigoLote);
-            Assert.Equal(fechaNueva, lote.FechaProduccion);
-            Assert.Equal(fechaNueva.AddMonths(3), lote.FechaVencimiento);
-        }
-        else
-        {
-            Assert.Equal(codigoOriginal, lote.CodigoLote);
-            Assert.Equal(lote.FechaProduccion.AddMonths(3), lote.FechaVencimiento);
-        }
+        Assert.Equal(codigoNuevo, lote.CodigoLote);
+        Assert.Equal(fechaNueva, lote.FechaProduccion);
+        Assert.Equal(fechaNueva.AddMonths(3), lote.FechaVencimiento);
 
         var ventaDetalle = await db.VentaDetalles.AsNoTracking()
             .SingleAsync(x => x.VentaId == saleResult.Value);

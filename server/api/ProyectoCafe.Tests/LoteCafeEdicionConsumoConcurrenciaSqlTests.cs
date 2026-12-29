@@ -710,16 +710,12 @@ public sealed class LoteCafeEdicionConsumoConcurrenciaSqlTests
                 usuarioId,
                 CancellationToken.None));
 
+        Assert.True(editResult.IsSuccess, ResultMessage(editResult));
         Assert.True(saleResult.IsSuccess, ResultMessage(saleResult));
-        if (!editResult.IsSuccess)
-        {
-            Assert.Equal(OperationStatus.ValidationFailed, editResult.Status);
-            Assert.Contains("Lote", editResult.Errors.Keys);
-        }
 
         using var verifyScope = _factory.Services.CreateScope();
         var db = verifyScope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
-        var pesoEsperado = editResult.IsSuccess ? 20m : 30m;
+        const decimal pesoEsperado = 20m;
         var activo = await db.MovimientosInventarioCompraCafe.AsNoTracking()
             .SingleAsync(x =>
                 x.LoteCafeId == loteId &&
@@ -731,15 +727,39 @@ public sealed class LoteCafeEdicionConsumoConcurrenciaSqlTests
         Assert.Equal(100m - pesoEsperado, inventario.PesoDisponibleKg);
         Assert.Equal(pesoEsperado, inventario.PesoConsumidoKg);
         await AssertLedgerInvariantsAsync(db, compra.CompraCafeId);
-        await AssertCostoMateriaPrimaVigenteAsync(db, loteId);
+        var costoMateria = await AssertCostoMateriaPrimaVigenteAsync(db, loteId);
+        Assert.Equal(pesoEsperado, costoMateria.BaseCantidad);
 
         var detalleVenta = await db.VentaDetalles.AsNoTracking()
             .SingleAsync(x => x.VentaId == saleResult.Value);
-        var costoUnitarioEsperado = pesoEsperado * 8m / 10m;
-        Assert.Equal(costoUnitarioEsperado, detalleVenta.CostoUnitarioProduccionAplicado);
-        Assert.Equal(costoUnitarioEsperado, detalleVenta.CostoProduccionTotalAplicado);
+        var costoUnitarioInicialEsperado = 30m * 8m / 10m;
+        var costoUnitarioFinalEsperado = pesoEsperado * 8m / 10m;
+        var costoUnitarioAplicado = detalleVenta.CostoUnitarioProduccionAplicado!.Value;
+        Assert.Contains(
+            costoUnitarioAplicado,
+            new[] { costoUnitarioInicialEsperado, costoUnitarioFinalEsperado });
+        Assert.Equal(costoUnitarioAplicado, detalleVenta.CostoProduccionTotalAplicado);
+        var ajustes = await db.AjustesCostoVenta.AsNoTracking()
+            .Where(x => x.VentaDetalleId == detalleVenta.VentaDetalleId)
+            .ToListAsync();
+        if (costoUnitarioAplicado == costoUnitarioInicialEsperado)
+        {
+            var ajuste = Assert.Single(ajustes);
+            Assert.Equal(costoMateria.CostoLoteId, ajuste.CostoLoteId);
+            Assert.Equal(
+                costoUnitarioFinalEsperado - costoUnitarioInicialEsperado,
+                ajuste.Monto);
+        }
+        else
+        {
+            Assert.Empty(ajustes);
+        }
+
         Assert.Equal(
-            editResult.IsSuccess ? 1 : 0,
+            costoUnitarioFinalEsperado,
+            detalleVenta.CostoProduccionTotalAplicado!.Value + ajustes.Sum(x => x.Monto));
+        Assert.Equal(
+            1,
             await db.EdicionesConsumoLote.CountAsync(x => x.LoteCafeId == loteId));
     }
 

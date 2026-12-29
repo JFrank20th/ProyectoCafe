@@ -4,7 +4,12 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { ApiError } from '@/lib/api/client';
-import { puedoEditarLote, type LoteCafeResumen } from '@/lib/inventario/cafe';
+import {
+  loteTieneVentasActivas,
+  puedoEditarLote,
+  puedoEliminarLote,
+  type LoteCafeResumen,
+} from '@/lib/inventario/cafe';
 import {
   LOTE_CODE_MAX_LENGTH,
   buildEditarLotePayload,
@@ -120,11 +125,11 @@ test('errores de edición de lote conservan mensaje 400 y traducen 403/404/409',
   );
 });
 
-test('puedoEditarLote exige estado activo y puedeEditarLote true', () => {
+test('puedoEditarLote exige estado activo o agotado y puedeEditarLote true', () => {
   assert.equal(puedoEditarLote(loteBase), true);
   assert.equal(puedoEditarLote({ ...loteBase, puedeEditarLote: false }), false);
   assert.equal(puedoEditarLote({ ...loteBase, puedeEditarLote: undefined }), false);
-  assert.equal(puedoEditarLote({ ...loteBase, estado: 2 }), false);
+  assert.equal(puedoEditarLote({ ...loteBase, estado: 2 }), true);
   assert.equal(puedoEditarLote({ ...loteBase, estado: 3 }), false);
   assert.equal(puedoEditarLote({ ...loteBase, estado: 4 }), false);
 });
@@ -155,7 +160,34 @@ test('el diálogo de edición de lote precarga, valida, previsualiza vencimiento
   assert.match(source, /onUpdated\(updated\)/);
   assert.match(source, /editLoteTitle/);
   assert.match(source, /editLoteExpirationHelp/);
+  assert.match(source, /loteTieneVentasActivas/);
+  assert.match(source, /tieneVentasActivas \? \([\s\S]*?editLoteActiveSalesWarning[\s\S]*?\) : null/);
   assert.doesNotMatch(source, /observacion/i);
+});
+
+test('la edición de lote con ventas activas advierte el recálculo sin agregar campos', () => {
+  const loteConVentasActivas: LoteCafeResumen = {
+    ...loteBase,
+    puedeEliminarse: false,
+    motivosNoEliminarLote: ['VentaActiva'],
+  };
+
+  assert.equal(loteTieneVentasActivas(loteConVentasActivas), true);
+  assert.equal(puedoEditarLote(loteConVentasActivas), true);
+  assert.equal(puedoEliminarLote(loteConVentasActivas), false);
+
+  const source = readSource(
+    'src',
+    'components',
+    'inventario',
+    'editar-lote-dialog.tsx',
+  );
+  assert.match(source, /editLoteActiveSalesWarning/);
+  assert.match(
+    source,
+    /buildEditarLotePayload\(\{ codigoLote, fechaProduccion \}\)/,
+  );
+  assert.doesNotMatch(source, /<TextField[\s\S]*?(activeSales|tieneVentasActivas)/);
 });
 
 test('el detalle muestra Editar lote solo con permiso y elegibilidad y la página actualiza listado y detalle', () => {
@@ -190,11 +222,27 @@ test('el detalle muestra Editar lote solo con permiso y elegibilidad y la págin
   assert.match(pageSource, /\/api\/v1\/inventario\/lotes\/\$\{lote\.loteCafeId\}/);
 });
 
+test('tras guardar lote se recargan detalle y listado y se invalida la caché de costos', () => {
+  const source = readSource(
+    'src',
+    'app',
+    'inventario',
+    'CafeTostado',
+    'page.tsx',
+  );
+
+  assert.match(
+    source,
+    /function onLoteActualizado[\s\S]*?invalidateApiCache\(\)[\s\S]*?\/api\/v1\/inventario\/lotes\/\$\{lote\.loteCafeId\}[\s\S]*?cache:\s*'reload'[\s\S]*?loadLotes\(\)/,
+  );
+});
+
 test('los textos de edición de lote existen en los cuatro idiomas', () => {
   const keys = [
     'editLoteAction',
     'editLoteTitle',
     'editLoteExpirationHelp',
+    'editLoteActiveSalesWarning',
     'editLoteValidationSummary',
     'editLoteError',
     'editLoteSuccess',

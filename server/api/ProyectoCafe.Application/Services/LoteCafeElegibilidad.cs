@@ -73,11 +73,6 @@ public static class LoteCafeElegibilidadEvaluador
             motivos.Add(MotivosNoElegibilidadLoteCafe.SinTrazabilidad);
         }
 
-        if (contexto.TieneVentasActivas)
-        {
-            motivos.Add(MotivosNoElegibilidadLoteCafe.VentaActiva);
-        }
-
         if (contexto.TieneMovimientosBloqueantes)
         {
             motivos.Add(MotivosNoElegibilidadLoteCafe.MovimientoBloqueante);
@@ -98,18 +93,14 @@ public static class LoteCafeElegibilidadEvaluador
 
     public static IReadOnlyList<string> EvaluarEditarLote(
         EstadoLoteCafe estado,
-        bool tieneVentasActivas)
+        bool tieneVentasActivas = false)
     {
+        _ = tieneVentasActivas;
         var motivos = new List<string>();
 
-        if (estado != EstadoLoteCafe.Activo)
+        if (estado is not (EstadoLoteCafe.Activo or EstadoLoteCafe.Agotado))
         {
             motivos.Add(MotivosNoElegibilidadLoteCafe.EstadoInvalido);
-        }
-
-        if (tieneVentasActivas)
-        {
-            motivos.Add(MotivosNoElegibilidadLoteCafe.VentaActiva);
         }
 
         return motivos;

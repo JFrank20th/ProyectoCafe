@@ -182,6 +182,194 @@ public sealed class RentabilidadLoteTests
         Assert.Equal(50m, dto.CoberturaPorcentaje);
         Assert.Null(dto.MargenNeto);
         Assert.Contains(dto.Ventas, v => !v.TieneCosto);
+        var sinCosto = Assert.Single(dto.Ventas, v => !v.TieneCosto);
+        Assert.Null(sinCosto.CostoAplicado);
+        Assert.Null(sinCosto.CostoAplicadoActualizado);
+        Assert.Null(sinCosto.Utilidad);
+        Assert.Null(sinCosto.Margen);
+        var conCosto = Assert.Single(dto.Ventas, v => v.TieneCosto);
+        Assert.NotNull(conCosto.Utilidad);
+        Assert.NotNull(conCosto.Margen);
+        var presentacion = Assert.Single(
+            dto.Presentaciones,
+            p => p.PresentacionCafeId == seed.Presentacion250.PresentacionCafeId &&
+                 p.TipoCafeId == seed.TipoCafe.TipoCafeId);
+        Assert.Equal(
+            CosteoReglas.RedondearMoneda(costo250 * 10m),
+            presentacion.CostoVendido);
+        Assert.Null(presentacion.MargenBruto);
+        Assert.Null(presentacion.MargenNeto);
+    }
+
+    [Fact]
+    public async Task VentaSinCostoConAjuste_CalculaCostoEfectivoUtilidadMargenesYCobertura()
+    {
+        await using var db = CreateDbContext();
+        var seed = await RentabilidadTestData.SeedEjemploAsync(db);
+        var loteId = seed.Lote.LoteCafeId;
+        var venta = await RentabilidadTestData.CrearVentaAsync(
+            db,
+            loteId,
+            seed.Presentacion250.PresentacionCafeId,
+            seed.TipoCafe.TipoCafeId,
+            5,
+            9_000m,
+            null);
+        const decimal ajusteMonto = 12_000m;
+        await RentabilidadTestData.AgregarAjusteCostoVentaAsync(
+            db,
+            venta.VentaId,
+            ajusteMonto,
+            costoUnitarioNuevo: ajusteMonto / 5m);
+
+        var servicio = RentabilidadTestData.CreateService(db);
+        var dto = (await servicio.GetLoteAsync(loteId, null, default)).Value!;
+
+        var linea = Assert.Single(dto.Ventas);
+        Assert.Null(linea.CostoAplicado);
+        Assert.Equal(ajusteMonto, linea.CostoAjustes);
+        Assert.Equal(ajusteMonto, linea.CostoAplicadoActualizado);
+        Assert.True(linea.TieneCosto);
+        var utilidadEsperada = CosteoReglas.RedondearMoneda(45_000m - ajusteMonto);
+        Assert.Equal(utilidadEsperada, linea.Utilidad);
+        Assert.Equal(
+            CosteoReglas.RedondearPorcentaje(utilidadEsperada / 45_000m * 100m),
+            linea.Margen);
+        Assert.Equal(1, dto.LineasVenta);
+        Assert.Equal(1, dto.LineasConCosto);
+        Assert.Equal(100m, dto.CoberturaPorcentaje);
+        Assert.Equal(ajusteMonto, dto.CostoVendido);
+        Assert.Equal(utilidadEsperada, dto.UtilidadBruta);
+        Assert.NotNull(dto.MargenBruto);
+        Assert.NotNull(dto.MargenNeto);
+        Assert.DoesNotContain(dto.Advertencias, a => a.Contains("costo trazable"));
+
+        var presentacion = Assert.Single(
+            dto.Presentaciones,
+            p => p.PresentacionCafeId == seed.Presentacion250.PresentacionCafeId &&
+                 p.TipoCafeId == seed.TipoCafe.TipoCafeId);
+        Assert.Equal(ajusteMonto, presentacion.CostoVendido);
+        Assert.Equal(utilidadEsperada, presentacion.UtilidadBruta);
+        Assert.NotNull(presentacion.MargenBruto);
+        Assert.NotNull(presentacion.MargenNeto);
+
+        var resumen = (await servicio.GetResumenAsync("2026-11", default)).Value!;
+        Assert.Equal(ajusteMonto, resumen.Kpis.CostoVendido);
+        Assert.Equal(utilidadEsperada, resumen.Kpis.UtilidadBruta);
+        Assert.Equal(1, resumen.LineasVenta);
+        Assert.Equal(1, resumen.LineasConCosto);
+        Assert.Equal(100m, resumen.CoberturaPorcentaje);
+        Assert.DoesNotContain(resumen.Advertencias, a => a.Contains("costo trazable"));
+        var presentacionResumen = Assert.Single(
+            resumen.TopPresentaciones,
+            p => p.PresentacionCafeId == seed.Presentacion250.PresentacionCafeId &&
+                 p.TipoCafeId == seed.TipoCafe.TipoCafeId);
+        Assert.Equal(ajusteMonto, presentacionResumen.CostoVendido);
+    }
+
+    [Fact]
+    public async Task VentaSinCostoSinAjustes_SigueSinCostoEnRentabilidadYResumen()
+    {
+        await using var db = CreateDbContext();
+        var seed = await RentabilidadTestData.SeedEjemploAsync(db);
+        var loteId = seed.Lote.LoteCafeId;
+        await RentabilidadTestData.CrearVentaAsync(
+            db,
+            loteId,
+            seed.Presentacion250.PresentacionCafeId,
+            seed.TipoCafe.TipoCafeId,
+            5,
+            9_000m,
+            null);
+
+        var servicio = RentabilidadTestData.CreateService(db);
+        var dto = (await servicio.GetLoteAsync(loteId, null, default)).Value!;
+
+        var linea = Assert.Single(dto.Ventas);
+        Assert.Null(linea.CostoAplicado);
+        Assert.Equal(0m, linea.CostoAjustes);
+        Assert.Null(linea.CostoAplicadoActualizado);
+        Assert.False(linea.TieneCosto);
+        Assert.Null(linea.Utilidad);
+        Assert.Null(linea.Margen);
+        Assert.Equal(0m, dto.CostoVendido);
+        Assert.Equal(0, dto.LineasConCosto);
+        Assert.Equal(1, dto.LineasVenta);
+        Assert.Equal(0m, dto.CoberturaPorcentaje);
+        Assert.Null(dto.MargenBruto);
+        Assert.Null(dto.MargenNeto);
+        Assert.Contains(dto.Advertencias, a => a.Contains("costo trazable"));
+        var presentacion = Assert.Single(
+            dto.Presentaciones,
+            p => p.PresentacionCafeId == seed.Presentacion250.PresentacionCafeId &&
+                 p.TipoCafeId == seed.TipoCafe.TipoCafeId);
+        Assert.Equal(0m, presentacion.CostoVendido);
+        Assert.Null(presentacion.MargenBruto);
+        Assert.Null(presentacion.MargenNeto);
+
+        var resumen = (await servicio.GetResumenAsync("2026-11", default)).Value!;
+        Assert.Equal(0m, resumen.Kpis.CostoVendido);
+        Assert.Equal(1, resumen.LineasVenta);
+        Assert.Equal(0, resumen.LineasConCosto);
+        Assert.Equal(0m, resumen.CoberturaPorcentaje);
+        Assert.Contains(resumen.Advertencias, a => a.Contains("costo trazable"));
+    }
+
+    [Fact]
+    public async Task VentaCanceladaConAjuste_SeExcluyeDeRentabilidadCoberturaYResumen()
+    {
+        await using var db = CreateDbContext();
+        var seed = await RentabilidadTestData.SeedEjemploAsync(db);
+        var loteId = seed.Lote.LoteCafeId;
+        var costo250 = await RentabilidadTestData.ObtenerCostoUnitarioAsync(
+            db,
+            loteId,
+            seed.Presentacion250.PresentacionCafeId,
+            seed.TipoCafe.TipoCafeId);
+
+        var activa = await RentabilidadTestData.CrearVentaAsync(
+            db,
+            loteId,
+            seed.Presentacion250.PresentacionCafeId,
+            seed.TipoCafe.TipoCafeId,
+            10,
+            9_000m,
+            costo250);
+        var cancelada = await RentabilidadTestData.CrearVentaAsync(
+            db,
+            loteId,
+            seed.Presentacion250.PresentacionCafeId,
+            seed.TipoCafe.TipoCafeId,
+            5,
+            9_000m,
+            null);
+        await RentabilidadTestData.AgregarAjusteCostoVentaAsync(
+            db,
+            cancelada.VentaId,
+            monto: 99_999m,
+            costoUnitarioNuevo: 19_999.8m);
+        var ventaCancelada = await db.Ventas.SingleAsync(v => v.VentaId == cancelada.VentaId);
+        ventaCancelada.Estado = EstadoVenta.Cancelada;
+        await db.SaveChangesAsync();
+
+        var servicio = RentabilidadTestData.CreateService(db);
+        var dto = (await servicio.GetLoteAsync(loteId, null, default)).Value!;
+
+        var costoActivoEsperado = CosteoReglas.RedondearMoneda(costo250 * 10m);
+        var linea = Assert.Single(dto.Ventas);
+        Assert.Equal(activa.VentaId, linea.VentaId);
+        Assert.Equal(costoActivoEsperado, dto.CostoVendido);
+        Assert.Equal(90_000m, dto.Ingresos);
+        Assert.Equal(1, dto.LineasVenta);
+        Assert.Equal(1, dto.LineasConCosto);
+        Assert.Equal(100m, dto.CoberturaPorcentaje);
+
+        var resumen = (await servicio.GetResumenAsync("2026-11", default)).Value!;
+        Assert.Equal(90_000m, resumen.Kpis.Ingresos);
+        Assert.Equal(costoActivoEsperado, resumen.Kpis.CostoVendido);
+        Assert.Equal(1, resumen.LineasVenta);
+        Assert.Equal(1, resumen.LineasConCosto);
+        Assert.Equal(100m, resumen.CoberturaPorcentaje);
     }
 
     [Fact]

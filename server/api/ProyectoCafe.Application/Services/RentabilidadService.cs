@@ -131,7 +131,7 @@ public sealed class RentabilidadService(
                 Utilidad = utilidad,
                 Margen = margen,
                 TipoCosteoAplicado = linea.TipoCosteoAplicado,
-                TieneCosto = linea.CostoProduccionTotalAplicado.HasValue,
+                TieneCosto = linea.CostoProduccionTotalActualizado.HasValue,
             });
 
             var key = (linea.PresentacionCafeId, linea.TipoCafeId);

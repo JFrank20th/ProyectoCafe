@@ -314,6 +314,39 @@ internal static class RentabilidadTestData
         return venta;
     }
 
+    public static async Task<AjusteCostoVenta> AgregarAjusteCostoVentaAsync(
+        ProyectoCafeDbContext db,
+        int ventaId,
+        decimal monto,
+        decimal costoUnitarioNuevo,
+        string? observacion = null)
+    {
+        var detalle = await db.VentaDetalles.AsNoTracking()
+            .SingleAsync(d => d.VentaId == ventaId);
+        var costoLoteId = await db.CostosLote.AsNoTracking()
+            .Where(c => c.LoteCafeId == detalle.LoteCafeId)
+            .OrderBy(c => c.CostoLoteId)
+            .Select(c => c.CostoLoteId)
+            .FirstAsync();
+        var now = DateTime.UtcNow;
+        var ajuste = new AjusteCostoVenta
+        {
+            CostoLoteId = costoLoteId,
+            VentaId = detalle.VentaId,
+            VentaDetalleId = detalle.VentaDetalleId,
+            CantidadPaquetes = detalle.CantidadPaquetes,
+            CostoUnitarioAnterior = 0m,
+            CostoUnitarioNuevo = CosteoReglas.RedondearCostoUnitario(costoUnitarioNuevo),
+            Monto = CosteoReglas.RedondearMoneda(monto),
+            FechaAjuste = now,
+            Observacion = observacion ?? "Ajuste de costo de prueba",
+            CreadoEn = now,
+        };
+        db.AjustesCostoVenta.Add(ajuste);
+        await db.SaveChangesAsync();
+        return ajuste;
+    }
+
     public static async Task<Venta> CrearVentaMixtaAsync(
         ProyectoCafeDbContext db,
         int loteCafeId,

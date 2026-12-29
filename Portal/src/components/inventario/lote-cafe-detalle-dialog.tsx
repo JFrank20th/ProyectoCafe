@@ -39,6 +39,7 @@ import {
   formatKg,
   formatNumber,
   isCatalogoActivo,
+  motivosNoElegibilidadEdicionLoteKeys,
   motivosNoElegibilidadLoteKeys,
   origenMovimientoColor,
   origenMovimientoKey,
@@ -119,6 +120,15 @@ function traducirMotivosNoElegibilidad(
   t: (key: string) => string,
 ): string[] {
   const keys = motivosNoElegibilidadLoteKeys(motivos);
+  if (keys.length === 0) return [t('ineligibleReasonGeneric')];
+  return keys.map((key) => t(key));
+}
+
+function traducirMotivosNoEdicion(
+  motivos: readonly string[] | undefined,
+  t: (key: string) => string,
+): string[] {
+  const keys = motivosNoElegibilidadEdicionLoteKeys(motivos);
   if (keys.length === 0) return [t('ineligibleReasonGeneric')];
   return keys.map((key) => t(key));
 }
@@ -237,11 +247,11 @@ export function LoteCafeDetalleDialog({
   const puedeEditarLoteAhora =
     lote.puedeEditarLote === true && puedoEditarLote(lote);
   const puedeEliminarLoteAhora = puedoEliminarLote(lote);
-  const motivosNoEditarMateriaPrima = traducirMotivosNoElegibilidad(
+  const motivosNoEditarMateriaPrima = traducirMotivosNoEdicion(
     lote.motivosNoEditarMateriaPrima,
     ti,
   );
-  const motivosNoEditarLote = traducirMotivosNoElegibilidad(
+  const motivosNoEditarLote = traducirMotivosNoEdicion(
     lote.motivosNoEditarLote,
     ti,
   );
@@ -733,39 +743,70 @@ export function LoteCafeDetalleDialog({
                 <Alert severity="info">{ti('noMovimientos')}</Alert>
               ) : (
                 <TableContainer>
-                  <Table size="small" sx={{ minWidth: 1080 }}>
+                  <Table
+                    size="small"
+                    sx={{
+                      minWidth: 920,
+                      '& .MuiTableCell-root': {
+                        py: 0.75,
+                        px: 1,
+                        verticalAlign: 'middle',
+                      },
+                      '& .MuiTableCell-root:first-of-type': { pl: 2 },
+                      '& .MuiTableCell-root:last-of-type': { pr: 2 },
+                      '& .MuiTableCell-head': { py: 1 },
+                    }}
+                  >
                     <TableHead>
                       <TableRow>
-                        <SortableTableCell {...movimientoSortProps('fecha')}>
+                        <SortableTableCell
+                          {...movimientoSortProps('fecha')}
+                          sx={{ width: '1%' }}
+                        >
                           {tf('date')}
                         </SortableTableCell>
-                        <SortableTableCell {...movimientoSortProps('tipo')}>
+                        <SortableTableCell
+                          {...movimientoSortProps('tipo')}
+                          sx={{ width: '1%' }}
+                        >
                           {tf('movementType')}
                         </SortableTableCell>
-                        <SortableTableCell {...movimientoSortProps('origen')}>
+                        <SortableTableCell
+                          {...movimientoSortProps('origen')}
+                          sx={{ width: '1%' }}
+                        >
                           {ti('movementOriginLabel')}
                         </SortableTableCell>
                         <SortableTableCell
                           {...movimientoSortProps('presentacion')}
+                          sx={{ width: '1%' }}
                         >
                           {tf('presentation')}
                         </SortableTableCell>
-                        <SortableTableCell {...movimientoSortProps('tipoCafe')}>
+                        <SortableTableCell
+                          {...movimientoSortProps('tipoCafe')}
+                          sx={{ width: '1%' }}
+                        >
                           {tf('coffeeType')}
                         </SortableTableCell>
                         <SortableTableCell
                           align="right"
                           {...movimientoSortProps('cantidad')}
+                          sx={{ width: '1%' }}
                         >
                           {tf('quantity')}
                         </SortableTableCell>
                         <SortableTableCell
                           align="right"
                           {...movimientoSortProps('pesoNeto')}
+                          sx={{ width: '1%' }}
                         >
                           {tf('netWeight')}
                         </SortableTableCell>
-                        <SortableTableCell {...movimientoSortProps('usuario')}>
+                        <SortableTableCell
+                          {...movimientoSortProps('usuario')}
+                          sx={{ width: '1%' }}
+                        >
                           {tf('user')}
                         </SortableTableCell>
                         <SortableTableCell
@@ -789,6 +830,7 @@ export function LoteCafeDetalleDialog({
                               size="small"
                               color={tipoMovimientoColor(movimiento.tipoMovimiento)}
                               label={ti(tipoMovimientoKey(movimiento.tipoMovimiento))}
+                              sx={{ height: 22 }}
                             />
                           </TableCell>
                           <TableCell>
@@ -801,6 +843,7 @@ export function LoteCafeDetalleDialog({
                               label={ti(
                                 origenMovimientoKey(movimiento.origenMovimiento),
                               )}
+                              sx={{ height: 22 }}
                             />
                           </TableCell>
                           <TableCell>
@@ -832,10 +875,10 @@ export function LoteCafeDetalleDialog({
                           <TableCell align="right">
                             {formatNumber(locale, movimiento.cantidadPaquetes)}
                           </TableCell>
-                          <TableCell align="right">
+                          <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                             {formatKg(locale, movimiento.pesoNetoKg)}
                           </TableCell>
-                          <TableCell>
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>
                             {movimiento.usuarioId
                               ? ti('userNumber', { id: movimiento.usuarioId })
                               : '—'}

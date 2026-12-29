@@ -6,6 +6,7 @@ import test from 'node:test';
 import { ApiError } from '@/lib/api/client';
 import type { InventarioCompraCafeResumen } from '@/lib/compras/cafe';
 import {
+  loteTieneVentasActivas,
   puedoEditarMateriaPrima,
   type LoteCafeResumen,
 } from '@/lib/inventario/cafe';
@@ -252,6 +253,8 @@ test('el diálogo de edición precarga, valida, advierte y envía PUT al endpoin
   assert.match(source, /resolveEdicionMateriaPrimaError/);
   assert.match(source, /editRawMaterialImpactInventory/);
   assert.match(source, /editRawMaterialImpactCost/);
+  assert.match(source, /loteTieneVentasActivas/);
+  assert.match(source, /tieneVentasActivas \? \([\s\S]*?editRawMaterialActiveSalesWarning[\s\S]*?\) : null/);
   assert.match(source, /addLine/);
   assert.match(source, /removeLine/);
   assert.match(source, /OBSERVACION_MAX_LENGTH/);
@@ -294,6 +297,42 @@ test('la página muestra la acción solo con permiso y elegibilidad y refresca t
   assert.match(source, /if \(!canViewComprasInventario\)/);
   assert.match(source, /loadInventarioCompras\(\)/);
   assert.match(source, /\[canViewComprasInventario\]/);
+});
+
+test('la edición con ventas activas advierte el recálculo por ajustes y no bloquea la acción', () => {
+  const loteConVentasActivas: LoteCafeResumen = {
+    ...loteBase,
+    puedeEditarMateriaPrima: true,
+    puedeEliminarse: false,
+    motivosNoEliminarLote: ['VentaActiva'],
+  };
+
+  assert.equal(loteTieneVentasActivas(loteConVentasActivas), true);
+  assert.equal(puedoEditarMateriaPrima(loteConVentasActivas), true);
+
+  const dialogSource = readSource(
+    'src',
+    'components',
+    'inventario',
+    'editar-materia-prima-dialog.tsx',
+  );
+  assert.match(dialogSource, /editRawMaterialActiveSalesWarning/);
+  assert.doesNotMatch(dialogSource, /motivosNoEliminarLote[^\n]*return/);
+});
+
+test('tras guardar materia prima se recargan detalle y listado y se invalida la caché de costos', () => {
+  const source = readSource(
+    'src',
+    'app',
+    'inventario',
+    'CafeTostado',
+    'page.tsx',
+  );
+
+  assert.match(
+    source,
+    /function onMateriaPrimaUpdated[\s\S]*?invalidateApiCache\(\)[\s\S]*?\/api\/v1\/inventario\/lotes\/\$\{lote\.loteCafeId\}[\s\S]*?cache:\s*'reload'[\s\S]*?loadLotes\(\)/,
+  );
 });
 
 test('las acciones de edición y regularización exigen los tres permisos vigentes', () => {
@@ -373,6 +412,7 @@ test('los textos de edición de materia prima existen en los cuatro idiomas', ()
     'editRawMaterialImpactTitle',
     'editRawMaterialImpactInventory',
     'editRawMaterialImpactCost',
+    'editRawMaterialActiveSalesWarning',
     'editRawMaterialNoPurchases',
     'effectiveAvailableKg',
     'editRawMaterialEffectiveBreakdown',

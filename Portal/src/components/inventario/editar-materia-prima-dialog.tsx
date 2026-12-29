@@ -32,7 +32,11 @@ import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import type { InventarioCompraCafeResumen } from '@/lib/compras/cafe';
-import { formatKg, type LoteCafeDetalle } from '@/lib/inventario/cafe';
+import {
+  formatKg,
+  loteTieneVentasActivas,
+  type LoteCafeDetalle,
+} from '@/lib/inventario/cafe';
 import {
   INVENTARIO_COMPRA_CAFE_TOLERANCIA_KG,
   OBSERVACION_MAX_LENGTH,
@@ -282,6 +286,7 @@ export function EditarMateriaPrimaDialog({
     Math.round((validation.totalPesoKg - initialTotalKg) * 1000) / 1000;
   const deltaLabel = `${deltaKg > 0 ? '+' : ''}${formatKg(locale, deltaKg)}`;
   const canSubmit = !saving && !loading && canLoadInventario;
+  const tieneVentasActivas = lote ? loteTieneVentasActivas(lote) : false;
 
   return (
     <Dialog open={open} onClose={closeDialog} fullWidth maxWidth="lg">
@@ -303,6 +308,12 @@ export function EditarMateriaPrimaDialog({
               </Typography>
             </Stack>
           </Alert>
+
+          {tieneVentasActivas ? (
+            <Alert severity="warning">
+              {ti('editRawMaterialActiveSalesWarning')}
+            </Alert>
+          ) : null}
 
           {dialogError ? <Alert severity="error">{dialogError}</Alert> : null}
 

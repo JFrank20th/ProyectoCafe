@@ -14,7 +14,10 @@ import TextField from '@mui/material/TextField';
 import { useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
 import { extractDateOnly, todayBusinessDate } from '@/lib/fechas';
-import type { LoteCafeDetalle } from '@/lib/inventario/cafe';
+import {
+  loteTieneVentasActivas,
+  type LoteCafeDetalle,
+} from '@/lib/inventario/cafe';
 import {
   LOTE_CODE_MAX_LENGTH,
   buildEditarLotePayload,
@@ -146,6 +149,7 @@ export function EditarLoteDialog({
 
   const fieldErrors = submitted ? validation : {};
   const canSubmit = !saving && Boolean(lote);
+  const tieneVentasActivas = lote ? loteTieneVentasActivas(lote) : false;
 
   return (
     <Dialog open={open} onClose={closeDialog} fullWidth maxWidth="sm">
@@ -154,6 +158,12 @@ export function EditarLoteDialog({
       </DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2} sx={{ pt: 1 }}>
+          {tieneVentasActivas ? (
+            <Alert severity="warning">
+              {ti('editLoteActiveSalesWarning')}
+            </Alert>
+          ) : null}
+
           {dialogError ? <Alert severity="error">{dialogError}</Alert> : null}
 
           <TextField

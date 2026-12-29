@@ -986,9 +986,12 @@ public sealed class VentaService(
                 .ToArray();
             var costoAjustes = CosteoReglas.RedondearMoneda(
                 ajustes.Sum(ajuste => ajuste.Monto));
-            var costoActualizado = detail.CostoProduccionTotalAplicado.HasValue
+            var tieneCostoEfectivo =
+                detail.CostoProduccionTotalAplicado.HasValue ||
+                ajustes.Length > 0;
+            var costoActualizado = tieneCostoEfectivo
                 ? CosteoReglas.RedondearMoneda(
-                    detail.CostoProduccionTotalAplicado.Value + costoAjustes)
+                    (detail.CostoProduccionTotalAplicado ?? 0m) + costoAjustes)
                 : (decimal?)null;
             var costoUnitarioActualizado = costoActualizado.HasValue
                 ? ajustes.Length > 0

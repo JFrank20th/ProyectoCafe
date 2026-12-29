@@ -166,9 +166,8 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
     }
 
     [Theory]
-    [InlineData(EstadoLoteCafe.Agotado)]
     [InlineData(EstadoLoteCafe.Bloqueado)]
-    public async Task ActualizarLote_EstadoNoActivo_Rechaza(EstadoLoteCafe estado)
+    public async Task ActualizarLote_EstadoNoEditable_Rechaza(EstadoLoteCafe estado)
     {
         var factory = Factory;
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
@@ -193,28 +192,195 @@ public sealed class LoteCafeEdicionLoteServiceTests : ProyectoCafeApiTestBase, I
     }
 
     [Fact]
-    public async Task ActualizarLote_ConVentaRegistrada_RechazaYExponePuedeEditarLoteFalso()
+    public async Task ActualizarLote_AgotadoConVentaActiva_PermiteYNoModificaVentaNiExistencias()
     {
         var factory = Factory;
         var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
         var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
-        var loteId = await CreateLoteAsync(factory, "LOTE-VENTA-ACTIVA", compra, catalogs);
+        var loteId = await CreateLoteAsync(factory, "LOTE-AGOTADO-VENTA", compra, catalogs);
         await SeedVentaLoteAsync(factory, loteId, EstadoVenta.Registrada, catalogs.Presentacion250Id, catalogs.TipoGranoId);
+        await factory.SetLoteCafeEstadoAsync(loteId, EstadoLoteCafe.Agotado);
 
+        VentaDetalle detalleVentaAntes;
+        List<(int PresentacionCafeId, int TipoCafeId, int CantidadPaquetes)> existenciasAntes;
+        int movimientosAntes;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+            detalleVentaAntes = await db.VentaDetalles.AsNoTracking()
+                .SingleAsync(x => x.LoteCafeId == loteId);
+            existenciasAntes = await db.LotesCafeExistencias.AsNoTracking()
+                .Where(x => x.LoteCafeId == loteId)
+                .OrderBy(x => x.LoteCafeExistenciaId)
+                .Select(x => new ValueTuple<int, int, int>(
+                    x.PresentacionCafeId,
+                    x.TipoCafeId,
+                    x.CantidadPaquetes))
+                .ToListAsync();
+            movimientosAntes = await db.MovimientosLoteCafe.AsNoTracking()
+                .CountAsync(x => x.LoteCafeExistencia!.LoteCafeId == loteId);
+        }
+
+        var fechaNueva = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-2);
         var result = await ActualizarLoteAsync(
             factory,
             loteId,
             new ActualizarLoteCafeRequest
             {
-                CodigoLote = "LOTE-VENTA-BLOQUEADO",
-                FechaProduccion = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-2).ToDateOnly(),
+                CodigoLote = "LOTE-AGOTADO-VENTA-2",
+                FechaProduccion = fechaNueva.ToDateOnly(),
             });
 
-        Assert.Equal(OperationStatus.ValidationFailed, result.Status);
-        Assert.Contains("Lote", result.Errors.Keys);
+        Assert.True(result.IsSuccess, ResultMessage(result));
+        Assert.Equal("LOTE-AGOTADO-VENTA-2", result.Value!.CodigoLote);
+        Assert.Equal(fechaNueva, result.Value.FechaProduccion);
+        Assert.Equal(fechaNueva.AddMonths(3), result.Value.FechaVencimiento);
+        Assert.True(result.Value.PuedeEditarLote);
+        Assert.Empty(result.Value.MotivosNoEditarLote);
 
-        var detalle = await GetLoteAsync(factory, loteId);
-        Assert.False(detalle.PuedeEditarLote);
+        using var verify = factory.Services.CreateScope();
+        var verifyDb = verify.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var lote = await verifyDb.LotesCafeTerminado.AsNoTracking()
+            .SingleAsync(x => x.LoteCafeId == loteId);
+        Assert.Equal(EstadoLoteCafe.Agotado, lote.Estado);
+        var detalleVentaDespues = await verifyDb.VentaDetalles.AsNoTracking()
+            .SingleAsync(x => x.VentaDetalleId == detalleVentaAntes.VentaDetalleId);
+        Assert.Equal(detalleVentaAntes.VentaId, detalleVentaDespues.VentaId);
+        Assert.Equal(detalleVentaAntes.LoteCafeId, detalleVentaDespues.LoteCafeId);
+        Assert.Equal(detalleVentaAntes.CantidadPaquetes, detalleVentaDespues.CantidadPaquetes);
+        Assert.Equal(existenciasAntes, await verifyDb.LotesCafeExistencias.AsNoTracking()
+            .Where(x => x.LoteCafeId == loteId)
+            .OrderBy(x => x.LoteCafeExistenciaId)
+            .Select(x => new ValueTuple<int, int, int>(
+                x.PresentacionCafeId,
+                x.TipoCafeId,
+                x.CantidadPaquetes))
+            .ToListAsync());
+        Assert.Equal(
+            movimientosAntes,
+            await verifyDb.MovimientosLoteCafe.AsNoTracking()
+                .CountAsync(x => x.LoteCafeExistencia!.LoteCafeId == loteId));
+    }
+
+    [Fact]
+    public async Task ActualizarLote_ConVentaRegistrada_PermiteYNoModificaVentaSnapshotsNiInventario()
+    {
+        var factory = Factory;
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+        var compra = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
+        const string codigoOriginal = "LOTE-VENTA-ACTIVA";
+        var loteId = await CreateLoteAsync(factory, codigoOriginal, compra, catalogs);
+        await SeedVentaLoteAsync(factory, loteId, EstadoVenta.Registrada, catalogs.Presentacion250Id, catalogs.TipoGranoId);
+
+        VentaDetalle detalleVentaAntes;
+        List<(int PresentacionCafeId, int TipoCafeId, int CantidadPaquetes)> existenciasAntes;
+        int movimientosAntes;
+        decimal inventarioDisponibleAntes;
+        decimal inventarioConsumidoAntes;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+            var detalleVenta = await db.VentaDetalles.SingleAsync(x => x.LoteCafeId == loteId);
+            detalleVenta.CostoUnitarioMateriaPrimaAplicado = 400m;
+            detalleVenta.CostoUnitarioProduccionAplicado = 500m;
+            detalleVenta.CostoMateriaPrimaTotalAplicado = 400m;
+            detalleVenta.CostoProduccionTotalAplicado = 500m;
+            detalleVenta.TipoCosteoAplicado = TipoCosteoAplicado.Real;
+            await db.SaveChangesAsync();
+            detalleVentaAntes = await db.VentaDetalles.AsNoTracking()
+                .SingleAsync(x => x.VentaDetalleId == detalleVenta.VentaDetalleId);
+
+            existenciasAntes = await db.LotesCafeExistencias.AsNoTracking()
+                .Where(x => x.LoteCafeId == loteId)
+                .OrderBy(x => x.LoteCafeExistenciaId)
+                .Select(x => new ValueTuple<int, int, int>(
+                    x.PresentacionCafeId,
+                    x.TipoCafeId,
+                    x.CantidadPaquetes))
+                .ToListAsync();
+            movimientosAntes = await db.MovimientosLoteCafe.AsNoTracking()
+                .CountAsync(x => x.LoteCafeExistencia!.LoteCafeId == loteId);
+            var inventario = await db.InventariosCompraCafe.AsNoTracking()
+                .SingleAsync(x => x.CompraCafeId == compra.CompraCafeId);
+            inventarioDisponibleAntes = inventario.PesoDisponibleKg;
+            inventarioConsumidoAntes = inventario.PesoConsumidoKg;
+        }
+
+        var fechaNueva = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow).AddDays(-2);
+        var result = await ActualizarLoteAsync(
+            factory,
+            loteId,
+            new ActualizarLoteCafeRequest
+            {
+                CodigoLote = "LOTE-VENTA-PERMITIDA",
+                FechaProduccion = fechaNueva.ToDateOnly(),
+            });
+
+        Assert.True(result.IsSuccess, ResultMessage(result));
+        Assert.Equal("LOTE-VENTA-PERMITIDA", result.Value!.CodigoLote);
+        Assert.Equal(fechaNueva, result.Value.FechaProduccion);
+        Assert.Equal(fechaNueva.AddMonths(3), result.Value.FechaVencimiento);
+        Assert.True(result.Value.PuedeEditarLote);
+        Assert.True(result.Value.PuedeEditarMateriaPrima);
+        Assert.False(result.Value.PuedeEliminarse);
+        Assert.Empty(result.Value.MotivosNoEditarLote);
+        Assert.Empty(result.Value.MotivosNoEditarMateriaPrima);
+        Assert.Contains(
+            MotivosNoElegibilidadLoteCafe.VentaActiva,
+            result.Value.MotivosNoEliminarLote);
+
+        using (var verify = factory.Services.CreateScope())
+        {
+            var db = verify.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+            var detalleVentaDespues = await db.VentaDetalles.AsNoTracking()
+                .SingleAsync(x => x.VentaDetalleId == detalleVentaAntes.VentaDetalleId);
+            Assert.Equal(detalleVentaAntes.VentaId, detalleVentaDespues.VentaId);
+            Assert.Equal(detalleVentaAntes.LoteCafeId, detalleVentaDespues.LoteCafeId);
+            Assert.Equal(detalleVentaAntes.CantidadPaquetes, detalleVentaDespues.CantidadPaquetes);
+            Assert.Equal(
+                detalleVentaAntes.CostoUnitarioMateriaPrimaAplicado,
+                detalleVentaDespues.CostoUnitarioMateriaPrimaAplicado);
+            Assert.Equal(
+                detalleVentaAntes.CostoUnitarioProduccionAplicado,
+                detalleVentaDespues.CostoUnitarioProduccionAplicado);
+            Assert.Equal(
+                detalleVentaAntes.CostoMateriaPrimaTotalAplicado,
+                detalleVentaDespues.CostoMateriaPrimaTotalAplicado);
+            Assert.Equal(
+                detalleVentaAntes.CostoProduccionTotalAplicado,
+                detalleVentaDespues.CostoProduccionTotalAplicado);
+            Assert.Equal(
+                detalleVentaAntes.TipoCosteoAplicado,
+                detalleVentaDespues.TipoCosteoAplicado);
+            Assert.Equal(
+                0,
+                await db.AjustesCostoVenta.CountAsync(x =>
+                    x.VentaDetalleId == detalleVentaAntes.VentaDetalleId));
+
+            var existenciasDespues = await db.LotesCafeExistencias.AsNoTracking()
+                .Where(x => x.LoteCafeId == loteId)
+                .OrderBy(x => x.LoteCafeExistenciaId)
+                .Select(x => new ValueTuple<int, int, int>(
+                    x.PresentacionCafeId,
+                    x.TipoCafeId,
+                    x.CantidadPaquetes))
+                .ToListAsync();
+            Assert.Equal(existenciasAntes, existenciasDespues);
+            Assert.Equal(
+                movimientosAntes,
+                await db.MovimientosLoteCafe.AsNoTracking()
+                    .CountAsync(x => x.LoteCafeExistencia!.LoteCafeId == loteId));
+            var referencias = await db.MovimientosInventarioCompraCafe.AsNoTracking()
+                .Where(x => x.LoteCafeId == loteId)
+                .Select(x => x.Referencia)
+                .ToListAsync();
+            Assert.All(referencias, r => Assert.Contains(codigoOriginal, r));
+
+            var inventario = await db.InventariosCompraCafe.AsNoTracking()
+                .SingleAsync(x => x.CompraCafeId == compra.CompraCafeId);
+            Assert.Equal(inventarioDisponibleAntes, inventario.PesoDisponibleKg);
+            Assert.Equal(inventarioConsumidoAntes, inventario.PesoConsumidoKg);
+        }
     }
 
     [Theory]

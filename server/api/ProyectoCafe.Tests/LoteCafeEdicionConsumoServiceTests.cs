@@ -5,6 +5,7 @@ using ProyectoCafe.Application.Common;
 using ProyectoCafe.Application.DTOs.Inventario;
 using ProyectoCafe.Application.Services;
 using ProyectoCafe.Domain.Entities;
+using ProyectoCafe.Domain.Rules;
 using ProyectoCafe.Infrastructure.Data;
 using ProyectoCafe.Infrastructure.Repositories;
 using ProyectoCafe.Tests.Infrastructure;
@@ -221,6 +222,222 @@ public sealed class LoteCafeEdicionConsumoServiceTests : ProyectoCafeApiTestBase
         Assert.Equal(4m, inventario.PesoDisponibleKg);
         Assert.Equal(6m, inventario.PesoConsumidoKg);
         Assert.Equal(0, await db.EdicionesConsumoLote.CountAsync(x => x.LoteCafeId == loteId));
+    }
+
+    [Fact]
+    public async Task ActualizarConsumos_ConVentaActiva_AgregaYQuitaMateriaYGeneraAjusteSinAlterarVentaNiExistencias()
+    {
+        var factory = Factory;
+        var usuarioId = await factory.SeedUserWithPermissionsAsync("servicio-edicion-venta-activa@test.local");
+        var catalogs = await factory.SeedInventarioCafeCatalogsAsync();
+        var compraA = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
+        var compraB = await factory.SeedCompraCafeConSaldoAsync(pesoInicialKg: 100m);
+        var loteId = await CreateLoteAsync(
+            factory,
+            "LOTE-SERVICIO-VENTA-ACTIVA",
+            compraA,
+            catalogs,
+            [(compraA.CompraCafeId, 10m)]);
+
+        VentaDetalle detalleVentaAntes;
+        int movimientosLoteAntes;
+        int existenciaAntes;
+        decimal pesoProducidoAntes;
+        using (var setup = factory.Services.CreateScope())
+        {
+            var db = setup.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+            var now = DateTime.UtcNow;
+            var precio = new PrecioVenta
+            {
+                Nombre = $"Tarifa {Guid.NewGuid():N}",
+                PresentacionCafeId = catalogs.Presentacion250Id,
+                Precio = 25_000m,
+                Estado = EstadoCatalogoCafe.Activo,
+                CreadoEn = now,
+            };
+            db.PreciosVenta.Add(precio);
+            await db.SaveChangesAsync();
+
+            var numeroVenta = (await db.Ventas.MaxAsync(x => (int?)x.NumeroVenta) ?? 0) + 1;
+            var venta = new Venta
+            {
+                NumeroVenta = numeroVenta,
+                FechaVenta = now,
+                Estado = EstadoVenta.Registrada,
+                EstadoEntrega = EstadoEntregaVenta.PendientePreparacion,
+                Total = 50_000m,
+                CreadoEn = now,
+                Detalles =
+                [
+                    new VentaDetalle
+                    {
+                        LoteCafeId = loteId,
+                        PresentacionCafeId = catalogs.Presentacion250Id,
+                        TipoCafeId = catalogs.TipoGranoId,
+                        PrecioVentaId = precio.PrecioVentaId,
+                        CantidadPaquetes = 2,
+                        PrecioUnitario = 25_000m,
+                        Subtotal = 50_000m,
+                        CostoUnitarioMateriaPrimaAplicado = 900m,
+                        CostoUnitarioProduccionAplicado = 1_000m,
+                        CostoMateriaPrimaTotalAplicado = 1_800m,
+                        CostoProduccionTotalAplicado = 2_000m,
+                        TipoCosteoAplicado = TipoCosteoAplicado.Real,
+                        CreadoEn = now,
+                    },
+                ],
+            };
+            db.Ventas.Add(venta);
+            await db.SaveChangesAsync();
+            detalleVentaAntes = await db.VentaDetalles.AsNoTracking()
+                .SingleAsync(x => x.VentaId == venta.VentaId);
+
+            var lote = await db.LotesCafeTerminado.AsNoTracking()
+                .SingleAsync(x => x.LoteCafeId == loteId);
+            pesoProducidoAntes = lote.PesoProducidoKg!.Value;
+            movimientosLoteAntes = await db.MovimientosLoteCafe.AsNoTracking()
+                .CountAsync(x => x.LoteCafeExistencia!.LoteCafeId == loteId);
+            existenciaAntes = await db.LotesCafeExistencias.AsNoTracking()
+                .Where(x => x.LoteCafeId == loteId)
+                .SumAsync(x => x.CantidadPaquetes);
+        }
+
+        OperationResult<LoteCafeDetalleDto> result;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var service = scope.ServiceProvider.GetRequiredService<LoteCafeService>();
+            result = await service.ActualizarConsumosAsync(
+                loteId,
+                new ActualizarConsumosLoteRequest
+                {
+                    Consumos =
+                    [
+                        new ConsumoLoteCafeRequest
+                        {
+                            CompraCafeId = compraB.CompraCafeId,
+                            PesoKg = 15m,
+                        },
+                    ],
+                    Observacion = "Edición con venta activa: retira A y agrega B.",
+                },
+                usuarioId,
+                CancellationToken.None);
+        }
+
+        Assert.True(result.IsSuccess, string.Join("; ", result.Errors.SelectMany(x => x.Value)));
+        Assert.Equal(15m, result.Value!.PesoMateriaPrimaKg);
+        Assert.Equal(pesoProducidoAntes, result.Value.PesoProducidoKg);
+        Assert.True(result.Value.PuedeEditarMateriaPrima);
+        Assert.True(result.Value.PuedeEditarLote);
+        Assert.False(result.Value.PuedeEliminarse);
+        Assert.Empty(result.Value.MotivosNoEditarMateriaPrima);
+        Assert.Empty(result.Value.MotivosNoEditarLote);
+        Assert.Contains(
+            MotivosNoElegibilidadLoteCafe.VentaActiva,
+            result.Value.MotivosNoEliminarLote);
+        var consumo = Assert.Single(result.Value.Consumos);
+        Assert.Equal(compraB.CompraCafeId, consumo.CompraCafeId);
+        Assert.Equal(15m, consumo.PesoKg);
+
+        using var verify = factory.Services.CreateScope();
+        var verifyDb = verify.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+        var inventarioA = await verifyDb.InventariosCompraCafe.AsNoTracking()
+            .SingleAsync(x => x.CompraCafeId == compraA.CompraCafeId);
+        Assert.Equal(100m, inventarioA.PesoDisponibleKg);
+        Assert.Equal(0m, inventarioA.PesoConsumidoKg);
+        var inventarioB = await verifyDb.InventariosCompraCafe.AsNoTracking()
+            .SingleAsync(x => x.CompraCafeId == compraB.CompraCafeId);
+        Assert.Equal(85m, inventarioB.PesoDisponibleKg);
+        Assert.Equal(15m, inventarioB.PesoConsumidoKg);
+
+        var edicion = await verifyDb.EdicionesConsumoLote
+            .AsNoTracking()
+            .Include(x => x.Detalles)
+            .SingleAsync(x => x.LoteCafeId == loteId);
+        Assert.Equal(2, edicion.Detalles.Count);
+        Assert.Contains(
+            edicion.Detalles,
+            x => x.CompraCafeId == compraA.CompraCafeId &&
+                 x.PesoAnteriorKg == 10m &&
+                 x.PesoNuevoKg == 0m);
+        Assert.Contains(
+            edicion.Detalles,
+            x => x.CompraCafeId == compraB.CompraCafeId &&
+                 x.PesoAnteriorKg == 0m &&
+                 x.PesoNuevoKg == 15m);
+
+        var costoMateria = await verifyDb.CostosLote
+            .AsNoTracking()
+            .Include(x => x.DetallesMateriaPrima)
+            .SingleAsync(x =>
+                x.LoteCafeId == loteId &&
+                x.ClaseCostoLote == ClaseCostoLote.MateriaPrima &&
+                x.EstadoCosto == EstadoCosto.Activo);
+        Assert.Equal(15m, costoMateria.BaseCantidad);
+        Assert.Equal(
+            compraB.CompraCafeId,
+            Assert.Single(costoMateria.DetallesMateriaPrima).CompraCafeId);
+
+        var calculadora = new CostoLoteCalculadora(
+            new CostoLoteRepository(verifyDb),
+            new CatalogoCostoRepository(verifyDb));
+        var costeo = await calculadora.CalcularCosteoAsync(loteId, CancellationToken.None);
+        Assert.True(costeo.IsSuccess);
+        var sku = Assert.Single(
+            costeo.Value!.Presentaciones,
+            x => x.PresentacionCafeId == catalogs.Presentacion250Id &&
+                 x.TipoCafeId == catalogs.TipoGranoId);
+        Assert.NotNull(sku.CostoUnitario);
+
+        var detalleVentaDespues = await verifyDb.VentaDetalles.AsNoTracking()
+            .SingleAsync(x => x.VentaDetalleId == detalleVentaAntes.VentaDetalleId);
+        Assert.Equal(detalleVentaAntes.VentaId, detalleVentaDespues.VentaId);
+        Assert.Equal(detalleVentaAntes.LoteCafeId, detalleVentaDespues.LoteCafeId);
+        Assert.Equal(2, detalleVentaDespues.CantidadPaquetes);
+        Assert.Equal(
+            detalleVentaAntes.CostoUnitarioMateriaPrimaAplicado,
+            detalleVentaDespues.CostoUnitarioMateriaPrimaAplicado);
+        Assert.Equal(
+            detalleVentaAntes.CostoUnitarioProduccionAplicado,
+            detalleVentaDespues.CostoUnitarioProduccionAplicado);
+        Assert.Equal(
+            detalleVentaAntes.CostoMateriaPrimaTotalAplicado,
+            detalleVentaDespues.CostoMateriaPrimaTotalAplicado);
+        Assert.Equal(
+            detalleVentaAntes.CostoProduccionTotalAplicado,
+            detalleVentaDespues.CostoProduccionTotalAplicado);
+        Assert.Equal(
+            detalleVentaAntes.TipoCosteoAplicado,
+            detalleVentaDespues.TipoCosteoAplicado);
+
+        var ajuste = Assert.Single(await verifyDb.AjustesCostoVenta
+            .AsNoTracking()
+            .Where(x => x.VentaDetalleId == detalleVentaAntes.VentaDetalleId)
+            .ToListAsync());
+        Assert.Equal(detalleVentaAntes.VentaId, ajuste.VentaId);
+        Assert.Equal(costoMateria.CostoLoteId, ajuste.CostoLoteId);
+        Assert.Equal(2, ajuste.CantidadPaquetes);
+        Assert.Equal(
+            CosteoReglas.RedondearMoneda(
+                sku.CostoUnitario!.Value * ajuste.CantidadPaquetes -
+                detalleVentaAntes.CostoProduccionTotalAplicado!.Value),
+            ajuste.Monto);
+
+        var loteDespues = await verifyDb.LotesCafeTerminado.AsNoTracking()
+            .SingleAsync(x => x.LoteCafeId == loteId);
+        Assert.Equal(pesoProducidoAntes, loteDespues.PesoProducidoKg);
+        Assert.Equal(
+            existenciaAntes,
+            await verifyDb.LotesCafeExistencias.AsNoTracking()
+                .Where(x => x.LoteCafeId == loteId)
+                .SumAsync(x => x.CantidadPaquetes));
+        Assert.Equal(
+            movimientosLoteAntes,
+            await verifyDb.MovimientosLoteCafe.AsNoTracking()
+                .CountAsync(x => x.LoteCafeExistencia!.LoteCafeId == loteId));
+        Assert.Equal(
+            1,
+            await verifyDb.EdicionesConsumoLote.CountAsync(x => x.LoteCafeId == loteId));
     }
 
     [Fact]

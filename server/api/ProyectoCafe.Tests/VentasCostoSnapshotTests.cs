@@ -170,6 +170,29 @@ public sealed class VentasCostoSnapshotTests : ProyectoCafeApiTestBase, IClassFi
         Assert.Null(venta.CostoProduccionAplicado);
         Assert.Null(venta.UtilidadBruta);
         Assert.Null(venta.MargenBruto);
+
+        var rentabilidad = await ObtenerRentabilidadAsync(factory, escenario.LoteCafeId);
+        var lineaRentabilidad = Assert.Single(rentabilidad.Ventas);
+        Assert.Null(lineaRentabilidad.CostoAplicado);
+        Assert.Equal(0m, lineaRentabilidad.CostoAjustes);
+        Assert.Null(lineaRentabilidad.CostoAplicadoActualizado);
+        Assert.False(lineaRentabilidad.TieneCosto);
+        Assert.Null(lineaRentabilidad.Utilidad);
+        Assert.Null(lineaRentabilidad.Margen);
+        Assert.Equal(0m, rentabilidad.CostoVendido);
+        Assert.Equal(1, rentabilidad.LineasVenta);
+        Assert.Equal(0, rentabilidad.LineasConCosto);
+        Assert.Equal(0m, rentabilidad.CoberturaPorcentaje);
+        Assert.Null(rentabilidad.MargenBruto);
+        Assert.Null(rentabilidad.MargenNeto);
+        Assert.Contains(rentabilidad.Advertencias, a => a.Contains("costo trazable"));
+
+        var resumen = await ObtenerResumenRentabilidadAsync(factory);
+        Assert.Equal(0m, resumen.Kpis.CostoVendido);
+        Assert.Equal(1, resumen.LineasVenta);
+        Assert.Equal(0, resumen.LineasConCosto);
+        Assert.Equal(0m, resumen.CoberturaPorcentaje);
+        Assert.Contains(resumen.Advertencias, a => a.Contains("costo trazable"));
     }
 
     [Fact]
@@ -1060,6 +1083,247 @@ public sealed class VentasCostoSnapshotTests : ProyectoCafeApiTestBase, IClassFi
         Assert.Equal(
             costeoFinal.CostoTotal,
             rentabilidad.CostoVendido + rentabilidad.CostoInventarioDisponible);
+    }
+
+    [Fact]
+    public async Task VentaSinCosto_RecibePrimerAjusteYActualizaCostoEfectivo()
+    {
+        var factory = Factory;
+        using var client = await CreateClientAsync(
+            factory,
+            "venta-snapshot-sincosto-primer-ajuste@test.local");
+        var escenario = await SeedEscenarioAsync(factory, costear: false, conVendedor: false);
+        var ventaId = await CrearVentaAsync(factory, client, escenario, cantidad: 1);
+
+        var ventaAntes = await GetVentaAsync(client, ventaId);
+        var detalleAntes = Assert.Single(ventaAntes.Detalles);
+        Assert.Null(detalleAntes.CostoUnitarioProduccionAplicado);
+        Assert.Null(detalleAntes.CostoProduccionTotalAplicado);
+        Assert.Equal(TipoCosteoAplicado.SinCosto, (TipoCosteoAplicado)detalleAntes.TipoCosteoAplicado!.Value);
+        Assert.Empty(detalleAntes.AjustesCosto);
+        Assert.Null(ventaAntes.CostoProduccionAplicado);
+
+        var gastoId = await RegistrarGastoAsync(
+            factory,
+            escenario.LoteCafeId,
+            "Gasto que activa el costo de una venta sin costo",
+            50_000m);
+
+        var costoDespues = await ObtenerCostoAsync(
+            factory,
+            escenario.LoteCafeId,
+            escenario.Presentacion250Id,
+            escenario.TipoCafeId);
+        Assert.NotNull(costoDespues);
+        Assert.NotNull(costoDespues!.CostoUnitarioProduccion);
+        var costoUnitarioEsperado = costoDespues.CostoUnitarioProduccion!.Value;
+        var costoTotalEsperado = CosteoReglas.RedondearMoneda(costoUnitarioEsperado);
+
+        var ventaDespues = await GetVentaAsync(client, ventaId);
+        var detalleDespues = Assert.Single(ventaDespues.Detalles);
+        Assert.Null(detalleDespues.CostoUnitarioProduccionAplicado);
+        Assert.Null(detalleDespues.CostoProduccionTotalAplicado);
+        Assert.Null(detalleDespues.CostoUnitarioMateriaPrimaAplicado);
+        Assert.Null(detalleDespues.CostoMateriaPrimaTotalAplicado);
+        Assert.Equal(TipoCosteoAplicado.SinCosto, (TipoCosteoAplicado)detalleDespues.TipoCosteoAplicado!.Value);
+        Assert.Equal(costoTotalEsperado, detalleDespues.CostoProduccionTotalAjustes);
+        Assert.Equal(costoTotalEsperado, detalleDespues.CostoProduccionTotalActualizado);
+        Assert.Equal(costoUnitarioEsperado, detalleDespues.CostoUnitarioProduccionActualizado);
+        var utilidadLineaEsperada = CosteoReglas.RedondearMoneda(
+            detalleDespues.Subtotal - costoTotalEsperado);
+        Assert.Equal(utilidadLineaEsperada, detalleDespues.UtilidadLinea);
+        Assert.Equal(
+            CosteoReglas.RedondearPorcentaje(
+                utilidadLineaEsperada / detalleDespues.Subtotal * 100m),
+            detalleDespues.MargenLinea);
+        Assert.Equal(costoTotalEsperado, ventaDespues.CostoProduccionAplicado);
+        Assert.Null(ventaDespues.CostoProduccionOriginal);
+        Assert.Equal(costoTotalEsperado, ventaDespues.CostoProduccionAjustes);
+        var utilidadVentaEsperada = CosteoReglas.RedondearMoneda(
+            ventaDespues.Total - costoTotalEsperado);
+        Assert.Equal(utilidadVentaEsperada, ventaDespues.UtilidadBruta);
+        Assert.Equal(
+            CosteoReglas.RedondearPorcentaje(
+                utilidadVentaEsperada / ventaDespues.Total * 100m),
+            ventaDespues.MargenBruto);
+
+        var ajuste = Assert.Single(detalleDespues.AjustesCosto);
+        Assert.Equal(gastoId, ajuste.CostoLoteId);
+        Assert.Equal(costoUnitarioEsperado, ajuste.CostoUnitarioNuevo);
+        Assert.Equal(0m, ajuste.CostoUnitarioAnterior);
+        Assert.Equal(costoTotalEsperado, ajuste.Monto);
+
+        var rentabilidad = await ObtenerRentabilidadAsync(factory, escenario.LoteCafeId);
+        var lineaRentabilidad = Assert.Single(rentabilidad.Ventas);
+        Assert.Null(lineaRentabilidad.CostoAplicado);
+        Assert.Equal(costoTotalEsperado, lineaRentabilidad.CostoAjustes);
+        Assert.Equal(costoTotalEsperado, lineaRentabilidad.CostoAplicadoActualizado);
+        Assert.Equal(costoTotalEsperado, lineaRentabilidad.CostoActual);
+        Assert.True(lineaRentabilidad.TieneCosto);
+        Assert.Equal(utilidadLineaEsperada, lineaRentabilidad.Utilidad);
+        Assert.Equal(
+            CosteoReglas.RedondearPorcentaje(
+                utilidadLineaEsperada / lineaRentabilidad.Subtotal * 100m),
+            lineaRentabilidad.Margen);
+        Assert.Equal(1, rentabilidad.LineasVenta);
+        Assert.Equal(1, rentabilidad.LineasConCosto);
+        Assert.Equal(100m, rentabilidad.CoberturaPorcentaje);
+        Assert.Equal(costoTotalEsperado, rentabilidad.CostoVendido);
+        Assert.Equal(utilidadVentaEsperada, rentabilidad.UtilidadBruta);
+        Assert.NotNull(rentabilidad.MargenBruto);
+        Assert.NotNull(rentabilidad.MargenNeto);
+        Assert.DoesNotContain(
+            rentabilidad.Advertencias,
+            a => a.Contains("costo trazable"));
+        var presentacionRentabilidad = Assert.Single(
+            rentabilidad.Presentaciones,
+            p => p.PresentacionCafeId == escenario.Presentacion250Id &&
+                 p.TipoCafeId == escenario.TipoCafeId);
+        Assert.Equal(costoTotalEsperado, presentacionRentabilidad.CostoVendido);
+        Assert.NotNull(presentacionRentabilidad.MargenBruto);
+        Assert.NotNull(presentacionRentabilidad.MargenNeto);
+
+        var resumen = await ObtenerResumenRentabilidadAsync(factory);
+        Assert.Equal(1, resumen.LineasVenta);
+        Assert.Equal(1, resumen.LineasConCosto);
+        Assert.Equal(100m, resumen.CoberturaPorcentaje);
+        Assert.Equal(costoTotalEsperado, resumen.Kpis.CostoVendido);
+        Assert.Equal(utilidadVentaEsperada, resumen.Kpis.UtilidadBruta);
+        Assert.DoesNotContain(
+            resumen.Advertencias,
+            a => a.Contains("costo trazable"));
+        var presentacionResumen = Assert.Single(
+            resumen.TopPresentaciones,
+            p => p.PresentacionCafeId == escenario.Presentacion250Id &&
+                 p.TipoCafeId == escenario.TipoCafeId);
+        Assert.Equal(costoTotalEsperado, presentacionResumen.CostoVendido);
+    }
+
+    [Fact]
+    public async Task VentaCanceladaSinCostoConAjuste_SeExcluyeDeRentabilidadYCobertura()
+    {
+        var factory = Factory;
+        using var client = await CreateClientAsync(
+            factory,
+            "venta-snapshot-sincosto-cancelada@test.local");
+        var escenario = await SeedEscenarioAsync(factory, costear: false, conVendedor: false);
+        var ventaActivaId = await CrearVentaAsync(factory, client, escenario, cantidad: 1);
+        var ventaCanceladaId = await CrearVentaAsync(factory, client, escenario, cantidad: 1);
+
+        await RegistrarGastoAsync(
+            factory,
+            escenario.LoteCafeId,
+            "Gasto posterior a venta sin costo con cancelacion",
+            50_000m);
+
+        var cancelar = await client.PostAsJsonAsync(
+            $"/api/v1/ventas/ventas/{ventaCanceladaId}/cancelar",
+            new { motivo = "Cancelada tras recibir ajuste de costo" });
+        Assert.Equal(HttpStatusCode.NoContent, cancelar.StatusCode);
+
+        var rentabilidad = await ObtenerRentabilidadAsync(factory, escenario.LoteCafeId);
+        var lineaRentabilidad = Assert.Single(rentabilidad.Ventas);
+        Assert.Equal(ventaActivaId, lineaRentabilidad.VentaId);
+        Assert.Null(lineaRentabilidad.CostoAplicado);
+        Assert.NotNull(lineaRentabilidad.CostoAplicadoActualizado);
+        Assert.True(lineaRentabilidad.TieneCosto);
+        Assert.Equal(lineaRentabilidad.CostoAplicadoActualizado, rentabilidad.CostoVendido);
+        Assert.Equal(1, rentabilidad.LineasVenta);
+        Assert.Equal(1, rentabilidad.LineasConCosto);
+        Assert.Equal(100m, rentabilidad.CoberturaPorcentaje);
+
+        var resumen = await ObtenerResumenRentabilidadAsync(factory);
+        Assert.Equal(20_000m, resumen.Kpis.Ingresos);
+        Assert.Equal(lineaRentabilidad.CostoAplicadoActualizado, resumen.Kpis.CostoVendido);
+        Assert.Equal(1, resumen.LineasVenta);
+        Assert.Equal(1, resumen.LineasConCosto);
+        Assert.Equal(100m, resumen.CoberturaPorcentaje);
+    }
+
+    [Fact]
+    public async Task SincronizarMateriaPrimaConVentaActiva_GeneraAjusteSinAlterarSnapshot()
+    {
+        var factory = Factory;
+        using var client = await CreateClientAsync(
+            factory,
+            "venta-snapshot-materia-prima-activa@test.local");
+        var escenario = await SeedEscenarioAsync(factory, costear: true, conVendedor: false);
+        var ventaId = await CrearVentaAsync(factory, client, escenario, cantidad: 1);
+        var ventaAntes = await GetVentaAsync(client, ventaId);
+        var detalleAntes = Assert.Single(ventaAntes.Detalles);
+        Assert.NotNull(detalleAntes.CostoProduccionTotalAplicado);
+        Assert.NotNull(detalleAntes.CostoUnitarioProduccionAplicado);
+        Assert.Empty(detalleAntes.AjustesCosto);
+
+        int materiaId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ProyectoCafeDbContext>();
+            var movimiento = await db.MovimientosInventarioCompraCafe.SingleAsync(x =>
+                x.LoteCafeId == escenario.LoteCafeId &&
+                x.TipoMovimiento == TipoMovimientoInventarioCompraCafe.ConsumoLote);
+            movimiento.PesoKg = 20m;
+            await db.SaveChangesAsync();
+            materiaId = await db.CostosLote.AsNoTracking()
+                .Where(c => c.LoteCafeId == escenario.LoteCafeId &&
+                            c.ClaseCostoLote == ClaseCostoLote.MateriaPrima &&
+                            c.EstadoCosto == EstadoCosto.Activo)
+                .Select(c => c.CostoLoteId)
+                .SingleAsync();
+
+            var service = scope.ServiceProvider.GetRequiredService<CostoLoteService>();
+            Assert.Equal(
+                1,
+                await service.SincronizarMateriaPrimaAsync(escenario.LoteCafeId, default));
+            Assert.Equal(
+                0,
+                await service.SincronizarMateriaPrimaAsync(escenario.LoteCafeId, default));
+        }
+
+        var costoDespues = await ObtenerCostoAsync(
+            factory,
+            escenario.LoteCafeId,
+            escenario.Presentacion250Id,
+            escenario.TipoCafeId);
+        Assert.NotNull(costoDespues);
+        Assert.NotNull(costoDespues!.CostoUnitarioProduccion);
+        Assert.True(
+            costoDespues.CostoUnitarioProduccion >
+            detalleAntes.CostoUnitarioProduccionAplicado);
+        var costoLineaEsperado = CosteoReglas.RedondearMoneda(
+            costoDespues.CostoUnitarioProduccion!.Value);
+        var ajusteEsperado = CosteoReglas.RedondearMoneda(
+            costoLineaEsperado -
+            detalleAntes.CostoProduccionTotalAplicado!.Value);
+
+        var ventaDespues = await GetVentaAsync(client, ventaId);
+        var detalleDespues = Assert.Single(ventaDespues.Detalles);
+        Assert.Equal(
+            detalleAntes.CostoUnitarioProduccionAplicado,
+            detalleDespues.CostoUnitarioProduccionAplicado);
+        Assert.Equal(
+            detalleAntes.CostoUnitarioMateriaPrimaAplicado,
+            detalleDespues.CostoUnitarioMateriaPrimaAplicado);
+        Assert.Equal(
+            detalleAntes.CostoProduccionTotalAplicado,
+            detalleDespues.CostoProduccionTotalAplicado);
+        Assert.Equal(
+            detalleAntes.TipoCosteoAplicado,
+            detalleDespues.TipoCosteoAplicado);
+        Assert.Equal(ajusteEsperado, detalleDespues.CostoProduccionTotalAjustes);
+        Assert.Equal(costoLineaEsperado, detalleDespues.CostoProduccionTotalActualizado);
+        Assert.Equal(costoLineaEsperado, ventaDespues.CostoProduccionAplicado);
+        Assert.Equal(ventaAntes.CostoProduccionOriginal, ventaDespues.CostoProduccionOriginal);
+
+        var ajuste = Assert.Single(detalleDespues.AjustesCosto);
+        Assert.Equal(materiaId, ajuste.CostoLoteId);
+        Assert.Equal("Materia prima", ajuste.Concepto);
+        Assert.Equal("Costo posterior: Materia prima", ajuste.Observacion);
+        Assert.Equal(ajusteEsperado, ajuste.Monto);
+        Assert.Equal(
+            detalleAntes.CostoProduccionTotalAplicado.Value,
+            ajuste.CostoUnitarioAnterior);
+        Assert.Equal(costoDespues.CostoUnitarioProduccion, ajuste.CostoUnitarioNuevo);
     }
 
     [Fact]

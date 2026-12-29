@@ -132,7 +132,6 @@ public sealed class CostoLoteRepository(ProyectoCafeDbContext db) : ICostoLoteRe
         await _db.VentaDetalles
             .AsNoTracking()
             .Where(d => d.LoteCafeId == loteCafeId &&
-                        d.CostoProduccionTotalAplicado != null &&
                         d.Venta!.Estado == EstadoVenta.Registrada)
             .OrderBy(d => d.VentaId)
             .ThenBy(d => d.VentaDetalleId)
@@ -144,7 +143,7 @@ public sealed class CostoLoteRepository(ProyectoCafeDbContext db) : ICostoLoteRe
                 TipoCafeId = d.TipoCafeId,
                 CantidadPaquetes = d.CantidadPaquetes,
                 CostoUnitarioProduccionAplicado = d.CostoUnitarioProduccionAplicado,
-                CostoProduccionTotalAplicado = d.CostoProduccionTotalAplicado!.Value,
+                CostoProduccionTotalAplicado = d.CostoProduccionTotalAplicado,
                 AjustesAcumulados = _db.AjustesCostoVenta
                     .Where(a => a.VentaDetalleId == d.VentaDetalleId)
                     .Sum(a => (decimal?)a.Monto) ?? 0m,

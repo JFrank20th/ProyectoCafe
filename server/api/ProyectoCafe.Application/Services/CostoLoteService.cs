@@ -75,11 +75,18 @@ public sealed class CostoLoteService(
     /// <summary>
     /// Sincroniza de forma idempotente el único costo activo de materia prima
     /// del lote con sus consumos actuales. Cada consumo queda trazado como un
-    /// detalle del costo. No actúa sobre lotes históricos, lotes con ventas
-    /// activas ni lotes con movimientos bloqueantes.
+    /// detalle del costo. No actúa sobre lotes históricos ni lotes con
+    /// movimientos bloqueantes. Si el lote tiene ventas activas, los cambios se
+    /// reflejan como ajustes acumulativos sin alterar sus snapshots.
     /// </summary>
+    public Task<int> SincronizarMateriaPrimaAsync(
+        int loteCafeId,
+        CancellationToken ct) =>
+        SincronizarMateriaPrimaAsync(loteCafeId, null, ct);
+
     public async Task<int> SincronizarMateriaPrimaAsync(
         int loteCafeId,
+        int? usuarioId,
         CancellationToken ct) =>
         await _unitOfWork.ExecuteInTransactionAsync(
             async token =>
@@ -100,8 +107,7 @@ public sealed class CostoLoteService(
                     return 0;
                 }
 
-                if (await _costos.LoteTieneVentasActivasAsync(loteCafeId, token) ||
-                    await _costos.TieneMovimientosBloqueantesAsync(
+                if (await _costos.TieneMovimientosBloqueantesAsync(
                         loteCafeId,
                         token))
                 {
@@ -122,6 +128,7 @@ public sealed class CostoLoteService(
                 return await SincronizarMateriaPrimaEnTransaccionAsync(
                     lote,
                     consumos,
+                    usuarioId,
                     token);
             },
             ct);
@@ -467,7 +474,8 @@ public sealed class CostoLoteService(
             var costoNuevoTotal = CosteoReglas.RedondearMoneda(
                 costoUnitarioNuevo * linea.CantidadPaquetes);
             var costoEfectivoAnterior = CosteoReglas.RedondearMoneda(
-                linea.CostoProduccionTotalAplicado + linea.AjustesAcumulados);
+                (linea.CostoProduccionTotalAplicado ?? 0m) +
+                linea.AjustesAcumulados);
             var montoAjuste = CosteoReglas.RedondearMoneda(
                 costoNuevoTotal - costoEfectivoAnterior);
             if (montoAjuste == 0m)
@@ -541,6 +549,7 @@ public sealed class CostoLoteService(
     private async Task<int> SincronizarMateriaPrimaEnTransaccionAsync(
         LoteCafeTerminado lote,
         IReadOnlyList<ConsumoLoteCostoRow> consumos,
+        int? usuarioId,
         CancellationToken ct)
     {
         var now = BusinessTime.GetUtcNow(_timeProvider);
@@ -571,6 +580,12 @@ public sealed class CostoLoteService(
             }
 
             await _unitOfWork.SaveChangesAsync(ct);
+            await RegistrarAjustesCostoVentaAsync(
+                lote.LoteCafeId,
+                existentes[0],
+                usuarioId,
+                now,
+                ct);
             return 1;
         }
 
@@ -666,6 +681,12 @@ public sealed class CostoLoteService(
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
+        await RegistrarAjustesCostoVentaAsync(
+            lote.LoteCafeId,
+            principal,
+            usuarioId,
+            now,
+            ct);
         return 1;
     }
 

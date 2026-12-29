@@ -421,7 +421,19 @@ export function puedoEditarMateriaPrima(lote: LoteCafeResumen): boolean {
 }
 
 export function puedoEditarLote(lote: LoteCafeResumen): boolean {
-  return lote.estado === 1 && lote.puedeEditarLote === true;
+  return (
+    (lote.estado === 1 || lote.estado === 2) &&
+    lote.puedeEditarLote === true
+  );
+}
+
+/**
+ * El backend solo emite `VentaActiva` en los motivos de eliminación desde que
+ * las ventas activas dejaron de bloquear la edición. Se usa para avisar que la
+ * edición recalculará costos mediante ajustes, sin deshabilitar las acciones.
+ */
+export function loteTieneVentasActivas(lote: LoteCafeResumen): boolean {
+  return (lote.motivosNoEliminarLote ?? []).includes('VentaActiva');
 }
 
 export const MOTIVOS_NO_ELEGIBILIDAD_LOTE_CAFE = [
@@ -465,6 +477,15 @@ export function motivosNoElegibilidadLoteKeys(
     .filter((key): key is string => key !== null);
 
   return Array.from(new Set(keys));
+}
+
+/** Motivos visibles para edición: `VentaActiva` solo aplica a la eliminación. */
+export function motivosNoElegibilidadEdicionLoteKeys(
+  motivos: readonly string[] | undefined,
+): string[] {
+  return motivosNoElegibilidadLoteKeys(
+    (motivos ?? []).filter((motivo) => motivo !== 'VentaActiva'),
+  );
 }
 
 export function isCatalogoActivo(estado: EstadoCatalogoCafe): boolean {

@@ -823,11 +823,12 @@ public sealed class LoteCafeService(
     }
 
     /// <summary>
-    /// Edita los consumos de materia prima de un lote ya creado sin ventas
-    /// activas ni movimientos bloqueantes. Versiona el ledger (marca los consumos
-    /// anteriores como no vigentes y registra reversas y consumos nuevos), ajusta
-    /// el inventario por deltas, guarda la auditoría y resincroniza el costo de
-    /// materia prima dentro de la misma transacción.
+    /// Edita los consumos de materia prima de un lote ya creado sin movimientos
+    /// bloqueantes. Versiona el ledger (marca los consumos anteriores como no
+    /// vigentes y registra reversas y consumos nuevos), ajusta el inventario por
+    /// deltas, guarda la auditoría y resincroniza el costo de materia prima dentro
+    /// de la misma transacción. Si el lote tiene ventas activas, el costo se
+    /// refleja mediante ajustes de costo de venta sin alterar sus snapshots.
     /// </summary>
     public async Task<OperationResult<LoteCafeDetalleDto>> ActualizarConsumosAsync(
         int loteCafeId,
@@ -1116,16 +1117,17 @@ public sealed class LoteCafeService(
         await _inventarios.AddEdicionConsumoLoteDetallesAsync(detalles, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        await _costos.SincronizarMateriaPrimaAsync(loteCafeId, ct);
+        await _costos.SincronizarMateriaPrimaAsync(loteCafeId, usuarioId, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
         return OperationResult<int>.Success(loteCafeId);
     }
 
     /// <summary>
-    /// Edita el código y la fecha de tueste de un lote activo sin ventas activas.
-    /// El vencimiento siempre se recalcula como tueste + 3 meses y no se
-    /// reescriben las referencias históricas del ledger.
+    /// Edita el código y la fecha de tueste de un lote activo, incluso con ventas
+    /// activas. El vencimiento siempre se recalcula como tueste + 3 meses y no se
+    /// reescriben snapshots de venta, existencias ni referencias históricas del
+    /// ledger.
     /// </summary>
     public async Task<OperationResult<LoteCafeDetalleDto>> ActualizarLoteAsync(
         int loteCafeId,
@@ -1802,12 +1804,6 @@ public sealed class LoteCafeService(
                         "Trazabilidad",
                         "El lote no tiene trazabilidad completa de materia prima. Utilice la regularización de trazabilidad.");
                     break;
-                case MotivosNoElegibilidadLoteCafe.VentaActiva:
-                    AddError(
-                        errors,
-                        "Lote",
-                        "El lote tiene ventas activas y no se puede editar su materia prima.");
-                    break;
                 case MotivosNoElegibilidadLoteCafe.MovimientoBloqueante:
                     AddError(
                         errors,
@@ -1842,13 +1838,7 @@ public sealed class LoteCafeService(
                     AddError(
                         errors,
                         "Estado",
-                        "Solo se pueden editar lotes con estado activo.");
-                    break;
-                case MotivosNoElegibilidadLoteCafe.VentaActiva:
-                    AddError(
-                        errors,
-                        "Lote",
-                        "El lote tiene ventas activas y no se puede editar.");
+                        "Solo se pueden editar lotes con estado activo o agotado.");
                     break;
             }
         }

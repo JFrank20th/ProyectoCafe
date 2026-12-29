@@ -196,7 +196,8 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
                 d.CantidadPaquetes,
                 d.EsObsequio,
                 d.PrecioReferenciaUnitario,
-                LineaConCosto = d.CostoProduccionTotalAplicado != null,
+                LineaConCosto = d.CostoProduccionTotalAplicado != null ||
+                    d.AjustesCosto.Any(),
                 VentaTotal = v.Total,
                 CostoVentaTotal = t.Costo,
                 ComisionMonto = v.ComisionVenta == null ||
@@ -426,6 +427,9 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
         var ajustesPorDetalle = ajustes
             .GroupBy(a => a.VentaDetalleId)
             .ToDictionary(g => g.Key, g => g.Sum(a => a.Monto));
+        var detallesConAjustes = ajustes
+            .Select(a => a.VentaDetalleId)
+            .ToHashSet();
         var ajustesPorVenta = ajustes
             .GroupBy(a => a.VentaId)
             .ToDictionary(g => g.Key, g => g.Sum(a => a.Monto));
@@ -435,9 +439,11 @@ public sealed class RentabilidadRepository(ProyectoCafeDbContext db) : IRentabil
             row.CostoAjustes = CosteoReglas.RedondearMoneda(
                 ajustesPorDetalle.GetValueOrDefault(row.VentaDetalleId));
             row.CostoProduccionTotalActualizado =
-                row.CostoProduccionTotalAplicado.HasValue
+                row.CostoProduccionTotalAplicado.HasValue ||
+                detallesConAjustes.Contains(row.VentaDetalleId)
                     ? CosteoReglas.RedondearMoneda(
-                        row.CostoProduccionTotalAplicado.Value + row.CostoAjustes)
+                        (row.CostoProduccionTotalAplicado ?? 0m) +
+                        row.CostoAjustes)
                     : null;
             row.CostoVentaTotal = CosteoReglas.RedondearMoneda(
                 row.CostoVentaTotal + ajustesPorVenta.GetValueOrDefault(row.VentaId));
