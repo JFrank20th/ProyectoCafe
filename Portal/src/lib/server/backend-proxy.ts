@@ -163,6 +163,7 @@ const BACKEND_ROUTE_RULES: readonly RouteRule[] = [
   { pattern: /^\/api\/v1\/ventas\/previsualizacion$/, methods: ['GET'] },
   { pattern: /^\/api\/v1\/ventas\/ventas$/, methods: ['GET', 'POST'] },
   { pattern: /^\/api\/v1\/ventas\/ventas\/lotes$/, methods: ['GET'] },
+  { pattern: /^\/api\/v1\/ventas\/ventas\/resumen-clientes$/, methods: ['GET'] },
   { pattern: new RegExp(`^/api/v1/ventas/ventas/${ID}$`), methods: ['GET'] },
   { pattern: new RegExp(`^/api/v1/ventas/ventas/${ID}/pagos$`), methods: ['GET', 'POST'] },
   {

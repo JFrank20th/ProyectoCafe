@@ -228,6 +228,18 @@ test('backend proxy rejects paths and methods outside the allowlist before calli
   assert.equal(isAllowedBackendRoute('/api/v1/ventas/ventas/lotes', 'POST'), false);
   assert.equal(isAllowedBackendRoute('/api/v1/ventas/ventas/lotes/1', 'GET'), false);
   assert.equal(
+    isAllowedBackendRoute('/api/v1/ventas/ventas/resumen-clientes', 'GET'),
+    true,
+  );
+  assert.equal(
+    isAllowedBackendRoute('/api/v1/ventas/ventas/resumen-clientes', 'POST'),
+    false,
+  );
+  assert.equal(
+    isAllowedBackendRoute('/api/v1/ventas/ventas/resumen-clientes/1', 'GET'),
+    false,
+  );
+  assert.equal(
     isAllowedBackendRoute('/api/v1/ventas/ventas/42/pagos/9/anular', 'POST'),
     true,
   );
@@ -236,6 +248,34 @@ test('backend proxy rejects paths and methods outside the allowlist before calli
     false,
   );
   assert.equal(isAllowedBackendRoute('/api/public/v1/products', 'GET'), false);
+});
+
+test('GET /api/backend/api/v1/ventas/ventas/resumen-clientes forwards the grouped history query', async () => {
+  installBackendEnv();
+  mockFetch(() => jsonResponse({ items: [], totalGrupos: 0, totalVentas: 0 }));
+
+  const response = await GET(
+    request(
+      'api/v1/ventas/ventas/resumen-clientes?sinCliente=true&ordenarPor=total&direccion=desc&pagina=1&tamanoPagina=25',
+      {
+        headers: {
+          cookie: 'pc_at=session-token',
+          origin: 'http://localhost:3010',
+        },
+      },
+    ),
+    context(['api', 'v1', 'ventas', 'ventas', 'resumen-clientes']),
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(calls.length, 1);
+  assert.equal(
+    calls[0].url,
+    'http://api.internal:8080/api/v1/ventas/ventas/resumen-clientes?sinCliente=true&ordenarPor=total&direccion=desc&pagina=1&tamanoPagina=25',
+  );
+  assert.equal(calls[0].init.method, 'GET');
+  const upstream = new Headers(calls[0].init.headers);
+  assert.equal(upstream.get('cookie'), 'pc_at=session-token');
 });
 
 test('POST /api/backend/api/v1/ventas/ventas/42/pagos/9/anular forwards the annulment request', async () => {
