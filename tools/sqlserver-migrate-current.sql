@@ -5628,7 +5628,7 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20261229180313_AgregarDescuentoVentaDetalle'
 )
 BEGIN
-    ALTER TABLE [Ventas].[VentaDetalles] ADD CONSTRAINT [CK_Ventas_VentaDetalles_DescuentoMontoNoNegativo] CHECK ([DescuentoMonto] >= 0);
+    EXEC(N'ALTER TABLE [Ventas].[VentaDetalles] ADD CONSTRAINT [CK_Ventas_VentaDetalles_DescuentoMontoNoNegativo] CHECK ([DescuentoMonto] >= 0);');
 END;
 
 IF NOT EXISTS (
@@ -5636,7 +5636,7 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20261229180313_AgregarDescuentoVentaDetalle'
 )
 BEGIN
-    ALTER TABLE [Ventas].[VentaDetalles] ADD CONSTRAINT [CK_Ventas_VentaDetalles_DescuentoMontoMenorSubtotal] CHECK ([DescuentoMonto] = 0 OR [DescuentoMonto] < [Subtotal]);
+    EXEC(N'ALTER TABLE [Ventas].[VentaDetalles] ADD CONSTRAINT [CK_Ventas_VentaDetalles_DescuentoMontoMenorSubtotal] CHECK ([DescuentoMonto] = 0 OR [DescuentoMonto] < [Subtotal]);');
 END;
 
 IF NOT EXISTS (
@@ -5644,7 +5644,7 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20261229180313_AgregarDescuentoVentaDetalle'
 )
 BEGIN
-    ALTER TABLE [Ventas].[VentaDetalles] ADD CONSTRAINT [CK_Ventas_VentaDetalles_DescuentoPorcentaje] CHECK ([DescuentoPorcentaje] IS NULL OR ([DescuentoPorcentaje] > 0 AND [DescuentoPorcentaje] < 100));
+    EXEC(N'ALTER TABLE [Ventas].[VentaDetalles] ADD CONSTRAINT [CK_Ventas_VentaDetalles_DescuentoPorcentaje] CHECK ([DescuentoPorcentaje] IS NULL OR ([DescuentoPorcentaje] > 0 AND [DescuentoPorcentaje] < 100));');
 END;
 
 IF NOT EXISTS (
@@ -5652,7 +5652,7 @@ IF NOT EXISTS (
     WHERE [MigrationId] = N'20261229180313_AgregarDescuentoVentaDetalle'
 )
 BEGIN
-    ALTER TABLE [Ventas].[VentaDetalles] ADD CONSTRAINT [CK_Ventas_VentaDetalles_DescuentoObsequio] CHECK ([EsObsequio] = 0 OR [DescuentoMonto] = 0);
+    EXEC(N'ALTER TABLE [Ventas].[VentaDetalles] ADD CONSTRAINT [CK_Ventas_VentaDetalles_DescuentoObsequio] CHECK ([EsObsequio] = 0 OR [DescuentoMonto] = 0);');
 END;
 
 IF NOT EXISTS (
