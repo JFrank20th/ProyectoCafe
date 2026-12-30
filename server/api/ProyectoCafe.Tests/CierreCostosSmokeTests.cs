@@ -69,6 +69,8 @@ public sealed class CierreCostosSmokeTests : ProyectoCafeApiTestBase, IClassFixt
 
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var hoy = ProyectoCafe.Application.Common.BusinessTime.ToBusinessDate(DateTime.UtcNow);
+        var fechaVentaHoy = ProyectoCafe.Application.Common.BusinessTime
+            .ToUtcStartOfBusinessDay(hoy);
 
         // 1. Catálogos operativos por API.
         var caficultorId = await CreateAsync(
@@ -355,7 +357,7 @@ public sealed class CierreCostosSmokeTests : ProyectoCafeApiTestBase, IClassFixt
             {
                 clienteId = (int?)null,
                 vendedorId,
-                fechaVenta = hoy,
+                fechaVenta = fechaVentaHoy,
                 observacion = "Venta smoke principal",
                 detalles = new[]
                 {
@@ -413,7 +415,7 @@ public sealed class CierreCostosSmokeTests : ProyectoCafeApiTestBase, IClassFixt
             {
                 clienteId = (int?)null,
                 vendedorId,
-                fechaVenta = hoy,
+                fechaVenta = fechaVentaHoy,
                 observacion = "Venta smoke a cancelar",
                 detalles = new[]
                 {
