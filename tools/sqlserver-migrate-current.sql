@@ -5727,7 +5727,7 @@ BEGIN
 
         SET @VentasSeleccionadas = @@ROWCOUNT;
 
-        IF @VentasSeleccionadas <> @VentasEsperadas
+        IF @VentasSeleccionadas <> 0 AND @VentasSeleccionadas <> @VentasEsperadas
             BEGIN
                 THROW 52001, N'La corrección de fechas de venta esperaba exactamente 237 ventas activas de negocio 27/28-dic-2026 registradas antes del 29-dic-2026 00:00 Bogotá.', 1;
             END;
@@ -5786,7 +5786,7 @@ BEGIN
         INNER JOIN [Inventario].[LotesCafeTerminado] AS l
             ON l.[LoteCafeId] = loteVenta.[LoteCafeId];
 
-        IF @@ROWCOUNT <> @VentasEsperadas
+        IF @@ROWCOUNT <> @VentasSeleccionadas
             BEGIN
                 THROW 52003, N'No se pudo resolver el lote y la fecha de producción de todas las ventas seleccionadas.', 1;
             END;
@@ -5961,7 +5961,7 @@ BEGIN
                 @LoteCorreccion,
                 @Migracion,
                 @Ahora,
-                @VentasEsperadas,
+                @VentasSeleccionadas,
                 @PagosEsperados,
                 @MovimientosEsperados
             );
@@ -5988,7 +5988,7 @@ BEGIN
             @Ahora
         FROM #VentasCorreccion AS s;
 
-        IF @@ROWCOUNT <> @VentasEsperadas
+        IF @@ROWCOUNT <> @VentasSeleccionadas
             BEGIN
                 THROW 52010, N'La auditoría de ventas no registró todas las filas esperadas.', 1;
             END;
@@ -6057,7 +6057,7 @@ BEGIN
            AND a.[CorreccionFechaVentaId] = @CorreccionId
         WHERE v.[FechaVenta] = a.[FechaVentaAnterior];
 
-        IF @@ROWCOUNT <> @VentasEsperadas
+        IF @@ROWCOUNT <> @VentasSeleccionadas
             BEGIN
                 THROW 52013, N'La actualización de fechas de ventas no afectó todas las filas esperadas.', 1;
             END;

@@ -411,6 +411,69 @@ public sealed class CorregirFechasVentaDiciembre2026MigracionSqlTests
         }
     }
 
+    [Fact]
+    public async Task Migracion_BaseVacia_SeAplicaSinCorregirVentas()
+    {
+        var baseConnection = GetBaseConnectionString();
+        var databaseName = $"ProyectoCafe_FechasVentaVacia_{Guid.NewGuid():N}";
+        var masterConnection = new SqlConnectionStringBuilder(baseConnection)
+        {
+            InitialCatalog = "master",
+        };
+        var testConnection = new SqlConnectionStringBuilder(baseConnection)
+        {
+            InitialCatalog = databaseName,
+        };
+
+        await ExecuteAsync(
+            masterConnection.ConnectionString,
+            $"CREATE DATABASE [{databaseName}];");
+
+        try
+        {
+            var options = new DbContextOptionsBuilder<ProyectoCafeDbContext>()
+                .UseSqlServer(testConnection.ConnectionString)
+                .Options;
+
+            await using var db = new ProyectoCafeDbContext(options);
+            await db.GetService<IMigrator>().MigrateAsync(PreviousMigration);
+            await db.Database.MigrateAsync();
+
+            var applied = await db.Database.GetAppliedMigrationsAsync();
+            Assert.Contains(NewMigration, applied);
+            Assert.Empty(
+                await QueryRowsAsync(
+                    testConnection.ConnectionString,
+                    "SELECT * FROM [Ventas].[Ventas];"));
+
+            var auditHeader = Assert.Single(
+                await QueryRowsAsync(
+                    testConnection.ConnectionString,
+                    "SELECT * FROM [Ventas].[CorreccionesFechaVenta] ORDER BY [CorreccionFechaVentaId];"));
+            Assert.Equal(0, Value<int>(auditHeader, "VentasActualizadas"));
+            Assert.Equal(0, Value<int>(auditHeader, "PagosActualizados"));
+            Assert.Equal(0, Value<int>(auditHeader, "MovimientosActualizados"));
+
+            await db.GetService<IMigrator>().MigrateAsync(PreviousMigration);
+            Assert.DoesNotContain(
+                NewMigration,
+                await db.Database.GetAppliedMigrationsAsync());
+        }
+        finally
+        {
+            SqlConnection.ClearAllPools();
+            await ExecuteAsync(
+                masterConnection.ConnectionString,
+                $"""
+                IF DB_ID(N'{databaseName}') IS NOT NULL
+                BEGIN
+                    ALTER DATABASE [{databaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+                    DROP DATABASE [{databaseName}];
+                END
+                """);
+        }
+    }
+
     [Theory]
     [InlineData(236)]
     [InlineData(238)]
