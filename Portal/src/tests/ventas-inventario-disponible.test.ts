@@ -428,6 +428,17 @@ test('filtrarExistenciasDisponibles combina selección múltiple de lotes y gram
   assert.equal(existencias.length, 5);
 });
 
+test('la tarjeta de lote muestra siempre la cantidad por presentación y no el total en la esquina', () => {
+  const source = readFileSync(
+    join(process.cwd(), 'src', 'components', 'ventas', 'lote-inventario-card.tsx'),
+    'utf8',
+  );
+
+  assert.equal(source.includes('isSingleEntry'), false);
+  assert.equal(source.includes('totalPackages'), false);
+  assert.match(source, /formatNumber\(locale, presentacion\.cantidadPaquetes\)/);
+});
+
 test('el panel usa filtros múltiples y limita las opciones de lote a lotes con stock', () => {
   const source = readFileSync(
     join(process.cwd(), 'src', 'components', 'ventas', 'inventario-disponible-panel.tsx'),

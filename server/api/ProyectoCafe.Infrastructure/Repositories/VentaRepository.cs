@@ -499,6 +499,10 @@ public sealed class VentaRepository(ProyectoCafeDbContext db) : IVentaRepository
             var estados = filtro.Estado;
             query = query.Where(x => estados.Contains((int)x.Estado));
         }
+        else
+        {
+            query = query.Where(x => x.Estado != EstadoVenta.Anulada);
+        }
 
         if (filtro.EstadoEntrega is { Count: > 0 })
         {

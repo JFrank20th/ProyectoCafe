@@ -41,16 +41,16 @@ public sealed class VentasResumenClientesIntegracionTests : ProyectoCafeApiTestB
         var resultado = await response.Content.ReadFromJsonAsync<VentaResumenClientesDto>();
         Assert.NotNull(resultado);
 
-        Assert.Equal(4, resultado!.TotalGrupos);
-        Assert.Equal(7, resultado.TotalVentas);
+        Assert.Equal(3, resultado!.TotalGrupos);
+        Assert.Equal(5, resultado.TotalVentas);
         Assert.Equal(4, resultado.TotalVentasRegistradas);
-        Assert.Equal(3, resultado.TotalVentasNoComputables);
+        Assert.Equal(1, resultado.TotalVentasNoComputables);
         Assert.Equal(1, resultado.Pagina);
         Assert.Equal(25, resultado.TamanoPagina);
         Assert.Equal(1, resultado.TotalPaginas);
 
         Assert.Equal(
-            new int?[] { escenario.Cliente3Id, escenario.Cliente1Id, null, escenario.Cliente2Id },
+            new int?[] { escenario.Cliente3Id, escenario.Cliente1Id, null },
             resultado.Items.Select(x => x.ClienteId).ToArray());
 
         var grupoCarla = resultado.Items[0];
@@ -77,14 +77,27 @@ public sealed class VentasResumenClientesIntegracionTests : ProyectoCafeApiTestB
         Assert.Null(grupoSinCliente.ClienteId);
         Assert.Null(grupoSinCliente.ClienteNombre);
         Assert.Equal(1, grupoSinCliente.VentasRegistradas);
-        Assert.Equal(1, grupoSinCliente.VentasNoComputables);
+        Assert.Equal(0, grupoSinCliente.VentasNoComputables);
         Assert.Equal(1, grupoSinCliente.Unidades);
         Assert.Equal(40m, grupoSinCliente.Total);
         Assert.Equal(0m, grupoSinCliente.Pagado);
         Assert.Equal(40m, grupoSinCliente.Saldo);
-        Assert.Equal(escenario.Fechas[7], grupoSinCliente.UltimaVenta);
+        Assert.Equal(escenario.Fechas[6], grupoSinCliente.UltimaVenta);
 
-        var grupoBeto = resultado.Items[3];
+        Assert.Equal(9, resultado.Resumen.Productos);
+        Assert.Equal(490m, resultado.Resumen.Total);
+        Assert.Equal(180m, resultado.Resumen.Pagado);
+        Assert.Equal(310m, resultado.Resumen.Saldo);
+
+        var anuladas = await GetResumenAsync(client, "?estado=3");
+        Assert.Equal(2, anuladas.TotalGrupos);
+        Assert.Equal(2, anuladas.TotalVentas);
+        Assert.Equal(0, anuladas.TotalVentasRegistradas);
+        Assert.Equal(2, anuladas.TotalVentasNoComputables);
+        Assert.Equal(
+            new int?[] { escenario.Cliente2Id, null },
+            anuladas.Items.Select(x => x.ClienteId).ToArray());
+        var grupoBeto = anuladas.Items[0];
         Assert.Equal("Beto", grupoBeto.ClienteNombre);
         Assert.Equal(0, grupoBeto.VentasRegistradas);
         Assert.Equal(1, grupoBeto.VentasNoComputables);
@@ -93,11 +106,12 @@ public sealed class VentasResumenClientesIntegracionTests : ProyectoCafeApiTestB
         Assert.Equal(0m, grupoBeto.Pagado);
         Assert.Equal(0m, grupoBeto.Saldo);
         Assert.Equal(escenario.Fechas[4], grupoBeto.UltimaVenta);
-
-        Assert.Equal(9, resultado.Resumen.Productos);
-        Assert.Equal(490m, resultado.Resumen.Total);
-        Assert.Equal(180m, resultado.Resumen.Pagado);
-        Assert.Equal(310m, resultado.Resumen.Saldo);
+        var grupoSinClienteAnulada = anuladas.Items[1];
+        Assert.Null(grupoSinClienteAnulada.ClienteId);
+        Assert.Equal(0, grupoSinClienteAnulada.VentasRegistradas);
+        Assert.Equal(1, grupoSinClienteAnulada.VentasNoComputables);
+        Assert.Equal(0m, grupoSinClienteAnulada.Total);
+        Assert.Equal(escenario.Fechas[7], grupoSinClienteAnulada.UltimaVenta);
     }
 
     [Fact]
@@ -159,7 +173,14 @@ public sealed class VentasResumenClientesIntegracionTests : ProyectoCafeApiTestB
         var loteYSinCliente = await GetResumenAsync(
             client,
             $"?loteCafeId={escenario.Lote2Id}&sinCliente=true");
-        var grupoSinCliente = Assert.Single(loteYSinCliente.Items);
+        Assert.Equal(0, loteYSinCliente.TotalGrupos);
+        Assert.Equal(0, loteYSinCliente.TotalVentas);
+        Assert.Empty(loteYSinCliente.Items);
+
+        var loteYSinClienteAnulada = await GetResumenAsync(
+            client,
+            $"?loteCafeId={escenario.Lote2Id}&sinCliente=true&estado=3");
+        var grupoSinCliente = Assert.Single(loteYSinClienteAnulada.Items);
         Assert.Null(grupoSinCliente.ClienteId);
         Assert.Equal(0, grupoSinCliente.VentasRegistradas);
         Assert.Equal(1, grupoSinCliente.VentasNoComputables);
@@ -175,18 +196,18 @@ public sealed class VentasResumenClientesIntegracionTests : ProyectoCafeApiTestB
 
         var soloSinClientePlano = await GetListadoPlanoAsync(client, "?sinCliente=true");
         Assert.Equal(
-            Ordenar(escenario.Venta6Id, escenario.Venta7Id),
+            Ordenar(escenario.Venta6Id),
             Ids(soloSinClientePlano.Items));
 
         var clienteMasSinClientePlano = await GetListadoPlanoAsync(
             client,
             $"?clienteId={escenario.Cliente3Id}&sinCliente=true");
         Assert.Equal(
-            Ordenar(escenario.Venta5Id, escenario.Venta6Id, escenario.Venta7Id),
+            Ordenar(escenario.Venta5Id, escenario.Venta6Id),
             Ids(clienteMasSinClientePlano.Items));
 
         var sinClienteFalsoPlano = await GetListadoPlanoAsync(client, "?sinCliente=false");
-        Assert.Equal(7, sinClienteFalsoPlano.Total);
+        Assert.Equal(5, sinClienteFalsoPlano.Total);
 
         var clienteConSinClienteFalsoPlano = await GetListadoPlanoAsync(
             client,
@@ -195,17 +216,17 @@ public sealed class VentasResumenClientesIntegracionTests : ProyectoCafeApiTestB
 
         var soloSinCliente = await GetResumenAsync(client, "?sinCliente=true");
         Assert.Equal(1, soloSinCliente.TotalGrupos);
-        Assert.Equal(2, soloSinCliente.TotalVentas);
+        Assert.Equal(1, soloSinCliente.TotalVentas);
         var grupoSinCliente = Assert.Single(soloSinCliente.Items);
         Assert.Null(grupoSinCliente.ClienteId);
         Assert.Null(grupoSinCliente.ClienteNombre);
         Assert.Equal(1, grupoSinCliente.VentasRegistradas);
-        Assert.Equal(1, grupoSinCliente.VentasNoComputables);
+        Assert.Equal(0, grupoSinCliente.VentasNoComputables);
         Assert.Equal(1, grupoSinCliente.Unidades);
         Assert.Equal(40m, grupoSinCliente.Total);
         Assert.Equal(0m, grupoSinCliente.Pagado);
         Assert.Equal(40m, grupoSinCliente.Saldo);
-        Assert.Equal(escenario.Fechas[7], grupoSinCliente.UltimaVenta);
+        Assert.Equal(escenario.Fechas[6], grupoSinCliente.UltimaVenta);
         Assert.Equal(1, soloSinCliente.Resumen.Productos);
         Assert.Equal(40m, soloSinCliente.Resumen.Total);
         Assert.Equal(0m, soloSinCliente.Resumen.Pagado);
@@ -215,7 +236,7 @@ public sealed class VentasResumenClientesIntegracionTests : ProyectoCafeApiTestB
             client,
             $"?clienteId={escenario.Cliente3Id}&sinCliente=true");
         Assert.Equal(2, clienteMasSinCliente.TotalGrupos);
-        Assert.Equal(3, clienteMasSinCliente.TotalVentas);
+        Assert.Equal(2, clienteMasSinCliente.TotalVentas);
         Assert.Equal(
             new int?[] { escenario.Cliente3Id, null },
             clienteMasSinCliente.Items.Select(x => x.ClienteId).ToArray());
@@ -232,13 +253,13 @@ public sealed class VentasResumenClientesIntegracionTests : ProyectoCafeApiTestB
         var escenario = await SeedEscenarioAsync();
 
         var segundaPagina = await GetResumenAsync(client, "?pagina=2&tamanoPagina=2");
-        Assert.Equal(4, segundaPagina.TotalGrupos);
-        Assert.Equal(7, segundaPagina.TotalVentas);
+        Assert.Equal(3, segundaPagina.TotalGrupos);
+        Assert.Equal(5, segundaPagina.TotalVentas);
         Assert.Equal(2, segundaPagina.Pagina);
         Assert.Equal(2, segundaPagina.TamanoPagina);
         Assert.Equal(2, segundaPagina.TotalPaginas);
         Assert.Equal(
-            new int?[] { null, escenario.Cliente2Id },
+            new int?[] { null },
             segundaPagina.Items.Select(x => x.ClienteId).ToArray());
         Assert.Equal(9, segundaPagina.Resumen.Productos);
         Assert.Equal(490m, segundaPagina.Resumen.Total);
@@ -248,18 +269,18 @@ public sealed class VentasResumenClientesIntegracionTests : ProyectoCafeApiTestB
         var minimos = await GetResumenAsync(client, "?pagina=0&tamanoPagina=0");
         Assert.Equal(1, minimos.Pagina);
         Assert.Equal(1, minimos.TamanoPagina);
-        Assert.Equal(4, minimos.TotalPaginas);
+        Assert.Equal(3, minimos.TotalPaginas);
         Assert.Equal(escenario.Cliente3Id, Assert.Single(minimos.Items).ClienteId);
 
         var tamanoAcotado = await GetResumenAsync(client, "?tamanoPagina=500");
         Assert.Equal(100, tamanoAcotado.TamanoPagina);
         Assert.Equal(1, tamanoAcotado.TotalPaginas);
-        Assert.Equal(4, tamanoAcotado.Items.Count);
+        Assert.Equal(3, tamanoAcotado.Items.Count);
 
         var paginaAlta = await GetResumenAsync(client, "?pagina=2147483647&tamanoPagina=100");
         Assert.Equal(2147483647, paginaAlta.Pagina);
         Assert.Empty(paginaAlta.Items);
-        Assert.Equal(4, paginaAlta.TotalGrupos);
+        Assert.Equal(3, paginaAlta.TotalGrupos);
         Assert.Equal(490m, paginaAlta.Resumen.Total);
     }
 
@@ -269,26 +290,25 @@ public sealed class VentasResumenClientesIntegracionTests : ProyectoCafeApiTestB
         using var client = await CreateClientAsync();
         var escenario = await SeedEscenarioAsync();
         var a = escenario.Cliente1Id;
-        var b = escenario.Cliente2Id;
         var c = escenario.Cliente3Id;
 
         var casos = new (string Query, int?[] Esperado)[]
         {
-            ("?ordenarPor=cliente&direccion=asc", [a, b, c, null]),
-            ("?ordenarPor=cliente&direccion=desc", [c, b, a, null]),
-            ("?ordenarPor=ventas&direccion=asc", [b, c, null, a]),
-            ("?ordenarPor=ventas&direccion=desc", [a, c, null, b]),
-            ("?ordenarPor=unidades&direccion=asc", [b, null, c, a]),
-            ("?ordenarPor=unidades&direccion=desc", [a, c, null, b]),
-            ("?ordenarPor=total&direccion=asc", [b, null, a, c]),
-            ("?ordenarPor=total&direccion=desc", [c, a, null, b]),
-            ("?ordenarPor=pagado&direccion=asc", [b, null, a, c]),
-            ("?ordenarPor=pagado&direccion=desc", [c, a, b, null]),
-            ("?ordenarPor=saldo&direccion=asc", [b, null, a, c]),
-            ("?ordenarPor=saldo&direccion=desc", [c, a, null, b]),
-            ("?ordenarPor=ultimaVenta&direccion=asc", [a, b, c, null]),
-            ("?ordenarPor=ultimaVenta&direccion=desc", [null, c, b, a]),
-            ("?ordenarPor=CLIENTE&direccion=ASC", [a, b, c, null]),
+            ("?ordenarPor=cliente&direccion=asc", [a, c, null]),
+            ("?ordenarPor=cliente&direccion=desc", [c, a, null]),
+            ("?ordenarPor=ventas&direccion=asc", [c, null, a]),
+            ("?ordenarPor=ventas&direccion=desc", [a, c, null]),
+            ("?ordenarPor=unidades&direccion=asc", [null, c, a]),
+            ("?ordenarPor=unidades&direccion=desc", [a, c, null]),
+            ("?ordenarPor=total&direccion=asc", [null, a, c]),
+            ("?ordenarPor=total&direccion=desc", [c, a, null]),
+            ("?ordenarPor=pagado&direccion=asc", [null, a, c]),
+            ("?ordenarPor=pagado&direccion=desc", [c, a, null]),
+            ("?ordenarPor=saldo&direccion=asc", [null, a, c]),
+            ("?ordenarPor=saldo&direccion=desc", [c, a, null]),
+            ("?ordenarPor=ultimaVenta&direccion=asc", [a, c, null]),
+            ("?ordenarPor=ultimaVenta&direccion=desc", [null, c, a]),
+            ("?ordenarPor=CLIENTE&direccion=ASC", [a, c, null]),
         };
 
         foreach (var (query, esperado) in casos)
@@ -300,7 +320,7 @@ public sealed class VentasResumenClientesIntegracionTests : ProyectoCafeApiTestB
         }
 
         var porDefecto = await GetResumenAsync(client, string.Empty);
-        Assert.Equal(new int?[] { c, a, null, b }, porDefecto.Items.Select(x => x.ClienteId).ToArray());
+        Assert.Equal(new int?[] { c, a, null }, porDefecto.Items.Select(x => x.ClienteId).ToArray());
         Assert.Equal(escenario.Cliente1Id, a);
     }
 

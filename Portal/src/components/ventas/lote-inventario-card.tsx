@@ -17,10 +17,7 @@ import Typography from '@mui/material/Typography';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { formatDate } from '@/lib/dashboard/format';
 import { formatGrams, formatNumber } from '@/lib/inventario/cafe';
-import {
-  contarPaquetesLote,
-  type LoteDisponible,
-} from '@/lib/ventas/inventario-disponible';
+import type { LoteDisponible } from '@/lib/ventas/inventario-disponible';
 import { softAccentSx } from '@/theme/berry/soft-accent';
 
 export type LoteInventarioCardProps = {
@@ -39,13 +36,6 @@ export function LoteInventarioCard({ lote }: LoteInventarioCardProps) {
     : ts('inventoryRoastDateMissing');
   const hasRoastType = lote.tipoTuesteCafeNombre !== null;
   const roastTypeLabel = lote.tipoTuesteCafeNombre ?? ts('inventoryRoastTypeMissing');
-  const totalPackages = contarPaquetesLote(lote);
-  const totalPackagesUnit =
-    totalPackages === 1
-      ? ts('inventoryPackagesUnitOne')
-      : ts('inventoryPackagesUnitOther');
-  const isSingleEntry =
-    lote.gramajes.length === 1 && lote.gramajes[0]?.presentaciones.length === 1;
 
   return (
     <Card
@@ -72,8 +62,7 @@ export function LoteInventarioCard({ lote }: LoteInventarioCardProps) {
       <Stack
         direction="row"
         spacing={1.25}
-        alignItems="flex-start"
-        justifyContent="space-between"
+        alignItems="center"
         sx={{ px: 2, pt: 1.75, pb: 1.25, minWidth: 0 }}
       >
         <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
@@ -183,35 +172,6 @@ export function LoteInventarioCard({ lote }: LoteInventarioCardProps) {
             </Stack>
           </Box>
         </Stack>
-
-        <Box sx={{ flex: '0 0 auto', textAlign: 'right', minWidth: 0 }}>
-          <Typography
-            component="p"
-            sx={{
-              fontFamily: 'var(--font-brand-display)',
-              fontSize: { xs: '1.25rem', sm: '1.4rem' },
-              fontWeight: 700,
-              lineHeight: 1,
-              color: 'primary.main',
-              fontVariantNumeric: 'tabular-nums',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {formatNumber(locale, totalPackages)}
-            <Box
-              component="span"
-              sx={{
-                fontFamily: 'var(--font-brand-body)',
-                fontSize: '0.72rem',
-                fontWeight: 600,
-                color: 'text.secondary',
-                ml: 0.5,
-              }}
-            >
-              {totalPackagesUnit}
-            </Box>
-          </Typography>
-        </Box>
       </Stack>
 
       <Divider sx={{ mx: 2 }} />
@@ -280,38 +240,36 @@ export function LoteInventarioCard({ lote }: LoteInventarioCardProps) {
                         {presentacion.tipoCafeNombre}
                       </Typography>
 
-                      {!isSingleEntry ? (
-                        <Typography
+                      <Typography
+                        component="span"
+                        sx={{
+                          flex: '0 0 auto',
+                          whiteSpace: 'nowrap',
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        <Box
                           component="span"
                           sx={{
-                            flex: '0 0 auto',
-                            whiteSpace: 'nowrap',
-                            fontVariantNumeric: 'tabular-nums',
+                            fontFamily: 'var(--font-brand-display)',
+                            fontSize: '1.05rem',
+                            fontWeight: 700,
+                            color: 'primary.main',
                           }}
                         >
-                          <Box
-                            component="span"
-                            sx={{
-                              fontFamily: 'var(--font-brand-display)',
-                              fontSize: '1.05rem',
-                              fontWeight: 700,
-                              color: 'primary.main',
-                            }}
-                          >
-                            {formatNumber(locale, presentacion.cantidadPaquetes)}
-                          </Box>{' '}
-                          <Box
-                            component="span"
-                            sx={{
-                              fontSize: '0.72rem',
-                              fontWeight: 600,
-                              color: 'text.secondary',
-                            }}
-                          >
-                            {packagesUnit}
-                          </Box>
-                        </Typography>
-                      ) : null}
+                          {formatNumber(locale, presentacion.cantidadPaquetes)}
+                        </Box>{' '}
+                        <Box
+                          component="span"
+                          sx={{
+                            fontSize: '0.72rem',
+                            fontWeight: 600,
+                            color: 'text.secondary',
+                          }}
+                        >
+                          {packagesUnit}
+                        </Box>
+                      </Typography>
                     </Stack>
                   );
                 })}

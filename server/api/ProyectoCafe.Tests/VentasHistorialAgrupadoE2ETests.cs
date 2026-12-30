@@ -62,15 +62,25 @@ public sealed class VentasHistorialAgrupadoE2ETests : ProyectoCafeApiTestBase, I
 
         var inicial = await GetResumenAsync(client, string.Empty);
         Assert.Equal(3, inicial.TotalGrupos);
-        Assert.Equal(5, inicial.TotalVentas);
+        Assert.Equal(4, inicial.TotalVentas);
         Assert.Equal(3, inicial.TotalVentasRegistradas);
-        Assert.Equal(2, inicial.TotalVentasNoComputables);
+        Assert.Equal(1, inicial.TotalVentasNoComputables);
         Assert.Equal(1, inicial.Pagina);
         Assert.Equal(25, inicial.TamanoPagina);
         Assert.Equal(1, inicial.TotalPaginas);
         Assert.Equal(
             new int?[] { escenario.ClienteAlfaId, escenario.ClienteBetaId, null },
             inicial.Items.Select(x => x.ClienteId).ToArray());
+
+        var listadoPorDefecto = await GetListadoAsync(client, "?tamanoPagina=100");
+        Assert.Equal(4, listadoPorDefecto.Total);
+        Assert.Contains(listadoPorDefecto.Items, venta => venta.VentaId == ventaAlfaCancelada);
+        Assert.DoesNotContain(listadoPorDefecto.Items, venta => venta.VentaId == ventaBetaAnulada);
+
+        var listadoAnuladas = await GetListadoAsync(client, "?estado=3&tamanoPagina=100");
+        var ventaAnuladaListada = Assert.Single(listadoAnuladas.Items);
+        Assert.Equal(ventaBetaAnulada, ventaAnuladaListada.VentaId);
+        Assert.Equal(EstadoVenta.Anulada, ventaAnuladaListada.Estado);
 
         Assert.Equal(4, inicial.Resumen.Productos);
         Assert.Equal(80_000m, inicial.Resumen.Total);
@@ -89,7 +99,7 @@ public sealed class VentasHistorialAgrupadoE2ETests : ProyectoCafeApiTestBase, I
         var grupoBeta = inicial.Items[1];
         Assert.Equal("E2E Beta", grupoBeta.ClienteNombre);
         Assert.Equal(1, grupoBeta.VentasRegistradas);
-        Assert.Equal(1, grupoBeta.VentasNoComputables);
+        Assert.Equal(0, grupoBeta.VentasNoComputables);
         Assert.Equal(1, grupoBeta.Unidades);
         Assert.Equal(20_000m, grupoBeta.Total);
         Assert.Equal(20_000m, grupoBeta.Pagado);

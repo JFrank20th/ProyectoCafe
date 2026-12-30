@@ -55,16 +55,32 @@ public sealed class VentasFiltrosIntegracionTests : ProyectoCafeApiTestBase, ICl
         Assert.Equal(Ordenar(escenario.Venta1Id, escenario.Venta2Id), Ids(porCliente));
 
         var porLote = await GetVentasAsync(client, $"?loteCafeId={escenario.Lote3Id}");
-        Assert.Equal(Ordenar(escenario.Venta4Id, escenario.Venta5Id), Ids(porLote));
+        Assert.Equal(Ordenar(escenario.Venta5Id), Ids(porLote));
 
         var porEstado = await GetVentasAsync(client, "?estado=3");
         Assert.Equal(Ordenar(escenario.Venta4Id), Ids(porEstado));
 
         var porEstadoEntrega = await GetVentasAsync(client, "?estadoEntrega=4");
-        Assert.Equal(Ordenar(escenario.Venta3Id, escenario.Venta4Id), Ids(porEstadoEntrega));
+        Assert.Equal(Ordenar(escenario.Venta3Id), Ids(porEstadoEntrega));
 
         var porEstadoPago = await GetVentasAsync(client, "?estadoPago=2");
         Assert.Equal(Ordenar(escenario.Venta3Id), Ids(porEstadoPago));
+    }
+
+    [Fact]
+    public async Task SinFiltroEstado_ExcluyeAnuladasPorDefectoYConservaCanceladas()
+    {
+        using var client = await CreateClientAsync();
+        var escenario = await SeedEscenarioAsync();
+
+        var porDefecto = await GetVentasAsync(client, string.Empty);
+        Assert.Contains(porDefecto, venta => venta.VentaId == escenario.Venta2Id);
+        Assert.DoesNotContain(porDefecto, venta => venta.VentaId == escenario.Venta4Id);
+
+        var anuladas = await GetVentasAsync(client, "?estado=3");
+        var anulada = Assert.Single(anuladas);
+        Assert.Equal(escenario.Venta4Id, anulada.VentaId);
+        Assert.Equal(EstadoVenta.Anulada, anulada.Estado);
     }
 
     [Fact]
@@ -130,16 +146,21 @@ public sealed class VentasFiltrosIntegracionTests : ProyectoCafeApiTestBase, ICl
         var noRegistradas = await SeedVentasNoRegistradasAsync();
 
         var todos = await GetListadoAsync(client, "?pagina=1&tamanoPagina=100");
-        Assert.Equal(10, todos.Total);
-        Assert.Equal(10, todos.Items.Count);
+        Assert.Equal(7, todos.Total);
+        Assert.Equal(7, todos.Items.Count);
+
+        var idsAnuladosExcluidos = new[]
+        {
+            escenario.Venta4Id,
+            noRegistradas.AnuladaSinPagoId,
+            noRegistradas.AnuladaSinCobroId,
+        };
+        Assert.DoesNotContain(todos.Items, venta => idsAnuladosExcluidos.Contains(venta.VentaId));
 
         var idsNoRegistrados = new[]
         {
             escenario.Venta2Id,
-            escenario.Venta4Id,
-            noRegistradas.AnuladaSinPagoId,
             noRegistradas.CanceladaSinPagoId,
-            noRegistradas.AnuladaSinCobroId,
             noRegistradas.CanceladaSinCobroId,
         };
         foreach (var ventaId in idsNoRegistrados)
@@ -233,7 +254,7 @@ public sealed class VentasFiltrosIntegracionTests : ProyectoCafeApiTestBase, ICl
         var escenario = await SeedEscenarioAsync();
 
         var porDefecto = await GetListadoAsync(client, string.Empty);
-        Assert.Equal(6, porDefecto.Total);
+        Assert.Equal(5, porDefecto.Total);
         Assert.Equal(1, porDefecto.Pagina);
         Assert.Equal(25, porDefecto.TamanoPagina);
         Assert.Equal(1, porDefecto.TotalPaginas);
@@ -243,19 +264,18 @@ public sealed class VentasFiltrosIntegracionTests : ProyectoCafeApiTestBase, ICl
                 escenario.Venta1Id,
                 escenario.Venta2Id,
                 escenario.Venta3Id,
-                escenario.Venta4Id,
                 escenario.Venta5Id,
                 escenario.Venta6Id,
             },
             porDefecto.Items.Select(v => v.VentaId).ToArray());
 
         var personalizada = await GetListadoAsync(client, "?pagina=2&tamanoPagina=2");
-        Assert.Equal(6, personalizada.Total);
+        Assert.Equal(5, personalizada.Total);
         Assert.Equal(2, personalizada.Pagina);
         Assert.Equal(2, personalizada.TamanoPagina);
         Assert.Equal(3, personalizada.TotalPaginas);
         Assert.Equal(
-            new[] { escenario.Venta3Id, escenario.Venta4Id },
+            new[] { escenario.Venta3Id, escenario.Venta5Id },
             personalizada.Items.Select(v => v.VentaId).ToArray());
 
         var minimos = await GetListadoAsync(client, "?pagina=0&tamanoPagina=0");
@@ -323,8 +343,8 @@ public sealed class VentasFiltrosIntegracionTests : ProyectoCafeApiTestBase, ICl
         var listado = await GetListadoAsync(client, "?pagina=1&tamanoPagina=2");
 
         Assert.Equal(2, listado.Items.Count);
-        Assert.Equal(7, listado.Total);
-        Assert.Equal(4, listado.TotalPaginas);
+        Assert.Equal(6, listado.Total);
+        Assert.Equal(3, listado.TotalPaginas);
         Assert.Equal(8, listado.Resumen.Productos);
         Assert.Equal(250m, listado.Resumen.Total);
         Assert.Equal(90m, listado.Resumen.Pagado);
@@ -383,7 +403,7 @@ public sealed class VentasFiltrosIntegracionTests : ProyectoCafeApiTestBase, ICl
             client,
             "?pagina=2147483647&tamanoPagina=100");
 
-        Assert.Equal(6, listado.Total);
+        Assert.Equal(5, listado.Total);
         Assert.Equal(2147483647, listado.Pagina);
         Assert.Equal(100, listado.TamanoPagina);
         Assert.Empty(listado.Items);
