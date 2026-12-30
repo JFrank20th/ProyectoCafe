@@ -767,7 +767,7 @@ public sealed class CostosLoteVentaE2ETests : ProyectoCafeApiTestBase, IClassFix
             {
                 clienteId = (int?)null,
                 vendedorId = (int?)null,
-                fechaVenta = BusinessTime.GetToday(TimeProvider.System),
+                fechaVenta = (DateTime?)null,
                 estadoEntrega = 1,
                 observacion = "Venta E2E",
                 detalles,

@@ -37,6 +37,7 @@ import { SortableTableCell } from '@/components/ui/sortable-table-cell';
 import { useTableSort } from '@/hooks/useTableSort';
 import { useLocale, useTranslations } from '@/hooks/useTranslations';
 import { apiFetch } from '@/lib/api/client';
+import { todayBusinessDate } from '@/lib/fechas';
 import {
   type ExistenciaCafe,
   type LoteCafeResumen,
@@ -60,6 +61,7 @@ import {
   type PrevisualizacionVenta,
 } from '@/lib/ventas/previsualizacion';
 import {
+  buildFechaVentaPayload,
   calcularDescuentoLinea,
   calcularSubtotalBruto,
   calcularSubtotalNeto,
@@ -68,6 +70,7 @@ import {
   ESTADO_ENTREGA_PENDIENTE_PREPARACION,
   estadoPagoBorradorTranslationKey,
   MOTIVO_OBSEQUIO_MAX_LENGTH,
+  validateFechaVentaInput,
   validateMotivoObsequio,
   validatePagoVentaInput,
   validarDescuentoLinea,
@@ -75,6 +78,7 @@ import {
   type CreateVentaDetallePayload,
   type CreateVentaPayload,
   type DescuentoVentaModalidad,
+  type FechaVentaValidationResult,
   type VentaDescuento,
 } from '@/lib/ventas/ventas';
 
@@ -198,6 +202,7 @@ export function VentaFormDialog({
 
   const [clienteId, setClienteId] = useState<string>('');
   const [vendedorId, setVendedorId] = useState<string>('');
+  const [fechaVenta, setFechaVenta] = useState<string>(() => todayBusinessDate());
   const [estadoEntrega, setEstadoEntrega] = useState<number>(ESTADO_ENTREGA_PENDIENTE_PREPARACION);
   const [pagos, setPagos] = useState<PagoLocal[]>([]);
   const [paymentDraft, setPaymentDraft] = useState<VentaPagoDraft>(VENTA_PAGO_DRAFT_VACIO);
@@ -381,6 +386,7 @@ export function VentaFormDialog({
     if (!open) return;
     setClienteId('');
     setVendedorId('');
+    setFechaVenta(todayBusinessDate());
     setEstadoEntrega(ESTADO_ENTREGA_PENDIENTE_PREPARACION);
     setPagos([]);
     setPaymentDraft(VENTA_PAGO_DRAFT_VACIO);
@@ -754,12 +760,32 @@ export function VentaFormDialog({
     setPagos((current) => current.filter((pago) => pago.id !== id));
   }
 
+  function fechaVentaErrorMessage(error: FechaVentaValidationResult): string {
+    switch (error) {
+      case 'required':
+        return ts('fechaVentaRequired');
+      case 'invalid':
+        return ts('fechaVentaInvalid');
+      case 'future':
+        return ts('fechaVentaFuture');
+      default:
+        return ts('fechaVentaInvalid');
+    }
+  }
+
   async function submit() {
     if (saving) return;
 
     setSubmitted(true);
     setDialogError(null);
     setSuccess(null);
+
+    const today = todayBusinessDate();
+    const fechaVentaValidation = validateFechaVentaInput(fechaVenta, today);
+    if (fechaVentaValidation) {
+      setDialogError(fechaVentaErrorMessage(fechaVentaValidation));
+      return;
+    }
 
     if (hasErrors) {
       setDialogError(ts('validationErrorSummary') ?? 'Revise los campos obligatorios.');
@@ -816,7 +842,7 @@ export function VentaFormDialog({
     const payload: CreateVentaPayload = {
       clienteId: clienteId ? Number(clienteId) : null,
       vendedorId: vendedorId ? Number(vendedorId) : null,
-      fechaVenta: null,
+      fechaVenta: buildFechaVentaPayload(fechaVenta, today),
       observacion: null,
       estadoEntrega: Number(estadoEntrega),
       pagos: pagosPayload,
@@ -842,6 +868,7 @@ export function VentaFormDialog({
       setLineas([createEmptyLine()]);
       setClienteId('');
       setVendedorId('');
+      setFechaVenta(todayBusinessDate());
       setEstadoEntrega(ESTADO_ENTREGA_PENDIENTE_PREPARACION);
       setPagos([]);
       setPaymentDraft(VENTA_PAGO_DRAFT_VACIO);
@@ -915,9 +942,10 @@ export function VentaFormDialog({
   }
 
   const tableColumnWidths = canMarkObsequio
-    ? ['13%', '10%', '15%', '8%', '17%', '12%', '8%', '11%', '6%']
-    : ['14%', '11%', '17%', '8%', '19%', '13%', '12%', '6%'];
+    ? ['12%', '9%', '14%', '8%', '15%', '17%', '8%', '11%', '6%']
+    : ['13%', '10%', '15%', '8%', '17%', '17%', '12%', '8%'];
   const tableColumnCount = tableColumnWidths.length;
+  const fechaVentaValidation = validateFechaVentaInput(fechaVenta, todayBusinessDate());
 
   function descuentoErrorMessage(error: string): string {
     switch (error) {
@@ -951,54 +979,85 @@ export function VentaFormDialog({
           {dialogError ? <Alert severity="error">{dialogError}</Alert> : null}
           {success ? <Alert severity="success">{success}</Alert> : null}
 
-          <FormControl
-            fullWidth
-            disabled={loading || !canLoadClientes || noInventoryAvailable}
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+              gap: 2,
+              alignItems: 'start',
+            }}
           >
-            <InputLabel id="venta-cliente-label">{ts('clienteOptional')}</InputLabel>
-            <Select
-              labelId="venta-cliente-label"
-              label={ts('clienteOptional')}
-              value={clienteId}
-              onChange={(event: SelectChangeEvent) => setClienteId(event.target.value)}
+            <FormControl
+              fullWidth
+              disabled={loading || !canLoadClientes || noInventoryAvailable}
             >
-              <MenuItem value="">{ts('noCliente')}</MenuItem>
-              {clientes.map((cliente) => (
-                <MenuItem key={cliente.clienteId} value={String(cliente.clienteId)}>
-                  {cliente.nombre} ({cliente.numeroIdentificacion})
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+              <InputLabel id="venta-cliente-label">{ts('clienteOptional')}</InputLabel>
+              <Select
+                labelId="venta-cliente-label"
+                label={ts('clienteOptional')}
+                value={clienteId}
+                onChange={(event: SelectChangeEvent) => setClienteId(event.target.value)}
+              >
+                <MenuItem value="">{ts('noCliente')}</MenuItem>
+                {clientes.map((cliente) => (
+                  <MenuItem key={cliente.clienteId} value={String(cliente.clienteId)}>
+                    {cliente.nombre} ({cliente.numeroIdentificacion})
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
 
-          <FormControl
-            fullWidth
-            disabled={loading || !canLoadVendedores || noInventoryAvailable}
-          >
-            <InputLabel id="venta-vendedor-label">{ts('vendedorOptional')}</InputLabel>
-            <Select
-              labelId="venta-vendedor-label"
-              label={ts('vendedorOptional')}
-              value={vendedorId}
-              onChange={(event: SelectChangeEvent) => setVendedorId(event.target.value)}
+            <FormControl
+              fullWidth
+              disabled={loading || !canLoadVendedores || noInventoryAvailable}
             >
-              <MenuItem value="">{ts('noVendedor')}</MenuItem>
-              {vendedoresDisponibles.map((vendedor) => (
-                <MenuItem key={vendedor.vendedorId} value={String(vendedor.vendedorId)}>
-                  {vendedor.nombre}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+              <InputLabel id="venta-vendedor-label">{ts('vendedorOptional')}</InputLabel>
+              <Select
+                labelId="venta-vendedor-label"
+                label={ts('vendedorOptional')}
+                value={vendedorId}
+                onChange={(event: SelectChangeEvent) => setVendedorId(event.target.value)}
+              >
+                <MenuItem value="">{ts('noVendedor')}</MenuItem>
+                {vendedoresDisponibles.map((vendedor) => (
+                  <MenuItem key={vendedor.vendedorId} value={String(vendedor.vendedorId)}>
+                    {vendedor.nombre}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
 
-          <EstadoEntregaSelect
-            id="venta-estado-entrega"
-            value={estadoEntrega}
-            onChange={setEstadoEntrega}
-            disabled={loading || saving || noInventoryAvailable}
-            size="medium"
-            fullWidth
-          />
+            <EstadoEntregaSelect
+              id="venta-estado-entrega"
+              value={estadoEntrega}
+              onChange={setEstadoEntrega}
+              disabled={loading || saving || noInventoryAvailable}
+              size="medium"
+              fullWidth
+            />
+
+            <TextField
+              id="venta-fecha-venta"
+              required
+              fullWidth
+              size="medium"
+              type="date"
+              label={ts('fechaVentaLabel')}
+              value={fechaVenta}
+              onChange={(event) => setFechaVenta(event.target.value)}
+              disabled={loading || saving || noInventoryAvailable}
+              error={submitted && Boolean(fechaVentaValidation)}
+              helperText={
+                submitted && fechaVentaValidation
+                  ? fechaVentaErrorMessage(fechaVentaValidation)
+                  : ts('fechaVentaHelp')
+              }
+              slotProps={{
+                inputLabel: { shrink: true },
+                htmlInput: { max: todayBusinessDate() },
+              }}
+            />
+          </Box>
 
           {vendedorSeleccionado ? (
             <Alert severity={calculoComision ? 'info' : 'warning'}>
@@ -1324,13 +1383,14 @@ export function VentaFormDialog({
                             ) : null}
                           </TableCell>
 
-                          <TableCell>
+                          <TableCell align="center">
                             {lineaEsObsequio ? (
                               <Button
                                 size="small"
                                 variant="outlined"
                                 disabled
                                 sx={{
+                                  minHeight: 40,
                                   whiteSpace: 'nowrap',
                                   px: 1,
                                   fontSize: '0.75rem',
@@ -1349,6 +1409,7 @@ export function VentaFormDialog({
                                   })
                                 }
                                 sx={{
+                                  minHeight: 40,
                                   whiteSpace: 'nowrap',
                                   px: 1,
                                   fontSize: '0.75rem',
@@ -1362,6 +1423,8 @@ export function VentaFormDialog({
                                   direction="row"
                                   spacing={0.5}
                                   alignItems="center"
+                                  useFlexGap
+                                  sx={{ flexWrap: 'nowrap' }}
                                 >
                                   <Tooltip
                                     title={
@@ -1372,7 +1435,7 @@ export function VentaFormDialog({
                                   >
                                     <FormControl
                                       size="small"
-                                      sx={{ minWidth: 54 }}
+                                      sx={{ width: 62, flexShrink: 0 }}
                                       aria-label={ts('discountModalityLabel')}
                                     >
                                       <Select
@@ -1384,12 +1447,22 @@ export function VentaFormDialog({
                                             ) as DescuentoVentaModalidad,
                                           })
                                         }
-                                        sx={{ fontSize: '0.8rem' }}
+                                        sx={{
+                                          fontSize: '0.85rem',
+                                          '& .MuiSelect-select': {
+                                            pl: 1,
+                                            pr: '24px !important',
+                                          },
+                                          '& .MuiSelect-icon': {
+                                            right: 4,
+                                            fontSize: 18,
+                                          },
+                                        }}
                                       >
-                                        <MenuItem value="1" sx={{ fontSize: '0.8rem' }}>
+                                        <MenuItem value="1" sx={{ fontSize: '0.85rem' }}>
                                           %
                                         </MenuItem>
-                                        <MenuItem value="2" sx={{ fontSize: '0.8rem' }}>
+                                        <MenuItem value="2" sx={{ fontSize: '0.85rem' }}>
                                           $
                                         </MenuItem>
                                       </Select>
@@ -1408,7 +1481,7 @@ export function VentaFormDialog({
                                     placeholder={
                                       linea.descuentoModalidad === 1 ? '%' : '$'
                                     }
-                                    sx={{ width: 78 }}
+                                    sx={{ flex: 1, minWidth: 64 }}
                                     slotProps={{
                                       htmlInput: {
                                         min: 0,
@@ -1426,6 +1499,7 @@ export function VentaFormDialog({
                                     <IconButton
                                       size="small"
                                       aria-label={ts('discountRemove')}
+                                      sx={{ flexShrink: 0 }}
                                       onClick={() =>
                                         updateLine(linea.id, LIMPIAR_DESCUENTO)
                                       }

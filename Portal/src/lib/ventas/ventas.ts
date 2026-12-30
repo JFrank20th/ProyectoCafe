@@ -301,7 +301,9 @@ export function calcularTotalesHistorial(
 
 import { apiFetch } from '@/lib/api/client';
 import {
+  fromBusinessDateTimeLocalValue,
   isDateOnlyAfter,
+  isDateOnlyBefore,
   isValidDateOnly,
   todayBusinessDate,
 } from '@/lib/fechas';
@@ -606,6 +608,39 @@ export function validatePagoVentaInput(
     return 'dateInvalid';
   }
   return null;
+}
+
+export type FechaVentaValidationResult =
+  | 'required'
+  | 'invalid'
+  | 'future'
+  | null;
+
+export function validateFechaVentaInput(
+  fechaInput: string,
+  today: string = todayBusinessDate(),
+): FechaVentaValidationResult {
+  const fecha = fechaInput.trim();
+  if (!fecha) return 'required';
+  if (!isValidDateOnly(fecha)) return 'invalid';
+  if (isDateOnlyAfter(fecha, today)) return 'future';
+  return null;
+}
+
+/**
+ * Convierte la fecha de venta seleccionada al payload del backend. La fecha
+ * actual se sigue enviando como `null` para conservar el comportamiento
+ * existente; una fecha anterior se envía como el inicio de ese día de negocio
+ * en America/Bogota representado en ISO UTC.
+ */
+export function buildFechaVentaPayload(
+  fechaInput: string,
+  today: string = todayBusinessDate(),
+): string | null {
+  const fecha = fechaInput.trim();
+  if (!isValidDateOnly(fecha)) return null;
+  if (!isDateOnlyBefore(fecha, today)) return null;
+  return fromBusinessDateTimeLocalValue(`${fecha}T00:00`);
 }
 
 export function isLoteVendible(lote: LoteCafeResumen): boolean {

@@ -9,6 +9,7 @@ import type { LoteCafeResumen } from '@/lib/inventario/cafe';
 import {
   anularPagoVenta,
   anulateVenta,
+  buildFechaVentaPayload,
   calcularDescuentoLinea,
   calcularSubtotalBruto,
   calcularSubtotalNeto,
@@ -38,6 +39,7 @@ import {
   redondearPorcentaje,
   registerPagoVenta,
   updateEstadoEntregaVenta,
+  validateFechaVentaInput,
   validateMotivoAnulacionPago,
   validateMotivoObsequio,
   validatePagoVentaInput,
@@ -649,6 +651,75 @@ test('payment validation mirrors the sale detail rules', () => {
   assert.equal(validatePagoVentaInput('40000', 40000, ''), 'dateRequired');
   assert.equal(validatePagoVentaInput('40000', 40000, 'fecha-invalida'), 'dateRequired');
   assert.equal(validatePagoVentaInput('40000', 40000, futureIso), 'dateInvalid');
+});
+
+test('fecha de venta anterior se envia como inicio del dia de negocio en ISO UTC', () => {
+  assert.equal(
+    buildFechaVentaPayload('2026-12-20', '2026-12-29'),
+    '2026-12-20T05:00:00.000Z',
+  );
+  assert.equal(
+    buildFechaVentaPayload(' 2026-12-20 ', '2026-12-29'),
+    '2026-12-20T05:00:00.000Z',
+  );
+});
+
+test('fecha de venta actual se envia como null para conservar el comportamiento', () => {
+  const today = todayBusinessDate();
+  assert.equal(buildFechaVentaPayload(today, today), null);
+  assert.equal(buildFechaVentaPayload('2026-12-29', '2026-12-29'), null);
+});
+
+test('validacion de fecha de venta rechaza vacia, invalida y futura', () => {
+  const today = '2026-12-29';
+  assert.equal(validateFechaVentaInput('', today), 'required');
+  assert.equal(validateFechaVentaInput('   ', today), 'required');
+  assert.equal(validateFechaVentaInput('2026-02-31', today), 'invalid');
+  assert.equal(validateFechaVentaInput(addDaysDateOnly(today, 1), today), 'future');
+  assert.equal(validateFechaVentaInput(today, today), null);
+  assert.equal(validateFechaVentaInput('2026-12-20', today), null);
+});
+
+test('el dialogo de nueva venta incluye el campo de fecha de venta con el contrato esperado', () => {
+  const source = readFileSync(
+    join(process.cwd(), 'src', 'components', 'ventas', 'venta-form-dialog.tsx'),
+    'utf8',
+  );
+
+  assert.match(source, /type="date"/);
+  assert.match(source, /label=\{ts\('fechaVentaLabel'\)\}/);
+  assert.match(source, /htmlInput: \{ max: todayBusinessDate\(\) \}/);
+  assert.match(source, /useState<string>\(\(\) => todayBusinessDate\(\)\)/);
+  assert.match(source, /validateFechaVentaInput\(fechaVenta, today\)/);
+  assert.match(source, /buildFechaVentaPayload\(fechaVenta, today\)/);
+  assert.match(source, /setFechaVenta\(todayBusinessDate\(\)\)/);
+  assert.equal(source.includes('fechaVenta: null'), false);
+  assert.match(source, /ts\('fechaVentaHelp'\)/);
+});
+
+test('los textos de fecha de venta existen en los cuatro idiomas', () => {
+  const keys = [
+    'fechaVentaLabel',
+    'fechaVentaHelp',
+    'fechaVentaRequired',
+    'fechaVentaInvalid',
+    'fechaVentaFuture',
+  ];
+
+  for (const locale of ['es', 'en', 'fr', 'pt']) {
+    const messages = JSON.parse(
+      readFileSync(join(process.cwd(), 'messages', `${locale}.json`), 'utf8'),
+    ) as { sales?: Record<string, string> };
+
+    for (const key of keys) {
+      assert.equal(
+        typeof messages.sales?.[key],
+        'string',
+        `Falta sales.${key} en ${locale}.json`,
+      );
+      assert.ok(messages.sales?.[key]?.trim(), `sales.${key} está vacío en ${locale}.json`);
+    }
+  }
 });
 
 test('sale creation and payment/delivery endpoints use the shared contracts', async () => {

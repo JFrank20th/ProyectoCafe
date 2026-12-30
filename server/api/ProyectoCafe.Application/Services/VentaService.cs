@@ -679,6 +679,14 @@ public sealed class VentaService(
                             "El lote no existe o no está activo."));
                     }
 
+                    if (request.FechaVenta.HasValue &&
+                        BusinessTime.ToBusinessDate(fechaVenta) < lote.FechaProduccion)
+                    {
+                        return OperationResult<int>.Validation(Error(
+                            nameof(CreateVentaRequest.FechaVenta),
+                            "La fecha de la venta no puede ser anterior a la fecha de producción de los lotes seleccionados."));
+                    }
+
                     var consumos = await _lotes.ListConsumosAsync([loteCafeId], token);
                     if (!EsTrazabilidadCompleta(lote.PesoMateriaPrimaKg, consumos))
                     {

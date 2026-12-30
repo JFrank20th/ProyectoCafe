@@ -10,13 +10,17 @@
   columnas calculadas) y restablecer los contadores IDENTITY de las tablas
   vaciadas para que el siguiente registro vuelva a comenzar en 1.
 
-  Se conservan (10 tablas):
+  Se conservan (14 tablas):
   - dbo.__EFMigrationsHistory (historial de migraciones de EF Core).
   - Seguridad.Usuarios, Seguridad.Roles, Seguridad.UsuariosRoles y
     Seguridad.RolesPermisos (acceso y autorizacion).
   - Catalogos base de inventario: Inventario.PresentacionesCafe,
     Inventario.TiposCafe, Inventario.TiposTuesteCafe.
   - Catalogos base de compras: Compras.VariedadesCafe, Compras.TiposCompraCafe.
+  - Auditoria de correcciones de fechas de venta:
+    Ventas.CorreccionesFechaVenta, Ventas.CorreccionesFechaVentaVentas,
+    Ventas.CorreccionesFechaVentaPagos y
+    Ventas.CorreccionesFechaVentaMovimientos.
 
   Se vacian (24 tablas); se reinicia su IDENTITY (23 tablas con IDENTITY;
   Costos.ParametrosCosteo no tiene IDENTITY):
@@ -118,7 +122,11 @@ VALUES
     (N'Inventario', N'TiposCafe',             N'PRESERVAR', NULL),
     (N'Inventario', N'TiposTuesteCafe',       N'PRESERVAR', NULL),
     (N'Compras',    N'VariedadesCafe',        N'PRESERVAR', NULL),
-    (N'Compras',    N'TiposCompraCafe',       N'PRESERVAR', NULL);
+    (N'Compras',    N'TiposCompraCafe',       N'PRESERVAR', NULL),
+    (N'Ventas',     N'CorreccionesFechaVenta',             N'PRESERVAR', NULL),
+    (N'Ventas',     N'CorreccionesFechaVentaVentas',       N'PRESERVAR', NULL),
+    (N'Ventas',     N'CorreccionesFechaVentaPagos',        N'PRESERVAR', NULL),
+    (N'Ventas',     N'CorreccionesFechaVentaMovimientos',  N'PRESERVAR', NULL);
 
 -- Tablas operativas y de configuracion a vaciar, en orden hijo -> padre.
 INSERT INTO #ResetPlan (SchemaName, TableName, Action, DeleteOrder)
